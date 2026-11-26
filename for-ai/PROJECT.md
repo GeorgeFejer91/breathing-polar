@@ -31,6 +31,11 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   The initial [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/45835782812)
   succeeded from `main` at `5cdd96f`. Headless Chrome matched the live table
   and CSV download to the checked records.
+- [x] Compare the pilot acquisition with published respiration validation
+  studies. The [living catalog](../background-literature/README.md) and
+  [publication brief](../background-literature/publication-brief.md) document
+  the comparison and a proposed analysis. The next analysis step is to verify
+  synchronized overlap and trial segmentation in the original XDFs.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
