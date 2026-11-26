@@ -56,4 +56,5 @@ Created: 2026-11-26
 Repository: https://github.com/GeorgeFejer91/respyra-publication
 Visibility at initialization: public
 
-No product stack or output tree is implied by this bootstrap.
+The study source is maintained in [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0).
+The publication site is built from `main:/docs` on GitHub Pages.

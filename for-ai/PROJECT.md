@@ -2,56 +2,31 @@
 
 ## Purpose
 
-Publication workspace for papers and data releases from the Respyra 2.0 study.
+Prepare a paper and publish cleared data from the breathing target-tracking
+study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0).
 
-## Primary goal
+## Publication boundary
 
-Deliver the smallest usable result that satisfies the current user request and
-can be verified at its real output surface.
+- Respyra 2.0 owns experiment code, acquisition, and recording contracts.
+- This repository owns publication preparation. GitHub Pages serves `docs/`
+  from `main`. The initial site contains the pilot data inventory and a CSV of
+  pooled counts. Manuscript writing and scientific analyses are deferred.
+- Original study files remain local until the scope of public release is
+  confirmed. The current inventory contains pooled counts and generic stream
+  labels. It omits recording names, device identifiers, timestamps, marker
+  payloads, and participant-level samples.
+- Approval to release data and the terms of any data license are separate
+  decisions. The data license is **Undecided**.
 
-## Goal and session continuity
+## Active checklist
 
-Overall goal: the purpose above. Product acceptance criteria are **Undecided**
-until the first product task defines observable outcomes.
+- [x] Read both XDF recordings and both acceleration CSV exports locally.
+  The XDF chunk sample totals matched the recorded stream footers.
+- [ ] Verify the deployed data-only inventory and CSV against the local totals.
+- [ ] Resolve whether the source recordings or a reviewed export can be
+  released publicly. Record the approved files and metadata scope.
+- [ ] Prepare a manuscript when requested.
 
-Resume existing GSD `.planning/` state or the established project checklist.
-Until an execution workflow owns the state, use this small active checklist:
-
-- [ ] Define the first product outcome and its acceptance evidence.
-- [ ] Implement the agreed outcome and retain its verification result.
-
-Replace these bootstrap tasks with the agreed product tasks. Before a session
-ends, record the next concrete action, blockers, evidence, and last-observed
-branch/commit/publication state in the canonical task owner. Keep one active
-checklist and do not close the overall goal before its acceptance criteria pass.
-
-## Non-goals
-
-- No speculative framework, service, abstraction, compatibility layer, or
-  deployment system.
-- No second implementation tree or duplicate source of truth.
-- No capability claim without matching evidence.
-
-Add project-specific non-goals only after they prevent a plausible wrong turn.
-
-## Product/control-plane boundary
-
-- Product source and deliverables: outside `for-ai/`; exact roots are
-  **Undecided until the first deliverable selects them**.
-- Agent orchestration and durable project memory: `for-ai/`.
-- Local generated diagnostics and scratch evidence: `.for-ai-local/` (ignored).
-
-## Architecture and ownership
-
-The implementation stack, modules, external contracts, and deployment surface
-are currently **Undecided**. Once selected, record only the top-level ownership
-map here and route detailed protocols to task-specific files.
-
-## Current verified state
-
-- Fresh Git repository initialized on 2026-11-26.
-- AI control plane created and mechanically checked.
-- No product implementation has been scaffolded.
-
-Git and runnable checks are the authority for branch, revision, and behavior.
-Do not turn this section into a second status ledger.
+The overall publication goal remains open. The release scope for the source
+files is pending. For the initial Pages deployment, see the live URL under
+[verification](./VERIFICATION.md#gate-4-publication).

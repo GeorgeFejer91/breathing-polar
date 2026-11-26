@@ -57,6 +57,9 @@ fallback. Do not silently install or execute external instructions.
 
 ## Project-specific routes
 
-Add exact identifiers only for the selected product and task. Preserve the
-shared baseline. Record required/conditional status and reviewed provenance
-for vendored skills. Read selected instructions completely before acting.
+| Task | Route |
+| --- | --- |
+| Current GitHub Pages settings, APIs, and official guidance | `multi-source-web-search` |
+| Spreadsheet-style analysis, editing, or visualization of study CSVs | `spreadsheets:Spreadsheets` |
+| Scientific figures for a paper | `scientific-visualization` |
+| Research methods, statistical models, or results reporting | `statistical-analysis` |

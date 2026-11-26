@@ -38,10 +38,11 @@ Before implementation, name:
 
 ## Gate 2: focused change
 
-Run the narrowest real check for the change. Add the exact commands here when
-the project selects its stack. A syntax check proves syntax; a unit test proves
-its tested logic; neither proves UI, deployment, hardware, performance, safety,
-or scientific validity unless it directly observes that surface.
+For the pilot inventory, count data rows from the two original CSV exports
+using their header. For each XDF, use `mpi.recording.inspect_xdf` from the
+Respyra 2.0 checkout to reconcile sample chunks with stream footers. Pool
+counts by stream, then compare them with `docs/index.md` and
+`docs/pilot-data.csv`. Check that only intended aggregate data is staged.
 
 ## Gate 3: integrated readiness
 
@@ -57,6 +58,11 @@ or irrelevant full matrix for a documentation-only edit.
 4. Create one coherent commit under normal repository policy.
 5. Push without force and without bypassing protection or secret scanning.
 6. Verify the remote commit and required CI/deployment for that exact SHA.
+
+For [GitHub Pages](https://georgefejer91.github.io/respyra-publication/),
+check that the source is `main:/docs`, the Pages workflow succeeds, the live
+table matches the inventory CSV, and the CSV download matches the committed
+bytes. Run rendered checks headlessly.
 
 ## Handoff evidence
 

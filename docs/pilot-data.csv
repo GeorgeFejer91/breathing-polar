@@ -1,0 +1,8 @@
+format,stream,source_files,samples
+XDF,Polar H10 acceleration,2,751788
+XDF,Polar H10 ECG,2,962659
+XDF,Vernier respiration belt force,2,74067
+XDF,Respyra target,2,185741
+XDF,Respyra markers,2,1186
+XDF,Respyra metadata,2,0
+CSV,Polar H10 acceleration,2,751788

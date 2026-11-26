@@ -1,6 +1,10 @@
 # Local agent/runtime artifacts
 .for-ai-local/
 
+# Private study inputs and derived working files
+/data/
+*.xdf
+
 # Local configuration and credentials
 .env
 .env.*
