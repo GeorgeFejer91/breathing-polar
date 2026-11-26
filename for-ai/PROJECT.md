@@ -22,11 +22,14 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
 
 - [x] Read both XDF recordings and both acceleration CSV exports locally.
   The XDF chunk sample totals matched the recorded stream footers.
-- [ ] Verify the deployed data-only inventory and CSV against the local totals.
+- [x] Verify the deployed inventory and CSV against the local totals.
+  The initial [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/45835782812)
+  succeeded from `main` at `5cdd96f`. Headless Chrome matched the live table
+  and CSV download to the checked records.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
 
-The overall publication goal remains open. The release scope for the source
-files is pending. For the initial Pages deployment, see the live URL under
-[verification](./VERIFICATION.md#gate-4-publication).
+The overall publication goal remains open. The next data task is to confirm
+public release scope for the source files. The inventory is available on
+[GitHub Pages](https://georgefejer91.github.io/respyra-publication/).
