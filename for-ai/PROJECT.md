@@ -22,6 +22,11 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
 
 - [x] Read both XDF recordings and both acceleration CSV exports locally.
   The XDF chunk sample totals matched the recorded stream footers.
+- [x] Convert both pilot XDFs locally with
+  [the XDF converter](../analysis/convert_xdf_to_csv.py). Verified 1,975,441
+  sample and marker rows, 8,892 clock offsets, and both metadata sidecars
+  against the source recordings. Exports are stored under the ignored
+  `data/xdf-csv/` directory with the original LSL sample timestamps.
 - [x] Verify the deployed inventory and CSV against the local totals.
   The initial [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/45835782812)
   succeeded from `main` at `5cdd96f`. Headless Chrome matched the live table
