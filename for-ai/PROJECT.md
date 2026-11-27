@@ -47,6 +47,11 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   172,773 frames from 72 tracking trials, with all three feedback channels.
   The replay uses target timestamps, inferred Polar packet timing, and the
   calibration markers. It remains development data for any preregistration.
+- [x] Run the [exploratory waveform and phase comparison](../analysis/README.md)
+  and draft the [prospective protocol](../preregistration/respyra-h10-validation.md)
+  and [AsPredicted form](../preregistration/aspredicted.md). Results remain in
+  ignored `data/pilot-validation/`. The next prospective step is to qualify
+  physical timing and airflow acquisition and approve the model-freeze plan.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

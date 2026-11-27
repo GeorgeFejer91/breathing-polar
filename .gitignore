@@ -1,5 +1,6 @@
 # Local agent/runtime artifacts
 .for-ai-local/
+__pycache__/
 
 # Private study inputs and derived working files
 /data/
