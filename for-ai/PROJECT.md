@@ -8,6 +8,8 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
 ## Publication boundary
 
 - Respyra 2.0 owns experiment code, acquisition, and recording contracts.
+- This repository tracks the [MPI live breathing comparison patch](../experiment/mpi-feedback-comparison.patch)
+  as study methods source. Apply it in the separate MPI experiment checkout.
 - This repository owns publication preparation. GitHub Pages serves `docs/`
   from `main`. The initial site contains the pilot data inventory and a CSV of
   pooled counts. Manuscript writing and scientific analyses are deferred.
@@ -36,6 +38,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   [publication brief](../background-literature/publication-brief.md) document
   the comparison and a proposed analysis. The next analysis step is to verify
   synchronized overlap and trial segmentation in the original XDFs.
+- [x] Check the MPI feedback patch against the original experiment source.
+  The patched and original tracking loops produced identical display values,
+  target output, and CSV rows across 180 simulated frames. Eight focused tests
+  passed on the patched source. Physical sensor timing remains unverified.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

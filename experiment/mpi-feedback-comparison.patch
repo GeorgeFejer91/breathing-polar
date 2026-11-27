@@ -1,0 +1,594 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -105,6 +105,30 @@
+ number and the study's counterbalancing index are counted from the runs
+ archived there, so pointing the launcher at a new data directory starts a new
+ study.
++
++<!-- BEGIN George with Codex -->
++### Live breathing comparison in the XDF
++
++The launcher automatically records `respyra_feedback_comparison` with three
++float32 channels. Each row is timestamped in the experiment's LSL clock just
++after a tracking-frame flip. Values are trace heights from 0 (bottom) to 1 (top).
++
++| Channel | Value |
++| --- | --- |
++| `vernier_feedback` | The endpoint drawn on the participant's Vernier breathing trace. |
++| `polar_chest_pca_feedback` | The corresponding feedback value calculated from the Polar accelerometer's smoothed PCA projection. |
++| `polar_chest_dt_feedback` | The corresponding feedback value calculated from the Polar accelerometer's 0.2 s minus 200 s moving average, projected onto the same PCA axis. |
++
++The Polar calculations use only samples available when the tracking loop prepares
++each frame. The accepted Vernier calibration period also supplies the Polar PCA
++axis, polarity, and display range. Both Polar traces use the trial's feedback
++gain. These equations run locally using NumPy and the selected raw H10 LSL stream.
++Unavailable or uncalibrated Polar outputs are recorded as `NaN`.
++
++The sample timestamps record when the software displayed each tracking frame.
++Sensor Bluetooth settings and packet timing come from the existing acquisition
++drivers. Raw sensor streams and the comparison stream are in the same XDF.
++<!-- END George with Codex -->
+
+ ### Convert a recording to BIDS
+
+diff --git a/src/mpi_respyra/feedback_comparison.py b/src/mpi_respyra/feedback_comparison.py
+new file mode 100644
+--- /dev/null
++++ b/src/mpi_respyra/feedback_comparison.py
+@@ -0,0 +1,187 @@
++"""George with Codex — record the live Vernier trace and two parallel Polar traces."""
++
++from __future__ import annotations
++
++import logging
++import math
++import threading
++import time
++from collections import deque
++
++STREAM_NAME = "respyra_feedback_comparison"
++STREAM_TYPE = "FeedbackComparison"
++CHANNELS = (
++    "vernier_feedback",
++    "polar_chest_pca_feedback",
++    "polar_chest_dt_feedback",
++)
++
++_LOG = logging.getLogger(__name__)
++_NAN = float("nan")
++
++
++class _PolarInput:
++    """Keep the latest causal filter output from the raw H10 LSL stream."""
++
++    def __init__(self, name: str) -> None:
++        self._stop = threading.Event()
++        self._latest = None
++        self._thread = threading.Thread(target=self._read, args=(name,), daemon=True)
++        self._thread.start()
++
++    def close(self) -> None:
++        self._stop.set()
++        self._thread.join(timeout=1.0)
++
++    def snapshot(self):
++        latest = self._latest
++        if latest is not None and time.monotonic() - latest[0] <= 1.0:
++            return latest[1:]
++
++    def _read(self, name: str) -> None:
++        import numpy as np
++        import pylsl
++
++        try:
++            while not self._stop.is_set():
++                matches = pylsl.resolve_byprop("name", name, timeout=0.25)
++                if matches:
++                    break
++            else:
++                return
++            info = matches[0]
++            rate = info.nominal_srate()
++            if info.channel_count() != 3 or rate <= 0:
++                _LOG.warning("Expected three regularly sampled Polar acceleration axes: %s", name)
++                return
++
++            inlet = pylsl.StreamInlet(info, max_buflen=2)
++            short = deque(maxlen=max(1, round(rate * 0.2)))
++            long = deque(maxlen=max(1, round(rate * 200)))
++            short_sum, long_sum = np.zeros(3), np.zeros(3)
++            ema = None
++            alpha = 1 / (1 + rate * 0.18)
++            while not self._stop.is_set():
++                # Wake on the first available sample, then drain only queued data.
++                first, _ = inlet.pull_sample(timeout=0.05)
++                if first is None:
++                    continue
++                queued, _ = inlet.pull_chunk(timeout=0.0, max_samples=255)
++                previous_ema = ema
++                for sample in (first, *queued):
++                    axes = np.asarray(sample, dtype=float)
++                    if not np.isfinite(axes).all():
++                        continue
++                    ema = axes if ema is None else ema + alpha * (axes - ema)
++                    for window, total in ((short, short_sum), (long, long_sum)):
++                        if len(window) == window.maxlen:
++                            total -= window[0]
++                        window.append(axes)
++                        total += axes
++                if ema is not previous_ema and len(short) == short.maxlen:
++                    self._latest = (
++                        time.monotonic(), ema, short_sum / len(short) - long_sum / len(long)
++                    )
++        except Exception:
++            _LOG.exception("Polar feedback comparison inlet stopped: %s", name)
++
++
++def _normalized(value: float, lo: float, hi: float) -> float:
++    if not math.isfinite(value):
++        return _NAN
++    if hi == lo:
++        return 0.5
++    return max(0.0, min(1.0, (value - lo) / (hi - lo)))
++
++
++class FeedbackComparison:
++    """One XDF row per tracking frame, using the experiment host's LSL clock."""
++
++    def __init__(self, source_id: str, acc_stream_name: str | None = None) -> None:
++        import pylsl
++
++        info = pylsl.StreamInfo(
++            STREAM_NAME, STREAM_TYPE, len(CHANNELS), 0, pylsl.cf_float32, source_id
++        )
++        channels = info.desc().append_child("channels")
++        for label in CHANNELS:
++            channel = channels.append_child("channel")
++            channel.append_child_value("label", label)
++            channel.append_child_value("unit", "normalized")
++        self._outlet = pylsl.StreamOutlet(info)
++        self._polar = _PolarInput(acc_stream_name) if acc_stream_name else None
++        self._range_pairs = []
++        self._polar_cal = None
++
++    def begin_range(self) -> None:
++        self._range_pairs.clear()
++        self._polar_cal = None
++
++    def observe_range(self, vernier_force: float) -> None:
++        snapshot = self._polar.snapshot() if self._polar is not None else None
++        if snapshot is not None and math.isfinite(vernier_force):
++            self._range_pairs.append((vernier_force, *snapshot))
++
++    def accept_range(self, config) -> None:
++        import numpy as np
++
++        if len(self._range_pairs) < 20:
++            self._range_pairs.clear()
++            return
++        vernier, ema, detrended = map(np.asarray, zip(*self._range_pairs))
++        self._range_pairs.clear()
++        center = ema.mean(axis=0)
++        centered = ema - center
++        _, vectors = np.linalg.eigh(centered.T @ centered)
++        axis = vectors[:, -1]
++        cal = []
++        for projected in (centered @ axis, detrended @ axis):
++            # PCA axis sign is arbitrary. Use contemporaneous belt calibration
++            # to set each Polar waveform's polarity, then keep it fixed.
++            direction = (vernier - vernier.mean()) @ (projected - projected.mean())
++            sign = -1.0 if direction < 0 else 1.0
++            values = np.sort(sign * projected)
++            n = len(values)
++            lo_idx = max(0, min(int(n * config.percentile_lo / 100), n - 1))
++            hi_idx = max(lo_idx, min(int(n * config.percentile_hi / 100) - 1, n - 1))
++            lo, hi = values[lo_idx], values[hi_idx]
++            if hi - lo <= 1e-6:
++                cal.append(None)
++            else:
++                padding = 0.2 * (hi - lo)
++                cal.append((sign, (lo + hi) / 2, lo - padding, hi + padding))
++        self._polar_cal = (center, axis, cal)
++
++    def frame_values(
++        self, displayed: list[float], y_min: float, y_max: float, gain: float
++    ) -> tuple[float, float, float]:
++        vernier = _normalized(displayed[-1], y_min, y_max) if len(displayed) >= 2 else _NAN
++        if self._polar_cal is None or self._polar is None:
++            return vernier, _NAN, _NAN
++        snapshot = self._polar.snapshot()
++        if snapshot is None:
++            return vernier, _NAN, _NAN
++        ema, detrended = snapshot
++        center, axis, (pca_cal, dt_cal) = self._polar_cal
++        return (
++            vernier,
++            self._polar_frame((ema - center) @ axis, pca_cal, gain),
++            self._polar_frame(detrended @ axis, dt_cal, gain),
++        )
++
++    @staticmethod
++    def _polar_frame(value: float, calibration, gain: float) -> float:
++        if calibration is None:
++            return _NAN
++        sign, center, lo, hi = calibration
++        return _normalized(center + gain * (sign * value - center), lo, hi)
++
++    def publish(self, values: tuple[float, float, float]) -> None:
++        import pylsl
++
++        self._outlet.push_sample(values, pylsl.local_clock())
++
++    def close(self) -> None:
++        if self._polar is not None:
++            self._polar.close()
++        self._outlet = None
+diff --git a/src/mpi_respyra/launcher/session.py b/src/mpi_respyra/launcher/session.py
+--- a/src/mpi_respyra/launcher/session.py
++++ b/src/mpi_respyra/launcher/session.py
+@@ -40,6 +40,9 @@
+ from pathlib import Path
+ from typing import Callable, Mapping, Optional, Protocol, Sequence
+
++# BEGIN George with Codex
++from mpi_respyra.feedback_comparison import STREAM_TYPE as FEEDBACK_STREAM_TYPE
++# END George with Codex
+ from mpi_respyra.mpi_validation_study import (
+     DEFAULT_PROTOCOL,
+     condition_orders_for,
+@@ -352,6 +355,10 @@
+             "--resp-stream-type",
+             RESP_STREAM_TYPE,
+         ]
++    # BEGIN George with Codex
++    if request.acc_stream_name is not None:
++        args += ["--acc-stream-name", request.acc_stream_name]
++    # END George with Codex
+     return args
+
+
+@@ -375,6 +382,9 @@
+     selectors.append({"source_id": stem, "type": MARKER_STREAM_TYPE})
+     selectors.append({"source_id": stem, "type": TARGET_STREAM_TYPE})
+     selectors.append({"source_id": stem, "type": METADATA_STREAM_TYPE})
++    # BEGIN George with Codex
++    selectors.append({"source_id": stem, "type": FEEDBACK_STREAM_TYPE})
++    # END George with Codex
+     return selectors
+
+
+diff --git a/src/mpi_respyra/runner.py b/src/mpi_respyra/runner.py
+--- a/src/mpi_respyra/runner.py
++++ b/src/mpi_respyra/runner.py
+@@ -66,6 +66,9 @@
+ from mpi_respyra import prompts
+ from mpi_respyra.baselines import run_relaxation_baseline
+ from mpi_respyra.countdown import run_countdown
++# BEGIN George with Codex
++from mpi_respyra.feedback_comparison import FeedbackComparison
++# END George with Codex
+ from mpi_respyra.lsl import (
+     ControlInlet,
+     LSLBeltInlet,
+@@ -117,6 +120,9 @@
+     resp_stream_name: str | None = None
+     resp_stream_type: str | None = None
+     resp_channel: int | None = None
++    # BEGIN George with Codex
++    acc_stream_name: str | None = None
++    # END George with Codex
+
+
+ def _parse_args(argv: list[str] | None = None) -> ExperimentArgs:
+@@ -141,6 +147,9 @@
+     parser.add_argument("--resp-stream-name", default=None)
+     parser.add_argument("--resp-stream-type", default=None)
+     parser.add_argument("--resp-channel", type=int, default=None)
++    # BEGIN George with Codex
++    parser.add_argument("--acc-stream-name", default=None)
++    # END George with Codex
+     ns = parser.parse_args(argv)
+
+     return ExperimentArgs(
+@@ -153,6 +162,9 @@
+         resp_stream_name=ns.resp_stream_name,
+         resp_stream_type=ns.resp_stream_type,
+         resp_channel=ns.resp_channel,
++        # BEGIN George with Codex
++        acc_stream_name=ns.acc_stream_name,
++        # END George with Codex
+     )
+
+
+@@ -232,6 +244,9 @@
+     resp_stream_name: str | None = None,
+     resp_stream_type: str | None = None,
+     resp_channel: int | None = None,
++    # BEGIN George with Codex
++    acc_stream_name: str | None = None,
++    # END George with Codex
+ ) -> None:
+     """Run the standard breath tracking experiment.
+
+@@ -304,6 +319,9 @@
+     state = None
+     markers: MarkerOutlet | None = None
+     target_outlet: TargetOutlet | None = None
++    # BEGIN George with Codex
++    comparison: FeedbackComparison | None = None
++    # END George with Codex
+     error_occurred = False
+
+     try:
+@@ -317,6 +335,10 @@
+         control, markers, target_outlet = _open_control_before_outlets(
+             lsl_cfg, source_id, str(paths.events_csv)
+         )
++
++        # BEGIN George with Codex
++        comparison = FeedbackComparison(source_id, acc_stream_name)
++        # END George with Codex
+
+         # 3b. The outlets are live, so the launcher can start the recorder. Block
+         #     for ``go`` before any screen; an abort or timeout stops the belt and
+@@ -389,7 +411,14 @@
+
+         # 8. Range calibration
+         with _phase(markers, "range_cal"):
+-            cal_accepted = run_range_calibration(state, cfg)
++            # BEGIN George with Codex
++            if acc_stream_name:
++                cal_accepted = run_range_calibration(state, cfg, comparison=comparison)
++                if cal_accepted:
++                    comparison.accept_range(cfg.range_cal)
++            else:
++                cal_accepted = run_range_calibration(state, cfg)
++            # END George with Codex
+             if not cal_accepted:
+                 _abort(markers, "range_cal")
+                 return  # finally handles cleanup
+@@ -548,6 +577,9 @@
+                     trial_num,
+                     total_trials,
+                     target_outlet=target_outlet,
++                    # BEGIN George with Codex
++                    comparison=comparison,
++                    # END George with Codex
+                 )
+                 if escaped:
+                     _abort(markers, "tracking")
+@@ -683,6 +715,10 @@
+             dizziness_logger.close()
+         markers = None
+         target_outlet = None
++        # BEGIN George with Codex
++        if comparison is not None:
++            comparison.close()
++        # END George with Codex
+
+         if filepath is not None:
+             print(f"Data saved to: {filepath}")
+@@ -716,6 +752,9 @@
+         resp_stream_name=args.resp_stream_name,
+         resp_stream_type=args.resp_stream_type,
+         resp_channel=args.resp_channel,
++        # BEGIN George with Codex
++        acc_stream_name=args.acc_stream_name,
++        # END George with Codex
+     )
+     return 0
+
+diff --git a/src/mpi_respyra/tracking.py b/src/mpi_respyra/tracking.py
+--- a/src/mpi_respyra/tracking.py
++++ b/src/mpi_respyra/tracking.py
+@@ -37,6 +37,10 @@
+     trial_num: int,
+     total_trials: int,
+     target_outlet=None,
++    # BEGIN George with Codex
++    *,
++    comparison=None,
++    # END George with Codex
+ ) -> tuple[list[float], bool]:
+     """Run the active tracking phase for one trial.
+
+@@ -112,12 +116,22 @@
+
+         s.stimuli["trace_border"].draw()
+
+-        s.stimuli["trace"].draw(apply_gain(s.buffer, feedback_gain, s.range_center))
++        # BEGIN George with Codex
++        trace = s.stimuli["trace"]
++        displayed = apply_gain(s.buffer, feedback_gain, s.range_center)
++        if comparison is not None:
++            values = comparison.frame_values(displayed, trace.y_min, trace.y_max, feedback_gain)
++        trace.draw(displayed)
++        # END George with Codex
+
+         target_dot.draw()
+         s.stimuli["phase_title"].draw()
+         s.stimuli["status_text"].draw()
+         s.win.flip()
++        # BEGIN George with Codex
++        if comparison is not None:
++            comparison.publish(values)
++        # END George with Codex
+
+         keys = check_keys([escape])
+         if keys:
+diff --git a/tests/launcher/test_session.py b/tests/launcher/test_session.py
+--- a/tests/launcher/test_session.py
++++ b/tests/launcher/test_session.py
+@@ -346,7 +346,7 @@
+
+     assert rig.session.status() is SessionStatus.DONE
+     assert any(
+-        "readiness ok in" in event and "5/5 selectors live" in event
++        "readiness ok in" in event and "6/6 selectors live" in event
+         for event in diagnostics.events
+     )
+
+@@ -370,9 +370,9 @@
+
+     lines = [e for e in diagnostics.events if e.startswith("readiness: ")]
+     assert lines == [
+-        "readiness: consumer=absent, 4/5 selectors live; missing [{name: 'ECG'}]",
+-        "readiness: consumer=present, 4/5 selectors live; missing [{name: 'ECG'}]",
+-        "readiness: consumer=present, 5/5 selectors live",
++        "readiness: consumer=absent, 5/6 selectors live; missing [{name: 'ECG'}]",
++        "readiness: consumer=present, 5/6 selectors live; missing [{name: 'ECG'}]",
++        "readiness: consumer=present, 6/6 selectors live",
+     ]
+
+
+diff --git a/tests/test_george_codex_feedback.py b/tests/test_george_codex_feedback.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_george_codex_feedback.py
+@@ -0,0 +1,75 @@
++# George with Codex — regression coverage for the default comparison recording.
++from types import SimpleNamespace
++
++import numpy as np
++import pytest
++
++from mpi_respyra.feedback_comparison import (
++    CHANNELS,
++    STREAM_NAME,
++    STREAM_TYPE,
++    FeedbackComparison,
++)
++from mpi_respyra.launcher.session import _build_selectors, _experiment_args
++
++
++@pytest.fixture
++def comparison(monkeypatch):
++    sample_out = []
++    monkeypatch.setattr(
++        "pylsl.StreamOutlet",
++        lambda _info: SimpleNamespace(
++            push_sample=lambda values, timestamp: sample_out.append((values, timestamp))
++        ),
++    )
++    return FeedbackComparison("test-session"), sample_out
++
++
++def test_default_selector_and_polar_input():
++    request = SimpleNamespace(
++        participant_id="1", session="1", data_root="data", protocol="smoke",
++        session_index=1, resp_stream_name="vernier", ecg_stream_name="ecg",
++        acc_stream_name="polar-acc",
++    )
++    selectors = _build_selectors(request, "test-session")
++    assert {"source_id": "test-session", "type": STREAM_TYPE} in selectors
++    assert {"name": "polar-acc"} in selectors
++    args = _experiment_args(request, "date")
++    assert args[args.index("--acc-stream-name") + 1] == "polar-acc"
++    request.acc_stream_name = None
++    assert {"source_id": "test-session", "type": STREAM_TYPE} in _build_selectors(
++        request, "test-session"
++    )
++
++
++def test_frame_uses_drawn_vernier_endpoint_and_marks_missing_polar(comparison, monkeypatch):
++    recording, pushed = comparison
++    monkeypatch.setattr("pylsl.local_clock", lambda: 123.5)
++    values = recording.frame_values([2.0, 6.0], 2.0, 10.0, 1.0)
++    recording.publish(values)
++    assert pushed[0][0][0] == 0.5
++    assert np.isnan(pushed[0][0][1:]).all()
++    assert pushed[0][1] == 123.5
++    assert np.isnan(recording.frame_values([2.0], 2.0, 10.0, 1.0)[0])
++    assert len(CHANNELS) == 3
++    assert STREAM_NAME == "respyra_feedback_comparison"
++
++
++def test_polar_polarities_and_gain_use_only_the_accepted_range(comparison):
++    recording, _ = comparison
++    now = []
++    recording._polar = SimpleNamespace(snapshot=lambda: now[-1] if now else None)
++    recording.begin_range()
++    recording.observe_range(0.0)  # no Polar data in the discarded attempt
++    recording.begin_range()
++    for force in np.linspace(-2, 2, 40):
++        now.append((np.array([0.0, -force, 0.0]), np.array([0.0, 3 * force, 0.0])))
++        recording.observe_range(force)
++    recording.accept_range(SimpleNamespace(percentile_lo=5, percentile_hi=95))
++    now.append((np.array([0.0, -1.0, 0.0]), np.array([0.0, 3.0, 0.0])))
++    channels = recording.frame_values([0.0, 1.0], -2.0, 2.0, 1.0)
++    assert channels[1] == pytest.approx(channels[2])
++    assert 0.5 < channels[1] < 1.0
++    assert recording.frame_values([0.0, 1.0], -2.0, 2.0, 0.0)[1:] == (0.5, 0.5)
++    now.clear()
++    assert np.isnan(recording.frame_values([0.0, 1.0], -2.0, 2.0, 1.0)[1:]).all()
+diff --git a/tests/test_runner_cli.py b/tests/test_runner_cli.py
+--- a/tests/test_runner_cli.py
++++ b/tests/test_runner_cli.py
+@@ -167,7 +167,7 @@
+
+     monkeypatch.setattr(runner, "run_experiment", fake_run_experiment)
+
+-    rc = runner.main(_required_argv())
++    rc = runner.main(_required_argv() + ["--acc-stream-name", "Polar test Acceleration"])
+
+     assert rc == 0
+     assert captured["cfg"] is CONFIG
+@@ -180,6 +180,7 @@
+         "resp_stream_name": None,
+         "resp_stream_type": None,
+         "resp_channel": None,
++        "acc_stream_name": "Polar test Acceleration",  # George with Codex
+     }
+
+
+@@ -205,6 +206,7 @@
+         "resp_stream_name": None,
+         "resp_stream_type": None,
+         "resp_channel": None,
++        "acc_stream_name": None,  # George with Codex
+     }
+
+
+diff --git a/vendor/respyra/respyra/core/runner.py b/vendor/respyra/respyra/core/runner.py
+--- a/vendor/respyra/respyra/core/runner.py
++++ b/vendor/respyra/respyra/core/runner.py
+@@ -285,7 +285,14 @@
+     return exp_info
+
+
+-def run_range_calibration(state: ExperimentState, cfg: ExperimentConfig) -> bool:
++def run_range_calibration(
++    state: ExperimentState,
++    cfg: ExperimentConfig,
++    # BEGIN George with Codex
++    *,
++    comparison=None,
++    # END George with Codex
++) -> bool:
+     """Run range calibration with retry loop.
+
+     Mutates *state*: updates ``range_center``, ``global_amplitude``,
+@@ -321,6 +328,10 @@
+             print("Escape pressed -- ending experiment.")
+             return False
+
++        # BEGIN George with Codex
++        if comparison is not None:
++            comparison.begin_range()
++        # END George with Codex
+         # Frame loop
+         range_cal_forces: list[float] = []
+         s.buffer.clear()
+@@ -346,6 +357,11 @@
+                     trial_num=0,
+                     feedback_gain=1.0,
+                 )
++
++            # BEGIN George with Codex
++            if comparison is not None and new_samples:
++                comparison.observe_range(new_samples[-1][1])
++            # END George with Codex
+
+             remaining = max(0, cfg.timing.range_cal_duration_sec - elapsed)
+             s.stimuli["status_text"].text = f"Breathe normally -- {remaining:.0f}s remaining"
