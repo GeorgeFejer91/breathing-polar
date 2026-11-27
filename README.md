@@ -2,6 +2,7 @@
 
 - [Pilot data inventory](https://georgefejer91.github.io/respyra-publication/)
 - [Pilot data inventory CSV](docs/pilot-data.csv)
+- [Reconstructed pilot feedback dataset](analysis/README.md)
 - [Background literature on Polar H10 and respiratory sensing](background-literature/README.md)
 
 ## MPI live breathing recording

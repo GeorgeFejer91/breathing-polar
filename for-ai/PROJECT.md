@@ -42,6 +42,11 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   The patched and original tracking loops produced identical display values,
   target output, and CSV rows across 180 simulated frames. Eight focused tests
   passed on the patched source. Physical sensor timing remains unverified.
+- [x] Generate the [offline pilot feedback replay](../analysis/README.md)
+  from both recordings for analysis-plan development. The private CSV contains
+  172,773 frames from 72 tracking trials, with all three feedback channels.
+  The replay uses target timestamps, inferred Polar packet timing, and the
+  calibration markers. It remains development data for any preregistration.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
