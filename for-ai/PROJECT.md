@@ -52,6 +52,9 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   and [AsPredicted form](../preregistration/aspredicted.md). Results remain in
   ignored `data/pilot-validation/`. The next prospective step is to qualify
   physical timing and airflow acquisition and approve the model-freeze plan.
+- [x] Benchmark [real-time filters](../analysis/polar-processing-plan.md)
+  on both pilots. Keep private scores in `data/pilot-processing/`. Test the
+  candidate short-calibration filter on new recordings before model freeze.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
