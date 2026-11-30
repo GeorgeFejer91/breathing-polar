@@ -6,6 +6,16 @@ Start with **Rahman and Morshed (2025)** for the same Vernier reference, **Schip
 
 The PDF links labeled **Local** point to reading copies in `pdfs/` on this checkout. The accompanying source links identify where those copies came from. The copies are Git-ignored because this is a public repository and redistribution terms vary. “Link only” records include the best located source and, where available, a full-text or PDF link.
 
+## Key references supplied for the real-time filter comparison
+
+| Reference | Use in the comparison | Verified local reading copy |
+| --- | --- | --- |
+| Schipper et al. (2021), [Constrained and recursive PCA](https://doi.org/10.1088/1361-6579/abf01f) | Direct single-accelerometer reference for causal axis tracking and effort waveform evaluation against a belt. | [Local](pdfs/schipper-2021-supplied.pdf) |
+| Reidy, Meier & Holz (2024), [Respiro, arXiv v1](https://arxiv.org/abs/2411.08898v1) | Spirometer comparison during movement and an accelerometer baseline. The supplied conference-era preprint and the expanded v2 below are distinct versions. | [Local](pdfs/reidy-2024-v1.pdf) |
+| Shafiq & Veluvolu (2014), [Surface Chest Motion Decomposition for Cardiovascular Monitoring](https://doi.org/10.1038/srep05093) | ICA with reference for separating cardiac and respiratory motion in chest displacement. Its validation outcome is cardiac waveform recovery. | [Local](pdfs/shafiq-veluvolu-2014.pdf) |
+| De Fazio et al. (2021), [An Overview of Wearable Piezoresistive and Inertial Sensors for Respiration Rate Monitoring](https://doi.org/10.3390/electronics10182178) | Review of the different quantities measured by chest strain and inertial sensing and the extraction methods used for each. | [Local](pdfs/de-fazio-2021.pdf) |
+| Pecik et al. (2026), [Respiratory Monitoring in Motion](https://doi.org/10.3390/bios16060306) | Review of motion artifacts, reference instruments and wearable respiratory-rate methods. The supplied file matches the existing copy. | [Local](pdfs/motion-review-2026.pdf) |
+
 ## Closest comparisons
 
 | Publication | Design and relevance to Respyra | PDF |
