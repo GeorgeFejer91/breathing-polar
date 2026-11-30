@@ -13,6 +13,9 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
 - This repository owns publication preparation. GitHub Pages serves `docs/`
   from `main`. The initial site contains the pilot data inventory and a CSV of
   pooled counts. Manuscript writing and scientific analyses are deferred.
+- The [Polar breath playground](../docs/polar-playground/index.html) is a
+  browser-local engineering tool served alongside the inventory. Its published
+  assets contain no study data and the page does not upload sensor samples.
 - Original study files remain local until the scope of public release is
   confirmed. The current inventory contains pooled counts and generic stream
   labels. It omits recording names, device identifiers, timestamps, marker

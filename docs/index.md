@@ -6,6 +6,8 @@ title: Respyra pilot data
 
 [Download inventory CSV](pilot-data.csv)
 
+[Open the Polar breath playground](polar-playground/)
+
 | Format | Files |
 | --- | ---: |
 | XDF recordings | 2 |
