@@ -6,7 +6,7 @@
   <meta name="description" content="Compare matched trials from the Respyra breathing task.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=polar-checkboxes">
+  <link rel="stylesheet" href="replay.css?v=vernier-legend">
   <script type="module" src="replay.js?v=polar-checkboxes"></script>
 </head>
 <body>
@@ -49,7 +49,7 @@
         </fieldset>
         <fieldset>
           <legend>Vernier-derived signals</legend>
-          <label><input id="vernier" type="checkbox" checked> <span>Vernier breathing trace</span></label>
+          <label><input id="vernier" type="checkbox" checked> <span>Vernier breathing trace</span><span class="signal-key vernier" aria-hidden="true"></span></label>
         </fieldset>
         <fieldset>
           <legend>Polar ACC-derived signals</legend>
