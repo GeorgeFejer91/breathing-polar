@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Replay the Respyra breathing target alongside Vernier belt feedback and two Polar acceleration estimates.">
-  <title>Breathing trial replay · Respyra</title>
+  <meta name="description" content="Replay the Respyra breathing task on its original recording timeline.">
+  <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay.css">
   <script type="module" src="replay.js"></script>
@@ -13,60 +13,65 @@
   <main>
     <header class="heading">
       <a class="back" href="../">← Respyra pilot data</a>
-      <h1>Breathing trial replay</h1>
-      <p>Replay the target, the participant’s Vernier feedback, and the dot a Polar estimate would have driven.</p>
-      <div class="source">
-        <p id="status" role="status">Loading the pilot replay. Showing the synthetic demo in the meantime.</p>
-        <label class="file-button"><span>Open replay file</span><input id="file" type="file" accept=".json,application/json"></label>
-        <button id="demo" type="button" class="quiet" hidden>Show synthetic demo</button>
-      </div>
+      <h1>Breathing replay</h1>
     </header>
-
-    <section class="controls" aria-label="Replay options">
-      <div class="trial-options">
-        <div class="field"><label for="condition">Condition</label><select id="condition"></select></div>
-        <div class="field"><label for="repeat">Repeat</label><select id="repeat"></select></div>
+    <div class="workspace">
+      <section class="player" aria-label="Breathing preview">
+        <div class="screen" id="screen-box">
+          <canvas id="screen" aria-hidden="true"></canvas>
+          <p id="screen-title" data-fit>Loading pilot recordings…</p>
+          <p id="screen-message"></p>
+          <p id="screen-instruction"></p>
+        </div>
+        <div class="transport">
+          <button type="button" id="play" class="play"><span data-fit>Play</span></button>
+          <div class="seek"><label for="seek">Replay time</label><input id="seek" type="range" min="0" value="0" step="0.001"></div>
+          <output id="time" for="seek" aria-hidden="true">0:00.0</output>
+        </div>
+        <p id="position-info" class="note"></p>
+        <div class="readout" id="readout" aria-label="Current displayed heights"></div>
+      </section>
+      <aside class="settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">Display settings</h2>
+        <div class="field"><label for="clock">Timeline</label><select id="clock">
+          <option value="0">Pilot 1 clock</option>
+          <option value="1">Pilot 2 clock</option>
+          <option value="matched">Matched trial</option>
+        </select></div>
+        <div class="field" id="trial-field"><label for="trial">Jump to trial</label><select id="trial"></select></div>
+        <div class="trial-options" id="matched" hidden>
+          <div class="field"><label for="condition">Condition</label><select id="condition"></select></div>
+          <div class="field"><label for="repeat">Repeat</label><select id="repeat"></select></div>
+        </div>
+        <fieldset>
+          <legend>Recordings</legend>
+          <label><input id="pilot1" type="checkbox" checked> <span>Pilot 1</span></label>
+          <label><input id="pilot2" type="checkbox"> <span>Pilot 2</span></label>
+          <label><input id="average" type="checkbox"> <span>Average</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Signals</legend>
+          <label><input id="target" type="checkbox" checked> <span>Target and feedback color</span></label>
+          <label><input id="target-trail" type="checkbox"> <span>Target trail</span></label>
+          <label><input id="vernier" type="checkbox" checked> <span>Vernier breathing trace</span></label>
+          <label><input id="polar" type="checkbox"> <span>Alternative Polar dot and trail</span></label>
+        </fieldset>
+        <div class="field"><label for="method">Polar method</label><select id="method">
+          <option value="3">ChestPCA</option><option value="4">ChestDT</option>
+        </select></div>
+        <button id="restore" type="button" class="quiet">Restore participant view</button>
+      </aside>
+    </div>
+    <footer>
+      <p class="note">Original timelines run at 1× from the first tracking trial and retain the recorded gaps. Other recordings and the average are matched by condition, repeat, and time within the trial.</p>
+      <p class="note">Feedback positions and target color are reconstructed from the pilot recordings. The Polar overlay shows how the same breaths would have moved a different feedback dot.</p>
+      <div class="source">
+        <a href="pilot-original-replay.json" download>Download replay data (JSON)</a>
+        <label class="file-button"><span>Open replay file</span><input id="file" type="file" accept=".json,application/json"></label>
+        <button id="published" type="button" class="quiet" hidden>Use published recordings</button>
       </div>
-      <fieldset>
-        <legend>Recordings</legend>
-        <label><input id="pilot1" type="checkbox" checked> Pilot 1</label>
-        <label><input id="pilot2" type="checkbox" checked> Pilot 2</label>
-        <label><input id="average" type="checkbox"> Average</label>
-      </fieldset>
-      <fieldset>
-        <legend>Polar method</legend>
-        <label><input type="radio" name="polar" value="2" checked> ChestPCA</label>
-        <label><input type="radio" name="polar" value="3"> ChestDT</label>
-      </fieldset>
-    </section>
-
-    <section class="replay" aria-labelledby="frame-title">
-      <div class="section-heading">
-        <h2 id="frame-title">Moving dots and trails</h2>
-        <p id="gain"></p>
-      </div>
-      <ul class="key" aria-label="Dot and line key">
-        <li><i class="swatch target"></i> Target dot</li>
-        <li><i class="swatch vernier"></i> Vernier</li>
-        <li><i class="swatch polar"></i> Polar <span id="method"></span></li>
-      </ul>
-      <p class="trail-note">Each trail shows the previous 10 seconds. The dots mark the current position.</p>
-      <p id="empty" hidden>Select a recording or Average to show its traces.</p>
-      <div class="lanes" id="lanes"></div>
-      <div class="transport">
-        <button type="button" id="play" class="play"><span data-fit>Play trial</span></button>
-        <label class="timeline">Time in trial<input id="seek" type="range" min="0" value="0" step="0.05"></label>
-        <span class="time" id="time" aria-hidden="true">0.0 s</span>
-      </div>
-    </section>
-
-    <section class="history" aria-labelledby="history-title">
-      <div class="section-heading"><h2 id="history-title">Whole trial</h2><p>Display height · 0 to 1</p></div>
-      <div class="chart"><canvas id="chart" role="img" aria-label="Normalized target, Vernier and selected Polar trajectories over the trial. Use the time slider to inspect values."></canvas><div id="cursor" aria-hidden="true"></div></div>
-      <p class="note">Pilot 1 is solid, Pilot 2 dashed, and the average dotted. The average pairs both recordings at the same time within the same condition and repeat.</p>
-      <p class="note">The replay uses recorded target positions and reconstructed feedback. Polar shows the alternative dot position for the same recorded breaths. The participant’s response to seeing that dot is unknown.</p>
-      <p class="note"><a href="pilot-replay.json" download>Download the replay data (JSON)</a></p>
-    </section>
+      <p id="status" class="note" role="status">Loading the published pilot recordings.</p>
+    </footer>
   </main>
 </body>
 </html>
