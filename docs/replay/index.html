@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=matched-block-symbols">
-  <script type="module" src="replay.js?v=matched-block-symbols"></script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="replay.css?v=dual-belt">
+  <script type="module" src="replay.js?v=dual-belt"></script>
+  <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
 <body>
   <main>
@@ -17,10 +18,30 @@
     </header>
     <div class="workspace">
       <section class="player" aria-label="Breathing preview">
-        <div class="screen" id="screen-box">
-          <canvas id="screen" aria-hidden="true"></canvas>
-          <p id="screen-title" data-fit>Loading pilot recordings…</p>
-          <p id="screen-instruction"></p>
+        <div class="preview-pair">
+          <figure class="sensor-figure">
+            <div class="sensor-stage">
+              <img src="models/polar-vernier.webp" width="648" height="920"
+                   alt="Avatar with the Polar H10 on the chest and the Vernier respiration belt around the lower ribs.">
+              <model-viewer id="belt-avatar" animation-name="Animation" src="models/polar-vernier.glb"
+                            alt="Dual-belt avatar. Drag or use arrow keys to rotate."
+                            camera-controls disable-pan interaction-prompt="none" loading="eager"
+                            camera-target="0m 1.295m 0.06m" camera-orbit="9deg 87deg 1.7m"
+                            field-of-view="28deg" min-camera-orbit="auto 20deg 0.35m"
+                            max-camera-orbit="auto 155deg 3m" shadow-intensity="0" exposure="1">
+              </model-viewer>
+            </div>
+            <figcaption class="sensor-caption">
+              <div><strong>Polar H10</strong><span>Chest</span></div>
+              <div><strong>Vernier GDX-RB</strong><span>Lower ribs</span></div>
+              <p id="avatar-source">Sensor placement</p>
+            </figcaption>
+          </figure>
+          <div class="screen" id="screen-box">
+            <canvas id="screen" aria-hidden="true"></canvas>
+            <p id="screen-title" data-fit>Loading pilot recordings…</p>
+            <p id="screen-instruction"></p>
+          </div>
         </div>
         <div class="transport">
           <button type="button" id="play" class="play"><span data-fit>Play</span></button>
@@ -94,8 +115,9 @@
         <p class="note"><a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/for-ai/RECONSTRUCTION.md">CSV fields and reconstruction protocol</a></p>
         <p class="note"><a href="pilot-waveform-replay.json" download>Download the derived waveform replay (JSON)</a></p>
       </section>
-      <p class="note">Feedback positions and target color are reconstructed from the pilot recordings. The ChestPCA and ChestDT feedback overlays show where those methods would have placed the feedback dot.</p>
+      <p class="note">Avatar motion illustrates normalized Vernier belt force. Feedback positions and target color are reconstructed from the pilot recordings. The ChestPCA and ChestDT feedback overlays show where those methods would have placed the feedback dot.</p>
       <div class="source">
+        <a href="models/polar-vernier.blend" download>Download the Blender model</a>
         <a href="pilot-original-replay.json" download>Download replay data (JSON)</a>
         <label class="file-button"><span>Open replay file</span><input id="file" type="file" accept=".json,application/json"></label>
         <button id="published" type="button" class="quiet" hidden>Use published recordings</button>

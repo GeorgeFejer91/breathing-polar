@@ -100,6 +100,7 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   playback across repetitions, the final stop and restart, keyboard navigation,
   narrow layouts, waveform values, and both replay file formats. This change
   was verified locally.
+- [x] Add the [dual-belt avatar](../docs/replay/models/polar-vernier.blend) beside the replay. Its browser model maps normalized Vernier force to an illustrative chest pose. The selected average takes precedence, followed by Pilot 1 and Pilot 2. Playback and seeking share the trace clock.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

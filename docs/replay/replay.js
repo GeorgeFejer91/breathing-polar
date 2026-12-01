@@ -10,6 +10,17 @@ const playLabel = play.querySelector('span');
 const screen = get('screen');
 const ctx = screen.getContext('2d');
 const title = get('screen-title');
+const avatar = get('belt-avatar');
+const avatarSource = get('avatar-source');
+avatar.addEventListener('load', () => {
+  avatar.parentElement.dataset.ready = '';
+  render();
+});
+avatar.addEventListener('error', () => {
+  delete avatar.parentElement.dataset.ready;
+  avatar.hidden = true;
+  setText(avatarSource, 'Sensor placement · still view');
+});
 const fields = ['target', 'vernier', 'chest-pca', 'chest-dt'].map(get);
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
@@ -81,7 +92,26 @@ function signal(tracks, recording, channel, time) {
   return left == null || right == null ? null : (left + right) / 2;
 }
 
+// A single body can show one trace. Prefer the selected average, then the first selected pilot.
+function poseAvatar(tracks, elapsed) {
+  if (!avatar.loaded || avatar.hidden) return;
+  const recording = recordChecks[2].checked ? 2 : recordChecks.findIndex(box => box.checked);
+  const showBelt = get('vernier').checked;
+  const value = showBelt && recording >= 0 ? signal(tracks, recording, 2, elapsed) : null;
+  let source = 'Vernier trace hidden';
+  if (showBelt) {
+    if (recording < 0) source = 'No recording selected';
+    else if (value === null) source = 'Vernier sample unavailable';
+    else source = 'Vernier motion · ' + names[recording];
+  }
+  setText(avatarSource, source);
+  // The animation runs linearly from expiration to inspiration. Scrub even while paused.
+  const pose = Math.min(value ?? 0, 0.99999) * avatar.duration;
+  if (Math.abs(avatar.currentTime - pose) > 0.000001) avatar.currentTime = pose;
+}
+
 function draw(tracks, elapsed) {
+  poseAvatar(tracks, elapsed);
   ctx.clearRect(0, 0, width, height);
   if (height <= 0) {
     get('readout').replaceChildren();
