@@ -59,3 +59,9 @@ Run `uv run analysis/export_condition_ordered.py` after building the paired benc
 - `polar-acceleration.csv` keeps 292,390 native-rate X/Y/Z samples with corrected timestamps inside the marked tracking windows. It preserves acquisition order within each trial. The exported Polar timestamps can overlap at packet boundaries, so use `polar_sample_index` for acquisition order.
 
 Time starts at zero at each `tracking_start` marker, with samples selected from the start inclusive to the end exclusive. These are individually timed trials on their original within-trial clocks. The common order lets you compare the same condition and repeat, while the original order fields retain when each exposure happened.
+
+## Browser trial replay
+
+Run `python analysis/export_trial_replay.py` after the MPI feedback reconstruction and condition-ordered export. Open `data/replay/respyra-pilot-replay.json` with the replay page's file picker. The replay shows target height, reconstructed Vernier display height, and either of the two reconstructed MPI Polar feedback channels. It samples the latest recorded frame at or before each 20 Hz grid point and leaves gaps when that frame is older than 150 ms. The average is pointwise after matching the two recordings by condition, repeat, and time since tracking began. A channel is missing from the average when either recording lacks a value.
+
+The generated file is written to the ignored `data/` directory. The approved public copy contains only condition and repeat, the relative time grid, and four normalized positions per sample for each numbered recording. [Open the published trial replay](https://georgefejer91.github.io/respyra-publication/replay/).

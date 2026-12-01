@@ -16,10 +16,11 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
 - [Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/)
   owns the live ACC breathing playground. This publication site links to it
   and redirects the original playground URL.
-- Original study files remain local until the scope of public release is
-  confirmed. The current inventory contains pooled counts and generic stream
-  labels. It omits recording names, device identifiers, timestamps, marker
-  payloads, and participant-level samples.
+- Original study files remain local. The inventory contains pooled counts and
+  generic stream labels. On 2026-12-01, the user approved release of the
+  [browser replay](../docs/replay/pilot-replay.json) with numbered recordings,
+  relative time, condition, repeat, and normalized target, Vernier and Polar
+  display positions. The approval covers that export.
 - Approval to release data and the terms of any data license are separate
   decisions. The data license is **Undecided**.
 
@@ -67,6 +68,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   with all 28,814 paired Vernier rows and 292,390 native Polar acceleration
   samples across 72 tracking windows. The private export preserves original
   trial numbers, block order and within-trial timing.
+- [x] Build the browser trial replay for the 72 pilot trials and both MPI Polar
+  feedback candidates. Checked the release payload against the exact approved
+  fields and all 57,672 replay frames against the reconstruction. Published
+  source at `299161e`. The chart matches by condition, repeat and trial time.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
