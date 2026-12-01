@@ -1,4 +1,4 @@
-import {createComparison} from './comparison.js?v=waveform-comparison';
+import {createComparison} from './comparison.js?v=signal-symbols';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
