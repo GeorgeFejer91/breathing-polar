@@ -10,13 +10,12 @@ const playLabel = play.querySelector('span');
 const screen = get('screen');
 const ctx = screen.getContext('2d');
 const title = get('screen-title');
-const fields = [get('target'), get('vernier'), get('polar')];
+const fields = ['target', 'vernier', 'chest-pca', 'chest-dt'].map(get);
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
 const TRAIL_MS = 5000;
 const MAX_FRAME_AGE_MS = 150;
 const duration = DURATION * 1000;
-const method = get('method');
 const demo = timedGrid(makeDemo());
 let dataset = demo;
 let published = null;
@@ -78,9 +77,9 @@ function draw(tracks, elapsed) {
   const y = value => bottom - value * (bottom - top);
   const enabled = [2, 1, 0].filter(i => recordChecks[i].checked);
   const showTargetTrail = get('target-trail').checked;
-  const polar = Number(method.value);
+  const showPolar = fields[2].checked || fields[3].checked;
   const metrics = [[1, '#aaa', showTargetTrail, 'Target'], [2, '#0f0', true, 'Vernier'],
-    [polar, '#ffb454', true, method.selectedOptions[0].textContent]];
+    [3, '#ffb454', true, 'ChestPCA'], [4, '#72cafa', true, 'ChestDT']];
   const text = [];
   ctx.strokeStyle = '#333';
   ctx.lineWidth = 1;
@@ -114,15 +113,22 @@ function draw(tracks, elapsed) {
         }
         ctx.stroke();
       }
-      if (level === null || (i === 1 && recording === 0 && !showTargetTrail && !fields[2].checked && enabled.length === 1)) return;
+      if (level === null || (i === 1 && recording === 0 && !showTargetTrail && !showPolar && enabled.length === 1)) return;
       ctx.setLineDash([]);
       const hue = i === 0 && recording < 2 ? sample(tracks[recording], elapsed)?.[5] : null;
       ctx.fillStyle = hue == null ? color : `hsl(${hue} 100% 50%)`;
       ctx.strokeStyle = ctx.fillStyle;
       ctx.beginPath();
       const radius = Math.max(2, height * (i === 0 && recording === 0 ? .03 : .013));
-      ctx.arc(currentX, y(level), radius, 0, 2 * Math.PI);
-      if (recording === 0 && i !== 2) ctx.fill();
+      const currentY = y(level);
+      if (i === 3) {
+        ctx.moveTo(currentX, currentY - radius);
+        ctx.lineTo(currentX + radius, currentY);
+        ctx.lineTo(currentX, currentY + radius);
+        ctx.lineTo(currentX - radius, currentY);
+        ctx.closePath();
+      } else ctx.arc(currentX, currentY, radius, 0, 2 * Math.PI);
+      if (recording === 0 && i < 2) ctx.fill();
       else ctx.stroke();
     });
     if (parts.length) text.push(`${names[recording]} · ${parts.join(' · ')}`);
@@ -174,7 +180,7 @@ function showDataset(next, status) {
 function restoreView() {
   recordChecks.forEach((box, i) => { box.checked = i === 0; });
   get('target').checked = get('vernier').checked = true;
-  get('target-trail').checked = get('polar').checked = false;
+  get('target-trail').checked = fields[2].checked = fields[3].checked = false;
 }
 
 play.addEventListener('click', () => {
@@ -194,7 +200,7 @@ seek.addEventListener('input', () => {
   render();
 });
 for (const control of [condition, repeat]) control.addEventListener('change', selectTrial);
-for (const control of [...document.querySelectorAll('input[type="checkbox"]'), method]) {
+for (const control of document.querySelectorAll('input[type="checkbox"]')) {
   control.addEventListener('change', render);
 }
 get('restore').addEventListener('click', () => { restoreView(); render(); });

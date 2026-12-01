@@ -6,8 +6,8 @@
   <meta name="description" content="Compare matched trials from the Respyra breathing task.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css">
-  <script type="module" src="replay.js"></script>
+  <link rel="stylesheet" href="replay.css?v=polar-checkboxes">
+  <script type="module" src="replay.js?v=polar-checkboxes"></script>
 </head>
 <body>
   <main>
@@ -43,20 +43,24 @@
           <label><input id="average" type="checkbox"> <span>Average</span></label>
         </fieldset>
         <fieldset>
-          <legend>Signals</legend>
+          <legend>Target</legend>
           <label><input id="target" type="checkbox" checked> <span>Target and feedback color</span></label>
           <label><input id="target-trail" type="checkbox"> <span>Target trail</span></label>
-          <label><input id="vernier" type="checkbox" checked> <span>Vernier breathing trace</span></label>
-          <label><input id="polar" type="checkbox"> <span>Alternative Polar dot and trail</span></label>
         </fieldset>
-        <div class="field"><label for="method">Polar method</label><select id="method">
-          <option value="3">ChestPCA</option><option value="4">ChestDT</option>
-        </select></div>
+        <fieldset>
+          <legend>Vernier-derived signals</legend>
+          <label><input id="vernier" type="checkbox" checked> <span>Vernier breathing trace</span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Polar ACC-derived signals</legend>
+          <label><input id="chest-pca" type="checkbox"> <span>ChestPCA</span><span class="signal-key pca" aria-hidden="true"></span></label>
+          <label><input id="chest-dt" type="checkbox"> <span>ChestDT</span><span class="signal-key dt" aria-hidden="true"></span></label>
+        </fieldset>
         <button id="restore" type="button" class="quiet">Restore participant view</button>
       </aside>
     </div>
     <footer>
-      <p class="note">Feedback positions and target color are reconstructed from the pilot recordings. The Polar overlay shows how the same breaths would have moved a different feedback dot.</p>
+      <p class="note">Feedback positions and target color are reconstructed from the pilot recordings. The Polar overlays show where each method would have placed the feedback dot using the same breaths.</p>
       <div class="source">
         <a href="pilot-original-replay.json" download>Download replay data (JSON)</a>
         <label class="file-button"><span>Open replay file</span><input id="file" type="file" accept=".json,application/json"></label>

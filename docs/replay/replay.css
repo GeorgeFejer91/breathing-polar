@@ -27,6 +27,9 @@ fieldset label { display:flex; align-items:start; gap:.45rem; min-height:1.7rem;
 input[type="checkbox"],input[type="range"] { accent-color:var(--accent); }
 input[type="checkbox"] { inline-size:1rem; block-size:1rem; margin:.22rem 0 0; flex:none; }
 label span { overflow-wrap:anywhere; }
+.signal-key { inline-size:.68rem; block-size:.68rem; flex:none; margin-top:.4rem; border:2px solid; }
+.signal-key.pca { background:#ffb454; border-color:#854600; border-radius:50%; }
+.signal-key.dt { background:#72cafa; border-color:#1b5b7e; transform:rotate(45deg); }
 .transport { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; padding:.7rem 0 .25rem; }
 .play { background:#163f45; color:#fff; border-color:#163f45; font-weight:bold; min-width:5.7rem; }
 .play:hover { background:#0e555b; }
