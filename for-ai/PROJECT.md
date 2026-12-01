@@ -18,9 +18,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   and redirects the original playground URL.
 - Original study files remain local. The inventory contains pooled counts and
   generic stream labels. On 2026-12-01, the user approved release of the
-  [browser replay](../docs/replay/pilot-replay.json) with numbered recordings,
-  relative time, condition, repeat, and normalized target, Vernier and Polar
-  display positions. The approval covers that export.
+  [browser replay](../docs/replay/pilot-original-replay.json) with numbered
+  recordings, relative trial and frame timing, condition, repeat, normalized
+  target, Vernier and Polar positions, and reconstructed target hue. The
+  approval covers the derived browser replay.
 - Approval to release data and the terms of any data license are separate
   decisions. The data license is **Undecided**.
 
@@ -74,6 +75,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   source at `299161e`. The [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/46671385202)
   passed. The live replay, assets and payload matched the checkout and passed
   Chrome interaction checks. The chart matches by condition, repeat and trial time.
+- [x] Recreate the participant's black tracking display in a single preview
+  with settings at the right. Checked 172,773 frames and 72 trial boundaries
+  against the reconstruction. The [live original-clock view](https://georgefejer91.github.io/respyra-publication/replay/)
+  at `93f8440` matched the checkout and passed Chrome playback, overlay and layout checks.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
