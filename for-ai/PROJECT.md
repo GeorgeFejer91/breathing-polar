@@ -71,7 +71,9 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
 - [x] Build the browser trial replay for the 72 pilot trials and both MPI Polar
   feedback candidates. Checked the release payload against the exact approved
   fields and all 57,672 replay frames against the reconstruction. Published
-  source at `299161e`. The chart matches by condition, repeat and trial time.
+  source at `299161e`. The [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/46671385202)
+  passed. The live replay, assets and payload matched the checkout and passed
+  Chrome interaction checks. The chart matches by condition, repeat and trial time.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
