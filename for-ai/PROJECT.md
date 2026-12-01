@@ -101,6 +101,13 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   narrow layouts, waveform values, and both replay file formats. This change
   was verified locally.
 - [x] Add the [dual-belt avatar](../docs/replay/models/polar-vernier.blend) beside the replay. Its browser model maps normalized Vernier force to an illustrative chest pose. The selected average takes precedence, followed by Pilot 1 and Pilot 2. Playback and seeking share the trace clock.
+- [x] Use one waveform selector for the five-second preview and the full-trial
+  plot. The Vernier reference and short-calibration FIR start selected. Signed
+  bandpass tilt and recursive tangent PCA are also available. Each Polar method
+  is a signed waveform with median within-trial Pearson r ≥ 0.50 in each
+  recording, evaluated on matched samples without trial-specific shifts or fits.
+  Local Chrome checks covered the traces, 36 slots, both pilots, their paired
+  average, the avatar, participant-view reset and both local replay formats.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

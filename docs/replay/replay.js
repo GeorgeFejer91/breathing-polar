@@ -1,4 +1,4 @@
-import {createComparison} from './comparison.js?v=signal-symbols';
+import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=belt-preview';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
@@ -21,7 +21,6 @@ avatar.addEventListener('error', () => {
   avatar.hidden = true;
   setText(avatarSource, 'Sensor placement · still view');
 });
-const fields = ['target', 'vernier', 'chest-pca', 'chest-dt'].map(get);
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
 const TRAIL_MS = 5000;
@@ -93,25 +92,56 @@ function signal(tracks, recording, channel, time) {
 }
 
 // A single body can show one trace. Prefer the selected average, then the first selected pilot.
-function poseAvatar(tracks, elapsed) {
+function poseAvatar(tracks, elapsed, chart) {
   if (!avatar.loaded || avatar.hidden) return;
   const recording = recordChecks[2].checked ? 2 : recordChecks.findIndex(box => box.checked);
-  const showBelt = get('vernier').checked;
-  const value = showBelt && recording >= 0 ? signal(tracks, recording, 2, elapsed) : null;
+  const belt = chart?.series.find(trace => trace.id === 'vernier_calibrated' && trace.recording === recording);
+  const showBelt = Boolean(belt) || get('vernier').checked;
+  let value = null;
+  if (belt) value = belt.level;
+  else if (showBelt && recording >= 0) value = signal(tracks, recording, 2, elapsed);
   let source = 'Vernier trace hidden';
-  if (showBelt) {
-    if (recording < 0) source = 'No recording selected';
-    else if (value === null) source = 'Vernier sample unavailable';
-    else source = 'Vernier motion · ' + names[recording];
-  }
+  if (recording < 0) source = 'No recording selected';
+  else if (showBelt) source = value === null ? 'Vernier sample unavailable' : 'Vernier motion · ' + names[recording];
   setText(avatarSource, source);
   // The animation runs linearly from expiration to inspiration. Scrub even while paused.
-  const pose = Math.min(value ?? 0, 0.99999) * avatar.duration;
+  const pose = Math.max(0, Math.min(value ?? 0, 0.99999)) * avatar.duration;
   if (Math.abs(avatar.currentTime - pose) > 0.000001) avatar.currentTime = pose;
 }
 
-function draw(tracks, elapsed) {
-  poseAvatar(tracks, elapsed);
+function drawWaveform(trace, elapsed, left, right, y) {
+  const {points, index, level, color, recording, symbol} = trace;
+  const start = elapsed - TRAIL_MS;
+  const x = time => right - (elapsed - time) / TRAIL_MS * (right - left);
+  const first = Math.max(0, atOrBefore(points, start, point => point[0]));
+  let previous = -Infinity;
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.setLineDash(DASH[recording]);
+  ctx.beginPath();
+  for (let i = first; i <= index; i++) {
+    const [time, value] = points[i];
+    if (time < start || value === null) {
+      previous = -Infinity;
+      continue;
+    }
+    if (time - previous > MAX_AGE_MS) ctx.moveTo(x(time), y(value));
+    else ctx.lineTo(x(time), y(value));
+    previous = time;
+  }
+  ctx.stroke();
+  if (level !== null) {
+    ctx.save();
+    ctx.translate(x(points[index][0]), y(level));
+    const size = Math.max(6, height * .028);
+    ctx.scale(size / 12, size / 12);
+    ctx.translate(-6, -6);
+    ctx.fill(symbol);
+    ctx.restore();
+  }
+}
+
+function draw(tracks, elapsed, chart, recordings) {
+  poseAvatar(tracks, elapsed, chart);
   ctx.clearRect(0, 0, width, height);
   if (height <= 0) {
     get('readout').replaceChildren();
@@ -122,28 +152,29 @@ function draw(tracks, elapsed) {
   const top = 0.15 * height;
   const bottom = 0.65 * height;
   const targetX = right + 0.05 * height;
-  const y = value => bottom - value * (bottom - top);
-  const enabled = [2, 1, 0].filter(i => recordChecks[i].checked);
+  const low = chart?.low ?? 0;
+  const high = chart?.high ?? 1;
+  const y = value => bottom - (value - low) / (high - low) * (bottom - top);
   const showTargetTrail = get('target-trail').checked;
-  const showPolar = fields[2].checked || fields[3].checked;
-  const metrics = [[1, '#aaa', showTargetTrail, 'Target'], [2, '#0f0', true, 'Vernier'],
-    [3, '#ffb454', true, 'ChestPCA'], [4, '#72cafa', true, 'ChestDT']];
+  const metrics = [
+    [1, '#aaa', showTargetTrail, 'Target', get('target').checked],
+    [2, '#0f0', true, 'Participant feedback', get('vernier').checked],
+  ];
   const text = [];
   ctx.strokeStyle = '#333';
   ctx.lineWidth = 1;
   ctx.setLineDash([]);
   ctx.strokeRect(left, top, right - left, bottom - top);
-  for (const recording of enabled) {
+  for (const recording of [...recordings].reverse()) {
     const parts = [];
-    metrics.forEach(([channel, color, trail, name], i) => {
-      if (!fields[i].checked) return;
+    metrics.forEach(([channel, color, trail, name, checked], i) => {
+      if (!checked) return;
       const level = signal(tracks, recording, channel, elapsed);
       parts.push(`${name} ${level === null ? '—' : level.toFixed(2)}`);
       const currentX = i === 0 ? targetX : right;
-      const dash = recording === 0 ? [] : recording === 2 ? [2, 4] : [8, 5];
       ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(1.25, height * .0028);
-      ctx.setLineDash(dash);
+      ctx.setLineDash(DASH[recording]);
       if (trail) {
         ctx.beginPath();
         let connected = false;
@@ -161,7 +192,7 @@ function draw(tracks, elapsed) {
         }
         ctx.stroke();
       }
-      if (level === null || (i === 1 && recording === 0 && !showTargetTrail && !showPolar && enabled.length === 1)) return;
+      if (level === null || (i === 1 && recording === 0 && !showTargetTrail && !chart && recordings.length === 1)) return;
       ctx.setLineDash([]);
       const hue = i === 0 && recording < 2 ? sample(tracks[recording], elapsed)?.[5] : null;
       ctx.fillStyle = hue == null ? color : `hsl(${hue} 100% 50%)`;
@@ -169,16 +200,16 @@ function draw(tracks, elapsed) {
       ctx.beginPath();
       const radius = Math.max(2, height * (i === 0 && recording === 0 ? .03 : .013));
       const currentY = y(level);
-      if (i === 3) {
-        ctx.moveTo(currentX, currentY - radius);
-        ctx.lineTo(currentX + radius, currentY);
-        ctx.lineTo(currentX, currentY + radius);
-        ctx.lineTo(currentX - radius, currentY);
-        ctx.closePath();
-      } else ctx.arc(currentX, currentY, radius, 0, 2 * Math.PI);
-      if (recording === 0 && i < 2) ctx.fill();
+      ctx.arc(currentX, currentY, radius, 0, 2 * Math.PI);
+      if (recording === 0) ctx.fill();
       else ctx.stroke();
     });
+    for (const trace of chart?.series ?? []) {
+      if (trace.recording !== recording) continue;
+      ctx.lineWidth = Math.max(1.25, height * .0028);
+      drawWaveform(trace, elapsed, left, right, y);
+      parts.push(`${trace.label} ${trace.level === null ? '—' : trace.level.toFixed(2)}`);
+    }
     if (parts.length) text.push(`${names[recording]} · ${parts.join(' · ')}`);
   }
   const value = text.reverse().join('  |  ');
@@ -210,9 +241,9 @@ function render() {
     seek.setAttribute('aria-valuetext', `${(position / 1000).toFixed(1)} seconds, trial ${index + 1} of ${trialCount}`);
   }
   setText(get('screen-instruction'), `Follow the dot -- ${Math.round((trialDuration - elapsed) / 1000)}s remaining`);
-  draw(dataset.get(key), elapsed);
   const recordings = [0, 1, 2].filter(i => recordChecks[i].checked);
-  comparison.render(key, elapsed, recordings, dataset === published, frameRequest !== null);
+  const chart = comparison.render(key, elapsed, recordings, dataset === published, frameRequest !== null);
+  draw(dataset.get(key), elapsed, chart, recordings);
 }
 
 function stop() {
@@ -230,8 +261,10 @@ function tick(now) {
 }
 
 function jumpToTrial(index) {
-  const tracks = dataset.get(trials[index].key);
-  const firstFrame = Math.max(...tracks.map(track => track.find(frame => frame[1] !== null)?.[0] ?? 0));
+  const {key} = trials[index];
+  const tracks = dataset.get(key);
+  const firstFrame = Math.max(dataset === published ? comparison.firstSampleTime(key) : 0,
+    ...tracks.map(track => track.find(frame => frame[1] !== null)?.[0] ?? 0));
   position = index * trialDuration + (firstFrame < trialDuration ? firstFrame : 0);
   wallTime = performance.now() - position;
   render();
@@ -244,6 +277,10 @@ function showDataset(next, status) {
   setText(title, 'TRACKING');
   fit(title);
   restoreView();
+  if (next === published && comparison.ready) {
+    comparison.select('default');
+    get('vernier').checked = false;
+  }
   stop();
   jumpToTrial(trialIndex());
 }
@@ -251,7 +288,8 @@ function showDataset(next, status) {
 function restoreView() {
   recordChecks.forEach((box, i) => { box.checked = i === 0; });
   get('target').checked = get('vernier').checked = true;
-  get('target-trail').checked = fields[2].checked = fields[3].checked = false;
+  get('target-trail').checked = false;
+  comparison.select('none');
 }
 
 play.addEventListener('click', () => {
@@ -271,7 +309,7 @@ seek.addEventListener('input', () => {
   position = Math.max(0, Math.min(duration, Number(seek.value) * 1000));
   render();
 });
-for (const control of document.querySelectorAll('.settings input[type="checkbox"]')) {
+for (const control of [...recordChecks, get('target'), get('target-trail'), get('vernier')]) {
   control.addEventListener('change', render);
 }
 get('restore').addEventListener('click', () => { restoreView(); render(); });
@@ -309,20 +347,29 @@ new ResizeObserver(() => {
 }).observe(get('screen-box'));
 seek.max = duration / 1000;
 
-document.fonts.ready.then(() => {
-  const style = getComputedStyle(conditionSteps[0]);
+function widestLabel(elements) {
+  const style = getComputedStyle(elements[0]);
   const font = `${style.fontWeight} ${style.fontSize} Arial`;
   const letterSpacing = parseFloat(style.letterSpacing) || 0;
-  const widths = conditionSteps.map(button =>
-    measureNaturalWidth(prepareWithSegments(button.textContent, font, {letterSpacing})));
-  conditionStrip.style.setProperty('--condition-label-width', `${Math.ceil(Math.max(...widths))}px`);
+  return Math.ceil(Math.max(...Array.from(elements, label =>
+    measureNaturalWidth(prepareWithSegments(label.textContent, font, {letterSpacing})))));
+}
+
+document.fonts.ready.then(() => {
+  conditionStrip.style.setProperty('--condition-label-width', `${widestLabel(conditionSteps)}px`);
+  const waveLabels = get('waveform-options').querySelectorAll('label span');
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  document.querySelector('.settings').style.setProperty('--waveform-label-width', `${widestLabel(waveLabels) / rem}rem`);
 });
 
 async function loadPublished() {
+  const waveforms = loadComparison();
   try {
     const response = await fetch('pilot-original-replay.json');
     if (!response.ok) throw new Error('Published replay unavailable');
-    published = readOriginal(await response.json());
+    const data = readOriginal(await response.json());
+    await waveforms;
+    published = data;
     if (request === 0) showDataset(published, 'Pilot recordings loaded.');
     else get('published').hidden = false;
   } catch {
@@ -338,8 +385,6 @@ async function loadComparison() {
   } catch {
     comparison.fail();
   }
-  render();
 }
 
 loadPublished();
-loadComparison();
