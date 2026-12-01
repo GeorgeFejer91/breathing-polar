@@ -4,8 +4,6 @@ import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
 const get = id => document.getElementById(id);
 const conditionStrip = get('condition-steps');
-const autoAdvance = get('auto-advance');
-const repeat = get('repeat');
 const seek = get('seek');
 const play = get('play');
 const playLabel = play.querySelector('span');
@@ -17,12 +15,18 @@ const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
 const TRAIL_MS = 5000;
 const MAX_FRAME_AGE_MS = 150;
-const duration = DURATION * 1000;
+const repeatCount = 6;
+const trialDuration = DURATION * 1000;
+const trials = Array.from({length: repeatCount}, (_, round) => CONDITIONS.map(([condition, label], conditionIndex) => ({
+  key: `${condition}:${round + 1}`, label, conditionIndex, repeat: round + 1,
+}))).flat();
+const trialCount = trials.length;
+const duration = trialDuration * trialCount;
 const demo = timedGrid(makeDemo());
 let dataset = demo;
 let published = null;
-let conditionIndex = 0;
 let position = 0;
+let activeTrial = -1;
 let frameRequest = null;
 let wallTime = 0;
 let width = 0;
@@ -36,14 +40,12 @@ const conditionSteps = CONDITIONS.map(([, label], index) => {
   button.className = 'condition-step';
   button.textContent = label;
   button.addEventListener('click', () => {
-    jumpToCondition(index, performance.now());
-    render();
+    const roundStart = Math.floor(trialIndex() / CONDITIONS.length) * CONDITIONS.length;
+    jumpToTrial(roundStart + index);
   });
   return button;
 });
 conditionStrip.append(...conditionSteps);
-conditionSteps[conditionIndex].setAttribute('aria-current', 'step');
-for (let i = 1; i <= 6; i++) repeat.add(new Option(String(i), String(i)));
 
 function setText(element, value) {
   if (element.textContent !== value) element.textContent = value;
@@ -62,8 +64,8 @@ function formatTime(ms) {
   return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
 }
 
-function trialKey() {
-  return `${CONDITIONS[conditionIndex][0]}:${repeat.value}`;
+function trialIndex() {
+  return Math.min(trialCount - 1, Math.floor(position / trialDuration));
 }
 
 function sample(track, time) {
@@ -154,15 +156,33 @@ function draw(tracks, elapsed) {
 }
 
 function render() {
+  const index = trialIndex();
+  const {key, label, conditionIndex, repeat} = trials[index];
+  const elapsed = position - index * trialDuration;
+  if (index !== activeTrial) {
+    if (activeTrial >= 0) conditionSteps[trials[activeTrial].conditionIndex].removeAttribute('aria-current');
+    activeTrial = index;
+    const button = conditionSteps[conditionIndex];
+    button.setAttribute('aria-current', 'step');
+    if (!conditionStrip.contains(document.activeElement)) {
+      const left = button.offsetLeft;
+      const right = left + button.offsetWidth;
+      if (left < conditionStrip.scrollLeft) conditionStrip.scrollLeft = left;
+      else if (right > conditionStrip.scrollLeft + conditionStrip.clientWidth) {
+        conditionStrip.scrollLeft = right - conditionStrip.clientWidth;
+      }
+    }
+    setText(get('position-info'), `Matched trial ${index + 1} of ${trialCount} · ${label} · Repeat ${repeat} of ${repeatCount}`);
+  }
   seek.value = position / 1000;
-  const time = formatTime(position);
-  setText(get('time'), time);
-  if (frameRequest === null) seek.setAttribute('aria-valuetext', `${(position / 1000).toFixed(1)} seconds`);
-  setText(get('screen-instruction'), `Follow the dot -- ${Math.round((duration - position) / 1000)}s remaining`);
-  const key = trialKey();
-  draw(dataset.get(key), position);
+  setText(get('time'), formatTime(position));
+  if (frameRequest === null) {
+    seek.setAttribute('aria-valuetext', `${(position / 1000).toFixed(1)} seconds, trial ${index + 1} of ${trialCount}`);
+  }
+  setText(get('screen-instruction'), `Follow the dot -- ${Math.round((trialDuration - elapsed) / 1000)}s remaining`);
+  draw(dataset.get(key), elapsed);
   const recordings = [0, 1, 2].filter(i => recordChecks[i].checked);
-  comparison.render(key, position, recordings, dataset === published, frameRequest !== null);
+  comparison.render(key, elapsed, recordings, dataset === published, frameRequest !== null);
 }
 
 function stop() {
@@ -174,39 +194,16 @@ function stop() {
 
 function tick(now) {
   position = Math.min(duration, Math.max(position, now - wallTime));
-  if (position === duration) {
-    if (autoAdvance.checked && conditionIndex + 1 < conditionSteps.length) {
-      jumpToCondition(conditionIndex + 1, now);
-    } else stop();
-  }
-  if (frameRequest !== null) frameRequest = requestAnimationFrame(tick);
+  if (position === duration) stop();
+  else frameRequest = requestAnimationFrame(tick);
   render();
 }
 
-function resetTrialPosition() {
-  position = Math.min(duration, Math.max(...dataset.get(trialKey()).map(track =>
-    track.find(frame => frame[1] !== null)?.[0] ?? 0)));
-  setText(get('position-info'), `Matched trial · ${CONDITIONS[conditionIndex][1]} · Repeat ${repeat.value}`);
-}
-
-function jumpToCondition(index, now) {
-  conditionSteps[conditionIndex].removeAttribute('aria-current');
-  conditionIndex = index;
-  const button = conditionSteps[index];
-  button.setAttribute('aria-current', 'step');
-  const left = button.offsetLeft;
-  const right = left + button.offsetWidth;
-  if (left < conditionStrip.scrollLeft) conditionStrip.scrollLeft = left;
-  else if (right > conditionStrip.scrollLeft + conditionStrip.clientWidth) {
-    conditionStrip.scrollLeft = right - conditionStrip.clientWidth;
-  }
-  resetTrialPosition();
-  wallTime = now - position;
-}
-
-function selectTrial() {
-  stop();
-  resetTrialPosition();
+function jumpToTrial(index) {
+  const tracks = dataset.get(trials[index].key);
+  const firstFrame = Math.max(...tracks.map(track => track.find(frame => frame[1] !== null)?.[0] ?? 0));
+  position = index * trialDuration + (firstFrame < trialDuration ? firstFrame : 0);
+  wallTime = performance.now() - position;
   render();
 }
 
@@ -217,7 +214,8 @@ function showDataset(next, status) {
   setText(title, 'TRACKING');
   fit(title);
   restoreView();
-  selectTrial();
+  stop();
+  jumpToTrial(trialIndex());
 }
 
 function restoreView() {
@@ -235,6 +233,7 @@ play.addEventListener('click', () => {
   wallTime = performance.now() - position;
   setText(playLabel, 'Pause');
   fit(playLabel);
+  seek.removeAttribute('aria-valuetext');
   frameRequest = requestAnimationFrame(tick);
 });
 seek.addEventListener('input', () => {
@@ -242,7 +241,6 @@ seek.addEventListener('input', () => {
   position = Math.max(0, Math.min(duration, Number(seek.value) * 1000));
   render();
 });
-repeat.addEventListener('change', selectTrial);
 for (const control of document.querySelectorAll('.settings input[type="checkbox"]')) {
   control.addEventListener('change', render);
 }
@@ -279,7 +277,7 @@ new ResizeObserver(() => {
   fit(playLabel);
   render();
 }).observe(get('screen-box'));
-seek.max = DURATION;
+seek.max = duration / 1000;
 
 document.fonts.ready.then(() => {
   const style = getComputedStyle(conditionSteps[0]);
@@ -298,7 +296,7 @@ async function loadPublished() {
     if (request === 0) showDataset(published, 'Pilot recordings loaded.');
     else get('published').hidden = false;
   } catch {
-    if (request === 0) showDataset(demo, 'Pilot replay unavailable. Showing a synthetic matched trial.');
+    if (request === 0) showDataset(demo, 'Pilot replay unavailable. Showing synthetic matched trials.');
   }
 }
 

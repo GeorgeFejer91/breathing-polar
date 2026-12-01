@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Compare matched trials from the Respyra breathing task.">
+  <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=condition-timeline">
-  <script type="module" src="replay.js?v=condition-timeline"></script>
+  <link rel="stylesheet" href="replay.css?v=matched-block">
+  <script type="module" src="replay.js?v=matched-block"></script>
 </head>
 <body>
   <main>
@@ -28,10 +28,7 @@
           <output id="time" for="seek" aria-hidden="true">0:00.0</output>
         </div>
         <div class="condition-timeline" role="group" aria-labelledby="condition-title">
-          <div class="condition-header">
-            <span id="condition-title">Condition timeline</span>
-            <label class="condition-option"><input id="auto-advance" type="checkbox" checked> Auto-advance</label>
-          </div>
+          <span id="condition-title">Conditions in this repetition</span>
           <div id="condition-steps" class="condition-steps"></div>
         </div>
         <p id="position-info" class="note" role="status">Matched trial</p>
@@ -40,7 +37,6 @@
       </section>
       <aside class="settings" aria-labelledby="settings-title">
         <h2 id="settings-title">Display settings</h2>
-        <div class="field"><label for="repeat">Repeat</label><select id="repeat"></select></div>
         <fieldset>
           <legend>Recordings</legend>
           <label><input id="pilot1" type="checkbox" checked> <span>Pilot 1</span></label>
@@ -66,7 +62,7 @@
     </div>
     <section class="comparison" id="waveform-comparison" aria-labelledby="comparison-title">
       <h2 id="comparison-title">Matched-trial waveform comparison</h2>
-      <p class="note">Select signals below. The vertical line follows replay time. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
+      <p class="note">The vertical line follows playback within the current 40-second trial. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
       <div id="comparison-fields" class="comparison-fields" hidden>

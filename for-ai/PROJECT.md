@@ -94,10 +94,12 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   Verified the [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/46699645919)
   at fb7e52c and exercised the live controls in Chrome. The site links to
   the [reconstruction protocol](RECONSTRUCTION.md) for future recordings.
-- [x] Add a six-condition timeline beneath the replay time slider. Local
-  Chrome verified manual jumps, auto-advance at the selected repeat, the
-  final stop, keyboard activation, narrow-screen scrolling, waveform
-  comparison, and both replay file formats.
+- [x] Play all 36 matched trials on one 24-minute timeline. Each repetition
+  runs through the six conditions once, and the waveform comparison follows
+  the active 40-second trial. Local Chrome verified all trial slots, continuous
+  playback across repetitions, the final stop and restart, keyboard navigation,
+  narrow layouts, waveform values, and both replay file formats. This change
+  was verified locally.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
