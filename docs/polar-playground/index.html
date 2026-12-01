@@ -3,125 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Connect a Polar H10 and compare live waveform and breath-phase feedback.">
-  <title>Polar breath playground · Respyra</title>
-  <link rel="stylesheet" href="./playground.css">
-  <script type="module" src="./playground.js"></script>
+  <meta http-equiv="refresh" content="0; url=https://georgefejer91.github.io/polar-stream-mini/breathing/">
+  <link rel="canonical" href="https://georgefejer91.github.io/polar-stream-mini/breathing/">
+  <title>ACC breathing playground moved</title>
 </head>
 <body>
-  <main class="shell">
-    <header class="page-header">
-      <div>
-        <a class="back" href="../">← Respyra pilot data</a>
-        <h1>Polar breath playground</h1>
-        <p>Compare direct waveform feedback with fixed-speed expansion and contraction.</p>
-      </div>
-      <div class="connection">
-        <div class="actions">
-          <button type="button" class="primary" id="connect" data-fit>Connect Polar H10</button>
-          <button type="button" id="demo" data-fit>Try simulation</button>
-        </div>
-        <p id="connection-status" role="status" data-fit>Use Chrome with Bluetooth enabled.</p>
-      </div>
-    </header>
-
-    <div class="workspace">
-      <section class="monitor" aria-label="Live breathing monitor">
-        <div class="stage" id="stage">
-          <div class="stage-top">
-            <span id="mode-label">Waveform</span>
-            <span id="input-label">No input</span>
-          </div>
-          <div class="circle-zone" aria-hidden="true">
-            <div class="radius-limit">
-              <div class="breath-circle" id="circle"></div>
-              <div class="radius-minimum"></div>
-            </div>
-          </div>
-          <div class="stage-bottom">
-            <div>
-              <strong id="phase" class="phase" data-fit>Waiting for input</strong>
-              <p id="stage-detail" data-fit>Connect a strap or try the simulation.</p>
-            </div>
-            <button type="button" class="stage-button" id="pause" aria-pressed="false" data-fit>Pause circle</button>
-          </div>
-        </div>
-
-        <section class="plot-panel" aria-labelledby="plot-title">
-          <div class="plot-header">
-            <h2 id="plot-title">Live waveform</h2>
-            <div class="legend"><span><i></i>Polar estimate</span><span><i></i>Circle radius</span></div>
-          </div>
-          <canvas id="plot" role="img" aria-label="Last 20 seconds of normalized Polar waveform and circle radius."></canvas>
-          <dl class="metrics">
-            <div><dt>Waveform level</dt><dd id="wave-value">—</dd></div>
-            <div><dt>Radius range</dt><dd id="radius-value">50%</dd></div>
-            <div><dt>Packet interval</dt><dd id="packet-interval">—</dd></div>
-            <div><dt>Packet age</dt><dd id="packet-age">—</dd></div>
-            <div><dt>Packet → frame</dt><dd id="frame-delay">—</dd></div>
-            <div><dt>Packet processing</dt><dd id="processing">—</dd></div>
-          </dl>
-          <p class="hint timing">Timing starts when Chrome receives the packet. It excludes sensor and Bluetooth delay.</p>
-        </section>
-      </section>
-
-      <aside class="settings" aria-label="Playground settings">
-        <section class="setting-section">
-          <h2>Circle control</h2>
-          <fieldset class="mode-picker">
-            <legend class="sr-only">Circle control mode</legend>
-            <label><input type="radio" name="mode" value="waveform" checked><span data-fit>Waveform</span></label>
-            <label><input type="radio" name="mode" value="phase"><span data-fit>Phase</span></label>
-          </fieldset>
-          <p class="hint" id="mode-help">Radius follows the calibrated acceleration waveform.</p>
-          <button type="button" id="calibrate" disabled data-fit>Calibrate · 16 s</button>
-          <p class="hint" id="calibration-status" role="status">Follow two inhale and exhale prompts to set direction and range.</p>
-          <label class="check"><input type="checkbox" id="inverted"> Reverse inhale direction</label>
-        </section>
-
-        <section class="setting-section">
-          <h2>Signal</h2>
-          <label class="control">Waveform filter
-            <select id="filter">
-              <option value="fixed">Calibrated axis · low delay</option>
-              <option value="dt20">ChestDT · 0.2 s − 20 s</option>
-              <option value="dt200">ChestDT · 0.2 s − 200 s</option>
-            </select>
-          </label>
-          <label class="control">Smoothing time <output id="smoothingMs-out">35 ms</output>
-            <input type="range" id="smoothingMs" min="0" max="350" step="5" value="35">
-          </label>
-          <label class="control">Phase detector
-            <select id="classifier">
-              <option value="slope">Trailing slope</option>
-              <option value="means">Short − long averages</option>
-            </select>
-          </label>
-          <label class="control">Direction window <output id="historyMs-out">550 ms</output>
-            <input type="range" id="historyMs" min="250" max="1800" step="50" value="550">
-          </label>
-          <label class="control">Switch threshold <output id="deadband-out">0.045 range/s</output>
-            <input type="range" id="deadband" min="0.005" max="0.3" step="0.005" value="0.045">
-          </label>
-          <label class="control">Stop during stillness <output id="quietMs-out">800 ms</output>
-            <input type="range" id="quietMs" min="0" max="2000" step="100" value="800">
-          </label>
-          <p class="hint">0 keeps the last direction through stillness. A stale packet stream always stops the circle.</p>
-        </section>
-
-        <section class="setting-section">
-          <h2>Phase speed</h2>
-          <label class="control">Full expansion <output id="inhaleSeconds-out">4.00 s</output>
-            <input type="range" id="inhaleSeconds" min="0.5" max="10" step="0.25" value="4">
-          </label>
-          <label class="control">Full contraction <output id="exhaleSeconds-out">4.00 s</output>
-            <input type="range" id="exhaleSeconds" min="0.5" max="10" step="0.25" value="4">
-          </label>
-          <button type="button" id="reset-radius" disabled data-fit>Center radius</button>
-        </section>
-      </aside>
-    </div>
-    <footer>Acceleration stays in this tab. <a href="https://github.com/GeorgeFejer91/respyra-publication/tree/main/docs/polar-playground">Source and methods</a></footer>
+  <main>
+    <h1>ACC breathing playground moved</h1>
+    <p><a href="https://georgefejer91.github.io/polar-stream-mini/breathing/">Open the playground in Polar Stream Mini</a>.</p>
   </main>
 </body>
 </html>
