@@ -63,6 +63,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   every belt row and causal Polar packet match against the exports. Keep the
   dataset and [interactive overlay](../analysis/README.md#vernier-and-polar-stream-mini-waveform-overlay)
   in the ignored `data/breathing-benchmark/` directory.
+- [x] Export the [condition-ordered pilot segments](../analysis/README.md#condition-ordered-pilot-segments)
+  with all 28,814 paired Vernier rows and 292,390 native Polar acceleration
+  samples across 72 tracking windows. The private export preserves original
+  trial numbers, block order and within-trial timing.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
