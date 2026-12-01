@@ -1,329 +1,310 @@
-import {CONDITIONS, DURATION, MAX_FILE_BYTES, STEP, averageTracks, makeDemo, readReplay} from './data.js';
+import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, keyFor, makeDemo, readOriginal, readReplay, timedGrid} from './data.js';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
 const get = id => document.getElementById(id);
+const clock = get('clock');
+const trial = get('trial');
 const condition = get('condition');
 const repeat = get('repeat');
 const seek = get('seek');
 const play = get('play');
 const playLabel = play.querySelector('span');
-const chart = get('chart');
-const cursor = get('cursor');
-const ctx = chart.getContext('2d');
-const trailFrames = Math.round(10 / STEP);
-const canvasInset = {left: 36, right: 12, top: 13, bottom: 30};
-const modeLabels = {2: 'ChestPCA', 3: 'ChestDT'};
-const labels = ['Target', 'Vernier', 'Polar'];
-const colors = ['#1c344b', '#006f68', '#a63f0f'];
-const demo = makeDemo();
-let published = null;
+const screen = get('screen');
+const ctx = screen.getContext('2d');
+const title = get('screen-title');
+const note = get('position-info');
+const fields = [get('target'), get('vernier'), get('polar')];
+const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
+const names = ['Pilot 1', 'Pilot 2', 'Average'];
+const TRAIL_MS = 5000;
+const MAX_FRAME_AGE_MS = 150;
+const method = get('method');
+const demo = {recordings: null, slots: timedGrid(makeDemo())};
 let dataset = demo;
-let shown = [];
-let polar = 2;
+let published = null;
 let position = 0;
+let duration = DURATION * 1000;
+let reference = null;
 let frameRequest = null;
-let timeOrigin = 0;
+let wallTime = 0;
+let width = 0;
+let height = 0;
+let request = 0;
 
 for (const [value, label] of CONDITIONS) condition.add(new Option(label, value));
 for (let i = 1; i <= 6; i++) repeat.add(new Option(String(i), String(i)));
-seek.max = DURATION;
 
-function makeLane(name) {
-  const section = document.createElement('section');
-  section.className = 'lane';
-  section.setAttribute('aria-label', name);
-  const title = document.createElement('h3');
-  title.textContent = name;
-  const trail = document.createElement('canvas');
-  trail.className = 'trail';
-  trail.setAttribute('aria-hidden', 'true');
-  const values = document.createElement('dl');
-  values.className = 'values';
-  const amounts = [];
-  labels.forEach(label => {
-    const value = document.createElement('div');
-    const term = document.createElement('dt');
-    term.textContent = label;
-    const amount = document.createElement('dd');
-    value.append(term, amount);
-    values.append(value);
-    amounts.push(amount);
-  });
-  section.append(title, trail, values);
-  return {section, trail, pen: trail.getContext('2d'), amounts};
+function setText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
 }
 
-function prepareTrails() {
-  const dpr = window.devicePixelRatio || 1;
-  for (const lane of shown) {
-    lane.width = lane.trail.clientWidth;
-    lane.height = lane.trail.clientHeight;
-    lane.trail.width = Math.round(lane.width * dpr);
-    lane.trail.height = Math.round(lane.height * dpr);
-    lane.pen.setTransform(dpr, 0, 0, dpr, 0, 0);
+function fit(element) {
+  if (!element.clientWidth || !element.textContent) return;
+  const style = getComputedStyle(element);
+  const font = `${style.fontWeight} ${style.fontSize} Arial`;
+  const measured = measureNaturalWidth(prepareWithSegments(element.textContent, font));
+  element.dataset.fit = measured <= element.clientWidth ? 'one-line' : 'wrap';
+}
+
+function formatTime(ms) {
+  const tenths = Math.floor(ms / 100);
+  return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
+}
+
+function originalClock() { return dataset.recordings && clock.value !== 'matched'; }
+
+function stateAtPosition() {
+  if (!originalClock()) {
+    const key = `${condition.value}:${repeat.value}`;
+    return {tracks: dataset.slots.get(key), elapsed: position, label: 'TRACKING',
+      left: Math.max(0, duration - position), description: 'Matched trial · same condition, repeat, and time'};
   }
-}
-
-function drawTrail({pen, width, height, track}, currentFrame) {
-  const lastX = width - 11;
-  const y = value => 9 + (1 - value) * (height - 18);
-  pen.clearRect(0, 0, width, height);
-  pen.strokeStyle = '#d5dfd9';
-  pen.lineWidth = 1;
-  pen.beginPath();
-  for (const level of [0, 0.25, 0.5, 0.75, 1]) {
-    pen.moveTo(0, y(level));
-    pen.lineTo(lastX, y(level));
+  const index = atOrBefore(reference, position, item => item.start_ms);
+  const item = reference[index];
+  if (!item || position >= item.end_ms) {
+    const next = reference[index + 1];
+    return {tracks: null, label: next ? 'Between trials' : 'Replay complete', next,
+      description: next ? `Trial ${index + 2} begins at ${formatTime(next.start_ms)}` : ''};
   }
-  pen.moveTo(lastX, y(0));
-  pen.lineTo(lastX, y(1));
-  pen.stroke();
-
-  const channels = [0, 1, polar];
-  channels.forEach((channel, index) => {
-    pen.strokeStyle = colors[index];
-    pen.lineWidth = index === 0 ? 2 : 1.8;
-    pen.setLineDash(index === 2 ? [4, 3] : []);
-    pen.beginPath();
-    let joined = false;
-    for (let frame = Math.max(0, currentFrame - trailFrames); frame <= currentFrame; frame++) {
-      const value = track[frame][channel];
-      if (value === null) {
-        joined = false;
-        continue;
-      }
-      const x = lastX * (1 - (currentFrame - frame) / trailFrames);
-      if (joined) pen.lineTo(x, y(value));
-      else pen.moveTo(x, y(value));
-      joined = true;
-    }
-    pen.stroke();
-  });
-  pen.setLineDash([]);
-  channels.forEach((channel, index) => {
-    const value = track[currentFrame][channel];
-    if (value === null) return;
-    const dotY = y(value);
-    pen.beginPath();
-    if (index === 1) {
-      pen.moveTo(lastX, dotY - 5);
-      pen.lineTo(lastX + 5, dotY);
-      pen.lineTo(lastX, dotY + 5);
-      pen.lineTo(lastX - 5, dotY);
-      pen.closePath();
-    } else pen.arc(lastX, dotY, index === 0 ? 7 : 3.5, 0, 2 * Math.PI);
-    pen.fillStyle = index === 2 ? 'white' : colors[index];
-    pen.strokeStyle = index === 2 ? colors[index] : 'white';
-    pen.lineWidth = 1.5;
-    pen.fill();
-    pen.stroke();
-  });
+  if (trial.selectedIndex !== index) trial.selectedIndex = index;
+  return {tracks: dataset.slots.get(keyFor(item)), elapsed: position - item.start_ms,
+    label: `TRACKING -- Trial ${index + 1}/${reference.length}`, left: item.end_ms - position,
+    description: CONDITIONS.find(([id]) => id === item.condition)[2]};
 }
 
-function renderPosition() {
-  const frame = Math.min(Math.floor(position / STEP + 1e-8), Math.round(DURATION / STEP));
-  seek.value = position;
-  const time = `${position.toFixed(1)} s`;
-  const spoken = `${position.toFixed(1)} seconds of ${DURATION}`;
-  if (get('time').textContent !== time) get('time').textContent = time;
-  if (frameRequest === null) seek.setAttribute('aria-valuetext', spoken);
-  const width = chart.clientWidth - canvasInset.left - canvasInset.right;
-  cursor.style.left = `${canvasInset.left + position / DURATION * width}px`;
-  for (const lane of shown) {
-    const {track, amounts} = lane;
-    if (lane.previousFrame !== frame) {
-      drawTrail(lane, frame);
-      lane.previousFrame = frame;
-    }
-    const sample = track[frame];
-    [0, 1, polar].forEach((channel, index) => {
-      const value = sample[channel];
-      const display = value === null ? '—' : value.toFixed(2);
-      if (amounts[index].textContent !== display) amounts[index].textContent = display;
-    });
+function sample(track, time) {
+  const index = atOrBefore(track, time, frame => frame[0]);
+  const frame = track[index];
+  return frame && time - frame[0] <= MAX_FRAME_AGE_MS ? frame : null;
+}
+
+function signal(tracks, recording, channel, time) {
+  if (recording < 2) return sample(tracks[recording], time)?.[channel] ?? null;
+  const left = sample(tracks[0], time)?.[channel];
+  const right = sample(tracks[1], time)?.[channel];
+  return left == null || right == null ? null : (left + right) / 2;
+}
+
+function updateScreen(state) {
+  if (title.textContent !== state.label) {
+    setText(title, state.label);
+    fit(title);
   }
+  setText(get('screen-message'), state.next ? `Next trial in ${Math.ceil((state.next.start_ms - position) / 1000)} s` : '');
+  setText(get('screen-instruction'), state.tracks ? `Follow the dot -- ${Math.round(state.left / 1000)}s remaining` : '');
+  setText(note, state.description);
 }
 
-function drawTraces() {
-  const {clientWidth: width, clientHeight: height} = chart;
-  const dpr = window.devicePixelRatio || 1;
-  chart.width = Math.round(width * dpr);
-  chart.height = Math.round(height * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const plotWidth = width - canvasInset.left - canvasInset.right;
-  const plotHeight = height - canvasInset.top - canvasInset.bottom;
-  const x = t => canvasInset.left + t / DURATION * plotWidth;
-  const y = value => canvasInset.top + (1 - value) * plotHeight;
-  ctx.font = '12px Arial';
-  ctx.strokeStyle = '#d5dfd9';
-  ctx.fillStyle = '#4b5c61';
+function draw(state) {
+  ctx.clearRect(0, 0, width, height);
+  if (!state.tracks || height <= 0) {
+    get('readout').replaceChildren();
+    return;
+  }
+  const {tracks, elapsed} = state;
+  const left = width / 2 - 0.6 * height;
+  const right = width / 2 + 0.55 * height;
+  const top = 0.15 * height;
+  const bottom = 0.65 * height;
+  const targetX = right + 0.05 * height;
+  const y = value => bottom - value * (bottom - top);
+  const primary = originalClock() ? Number(clock.value) : 0;
+  const enabled = [2, 1 - primary, primary].filter(i => recordChecks[i].checked);
+  const showTargetTrail = get('target-trail').checked;
+  const polar = Number(method.value);
+  const metrics = [[1, '#aaa', showTargetTrail, 'Target'], [2, '#0f0', true, 'Vernier'],
+    [polar, '#ffb454', true, method.selectedOptions[0].textContent]];
+  const text = [];
+  ctx.strokeStyle = '#333';
   ctx.lineWidth = 1;
   ctx.setLineDash([]);
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  for (const level of [0, 0.25, 0.5, 0.75, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(x(0), y(level));
-    ctx.lineTo(x(DURATION), y(level));
-    ctx.stroke();
-    if (level % 0.5 === 0) ctx.fillText(String(level), x(0) - 6, y(level));
-  }
-  ctx.textAlign = 'center';
-  for (let second = 0; second <= DURATION; second += 10) {
-    ctx.beginPath();
-    ctx.moveTo(x(second), y(0));
-    ctx.lineTo(x(second), y(1));
-    ctx.stroke();
-    ctx.fillText(`${second}s`, x(second), y(0) + 17);
-  }
-  for (const {track, dash} of shown) {
-    ctx.setLineDash(dash);
-    [0, 1, polar].forEach((channel, index) => {
-      ctx.strokeStyle = colors[index];
-      ctx.lineWidth = 1.65;
-      ctx.beginPath();
-      let joined = false;
-      track.forEach((frame, i) => {
-        const value = frame[channel];
-        if (value === null) {
-          joined = false;
-          return;
+  ctx.strokeRect(left, top, right - left, bottom - top);
+  for (const recording of enabled) {
+    const parts = [];
+    metrics.forEach(([channel, color, trail, name], i) => {
+      if (!fields[i].checked) return;
+      const level = signal(tracks, recording, channel, elapsed);
+      parts.push(`${name} ${level === null ? '—' : level.toFixed(2)}`);
+      const currentX = i === 0 ? targetX : right;
+      const dash = recording === primary ? [] : recording === 2 ? [2, 4] : [8, 5];
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1.25, height * .0028);
+      ctx.setLineDash(dash);
+      if (trail) {
+        ctx.beginPath();
+        let connected = false;
+        for (let age = TRAIL_MS; age >= 0; age -= 50) {
+          const time = elapsed - age;
+          const value = time < 0 ? null : signal(tracks, recording, channel, time);
+          if (value === null) {
+            connected = false;
+            continue;
+          }
+          const x = currentX - age / TRAIL_MS * (right - left);
+          if (connected) ctx.lineTo(x, y(value));
+          else ctx.moveTo(x, y(value));
+          connected = true;
         }
-        if (joined) ctx.lineTo(x(i * STEP), y(value));
-        else ctx.moveTo(x(i * STEP), y(value));
-        joined = true;
-      });
-      ctx.stroke();
+        ctx.stroke();
+      }
+      if (level === null || (i === 1 && recording === primary && !showTargetTrail && !fields[2].checked && enabled.length === 1)) return;
+      ctx.setLineDash([]);
+      const hue = i === 0 && recording < 2 ? sample(tracks[recording], elapsed)?.[5] : null;
+      ctx.fillStyle = hue == null ? color : `hsl(${hue} 100% 50%)`;
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.beginPath();
+      const radius = Math.max(2, height * (i === 0 && recording === primary ? .03 : .013));
+      ctx.arc(currentX, y(level), radius, 0, 2 * Math.PI);
+      if (recording === primary && i !== 2) ctx.fill();
+      else ctx.stroke();
     });
+    if (parts.length) text.push(`${names[recording]} · ${parts.join(' · ')}`);
   }
+  const value = text.reverse().join('  |  ');
+  setText(get('readout'), value);
 }
 
-function selectTracks() {
-  const [pilot1, pilot2] = dataset.get(`${condition.value}:${repeat.value}`);
-  const tracks = [
-    {id: 'pilot1', name: 'Pilot 1', dash: [], track: pilot1},
-    {id: 'pilot2', name: 'Pilot 2', dash: [7, 4], track: pilot2},
-  ];
-  if (get('average').checked) {
-    tracks.push({id: 'average', name: 'Average', dash: [2, 4], track: averageTracks(pilot1, pilot2)});
-  }
-  shown = tracks.filter(({id}) => get(id).checked).map(track => ({...track, ...makeLane(track.name)}));
-  get('lanes').replaceChildren(...shown.map(({section}) => section));
-  get('empty').hidden = shown.length > 0;
-  cursor.hidden = shown.length === 0;
-  get('gain').textContent = CONDITIONS.find(([key]) => key === condition.value)[2];
-  get('method').textContent = modeLabels[polar];
-  prepareTrails();
-  drawTraces();
-  renderPosition();
-}
-
-function measurePlayLabel() {
-  const style = getComputedStyle(playLabel);
-  const font = `${style.fontWeight} ${style.fontSize} Arial`;
-  const prepared = prepareWithSegments(playLabel.textContent, font);
-  playLabel.dataset.fit = measureNaturalWidth(prepared) <= playLabel.clientWidth ? 'one-line' : 'wrap';
+function render() {
+  seek.value = position / 1000;
+  const time = formatTime(position);
+  setText(get('time'), time);
+  if (frameRequest === null) seek.setAttribute('aria-valuetext', `${(position / 1000).toFixed(1)} seconds`);
+  const state = stateAtPosition();
+  updateScreen(state);
+  draw(state);
 }
 
 function stop() {
   if (frameRequest !== null) cancelAnimationFrame(frameRequest);
   frameRequest = null;
-  playLabel.textContent = 'Play trial';
-  measurePlayLabel();
-  renderPosition();
+  setText(playLabel, 'Play');
+  fit(playLabel);
 }
 
 function tick(now) {
-  position = Math.min(DURATION, (now - timeOrigin) / 1000);
-  if (position === DURATION) stop();
-  else {
-    renderPosition();
-    frameRequest = requestAnimationFrame(tick);
+  position = Math.min(duration, Math.max(position, now - wallTime));
+  if (position === duration) stop();
+  else frameRequest = requestAnimationFrame(tick);
+  render();
+}
+
+function changeClock() {
+  stop();
+  const original = originalClock();
+  get('matched').hidden = Boolean(original);
+  get('trial-field').hidden = !original;
+  if (original) {
+    reference = dataset.recordings[Number(clock.value)];
+    duration = reference.at(-1).end_ms;
+    trial.replaceChildren(...reference.map((_, i) => new Option(`Trial ${i + 1}`, String(i))));
+    position = reference[0].start_ms + reference[0].frames[0][0];
+  } else {
+    duration = DURATION * 1000;
+    const tracks = dataset.slots.get(`${condition.value}:${repeat.value}`);
+    position = tracks ? Math.max(...tracks.map(track => track.find(frame => frame[1] !== null)?.[0] ?? 0)) : 0;
   }
+  seek.max = duration / 1000;
+  render();
+}
+
+function showDataset(next, status) {
+  dataset = next;
+  for (const option of [...clock.options].slice(0, 2)) option.disabled = !dataset.recordings;
+  clock.value = dataset.recordings ? '0' : 'matched';
+  get('published').hidden = !published || dataset === published;
+  setText(get('status'), status);
+  restoreView();
+  changeClock();
+}
+
+function restoreView() {
+  recordChecks.forEach((box, i) => { box.checked = i === (originalClock() ? Number(clock.value) : 0); });
+  get('target').checked = get('vernier').checked = true;
+  get('target-trail').checked = get('polar').checked = false;
 }
 
 play.addEventListener('click', () => {
-  if (frameRequest !== null) return stop();
-  if (position === DURATION) position = 0;
-  timeOrigin = performance.now() - 1000 * position;
-  playLabel.textContent = 'Pause trial';
-  measurePlayLabel();
+  if (frameRequest !== null) {
+    stop();
+    return render();
+  }
+  if (position >= duration) position = 0;
+  wallTime = performance.now() - position;
+  setText(playLabel, 'Pause');
+  fit(playLabel);
   frameRequest = requestAnimationFrame(tick);
 });
 seek.addEventListener('input', () => {
-  position = Number(seek.value);
   stop();
+  position = Math.max(0, Math.min(duration, Number(seek.value) * 1000));
+  render();
 });
-for (const select of [condition, repeat]) select.addEventListener('change', () => {
-  stop();
-  position = 0;
-  selectTracks();
+clock.addEventListener('change', () => {
+  if (recordChecks.filter(box => box.checked).length === 1 && !recordChecks[2].checked) {
+    const primary = originalClock() ? Number(clock.value) : 0;
+    recordChecks[0].checked = primary === 0;
+    recordChecks[1].checked = primary === 1;
+  }
+  changeClock();
 });
-for (const checkbox of document.querySelectorAll('input[type="checkbox"]')) {
-  checkbox.addEventListener('change', selectTracks);
-}
-for (const radio of document.querySelectorAll('[name="polar"]')) {
-  radio.addEventListener('change', () => {
-    polar = Number(radio.value);
-    selectTracks();
-  });
-}
-
-function showDataset(nextDataset, status) {
-  dataset = nextDataset;
-  position = 0;
+for (const control of [condition, repeat]) control.addEventListener('change', changeClock);
+trial.addEventListener('change', () => {
   stop();
-  selectTracks();
-  get('status').textContent = status;
-  get('demo').hidden = !published && dataset === demo;
-  get('demo').textContent = dataset === demo ? 'Show pilot recordings' : 'Show synthetic demo';
+  const item = reference[Number(trial.value)];
+  position = item.start_ms + item.frames[0][0];
+  render();
+});
+for (const control of [...document.querySelectorAll('input[type="checkbox"]'), method]) {
+  control.addEventListener('change', render);
 }
+get('restore').addEventListener('click', () => { restoreView(); render(); });
 
-const publishedStatus = 'Pilot recordings loaded. Values show relative display height.';
-const demoStatus = 'Synthetic demo. Open a replay file to view other recordings.';
-let sourceRevision = 0;
 get('file').addEventListener('change', async ({currentTarget}) => {
   const file = currentTarget.files[0];
   currentTarget.value = '';
   if (!file) return;
-  const revision = ++sourceRevision;
+  const revision = ++request;
   try {
     if (file.size > MAX_FILE_BYTES) throw new Error('This replay file exceeds 16 MB.');
-    const nextDataset = readReplay(JSON.parse(await file.text()));
-    if (revision !== sourceRevision) return;
-    showDataset(nextDataset, 'Local pilot replay loaded. The file stays in this tab.');
+    const data = JSON.parse(await file.text());
+    const next = data.format === ORIGINAL_FORMAT ? readOriginal(data) : {recordings: null, slots: timedGrid(readReplay(data))};
+    if (revision === request) showDataset(next, 'Local replay file loaded in this tab.');
   } catch (error) {
-    if (revision === sourceRevision) get('status').textContent = error instanceof SyntaxError
-      ? 'This file is not valid replay JSON.' : error.message;
+    if (revision === request) setText(get('status'), error instanceof SyntaxError ? 'This file is not valid replay JSON.' : error.message);
   }
 });
-get('demo').addEventListener('click', () => {
-  sourceRevision++;
-  if (dataset === demo && published) showDataset(published, publishedStatus);
-  else showDataset(demo, demoStatus);
-  if (get('demo').hidden) get('file').focus();
+get('published').addEventListener('click', () => {
+  request++;
+  showDataset(published, 'Pilot recordings loaded.');
+  get('file').focus();
 });
 
-selectTracks();
 new ResizeObserver(() => {
-  for (const lane of shown) lane.previousFrame = null;
-  prepareTrails();
-  drawTraces();
-  renderPosition();
-  measurePlayLabel();
-}).observe(chart);
-document.fonts.ready.then(measurePlayLabel);
+  width = screen.clientWidth;
+  height = screen.clientHeight;
+  const dpr = devicePixelRatio || 1;
+  screen.width = Math.round(width * dpr);
+  screen.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fit(title);
+  fit(playLabel);
+  render();
+}).observe(get('screen-box'));
+seek.max = DURATION;
+clock.value = 'matched';
+get('matched').hidden = false;
+get('trial-field').hidden = true;
 
-async function loadPublishedReplay() {
+async function loadPublished() {
   try {
-    const response = await fetch('pilot-replay.json');
+    const response = await fetch('pilot-original-replay.json');
     if (!response.ok) throw new Error('Published replay unavailable');
-    published = readReplay(await response.json());
-    if (sourceRevision === 0) showDataset(published, publishedStatus);
-    else get('demo').hidden = false;
+    published = readOriginal(await response.json());
+    if (request === 0) showDataset(published, 'Pilot recordings loaded.');
+    else get('published').hidden = false;
   } catch {
-    if (sourceRevision === 0) get('status').textContent = 'Pilot replay unavailable. Showing the synthetic demo.';
+    if (request === 0) showDataset(demo, 'Pilot replay unavailable. Showing a synthetic matched trial.');
   }
 }
 
-loadPublishedReplay();
+loadPublished();
