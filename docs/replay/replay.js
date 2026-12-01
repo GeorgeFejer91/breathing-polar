@@ -1,9 +1,7 @@
-import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, keyFor, makeDemo, readOriginal, readReplay, timedGrid} from './data.js';
+import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
 const get = id => document.getElementById(id);
-const clock = get('clock');
-const trial = get('trial');
 const condition = get('condition');
 const repeat = get('repeat');
 const seek = get('seek');
@@ -12,19 +10,17 @@ const playLabel = play.querySelector('span');
 const screen = get('screen');
 const ctx = screen.getContext('2d');
 const title = get('screen-title');
-const note = get('position-info');
 const fields = [get('target'), get('vernier'), get('polar')];
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
 const TRAIL_MS = 5000;
 const MAX_FRAME_AGE_MS = 150;
+const duration = DURATION * 1000;
 const method = get('method');
-const demo = {recordings: null, slots: timedGrid(makeDemo())};
+const demo = timedGrid(makeDemo());
 let dataset = demo;
 let published = null;
 let position = 0;
-let duration = DURATION * 1000;
-let reference = null;
 let frameRequest = null;
 let wallTime = 0;
 let width = 0;
@@ -51,25 +47,8 @@ function formatTime(ms) {
   return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
 }
 
-function originalClock() { return dataset.recordings && clock.value !== 'matched'; }
-
-function stateAtPosition() {
-  if (!originalClock()) {
-    const key = `${condition.value}:${repeat.value}`;
-    return {tracks: dataset.slots.get(key), elapsed: position, label: 'TRACKING',
-      left: Math.max(0, duration - position), description: 'Matched trial · same condition, repeat, and time'};
-  }
-  const index = atOrBefore(reference, position, item => item.start_ms);
-  const item = reference[index];
-  if (!item || position >= item.end_ms) {
-    const next = reference[index + 1];
-    return {tracks: null, label: next ? 'Between trials' : 'Replay complete', next,
-      description: next ? `Trial ${index + 2} begins at ${formatTime(next.start_ms)}` : ''};
-  }
-  if (trial.selectedIndex !== index) trial.selectedIndex = index;
-  return {tracks: dataset.slots.get(keyFor(item)), elapsed: position - item.start_ms,
-    label: `TRACKING -- Trial ${index + 1}/${reference.length}`, left: item.end_ms - position,
-    description: CONDITIONS.find(([id]) => id === item.condition)[2]};
+function selectedTracks() {
+  return dataset.get(`${condition.value}:${repeat.value}`);
 }
 
 function sample(track, time) {
@@ -85,31 +64,19 @@ function signal(tracks, recording, channel, time) {
   return left == null || right == null ? null : (left + right) / 2;
 }
 
-function updateScreen(state) {
-  if (title.textContent !== state.label) {
-    setText(title, state.label);
-    fit(title);
-  }
-  setText(get('screen-message'), state.next ? `Next trial in ${Math.ceil((state.next.start_ms - position) / 1000)} s` : '');
-  setText(get('screen-instruction'), state.tracks ? `Follow the dot -- ${Math.round(state.left / 1000)}s remaining` : '');
-  setText(note, state.description);
-}
-
-function draw(state) {
+function draw(tracks, elapsed) {
   ctx.clearRect(0, 0, width, height);
-  if (!state.tracks || height <= 0) {
+  if (height <= 0) {
     get('readout').replaceChildren();
     return;
   }
-  const {tracks, elapsed} = state;
   const left = width / 2 - 0.6 * height;
   const right = width / 2 + 0.55 * height;
   const top = 0.15 * height;
   const bottom = 0.65 * height;
   const targetX = right + 0.05 * height;
   const y = value => bottom - value * (bottom - top);
-  const primary = originalClock() ? Number(clock.value) : 0;
-  const enabled = [2, 1 - primary, primary].filter(i => recordChecks[i].checked);
+  const enabled = [2, 1, 0].filter(i => recordChecks[i].checked);
   const showTargetTrail = get('target-trail').checked;
   const polar = Number(method.value);
   const metrics = [[1, '#aaa', showTargetTrail, 'Target'], [2, '#0f0', true, 'Vernier'],
@@ -126,7 +93,7 @@ function draw(state) {
       const level = signal(tracks, recording, channel, elapsed);
       parts.push(`${name} ${level === null ? '—' : level.toFixed(2)}`);
       const currentX = i === 0 ? targetX : right;
-      const dash = recording === primary ? [] : recording === 2 ? [2, 4] : [8, 5];
+      const dash = recording === 0 ? [] : recording === 2 ? [2, 4] : [8, 5];
       ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(1.25, height * .0028);
       ctx.setLineDash(dash);
@@ -147,15 +114,15 @@ function draw(state) {
         }
         ctx.stroke();
       }
-      if (level === null || (i === 1 && recording === primary && !showTargetTrail && !fields[2].checked && enabled.length === 1)) return;
+      if (level === null || (i === 1 && recording === 0 && !showTargetTrail && !fields[2].checked && enabled.length === 1)) return;
       ctx.setLineDash([]);
       const hue = i === 0 && recording < 2 ? sample(tracks[recording], elapsed)?.[5] : null;
       ctx.fillStyle = hue == null ? color : `hsl(${hue} 100% 50%)`;
       ctx.strokeStyle = ctx.fillStyle;
       ctx.beginPath();
-      const radius = Math.max(2, height * (i === 0 && recording === primary ? .03 : .013));
+      const radius = Math.max(2, height * (i === 0 && recording === 0 ? .03 : .013));
       ctx.arc(currentX, y(level), radius, 0, 2 * Math.PI);
-      if (recording === primary && i !== 2) ctx.fill();
+      if (recording === 0 && i !== 2) ctx.fill();
       else ctx.stroke();
     });
     if (parts.length) text.push(`${names[recording]} · ${parts.join(' · ')}`);
@@ -169,9 +136,8 @@ function render() {
   const time = formatTime(position);
   setText(get('time'), time);
   if (frameRequest === null) seek.setAttribute('aria-valuetext', `${(position / 1000).toFixed(1)} seconds`);
-  const state = stateAtPosition();
-  updateScreen(state);
-  draw(state);
+  setText(get('screen-instruction'), `Follow the dot -- ${Math.round((duration - position) / 1000)}s remaining`);
+  draw(selectedTracks(), position);
 }
 
 function stop() {
@@ -188,37 +154,25 @@ function tick(now) {
   render();
 }
 
-function changeClock() {
+function selectTrial() {
   stop();
-  const original = originalClock();
-  get('matched').hidden = Boolean(original);
-  get('trial-field').hidden = !original;
-  if (original) {
-    reference = dataset.recordings[Number(clock.value)];
-    duration = reference.at(-1).end_ms;
-    trial.replaceChildren(...reference.map((_, i) => new Option(`Trial ${i + 1}`, String(i))));
-    position = reference[0].start_ms + reference[0].frames[0][0];
-  } else {
-    duration = DURATION * 1000;
-    const tracks = dataset.slots.get(`${condition.value}:${repeat.value}`);
-    position = tracks ? Math.max(...tracks.map(track => track.find(frame => frame[1] !== null)?.[0] ?? 0)) : 0;
-  }
-  seek.max = duration / 1000;
+  position = Math.min(duration, Math.max(...selectedTracks().map(track =>
+    track.find(frame => frame[1] !== null)?.[0] ?? 0)));
   render();
 }
 
 function showDataset(next, status) {
   dataset = next;
-  for (const option of [...clock.options].slice(0, 2)) option.disabled = !dataset.recordings;
-  clock.value = dataset.recordings ? '0' : 'matched';
   get('published').hidden = !published || dataset === published;
   setText(get('status'), status);
+  setText(title, 'TRACKING');
+  fit(title);
   restoreView();
-  changeClock();
+  selectTrial();
 }
 
 function restoreView() {
-  recordChecks.forEach((box, i) => { box.checked = i === (originalClock() ? Number(clock.value) : 0); });
+  recordChecks.forEach((box, i) => { box.checked = i === 0; });
   get('target').checked = get('vernier').checked = true;
   get('target-trail').checked = get('polar').checked = false;
 }
@@ -239,21 +193,7 @@ seek.addEventListener('input', () => {
   position = Math.max(0, Math.min(duration, Number(seek.value) * 1000));
   render();
 });
-clock.addEventListener('change', () => {
-  if (recordChecks.filter(box => box.checked).length === 1 && !recordChecks[2].checked) {
-    const primary = originalClock() ? Number(clock.value) : 0;
-    recordChecks[0].checked = primary === 0;
-    recordChecks[1].checked = primary === 1;
-  }
-  changeClock();
-});
-for (const control of [condition, repeat]) control.addEventListener('change', changeClock);
-trial.addEventListener('change', () => {
-  stop();
-  const item = reference[Number(trial.value)];
-  position = item.start_ms + item.frames[0][0];
-  render();
-});
+for (const control of [condition, repeat]) control.addEventListener('change', selectTrial);
 for (const control of [...document.querySelectorAll('input[type="checkbox"]'), method]) {
   control.addEventListener('change', render);
 }
@@ -267,7 +207,7 @@ get('file').addEventListener('change', async ({currentTarget}) => {
   try {
     if (file.size > MAX_FILE_BYTES) throw new Error('This replay file exceeds 16 MB.');
     const data = JSON.parse(await file.text());
-    const next = data.format === ORIGINAL_FORMAT ? readOriginal(data) : {recordings: null, slots: timedGrid(readReplay(data))};
+    const next = data.format === ORIGINAL_FORMAT ? readOriginal(data) : timedGrid(readReplay(data));
     if (revision === request) showDataset(next, 'Local replay file loaded in this tab.');
   } catch (error) {
     if (revision === request) setText(get('status'), error instanceof SyntaxError ? 'This file is not valid replay JSON.' : error.message);
@@ -291,9 +231,6 @@ new ResizeObserver(() => {
   render();
 }).observe(get('screen-box'));
 seek.max = DURATION;
-clock.value = 'matched';
-get('matched').hidden = false;
-get('trial-field').hidden = true;
 
 async function loadPublished() {
   try {

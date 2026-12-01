@@ -79,6 +79,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   with settings at the right. Checked 172,773 frames and 72 trial boundaries
   against the reconstruction. The [live original-clock view](https://georgefejer91.github.io/respyra-publication/replay/)
   at `93f8440` matched the checkout and passed Chrome playback, overlay and layout checks.
+- [x] Limit the browser display to the 40-second matched trial selected by
+  condition and repeat. Local Chrome checked paired values and averages,
+  playback, keyboard controls, responsive layout, and both replay file formats.
+  GitHub Pages was last verified at `93f8440`.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

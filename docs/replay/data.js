@@ -1,10 +1,10 @@
 export const CONDITIONS = [
-  ['normal', 'Normal · color', '1.0× gain · color cue'],
-  ['deep', 'Deep · color', '0.5× gain · color cue'],
-  ['shallow', 'Shallow · color', '1.5× gain · color cue'],
-  ['normal_no_feedback', 'Normal · gray', '1.0× gain · gray dot'],
-  ['deep_no_feedback', 'Deep · gray', '0.5× gain · gray dot'],
-  ['shallow_no_feedback', 'Shallow · gray', '1.5× gain · gray dot'],
+  ['normal', 'Normal · color'],
+  ['deep', 'Deep · color'],
+  ['shallow', 'Shallow · color'],
+  ['normal_no_feedback', 'Normal · gray'],
+  ['deep_no_feedback', 'Deep · gray'],
+  ['shallow_no_feedback', 'Shallow · gray'],
 ];
 
 export const FORMAT = 'respyra-replay-v1';
@@ -52,7 +52,7 @@ export function atOrBefore(ordered, time, stamp) {
   return low - 1;
 }
 
-export const keyFor = trial => `${trial.condition}:${trial.repeat}`;
+const keyFor = trial => `${trial.condition}:${trial.repeat}`;
 
 export function readOriginal(value) {
   if (value?.format !== ORIGINAL_FORMAT || !Array.isArray(value.recordings) || value.recordings.length !== 2) {
@@ -84,10 +84,10 @@ export function readOriginal(value) {
       end = stop;
     }
   }
-  return {recordings: value.recordings, slots: new Map(value.recordings[0].map(trial => {
+  return new Map(value.recordings[0].map(trial => {
     const key = keyFor(trial);
     return [key, [trial.frames, value.recordings[1].find(other => keyFor(other) === key).frames]];
-  }))};
+  }));
 }
 
 export function timedGrid(slots) {

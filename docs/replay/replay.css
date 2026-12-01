@@ -12,7 +12,6 @@ a { color:#155e66; text-underline-offset:.2em; overflow-wrap:anywhere; }
 .screen canvas { display:block; width:100%; height:100%; }
 .screen p { position:absolute; inset-inline:5%; text-align:center; pointer-events:none; overflow-wrap:anywhere; }
 #screen-title { top:2.5%; line-height:1.15; font-size:clamp(13px,3.15cqw,42px); font-weight:bold; color:#aaa; }
-#screen-message { top:38%; font-size:clamp(15px,3cqw,32px); }
 #screen-instruction { top:69%; font-size:clamp(12px,1.9cqw,27px); }
 .settings { background:#fff; border:1px solid var(--line); border-radius:.35rem; padding:1rem; display:grid; grid-template-columns:minmax(0,1fr); gap:.8rem; }
 .field { display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem; min-width:0; }
