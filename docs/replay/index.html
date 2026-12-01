@@ -6,8 +6,8 @@
   <meta name="description" content="Compare matched trials from the Respyra breathing task.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=waveform-comparison-vernier">
-  <script type="module" src="replay.js?v=waveform-comparison"></script>
+  <link rel="stylesheet" href="replay.css?v=condition-timeline">
+  <script type="module" src="replay.js?v=condition-timeline"></script>
 </head>
 <body>
   <main>
@@ -27,16 +27,20 @@
           <div class="seek"><label for="seek">Replay time</label><input id="seek" type="range" min="0" value="0" step="0.001"></div>
           <output id="time" for="seek" aria-hidden="true">0:00.0</output>
         </div>
-        <p id="position-info" class="note">Matched trial · same condition, repeat, and time within the trial</p>
+        <div class="condition-timeline" role="group" aria-labelledby="condition-title">
+          <div class="condition-header">
+            <span id="condition-title">Condition timeline</span>
+            <label class="condition-option"><input id="auto-advance" type="checkbox" checked> Auto-advance</label>
+          </div>
+          <div id="condition-steps" class="condition-steps"></div>
+        </div>
+        <p id="position-info" class="note" role="status">Matched trial</p>
         <div class="readout" id="readout" aria-label="Current displayed heights"></div>
         <a class="comparison-jump" href="#waveform-comparison">Compare signals against the belt ↓</a>
       </section>
       <aside class="settings" aria-labelledby="settings-title">
         <h2 id="settings-title">Display settings</h2>
-        <div class="trial-options">
-          <div class="field"><label for="condition">Condition</label><select id="condition"></select></div>
-          <div class="field"><label for="repeat">Repeat</label><select id="repeat"></select></div>
-        </div>
+        <div class="field"><label for="repeat">Repeat</label><select id="repeat"></select></div>
         <fieldset>
           <legend>Recordings</legend>
           <label><input id="pilot1" type="checkbox" checked> <span>Pilot 1</span></label>

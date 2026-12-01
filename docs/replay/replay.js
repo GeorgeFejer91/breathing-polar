@@ -3,7 +3,8 @@ import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeD
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
 const get = id => document.getElementById(id);
-const condition = get('condition');
+const conditionStrip = get('condition-steps');
+const autoAdvance = get('auto-advance');
 const repeat = get('repeat');
 const seek = get('seek');
 const play = get('play');
@@ -20,6 +21,7 @@ const duration = DURATION * 1000;
 const demo = timedGrid(makeDemo());
 let dataset = demo;
 let published = null;
+let conditionIndex = 0;
 let position = 0;
 let frameRequest = null;
 let wallTime = 0;
@@ -28,7 +30,19 @@ let height = 0;
 let request = 0;
 const comparison = createComparison(render);
 
-for (const [value, label] of CONDITIONS) condition.add(new Option(label, value));
+const conditionSteps = CONDITIONS.map(([, label], index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'condition-step';
+  button.textContent = label;
+  button.addEventListener('click', () => {
+    jumpToCondition(index, performance.now());
+    render();
+  });
+  return button;
+});
+conditionStrip.append(...conditionSteps);
+conditionSteps[conditionIndex].setAttribute('aria-current', 'step');
 for (let i = 1; i <= 6; i++) repeat.add(new Option(String(i), String(i)));
 
 function setText(element, value) {
@@ -48,8 +62,8 @@ function formatTime(ms) {
   return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
 }
 
-function selectedTracks() {
-  return dataset.get(`${condition.value}:${repeat.value}`);
+function trialKey() {
+  return `${CONDITIONS[conditionIndex][0]}:${repeat.value}`;
 }
 
 function sample(track, time) {
@@ -145,9 +159,10 @@ function render() {
   setText(get('time'), time);
   if (frameRequest === null) seek.setAttribute('aria-valuetext', `${(position / 1000).toFixed(1)} seconds`);
   setText(get('screen-instruction'), `Follow the dot -- ${Math.round((duration - position) / 1000)}s remaining`);
-  draw(selectedTracks(), position);
+  const key = trialKey();
+  draw(dataset.get(key), position);
   const recordings = [0, 1, 2].filter(i => recordChecks[i].checked);
-  comparison.render(condition.value + ':' + repeat.value, position, recordings, dataset === published, frameRequest !== null);
+  comparison.render(key, position, recordings, dataset === published, frameRequest !== null);
 }
 
 function stop() {
@@ -159,15 +174,39 @@ function stop() {
 
 function tick(now) {
   position = Math.min(duration, Math.max(position, now - wallTime));
-  if (position === duration) stop();
-  else frameRequest = requestAnimationFrame(tick);
+  if (position === duration) {
+    if (autoAdvance.checked && conditionIndex + 1 < conditionSteps.length) {
+      jumpToCondition(conditionIndex + 1, now);
+    } else stop();
+  }
+  if (frameRequest !== null) frameRequest = requestAnimationFrame(tick);
   render();
+}
+
+function resetTrialPosition() {
+  position = Math.min(duration, Math.max(...dataset.get(trialKey()).map(track =>
+    track.find(frame => frame[1] !== null)?.[0] ?? 0)));
+  setText(get('position-info'), `Matched trial · ${CONDITIONS[conditionIndex][1]} · Repeat ${repeat.value}`);
+}
+
+function jumpToCondition(index, now) {
+  conditionSteps[conditionIndex].removeAttribute('aria-current');
+  conditionIndex = index;
+  const button = conditionSteps[index];
+  button.setAttribute('aria-current', 'step');
+  const left = button.offsetLeft;
+  const right = left + button.offsetWidth;
+  if (left < conditionStrip.scrollLeft) conditionStrip.scrollLeft = left;
+  else if (right > conditionStrip.scrollLeft + conditionStrip.clientWidth) {
+    conditionStrip.scrollLeft = right - conditionStrip.clientWidth;
+  }
+  resetTrialPosition();
+  wallTime = now - position;
 }
 
 function selectTrial() {
   stop();
-  position = Math.min(duration, Math.max(...selectedTracks().map(track =>
-    track.find(frame => frame[1] !== null)?.[0] ?? 0)));
+  resetTrialPosition();
   render();
 }
 
@@ -203,7 +242,7 @@ seek.addEventListener('input', () => {
   position = Math.max(0, Math.min(duration, Number(seek.value) * 1000));
   render();
 });
-for (const control of [condition, repeat]) control.addEventListener('change', selectTrial);
+repeat.addEventListener('change', selectTrial);
 for (const control of document.querySelectorAll('.settings input[type="checkbox"]')) {
   control.addEventListener('change', render);
 }
@@ -241,6 +280,15 @@ new ResizeObserver(() => {
   render();
 }).observe(get('screen-box'));
 seek.max = DURATION;
+
+document.fonts.ready.then(() => {
+  const style = getComputedStyle(conditionSteps[0]);
+  const font = `${style.fontWeight} ${style.fontSize} Arial`;
+  const letterSpacing = parseFloat(style.letterSpacing) || 0;
+  const widths = conditionSteps.map(button =>
+    measureNaturalWidth(prepareWithSegments(button.textContent, font, {letterSpacing})));
+  conditionStrip.style.setProperty('--condition-label-width', `${Math.ceil(Math.max(...widths))}px`);
+});
 
 async function loadPublished() {
   try {
