@@ -58,6 +58,11 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
 - [x] Benchmark [real-time filters](../analysis/polar-processing-plan.md)
   on both pilots. Keep private scores in `data/pilot-processing/`. Test the
   candidate short-calibration filter on new recordings before model freeze.
+- [x] Pair 28,814 original Vernier measurements from the 72 pilot trials with
+  real ACC replay through the five Polar Stream Mini waveform modes. Verified
+  every belt row and causal Polar packet match against the exports. Keep the
+  dataset and [interactive overlay](../analysis/README.md#vernier-and-polar-stream-mini-waveform-overlay)
+  in the ignored `data/breathing-benchmark/` directory.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
