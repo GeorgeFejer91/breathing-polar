@@ -1,3 +1,4 @@
+import {createComparison} from './comparison.js?v=waveform-comparison';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
@@ -25,6 +26,7 @@ let wallTime = 0;
 let width = 0;
 let height = 0;
 let request = 0;
+const comparison = createComparison(render);
 
 for (const [value, label] of CONDITIONS) condition.add(new Option(label, value));
 for (let i = 1; i <= 6; i++) repeat.add(new Option(String(i), String(i)));
@@ -144,6 +146,8 @@ function render() {
   if (frameRequest === null) seek.setAttribute('aria-valuetext', `${(position / 1000).toFixed(1)} seconds`);
   setText(get('screen-instruction'), `Follow the dot -- ${Math.round((duration - position) / 1000)}s remaining`);
   draw(selectedTracks(), position);
+  const recordings = [0, 1, 2].filter(i => recordChecks[i].checked);
+  comparison.render(condition.value + ':' + repeat.value, position, recordings, dataset === published, frameRequest !== null);
 }
 
 function stop() {
@@ -200,7 +204,7 @@ seek.addEventListener('input', () => {
   render();
 });
 for (const control of [condition, repeat]) control.addEventListener('change', selectTrial);
-for (const control of document.querySelectorAll('input[type="checkbox"]')) {
+for (const control of document.querySelectorAll('.settings input[type="checkbox"]')) {
   control.addEventListener('change', render);
 }
 get('restore').addEventListener('click', () => { restoreView(); render(); });
@@ -250,4 +254,16 @@ async function loadPublished() {
   }
 }
 
+async function loadComparison() {
+  try {
+    const response = await fetch('pilot-waveform-replay.json');
+    if (!response.ok) throw new Error('Published comparisons unavailable');
+    comparison.setData(await response.json());
+  } catch {
+    comparison.fail();
+  }
+  render();
+}
+
 loadPublished();
+loadComparison();

@@ -89,6 +89,11 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   The aligned rows contain eight Polar waveform estimates, the existing Polar
   Stream Mini modes and the H10 adaptation of Phan's breath-event detector.
   The comparisons are exploratory and the dataset is stored under ignored data.
+- [x] Publish the matched-trial waveform comparison with 21 selectable
+  signals. Checked all 28,801 public observations against the private CSV.
+  Verified the [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/46699645919)
+  at fb7e52c and exercised the live controls in Chrome. The site links to
+  the [reconstruction protocol](RECONSTRUCTION.md) for future recordings.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

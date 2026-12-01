@@ -6,8 +6,8 @@
   <meta name="description" content="Compare matched trials from the Respyra breathing task.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=vernier-legend">
-  <script type="module" src="replay.js?v=polar-checkboxes"></script>
+  <link rel="stylesheet" href="replay.css?v=waveform-comparison-vernier">
+  <script type="module" src="replay.js?v=waveform-comparison"></script>
 </head>
 <body>
   <main>
@@ -29,6 +29,7 @@
         </div>
         <p id="position-info" class="note">Matched trial · same condition, repeat, and time within the trial</p>
         <div class="readout" id="readout" aria-label="Current displayed heights"></div>
+        <a class="comparison-jump" href="#waveform-comparison">Compare signals against the belt ↓</a>
       </section>
       <aside class="settings" aria-labelledby="settings-title">
         <h2 id="settings-title">Display settings</h2>
@@ -59,8 +60,40 @@
         <button id="restore" type="button" class="quiet">Restore participant view</button>
       </aside>
     </div>
+    <section class="comparison" id="waveform-comparison" aria-labelledby="comparison-title">
+      <h2 id="comparison-title">Matched-trial waveform comparison</h2>
+      <p class="note">Select signals below. The vertical line follows replay time. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
+      <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
+      <div id="comparison-charts" class="comparison-charts"></div>
+      <div id="comparison-fields" class="comparison-fields" hidden>
+        <div class="comparison-actions">
+          <button type="button" class="quiet" id="comparison-select-all">Select all signals</button>
+          <button type="button" class="quiet" id="comparison-clear">Clear signals</button>
+        </div>
+        <fieldset>
+          <legend>Vernier and Polar waveforms</legend>
+          <div class="comparison-options" id="waveform-options"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Phan detector</legend>
+          <div class="comparison-options" id="phan-options"></div>
+        </fieldset>
+      </div>
+      <details id="comparison-details" hidden>
+        <summary>Values at the replay time</summary>
+        <ul id="comparison-values"></ul>
+      </details>
+      <p class="note">Waveforms use the belt calibration scale. Stream Mini PCA relative amplitude uses its native 0–1 scale. Phan acceleration, rate, and events have their own axes. These pilot comparisons are exploratory.</p>
+      <p class="note"><a href="#unified-csv">Unified CSV source and reconstruction</a></p>
+    </section>
     <footer>
-      <p class="note">Feedback positions and target color are reconstructed from the pilot recordings. The Polar overlays show where each method would have placed the feedback dot using the same breaths.</p>
+      <section id="unified-csv" aria-labelledby="unified-csv-title">
+        <h2 id="unified-csv-title">Unified waveform reference CSV</h2>
+        <p class="note"><code>data/waveform-reference.csv</code> is the private analysis source for the overlays. Its <code>plot</code> rows align the Vernier measurements and Polar estimates by condition, repeat, and time within the trial.</p>
+        <p class="note"><a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/for-ai/RECONSTRUCTION.md">CSV fields and reconstruction protocol</a></p>
+        <p class="note"><a href="pilot-waveform-replay.json" download>Download the derived waveform replay (JSON)</a></p>
+      </section>
+      <p class="note">Feedback positions and target color are reconstructed from the pilot recordings. The ChestPCA and ChestDT feedback overlays show where those methods would have placed the feedback dot.</p>
       <div class="source">
         <a href="pilot-original-replay.json" download>Download replay data (JSON)</a>
         <label class="file-button"><span>Open replay file</span><input id="file" type="file" accept=".json,application/json"></label>
