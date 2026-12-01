@@ -27,12 +27,26 @@ COLUMNS = (
 )
 
 
-def read_recording(directory):
-    metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
+def read_clock_offsets(directory):
     offsets = defaultdict(list)
     with (directory / "clock-offsets.csv").open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             offsets[int(row["stream_id"])].append((float(row["clock_time_s"]), float(row["offset_s"])))
+    return offsets
+
+
+def correct_clock(stamps, clock_points):
+    if len(clock_points) < 2:
+        raise ValueError("Insufficient clock offsets")
+    clock_t, clock_offset = np.array(clock_points).T
+    center = clock_t.mean()
+    intercept, drift = np.polynomial.polynomial.polyfit(clock_t - center, clock_offset, 1)
+    return stamps + (intercept + drift * (stamps - center))
+
+
+def read_recording(directory):
+    metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
+    offsets = read_clock_offsets(directory)
     streams = {}
     channels = {"Accelerometer": ("AccX", "AccY", "AccZ"), "Respiration": ("Force",),
                 "stim": ("channel_1",), "markers": ("channel_1",)}
@@ -55,13 +69,7 @@ def read_recording(directory):
                 stamps, values = data[:, 0], data[:, 1:]
         if len(stamps) != stream["sample_count"] or not np.isfinite(stamps).all():
             raise ValueError(f"Invalid {kind} timestamps or sample count")
-        clock_points = offsets[header["stream_id"]]
-        if len(clock_points) < 2:
-            raise ValueError(f"Insufficient clock offsets for {kind}")
-        clock_t, clock_offset = np.array(clock_points).T
-        center = clock_t.mean()
-        intercept, drift = np.polynomial.polynomial.polyfit(clock_t - center, clock_offset, 1)
-        stamps += intercept + drift * (stamps - center)
+        stamps = correct_clock(stamps, offsets[header["stream_id"]])
         if kind != "Accelerometer" and np.any(np.diff(stamps) <= 0):
             raise ValueError(f"Non-increasing timestamps in {kind}")
         streams[kind] = (stamps, values, float(header["nominal_srate"][0]))

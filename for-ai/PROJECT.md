@@ -83,6 +83,12 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   condition and repeat. Local Chrome checked paired values and averages,
   playback, keyboard controls, responsive layout, and both replay file formats.
   GitHub Pages was last verified at `93f8440`.
+- [x] Generate the private [central waveform reference CSV](../analysis/README.md#central-waveform-reference-csv).
+  Reconciled all 1,975,441 native observations and markers, 8,892 clock
+  offsets, both metadata documents, 72 trials and 28,814 measured belt rows.
+  The aligned rows contain eight Polar waveform estimates, the existing Polar
+  Stream Mini modes and the H10 adaptation of Phan's breath-event detector.
+  The comparisons are exploratory and the dataset is stored under ignored data.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

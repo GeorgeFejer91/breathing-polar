@@ -65,3 +65,47 @@ Time starts at zero at each `tracking_start` marker, with samples selected from 
 Run `python analysis/export_trial_replay.py` after the MPI feedback reconstruction and condition-ordered export. The generator writes both files under the ignored `data/` directory. Open `data/replay/respyra-original-replay.json` or the 20 Hz `respyra-pilot-replay.json` export with the browser's file picker. The native export keeps each target timestamp to the nearest millisecond, the original tracking boundaries and gaps, four normalized display positions, and the reconstructed target hue. The cue uses the MPI graded error function and the inferred latest Vernier sample. Gray-dot trials use a constant gray target. Exact display flips and sensor-arrival timing remain unobserved by the recording.
 
 The browser shows a single 40-second matched trial at a time. Choose Condition and Repeat, then select the pilots or their average to compare values at the same time within the trial. A channel is missing from the average unless both pilots have a value. The black preview uses the original trace geometry, a five-second trace, and a target dot to its right. [Open the published trial replay](https://georgefejer91.github.io/respyra-publication/replay/).
+
+## Central waveform reference CSV
+
+Run `uv run analysis/export_waveform_reference.py` after generating
+**data/breathing-benchmark/paired-breathing.csv** with the overlay benchmark.
+The export writes **data/waveform-reference.csv** under the ignored data
+directory. It includes both complete XDF CSV exports with the original LSL
+timestamps, sample values, clock offsets, and metadata. Reassemble each
+recording's metadata by joining its `metadata_json_chunk` fields in source
+sample index order. The stream and sample
+indices identify each original row within its recording.
+
+Filter to **row_type = plot** for one row per measured Vernier sample during
+tracking. Use **trial_time_s** on the horizontal axis and select the recording,
+condition, and condition repeat. **vernier_force_n** preserves the measured
+force. **vernier_calibrated** expresses the same observation on the unclipped
+calibration scale used by the **wave_** estimates. Each trial also has a
+**row_type = trial** record with the original trial and block, condition
+order, repeat, gain, cue, and tracking boundaries.
+
+The eight **wave_** columns reuse the pilot benchmark's ChestPCA, 200-second
+and 20-second ChestDT, bandpass PCA, bandpassed signed tilt, rolling PCA,
+recursive tangent PCA, and short-calibration FIR. They use the initial paired
+calibration for scale, direction, or fitting where required. During tracking,
+their inputs are Polar acceleration only. Each estimate comes from the
+latest available 10 Hz reconstruction at or before the exact belt
+timestamp. **wave_source_recording_time_s**, **wave_age_s**, and **wave_valid**
+record the alignment. The **adr_** columns preserve the five existing Polar
+Stream Mini mode outputs, normalized variants, and quality fields from the
+prior packet-paired benchmark. All these waveform comparisons are exploratory.
+
+The **phan_** fields use Polar acceleration alone. The adaptation runs in
+native sample order over each full recording. It uses 0.2-second and 200-second
+means, absolute axis differences, Phan's threshold update scaled to the
+recorded rate, the detection buffer, and a 60-second event count. The native
+**polar_acc** rows preserve individual event flags and their inferred packet
+availability time. Plot rows carry the latest available detector state and the
+number of newly available events since the previous belt row in the trial.
+**phan_baseline_ready** marks when the long average is full. **polar_packet_gap**
+marks packet intervals longer than twice the nominal batch duration.
+**polar_packet_age_s** identifies stale data, and comparisons leave estimates
+blank when the pairing is unavailable. The detector's unsigned score measures
+movement magnitude. The belt measures breathing-related tension, and device
+and transport latency are unmeasured. [Phan's Unity source](https://github.com/lynphan/Mobile-Phone-Breathing-Detection/blob/36508a29dc1f84e19af6a6517c093ca14ba81b62/BreathingDetection/Assets/MobilePhoneBreathingDetection.cs)

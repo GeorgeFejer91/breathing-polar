@@ -102,8 +102,9 @@ def calibrated_projection(values, bounds):
     return 0.5 + (sign * values - center) / (hi - lo)
 
 
-def load_recording(directory, info):
-    streams = replay.read_recording(directory)
+def load_recording(directory, info, *, streams=None):
+    if streams is None:
+        streams = replay.read_recording(directory)
     marker_time, labels, _ = streams["markers"]
     origin, _, _, _, _, trials = replay.parse_markers(marker_time, labels)
     belt_time, force, _ = streams["Respiration"]
