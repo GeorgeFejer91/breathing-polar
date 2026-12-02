@@ -7,6 +7,8 @@ layout: default
 
 The strongest candidate for the next Respyra study is a **10-second paced setup followed by a Polar-only chest-tilt filter**. The setup uses Polar acceleration and the study's breathing cue. Once setup ends, the displayed level uses only current and past accelerometer packets. On the two pilot recordings it achieved signed Vernier correlations of **0.737 and 0.568**, with expansion/contraction balanced accuracy of **78% and 65%**.
 
+[Expansion and contraction detection benchmark](direction/)
+
 ## How much calibration matters
 
 The same 70 tracking trials, 35 per recording, were used for each comparison. The first trial supplied the paced-setup proxy and was reserved across all comparisons. The candidate bank compared 403 combinations of filter, axis or polarity, display gain and setup duration. In each direction, hyperparameter selection used the other recording. Methods with dedicated setup used the receiving recording's setup interval to initialize their prescribed parameters. Each table cell lists the results for pilots 1 and 2 in that order.

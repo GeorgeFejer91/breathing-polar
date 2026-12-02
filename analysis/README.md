@@ -149,3 +149,42 @@ rolling PCA, gain adaptation, a bank of demodulators, slope compensation,
 polynomial extrapolation, and linear models with short sample histories.
 The no-setup and paced finalists are an exploratory shortlist for prospective
 evaluation with measured hardware timing and a separate reference.
+
+## Polar-only direction and false reversal benchmark
+
+Run `uv run analysis/benchmark_polar_direction.py` after reconstructing the
+pilot exports. An isolated worktree can pass `--data path/to/the/main/checkout/data`.
+The default output under ignored `data/polar-only-direction/` contains the
+configuration scores, per-pilot comparisons, simulation and hashes. The
+[aggregate direction report](../docs/polar-tracking/direction/index.md)
+gives the winners and their complete causal settings.
+
+Use the first trial only as a proxy for a 10-, 20-, or 30-second paced setup.
+Compare fixed mounting with negative-X polarity from the previous study,
+and record separate results for both recordings. Reuse the Polar-clock grid,
+packets, and reference labels from the waveform benchmark. Compare raw slopes,
+trailing mean and median preprocessing, and sliding linear regression slopes
+with relative deadbands, consecutive evidence, minimum time between switches,
+and returning to unknown after sustained weak evidence. The direction logic
+only sees the Polar waveform after setup. It resumes after fresh evidence
+following an unavailable sample.
+
+Score all 70 later trials against retrospective Vernier belt expansion and
+contraction labels. Unknown predictions count as errors on these samples.
+Match turns one-to-one and in the same direction within two seconds. Use the
+midpoint between sustained opposite-direction belt runs as the reference turn.
+Count short reversals and unmatched predictions separately. Average trial
+medians for sample classification and pooled-event metrics within each
+condition, then weight conditions and recordings equally. Rank by the mean
+of balanced accuracy and turn F1. Break ties with fewer unmatched turns and
+smaller absolute offset. Report a one-second tolerance sensitivity check.
+
+Rescore the previous 0.5-second slope on the same Polar waveforms and the
+paired FIR on the same held-out trials. Also compare the earlier paired
+logistic FIR on common forward windows (trials 13–36 per recording), with its
+original preceding blocks as training data. The old logistic comparison uses
+earlier Vernier labels from the same session and should be read in that context.
+The best fixed recipe across both pilots is exploratory. Opposite-recording
+selection shows how tuning settings transfer in these two recordings. Show
+the effect of deliberately reversing the signed waveform separately from
+transient jitter. Simulated jitter comparisons are engineering checks.

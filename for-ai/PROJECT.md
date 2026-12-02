@@ -47,6 +47,11 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   0.3 s and 0.6 s samples, and frozen coefficients and display gain. The
   strongest fixed no-setup recipe used negative X tilt and a 6 s trailing mean.
   Cross-recording method selection without any setup transferred poorly.
+- [x] Compare [causal direction rules](../docs/polar-tracking/direction/index.md)
+  with previous detectors on common trials. A two-update deadband and 0.8 s
+  switch guard reduced brief false reversals in both regimes. The fixed
+  no-setup detector used negative-X anchored rolling tilt PCA. Preserve
+  the turn timing, stricter tolerance and polarity-inversion results.
 - [ ] For the prospective study, qualify the frozen candidates on new
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.
