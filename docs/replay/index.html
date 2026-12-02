@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=replay-winners">
-  <script type="module" src="replay.js?v=replay-winners"></script>
-  <script type="module" src="feedback-agreement.js?v=replay-winners"></script>
+  <link rel="stylesheet" href="replay.css?v=ranked-winners">
+  <script type="module" src="replay.js?v=ranked-winners"></script>
+  <script type="module" src="feedback-agreement.js?v=ranked-winners"></script>
   <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
 <body>
@@ -73,10 +73,10 @@
               <legend>Vernier belt</legend>
             </fieldset>
             <fieldset id="polar-waveforms">
-              <legend>Polar overall leaders</legend>
+              <legend>Polar winners by joint rank</legend>
             </fieldset>
             <details id="other-winners" hidden>
-              <summary>Other benchmark winners</summary>
+              <summary>More ranked winners</summary>
               <fieldset id="other-polar-waveforms" aria-labelledby="other-winners-label">
                 <legend id="other-winners-label" class="visually-hidden">Other Polar winners</legend>
               </fieldset>
@@ -113,7 +113,7 @@
         <summary>Values at the replay time</summary>
         <ul id="comparison-values"></ul>
       </details>
-      <p class="note">The six overall leaders won a joint, correlation, phase-locking, or rate comparison with trial gain applied. Open <strong>Other benchmark winners</strong> for calibration-scale, condition, and pilot leaders.</p>
+      <p class="note">The 16 Polar winners are numbered by their joint rank with trial gain applied and equal weight across conditions. Open <strong>Ranks 7–16</strong> to see the rest of the shortlist.</p>
       <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">

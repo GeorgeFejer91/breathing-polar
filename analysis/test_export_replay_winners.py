@@ -21,6 +21,16 @@ class WinnerReplayTest(unittest.TestCase):
             row["wins"] for row in other if row["method"] == ["MesmerPrism-inspired", "XZ PCA, adaptive bounds"]
         ))
 
+    def test_preview_positions_follow_the_balanced_display_joint_rank(self):
+        root = Path(__file__).resolve().parents[1]
+        scores = json.loads((root / "docs/replay/pilot-feedback-agreement.json").read_bytes())
+        catalog = winner_catalog(scores)
+        positions = {tuple(entry["method"]): entry["rank"] for entry in catalog}
+        display = scores["groups"]["Condition-balanced pilot ranking"]["display"]
+        ranked = sorted(display, key=lambda row: (-row[1], row[8] if row[8] is not None else float("inf")))
+        shortlist = [tuple(scores["methods"][row[0]]) for row in ranked if tuple(scores["methods"][row[0]]) in positions]
+        self.assertEqual([positions[method] for method in shortlist], list(range(1, 17)))
+
     def test_projection_preserves_inference_time_and_missing_samples(self):
         time = np.array([4.99, 5.09, 5.19, 5.29, 5.39])
         samples = np.arange(10.).reshape(5, 2)

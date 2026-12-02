@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=replay-winners';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=ranked-winners';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
@@ -385,7 +385,7 @@ function fitWaveformOptions() {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const waveOptions = get('waveform-options');
   const waveformWidth = Math.max(
-    widestLabel(waveOptions.querySelectorAll('label span')) / rem + 2.9,
+    widestLabel(waveOptions.querySelectorAll('.comparison-label')) / rem + 4.65,
     widestLabel(waveOptions.querySelectorAll('legend')) / rem,
   );
   document.querySelector('.settings').style.setProperty('--waveform-column-width', `${waveformWidth}rem`);

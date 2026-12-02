@@ -84,6 +84,9 @@ def winner_catalog(benchmark):
         cue = "gray target" if scope.endswith("_no_feedback") else "color target"
         label = f"{condition.capitalize()} breathing · {cue}" if scope in CONDITIONS else scope
         add(ranked(scope, "display", 8)[0], "other", label)
+    ordered = (methods[row[0]] for row in ranked(BALANCED, "display", 8))
+    for rank, method in enumerate((method for method in ordered if method in selected), 1):
+        selected[method]["rank"] = rank
     return list(selected.values())
 
 

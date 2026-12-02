@@ -175,8 +175,9 @@ provide human data for one paced rate, 6 breaths/min.
   separate as a rate screen for future live comparisons.
 - [x] Show the six overall measure leaders and the ten additional joint,
   calibration-scale, condition, and pilot winners in the matched-trial preview.
-  Load the two new trace groups when selected, and apply the trial gain through
-  the same controls as the Vernier comparison.
+  Number and order all 16 by the condition-balanced display-scale joint rank.
+  Load the trace groups when selected, and apply the trial gain through the
+  same controls as the Vernier comparison.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

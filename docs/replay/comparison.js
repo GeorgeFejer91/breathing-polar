@@ -22,7 +22,8 @@ const WINNER_STYLES = [
   ['#bc3f3d', 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z'],
   ['#ae5420', 'M4.5 1H7.5V4.5H11V7.5H7.5V11H4.5V7.5H1V4.5H4.5Z'],
 ];
-const WINNER_GROUPS = {overall: 'polar-waveforms', other: 'other-polar-waveforms'};
+const WINNER_GROUPS = ['overall', 'other'];
+const VISIBLE_WINNERS = 6;
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
   maxAge: MAX_FRAME_AGE_MS};
 const BELT_COLUMN = COLUMNS.indexOf('vernier_calibrated') + 1;
@@ -92,8 +93,10 @@ export function readWinnerCatalog(payload) {
     throw new Error('Invalid winner catalog');
   }
   const ids = new Set();
-  for (const {id, group, label, method, legacy, wins} of payload.entries) {
-    if (typeof id !== 'string' || ids.has(id) || !Object.hasOwn(WINNER_GROUPS, group)
+  const ranks = new Set();
+  for (const {id, group, label, method, legacy, wins, rank} of payload.entries) {
+    if (typeof id !== 'string' || ids.has(id) || !WINNER_GROUPS.includes(group)
+        || !Number.isInteger(rank) || rank < 1 || rank > payload.entries.length || ranks.has(rank)
         || typeof label !== 'string' || !Array.isArray(method) || method.length !== 2
         || method.some(part => typeof part !== 'string') || typeof legacy !== 'boolean'
         || (legacy ? !COLUMNS.includes(id) : !/^winner_\d+$/.test(id))
@@ -101,13 +104,14 @@ export function readWinnerCatalog(payload) {
       throw new Error('Invalid winner entry');
     }
     ids.add(id);
+    ranks.add(rank);
   }
   return payload.entries;
 }
 
 let winnerCatalog;
 export function loadWinnerCatalog() {
-  winnerCatalog ??= fetch('pilot-winners.json?v=1').then(response => {
+  winnerCatalog ??= fetch('pilot-winners.json?v=ranked').then(response => {
     if (!response.ok) throw new Error('Winner catalog unavailable');
     return response.json();
   }).then(readWinnerCatalog).catch(error => {
@@ -217,15 +221,23 @@ export function createComparison(onChange) {
   const details = document.getElementById('comparison-details');
   const winnerStatus = document.getElementById('winner-status');
   const otherWinners = document.getElementById('other-winners');
+  const otherSummary = otherWinners.querySelector('summary');
   details.addEventListener('toggle', onChange);
   const fields = [];
   const winnerColumns = new Map();
   const winnerTracks = new Map();
   const pending = new Set();
   const failures = new Set();
+  let winnerCount = 0;
+
+  function showOtherSummary() {
+    if (winnerCount <= VISIBLE_WINNERS) return;
+    const selected = otherWinners.querySelectorAll('input:checked').length;
+    otherSummary.textContent = `Ranks ${VISIBLE_WINNERS + 1}–${winnerCount}${selected ? ` · ${selected} selected` : ''}`;
+  }
 
   function addField(channel) {
-    const {id, group, label: name, controlLabel = name, color, shape, initial, wins} = channel;
+    const {id, group, label: name, controlLabel = name, color, shape, initial, wins, rank} = channel;
     const label = html('label');
     const box = document.createElement('input');
     box.type = 'checkbox';
@@ -235,35 +247,42 @@ export function createComparison(onChange) {
       label.title = wins.join(' · ');
       box.setAttribute('aria-description', label.title);
     }
-    box.addEventListener('change', () => { loadSelectedWinners(); onChange(); });
-    label.append(box, signalSymbol(shape, color), html('span', '', controlLabel));
+    box.addEventListener('change', () => { showOtherSummary(); loadSelectedWinners(); onChange(); });
+    const position = html('span', 'winner-position', rank ? `${rank}.` : '');
+    position.hidden = !rank;
+    label.append(box, signalSymbol(shape, color), position, html('span', 'comparison-label', controlLabel));
     document.getElementById(group).append(label);
-    fields.push({channel, box, label});
+    fields.push({channel, box, label, position});
   }
   CHANNELS.forEach(addField);
 
   function setWinners(entries) {
-    for (const group of Object.keys(WINNER_GROUPS)) {
+    winnerCount = entries.length;
+    for (const group of WINNER_GROUPS) {
       winnerColumns.set(group, entries.filter(entry => entry.group === group && !entry.legacy).map(entry => entry.id));
     }
-    entries.forEach((entry, index) => {
-      const {id, group, label, legacy, wins} = entry;
-      const destination = WINNER_GROUPS[group];
+    for (const entry of [...entries].sort((a, b) => a.rank - b.rank)) {
+      const {id, group, label, legacy, wins, rank} = entry;
+      const destination = rank <= VISIBLE_WINNERS ? 'polar-waveforms' : 'other-polar-waveforms';
       const existing = fields.find(field => field.channel.id === id);
       if (existing) {
         document.getElementById(destination).append(existing.label);
+        existing.position.textContent = `${rank}.`;
+        existing.position.hidden = false;
         existing.label.title = wins.join(' · ');
         existing.box.setAttribute('aria-description', existing.label.title);
       } else {
+        const index = entries.indexOf(entry);
         const style = index % WINNER_STYLES.length;
         const [, shape] = WINNER_STYLES[style];
         const [color] = WINNER_STYLES[(style + Math.floor(index / WINNER_STYLES.length)) % WINNER_STYLES.length];
         const source = legacy ? null : group;
         const column = (legacy ? COLUMNS : winnerColumns.get(group)).indexOf(id) + 1;
-        addField({id, group: destination, label, color, shape, source, column, wins});
+        addField({id, group: destination, label, color, shape, source, column, wins, rank});
       }
-    });
-    otherWinners.hidden = !entries.some(entry => entry.group === 'other');
+    }
+    otherWinners.hidden = winnerCount <= VISIBLE_WINNERS;
+    showOtherSummary();
   }
 
   function showWinnerStatus() {
@@ -290,7 +309,7 @@ export function createComparison(onChange) {
   }
 
   function loadSelectedWinners() {
-    for (const group of Object.keys(WINNER_GROUPS)) {
+    for (const group of WINNER_GROUPS) {
       if (winnerTracks.has(group) || pending.has(group)) continue;
       if (fields.some(({channel, box}) => box.checked && channel.source === group)) {
         loadWinners(group, winnerColumns.get(group));
@@ -302,6 +321,7 @@ export function createComparison(onChange) {
     fields.forEach(({box, channel}) => {
       box.checked = selection === 'default' ? Boolean(channel.initial) : selection === 'all';
     });
+    showOtherSummary();
     loadSelectedWinners();
   }
   for (const [id, selection] of [['comparison-select-all', 'all'], ['comparison-clear', 'none']]) {

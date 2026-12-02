@@ -75,7 +75,9 @@ Verify every catalog method maps to its tested causal output and that the
 legacy replay still reads. In Chrome, plot every leader for both pilots and
 the paired average across matched trials. Check gain, clearing, and dropout
 handling against the payloads. Verify that opening the replay fetches neither
-trace group until a method from that group is selected.
+trace group until a method from that group is selected. Verify that the
+numbered settings follow the condition-balanced joint ranking in order, and
+that the expandable group starts at rank 7.
 
 ## Gate 3: integrated readiness
 
