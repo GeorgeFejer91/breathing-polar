@@ -206,7 +206,7 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 .comparison details { margin-top:.7rem; }
 #comparison-values { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:.15rem 1rem; }
 
-.waveform-methods { margin-block-start:1.6rem; }
+.waveform-methods,.references { margin-block-start:1.6rem; }
 .waveform-methods h3 { margin:.9rem 0 .2rem; font-size:1rem; }
 .waveform-methods p + p { margin-block-start:.35rem; }
 .waveform-methods code { overflow-wrap:anywhere; }

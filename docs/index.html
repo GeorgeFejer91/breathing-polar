@@ -6,7 +6,7 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=continuous-air">
+  <link rel="stylesheet" href="replay/replay.css?v=method-references">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
   <script type="module" src="replay/replay.js?v=continuous-air"></script>
   <script type="module" src="replay/feedback-agreement.js?v=homepage"></script>
@@ -161,40 +161,92 @@
         </table>
       </div>
       <p class="note">The default averages the six recorded condition medians with equal weight. Joint rank averages the ranks of all six measures, with more complete trial coverage ranked first. Lower joint rank and rate error are better.</p>
-      <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="https://doi.org/10.1002/(SICI)1097-0193(1999)8:4%3C194::AID-HBM4%3E3.0.CO;2-C">Phase-locking method</a></p>
-      <p class="note">The shortlist matches the winners in Display settings. It includes the overall measure leaders, leading joint families, and the winners within each pilot and condition. The scores are exploratory and evaluate recorded movement. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a> · <a href="https://github.com/MesmerPrism/PolarH10/blob/main/docs/breathing-formulas.md">MesmerPrism projection and bounds</a></p>
+      <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="#ref-lachaux">Phase-locking method</a></p>
+      <p class="note">The shortlist matches the winners in Display settings. It includes the overall measure leaders, leading joint families, and the winners within each pilot and condition. The scores are exploratory and evaluate recorded movement. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a> · <a href="#ref-mesmerprism">MesmerPrism projection and bounds</a></p>
     </section>
     <section class="waveform-methods" id="waveform-methods" aria-labelledby="waveform-methods-title">
       <h2 id="waveform-methods-title">How the Polar waveforms are estimated</h2>
-      <p>The six overall leaders and the additional winners use a paired Vernier and Polar calibration before tracking. During tracking, each estimate uses only the Polar samples available by that point. The replay approximates the display for the breathing recorded in the pilot trials.</p>
+      <p>These 16 estimates follow the order in Display settings. Each uses an initial paired calibration with the Vernier belt, then relies on current and past Polar accelerometer readings during tracking.</p>
 
-      <h3>Projection ridge, detrended tilt, and bandpass</h3>
-      <p>The projection ridge leaders blend causal motion projections fitted during calibration. The current-input model uses the latest filtered features, and the history model includes taps through 0.3 seconds. Detrended tilt subtracts a six-second trailing angle baseline. The XYZ bandpass keeps acceleration in the 0.08–0.30 Hz band, then projects along a calibration axis. The PCA detrending leader uses a three-second exponential baseline.</p>
+      <h3>1. Projection ridge · α 30</h3>
+      <p>Combines four views of chest movement into one breathing trace. An initial comparison with the belt teaches the model how much weight to give each view.</p>
+      <p>The four inputs are a drift-corrected acceleration projection, a bandpassed projection, detrended tilt, and the short-minus-long acceleration estimate ChestDT with a 20-second baseline. Ridge regression predicts <math><mi>ŷ</mi><mo>=</mo><mi>b</mi><mo>+</mo><mi>w</mi><mo>⋅</mo><mi>z</mi></math> from the four current standardized inputs <var>z</var>. Calibration fits the intercept and weights with a penalty of <math><mn>30</mn><mo>‖</mo><mi>w</mi><msup><mo>‖</mo><mn>2</mn></msup></math> added to the sum of squared errors.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L124-L152">Pilot implementation</a> · <a href="#ref-ridge">scikit-learn Ridge</a></p>
 
-      <h3>Short-calibration FIR</h3>
-      <p>Learns how to mix several views of chest movement so the result follows the belt. The weights stay fixed after calibration.</p>
-      <p>The finite impulse response (FIR) model combines a drift-corrected acceleration projection, a bandpassed projection, detrended tilt, and a short-minus-long acceleration estimate (ChestDT, with a 20-second baseline). It takes each input now and 0.5 seconds earlier. The estimated belt value is
-        <math><mi>ŷ</mi><mo>=</mo><mi>b</mi><mo>+</mo><mi>w</mi><mo>⋅</mo><mi>z</mi></math>,
-        where <var>z</var> contains the eight standardized inputs. Ridge regression learns the intercept <var>b</var> and weights <var>w</var> during calibration, with a penalty of
-        <math><mn>100</mn><mo>‖</mo><mi>w</mi><msup><mo>‖</mo><mn>2</mn></msup></math>
-        added to the sum of squared errors.</p>
-      <p class="note"><code>wave_calibration_fir</code> · Respyra pilot implementation using standard ridge regression. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_processing.py#L125-L142">FIR source code</a> · <a href="https://scikit-learn.org/1.8/modules/generated/sklearn.linear_model.Ridge.html">scikit-learn Ridge</a></p>
+      <h3>2. Tilt · 6 s drift removal</h3>
+      <p>Estimates breathing from the way the sensor tips. It measures each tilt against the sensor’s recent average angle so slow posture changes have less influence.</p>
+      <p>Subtracts the trailing 6-second circular mean from the signed tilt angle. The circular mean averages the sine and cosine before recovering the angle with <code>atan2</code>. Least squares fits the offset and signed scale to the belt during calibration.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/validate_pilot_tilt.py#L16-L41">Pilot implementation</a> · <a href="#ref-tilt">Fisher’s inclination-sensing note</a></p>
 
-      <h3>Signed tilt · bandpass</h3>
-      <p>Tracks which way the sensor tips as the chest moves. The filter keeps breathing-scale changes and reduces slower drift and faster motion.</p>
-      <p>For sensor direction <var>u</var>, calibration gravity direction <var>g</var>, and the main calibration tilt axis <var>v</var>, the signed angle is
-        <math><mi>θ</mi><mo>=</mo><mi>atan2</mi><mo>(</mo><mi>s</mi><mo>,</mo><mi>c</mi><mo>)</mo></math>, with <math><mi>s</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>v</mi></math> and <math><mi>c</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>g</mi></math>.
-        A causal Butterworth bandpass (0.065–0.22 Hz, about 4–13 cycles/min) filters the angle. The belt estimate is <math><mi>ŷ</mi><mo>=</mo><mi>b</mi><mo>+</mo><mi>m</mi><mi>B</mi><mo>(</mo><mi>θ</mi><mo>)</mo></math>, where <var>B</var> is the bandpass. Least squares sets the offset <var>b</var> and signed scale <var>m</var> during calibration.</p>
-      <p class="note"><code>wave_signed_tilt_bandpass</code> · Respyra pilot implementation of accelerometer inclination and bandpass filtering. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/validate_pilot_tilt.py#L16-L31">Signed tilt source code</a> · <a href="https://www.analog.com/en/resources/app-notes/an-1057.html">Inclination sensing background</a></p>
+      <h3>3. PCA · 6 s moving baseline</h3>
+      <p>Finds the main direction of chest motion during calibration. It measures movement along that direction after subtracting the recent baseline.</p>
+      <p>Subtracts a trailing 6-second arithmetic mean from each accelerometer axis, then projects the residual onto the fixed first principal component from calibration. Least squares maps the result to the belt scale.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L34-L76">Pilot implementation</a></p>
 
-      <h3>Recursive tangent PCA · range</h3>
-      <p>Tracks the main direction of chest motion across the plane perpendicular to gravity. The direction adapts as the signal changes and stays closer to the calibration direction when there is no clear main direction or when it departs from the calibration axis.</p>
-      <p>With sensor direction <var>u</var> and an evolving unit gravity estimate <var>g</var> (4-second exponential time constant), subtract the component along gravity to get
-        <math><mi>q</mi><mo>=</mo><mi>u</mi><mo>−</mo><mi>d</mi><mi>g</mi></math>, with <math><mi>d</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>g</mi></math>.
-        Principal component analysis (PCA) finds the leading eigenvector of an exponentially weighted average of
-        <math><mi>q</mi><msup><mi>q</mi><mi>T</mi></msup></math>
-        (20-second time constant). Once per second, the method aligns and blends that vector with the calibration axis to get the projection direction <var>w</var>. Percentiles of the initial projection set the displayed range.</p>
-      <p class="note">Inspired by Schipper et al. (2021). The pilot version uses its own eigenvector update and belt-calibrated sign. <a href="https://doi.org/10.1088/1361-6579/abf01f">Schipper et al. paper</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_signal_processing.py#L52-L67">Pilot PCA source code</a></p>
+      <h3>4. Projection ridge · 0.3 s history</h3>
+      <p>Uses a brief history of chest movement to estimate the current belt reading.</p>
+      <p>Fits ridge regression to the same four inputs as Projection ridge · α 30, sampled at delays of 0, 0.2, and 0.3 seconds. The 12 inputs are standardized using calibration data, and the ridge penalty is α = 100.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L124-L152">Pilot implementation</a> · <a href="#ref-ridge">scikit-learn Ridge</a></p>
+
+      <h3>5. Projection ridge · α 100</h3>
+      <p>Combines four views of chest movement while discouraging the model from giving any one input a large weight.</p>
+      <p>Uses the same current-sample design and standardization as the α = 30 fit. The squared-weight penalty uses α = 100 instead of 30.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L124-L152">Pilot implementation</a> · <a href="#ref-ridge">scikit-learn Ridge</a></p>
+
+      <h3>6. Signed tilt · 0.065–0.22 Hz</h3>
+      <p>Tracks which way the sensor tips as the chest moves. Filtering reduces slower drift and faster motion.</p>
+      <p>For sensor direction <var>u</var>, calibration gravity direction <var>g</var>, and main calibration tilt axis <var>v</var>, compute <math><mi>θ</mi><mo>=</mo><mi>atan2</mi><mo>(</mo><mi>s</mi><mo>,</mo><mi>c</mi><mo>)</mo></math> with <math><mi>s</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>v</mi></math> and <math><mi>c</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>g</mi></math>. A causal 0.065–0.22 Hz Butterworth bandpass filters the angle. Least squares fits the offset and signed scale to the belt during calibration. The replay field is <code>wave_signed_tilt_bandpass</code>.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L116-L122">Pilot implementation</a> · <a href="#ref-tilt">Fisher’s inclination-sensing note</a> · <a href="#ref-butter">SciPy Butterworth filters</a></p>
+
+      <h3>7. Bandpass PCA · adaptive amplitude</h3>
+      <p>Highlights repeated chest motion and adjusts the trace’s scale based on how strong that motion has been recently.</p>
+      <p>Filters the three axes at 0.04–0.45 Hz and projects them onto the fixed calibration PCA axis. The result is divided by its trailing 15-second root mean square (RMS), floored at 35% of the calibration RMS. Calibration percentiles and belt polarity then set the output range.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L83-L109">Pilot implementation</a> · <a href="#ref-butter">SciPy Butterworth filters</a></p>
+
+      <h3>8. Short-calibration FIR</h3>
+      <p>Learns to estimate the belt trace from chest movement now and half a second ago. The learned weights stay fixed after calibration.</p>
+      <p>This finite impulse response (FIR) model uses the same four inputs as Projection ridge · α 30, sampled at delays of 0 and 0.5 seconds. The eight inputs are standardized using calibration data, and the ridge penalty is α = 100. The replay field is <code>wave_calibration_fir</code>.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L124-L142">Pilot implementation</a> · <a href="#ref-ridge">scikit-learn Ridge</a></p>
+
+      <h3>9. Recursive tangent PCA · range</h3>
+      <p>Tracks the main direction of chest movement across the plane perpendicular to gravity. The estimate stays closer to the direction learned during calibration when recent movement has no clear direction.</p>
+      <p>From sensor direction <var>u</var>, subtract the component along the 4-second exponentially smoothed unit gravity estimate <var>g</var> to get <math><mi>q</mi><mo>=</mo><mi>u</mi><mo>−</mo><mi>d</mi><mi>g</mi></math>, with <math><mi>d</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>g</mi></math>. Once per second, blend the leading eigenvector of a 20-second exponentially weighted second-moment matrix with the calibration axis. The 5th and 95th calibration percentiles set the range, with a scale floor and padding. The belt sets polarity.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/polar_signal_processing.py#L52-L67">Pilot implementation</a> · Inspired by <a href="#ref-schipper">Schipper et al. (2021)</a>. The pilot uses its own eigenvector update and belt-calibrated sign.</p>
+
+      <h3>10. Covariance · 0.025–0.30 Hz</h3>
+      <p>Keeps slow, repeated chest motion and gives more weight to sensor directions that moved with the belt during calibration.</p>
+      <p>Bandpasses each axis at 0.025–0.30 Hz. The projection axis is the normalized solution of a regularized linear system built from the calibration acceleration covariance and its cross-covariance with the belt. Least squares then maps the projected signal to the belt scale.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L34-L89">Pilot implementation</a> · <a href="#ref-butter">SciPy Butterworth filters</a></p>
+
+      <h3>11. PCA · 3 s EMA detrending</h3>
+      <p>Tracks chest movement along a fixed direction and subtracts a baseline that follows recent changes in sensor orientation.</p>
+      <p>Subtracts an exponential moving average (EMA) with a 3-second time constant from each axis, then projects the residual onto the fixed calibration PCA axis. Calibration percentiles and belt polarity set the output range.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L34-L81">Pilot implementation</a></p>
+
+      <h3>12. XZ PCA · adaptive bounds</h3>
+      <p>Uses two of the sensor’s three axes to track chest movement. The display range widens gradually when motion exceeds the calibration bounds.</p>
+      <p>Smooths the X and Z axes with a 0.4-second EMA and projects them onto their first calibration principal component, oriented to agree with the belt. The starting bounds are the 5th and 95th calibration percentiles. During tracking, only exceeded bounds move outward, using an exponential update with a 30-second time constant.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_feedback_agreement.py#L50-L77">Pilot implementation</a> · Inspired by <a href="#ref-mesmerprism">MesmerPrism’s PolarH10 repository</a>. The pilot implements its own bounds update.</p>
+
+      <h3>13. Adaptive demodulation · 1 s</h3>
+      <p>Looks for the strongest repeated rhythm in recent chest movement and uses it to reconstruct the breathing trace.</p>
+      <p>Starts from the calibration PCA projection after subtracting a trailing 20-second baseline. At each of seven carrier frequencies from 0.07 to 0.35 Hz, the complex envelope is smoothed with a 1-second EMA. A 2-second EMA of envelope power selects the carrier. The reconstructed signal is scaled to the belt by least squares.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/polar_signal_processing.py#L69-L75">Pilot implementation</a></p>
+
+      <h3>14. XYZ bandpass · 0.08–0.30 Hz</h3>
+      <p>Keeps breathing-speed movement from all three sensor axes and combines them into one trace.</p>
+      <p>Applies a causal 0.08–0.30 Hz Butterworth bandpass to X, Y, and Z. It uses the same regularized covariance projection as Covariance · 0.025–0.30 Hz, with the axis learned from this filter’s output. Least squares sets the belt scale.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L116-L122">Pilot implementation</a> · <a href="#ref-butter">SciPy Butterworth filters</a></p>
+
+      <h3>15. Tilt bandpass · 0.08–0.30 Hz</h3>
+      <p>Tracks breathing from sensor tilt, using a faster frequency band than the other signed-tilt filter.</p>
+      <p>Uses the same signed tilt angle as Signed tilt · 0.065–0.22 Hz, then applies a causal 0.08–0.30 Hz Butterworth bandpass. Least squares fits the offset and signed scale to the belt during calibration.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L116-L122">Pilot implementation</a> · <a href="#ref-tilt">Fisher’s inclination-sensing note</a> · <a href="#ref-butter">SciPy Butterworth filters</a></p>
+
+      <h3>16. Covariance · low-pass 0.35 Hz</h3>
+      <p>Suppresses fast motion while retaining breathing and slower changes. It combines movements from the three axes according to how they matched the belt during calibration.</p>
+      <p>Uses a causal 0.35 Hz Butterworth low-pass on all three accelerometer axes. The regularized covariance projection is fitted to the filtered axes during calibration, followed by a least-squares mapping to the belt scale.</p>
+      <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py#L34-L89">Pilot implementation</a> · <a href="#ref-butter">SciPy Butterworth filters</a></p>
     </section>
     <footer>
       <section id="unified-csv" aria-labelledby="unified-csv-title">
@@ -210,6 +262,18 @@
         <button id="published" type="button" class="quiet" hidden>Use published recordings</button>
       </div>
       <p id="status" class="note" role="status">Loading the published pilot recordings.</p>
+      <section class="references" id="references" aria-labelledby="references-title">
+        <h2 id="references-title">References</h2>
+        <ul>
+          <li id="ref-schipper">Schipper, F., Overeem, S., van Sloun, R. J. G., &amp; Fonseca, P. (2021). <a href="https://doi.org/10.1088/1361-6579/abf01f">Estimation of respiratory rate and effort from a chest-worn accelerometer using constrained and recursive principal component analysis</a>. <cite>Physiological Measurement</cite>, 42(4), 045004. Inspiration for recursive tangent PCA.</li>
+          <li id="ref-mesmerprism">MesmerPrism. <a href="https://github.com/MesmerPrism/PolarH10/blob/main/docs/breathing-formulas.md">PolarH10 breathing formulas</a>. GitHub. Inspiration for XZ PCA with adaptive bounds.</li>
+          <li id="ref-lachaux">Lachaux, J.-P., Rodriguez, E., Martinerie, J., &amp; Varela, F. J. (1999). <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6873296/">Measuring phase synchrony in brain signals</a>. <cite>Human Brain Mapping</cite>, 8(4), 194–208. Reference for the benchmark’s phase-locking value.</li>
+          <li id="ref-tilt">Fisher, C. J. <a href="https://www.analog.com/en/resources/app-notes/an-1057.html">Using an Accelerometer for Inclination Sensing</a>. Analog Devices application note AN-1057. Background for estimating tilt from gravity.</li>
+          <li id="ref-ridge">scikit-learn. <a href="https://scikit-learn.org/1.8/modules/generated/sklearn.linear_model.Ridge.html">Ridge regression documentation</a>. Library used to fit the projection ridge and FIR models.</li>
+          <li id="ref-butter">SciPy. <a href="https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.signal.butter.html">Butterworth filter documentation</a>. Library used to design the bandpass and low-pass filters.</li>
+          <li><a href="https://github.com/GeorgeFejer91/breathing-polar">Breathing Polar</a>. Pilot replay and analysis repository. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_polar_processing.py">Candidate definitions</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/polar_signal_processing.py">Signal processing functions</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/5cc8d24ef509d1addac3b18bc1cbefae4826f9cf/analysis/benchmark_feedback_agreement.py">Feedback benchmark</a></li>
+        </ul>
+      </section>
     </footer>
   </main>
 </body>
