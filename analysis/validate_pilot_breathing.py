@@ -102,7 +102,7 @@ def calibrated_projection(values, bounds):
     return 0.5 + (sign * values - center) / (hi - lo)
 
 
-def load_recording(directory, info, *, streams=None):
+def load_recording(directory, info, *, streams=None, polar_clock=False):
     if streams is None:
         streams = replay.read_recording(directory)
     marker_time, labels, _ = streams["markers"]
@@ -121,7 +121,7 @@ def load_recording(directory, info, *, streams=None):
     force = force[:, 0]
     center, axis, bounds = replay.fit_polar_calibration(force[window][ready], ema[cal_index[ready]], dt[cal_index[ready]])
 
-    first = min(packet[0], belt_time[0])
+    first = packet[0] if polar_clock else min(packet[0], belt_time[0])
     time = first + np.arange(int((trials[-1][-1] - first) * HZ) + 1) / HZ
     i = replay.previous_indices(packet, time)
     packet_age = time - packet[i]

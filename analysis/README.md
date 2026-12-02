@@ -111,3 +111,41 @@ marks packet intervals longer than twice the nominal batch duration.
 blank when the pairing is unavailable. The detector's unsigned score measures
 movement magnitude. The belt measures breathing-related tension, and device
 and transport latency are unmeasured. [Phan's Unity source](https://github.com/lynphan/Mobile-Phone-Breathing-Detection/blob/36508a29dc1f84e19af6a6517c093ca14ba81b62/BreathingDetection/Assets/MobilePhoneBreathingDetection.cs)
+
+## Polar-only biofeedback benchmark
+
+Run `uv run analysis/benchmark_polar_only.py` from the main checkout. From
+an isolated worktree, pass `--data path/to/the/main/checkout/data`. Inputs are
+the existing XDF CSV exports and reconstruction manifest. The default output
+is the ignored `data/polar-only-tracking/` directory. It contains the
+exploratory leaderboard, opposite-recording selection and scoring, fitted
+donor coefficients, cold-start and simulation checks, and input and output
+hashes. Only the aggregate [study methods report](../docs/polar-tracking/index.md)
+is published.
+
+The candidate waveform functions take current/past Polar packet snapshots and
+optional completed setup parameters. Candidate selection and scoring are
+offline. The paired baselines, score reference, and donor ridge response use
+Vernier offline. The paced setup uses the first 10, 20, or 30 seconds of the
+first recorded tracking trial. The first trial stays out of the main score for
+every regime. Uncued setup uses a centered 5-, 10-, 15-, or 30-second window
+inside the recorded range-calibration markers, with no belt or cue values.
+There are 35 main trials per recording and all six conditions remain represented.
+
+Compute each trial's signed correlation at the unmodified timestamps and
+balanced accuracy of belt expansion and contraction. Use a 0.5 s backward
+difference for the predicted direction and count unavailable directions as
+errors on eligible samples. Summarize with trial medians per condition, the
+mean across conditions, and equal recording weights. Select by the average of
+signed correlation and direction accuracy mapped to the same −1 to +1 scale.
+Use RMSE to choose between equal shape/direction scores. Estimate timing
+separately by searching ±2 s on the longest common contiguous run and report
+the boundary-hit frequency. The sign-insensitive correlation is diagnostic.
+The two recordings are the units for transfer, so the results are descriptive
+and carry no trial-as-independent population confidence interval.
+
+The approach screens fixed axes, magnitude, detrending, bandpass, recursive and
+rolling PCA, gain adaptation, a bank of demodulators, slope compensation,
+polynomial extrapolation, and linear models with short sample histories.
+The no-setup and paced finalists are an exploratory shortlist for prospective
+evaluation with measured hardware timing and a separate reference.

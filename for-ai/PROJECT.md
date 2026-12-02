@@ -33,6 +33,24 @@ rankings by reference, measure, pilot, and condition to check consistency.
 Report simulation results by target rate as engineering evidence. The pilots
 provide human data for one paced rate, 6 breaths/min.
 
+## Polar-only biofeedback study goal
+
+Use Vernier recordings to benchmark a low-latency, signed chest-motion
+waveform that can drive feedback using only Polar H10 accelerometer data.
+Measure the tradeoff between cold start, uncued Polar-only setup and brief
+paced Polar-only setup. Keep the paired calibration as an offline comparison.
+
+- [x] Audit the paired-calibration dependency and compare 403 causal settings
+  on the same 70 later trials from the two pilot recordings.
+- [x] Record the [pilot results and runtime settings](../docs/polar-tracking/index.md).
+  The strongest candidate used a 10-second paced setup, tilt with current,
+  0.3 s and 0.6 s samples, and frozen coefficients and display gain. The
+  strongest fixed no-setup recipe used negative X tilt and a 6 s trailing mean.
+  Cross-recording method selection without any setup transferred poorly.
+- [ ] For the prospective study, qualify the frozen candidates on new
+  recordings with an independent reference and measured device-to-screen
+  timing. Include remounts, paced and spontaneous breathing, and motion.
+
 ## Publication boundary
 
 - Respyra 2.0 owns experiment code, acquisition, and recording contracts.
