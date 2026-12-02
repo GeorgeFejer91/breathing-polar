@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from benchmark_polar_direction import NO_SETUP, PACED
-from benchmark_polar_recovery import SwitchRule, announce, packet_speed, published_evidence, qualifies
+from benchmark_polar_recovery import SwitchRule, announce, majority, packet_speed, published_evidence, qualifies
 from benchmark_polar_refinement import evidence_bank
 
 
@@ -31,7 +31,8 @@ class PolarRecoveryTest(unittest.TestCase):
         clock = .36 * np.floor(np.arange(340) / 3.6)
         clock[97:113] = np.nan
         for rule in (SwitchRule("leaky sum", .68, 1.2, 8, .12, True, True),
-                     SwitchRule("threshold", 0., .25, 10, .12, False, False)):
+                     SwitchRule("threshold", 0., .25, 10, .12, False, False),
+                     SwitchRule("adaptive duration", .62, .55, 10, 0., False, False, .85)):
             prefix = announce(wave[:178], slope[:178], clock[:178], rule)
             full = announce(wave, slope, clock, rule)
             np.testing.assert_array_equal(prefix, full[:178])
@@ -61,3 +62,7 @@ class PolarRecoveryTest(unittest.TestCase):
                          scale=np.ones(len(wave)), amplitude=np.ones(len(wave)))
         np.testing.assert_array_equal(state[:9], 0)
         np.testing.assert_array_equal(state[9:], 1)
+
+    def test_vote_requires_two_agreeing_directions_and_preserves_unknown(self):
+        np.testing.assert_array_equal(majority([[0, -1, 0, -1], [1, 1, 0, -1], [1, 0, -1, 1]]),
+                                      [1, -1, 0, -1])

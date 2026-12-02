@@ -216,3 +216,31 @@ Apply the initial eligibility limits from the report and require direction
 accuracy, two-second F1, unmatched turns, short flip-backs and typical
 turn offset to match or improve on the pooled incumbent. Use the same
 weighted ranking over this narrower set.
+
+## Polar turn recovery benchmark
+
+Run `uv run analysis/benchmark_polar_recovery.py` from the main checkout.
+An isolated worktree can pass `--data path/to/the/main/checkout/data`.
+The default output under ignored `data/polar-direction-recovery/` contains
+the configuration scores, exact incumbent replays, finalists, opposite
+recording tests, simulations and input and code hashes. See the [turn recovery
+report](../docs/polar-tracking/direction/recovery/index.md) for the comparison
+and runtime settings.
+
+The benchmark retains the previous Vernier labels and timing agreement
+definitions. It compares causal 10 Hz slopes with slopes fitted to distinct
+completed Polar packets, and tries a smaller set of rules covering current
+thresholds, accumulating opposite evidence, withdrawal from a recent
+extremum, switch lockouts and unknown output during quiet or stale data.
+It screens for better two-second recall while capping deterioration in
+pointwise accuracy, timing, unmatched turns, brief switches and coverage.
+The fixed selection uses both pilots. Selection on the opposite pilot and
+the simulated gap and hold tests remain separate evidence.
+
+Run the same script with `--adaptive-duration` and `--consensus` to
+reproduce the focused follow-ups. These write to the ignored
+`data/polar-direction-duration/` and `data/polar-direction-consensus/`
+directories. The published paced recommendation is the vote that qualified
+on both pilots separately. The no-setup recommendation is the pooled
+duration-aware alternative. Its sensitivity gains come with additional
+unmatched turns and weaker accuracy and transfer.

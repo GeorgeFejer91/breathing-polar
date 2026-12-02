@@ -5,6 +5,8 @@ layout: default
 
 # Faster Polar breathing direction detection
 
+[Breathing turn recovery benchmark](../recovery/)
+
 Both detectors tracked turns sooner in the pilot replay. The most balanced
 variants improved turn detection at both timing tolerances, improved
 sample-by-sample direction accuracy, and reduced unmatched turns. A

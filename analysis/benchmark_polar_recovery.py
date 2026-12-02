@@ -7,7 +7,7 @@
 import argparse
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from itertools import product
+from itertools import combinations, product
 import json
 from pathlib import Path
 import platform
@@ -21,7 +21,7 @@ from benchmark_polar_direction import (
 )
 from benchmark_polar_only import HZ, MAX_AGE, ROOT, digest, read_pilots, spans
 from benchmark_polar_refinement import (
-    PACED_SOURCE, guarded, inputs, oscillator_speed, score_both, segmentwise,
+    PACED_SOURCE, blend, guarded, inputs, oscillator_speed, score_both, segmentwise,
 )
 from polar_signal_processing import ema
 from validate_pilot_breathing import write_table
@@ -34,6 +34,8 @@ PUBLISHED = {
 }
 SOURCES = {NO_SETUP: (FIXED_SOURCE, "Polar tilt blend", "Rolling tilt PCA, 16 s"),
            PACED: (PACED_SOURCE, "Paced tilt blend", "10 s | Tilt projection | ridge 0.01")}
+DURATION_SOURCES = {NO_SETUP: (FIXED_SOURCE, "Recursive tangent PCA, 4/8 s", "Tangent and fixed tilt blend"),
+                    PACED: (PACED_SOURCE, "Paced tilt blend")}
 MARGIN = .16
 
 
@@ -46,6 +48,7 @@ class SwitchRule:
     retreat: float
     packet_only: bool
     quiet: bool
+    phase_weight: float = 0.
 
 
 def arrivals(times, ticks):
@@ -85,16 +88,23 @@ def published_evidence(wave, regime):
     return .65 * fast + .35 * slow
 
 
-def evidence_bank(wave, clock, regime):
+def evidence_bank(wave, clock, regime, focused=False):
     base = published_evidence(wave, regime)
     yield "published slope evidence", base
-    yield "3-packet slope", packet_speed(wave, clock, 3)
-    latest = trend(wave, "difference", 5, 0)
-    yield "published plus 0.5 s slope", .65 * base + .35 * latest
+    if not focused:
+        yield "3-packet slope", packet_speed(wave, clock, 3)
+        latest = trend(wave, "difference", 5, 0)
+        yield "published plus 0.5 s slope", .65 * base + .35 * latest
     yield "published plus 2-packet slope", .7 * base + .3 * packet_speed(wave, clock, 2)
-    yield "published plus 4-packet slope", .55 * base + .45 * packet_speed(wave, clock, 4)
+    if not focused:
+        yield "published plus 4-packet slope", .55 * base + .45 * packet_speed(wave, clock, 4)
     oscillatory = segmentwise(wave, oscillator_speed, 1.3, .15)
     yield "6-tick slope plus shorter oscillator", .5 * trend(wave, "difference", 6, 0) + .5 * oscillatory
+    if focused and regime == NO_SETUP:
+        fast = trend(wave, "difference", 3, 0)
+        for width in (13, 17):
+            slow = trend(wave, "difference", width, 0)
+            yield f"0.3 s and {width / HZ:g} s slope blend", .65 * fast + .35 * slow
 
 
 def signed_scale(values):
@@ -120,6 +130,8 @@ def announce(wave, evidence, clock, rule, scale=None, amplitude=None):
     """Expose a turn only once the causal evidence has reached the switch criterion."""
     if scale is None:
         scale = noise_scale(evidence)
+    if rule.kind == "adaptive duration":
+        return duration_gate(evidence, clock, rule, scale)
     normalized = np.clip(evidence / scale, -2., 2.)
     usable = np.isfinite(wave) & np.isfinite(evidence) & np.isfinite(clock)
     if rule.quiet:
@@ -158,7 +170,36 @@ def announce(wave, evidence, clock, rule, scale=None, amplitude=None):
     return output
 
 
-def rules(regime):
+def duration_gate(evidence, clock, rule, scale):
+    """Adjust how much opposite slope is needed using confirmed past phase lengths."""
+    speed = np.clip(evidence / scale, -2., 2.)
+    output = np.full(len(speed), -1, dtype=np.int8)
+    for segment in spans(np.isfinite(speed) & np.isfinite(clock)):
+        state, last, expected, carry = 0, segment.start, None, 0.
+        for i in range(segment.start, segment.stop):
+            z = speed[i]
+            if not state:
+                if abs(z) >= rule.threshold:
+                    state, last = (1 if z > 0 else -1), i
+            else:
+                age = i - last
+                opposing = -state * z
+                carry = max(0., rule.forget * carry + opposing - .12)
+                factor = 1. if expected is None else min(1.8, max(.6, 1 + rule.phase_weight * (.72 - age / expected)))
+                if opposing > .13 and age >= rule.lock and carry >= rule.threshold * factor:
+                    interval = min(80., max(14., age))
+                    expected = interval if expected is None else .75 * expected + .25 * interval
+                    state, last, carry = -state, i, 0.
+            output[i] = -1 if not state else 0 if state > 0 else 1
+    return output
+
+
+def rules(regime, focused=False):
+    if focused:
+        locks = (10, 13, 16) if regime == NO_SETUP else (8, 10, 12)
+        for lock, threshold, weight in product(locks, (.35, .55, .80), (.45, .85)):
+            yield SwitchRule("adaptive duration", .62, threshold, lock, 0., False, False, weight)
+        return
     locks = (10, 12, 14, 16) if regime == NO_SETUP else (7, 9, 11, 13)
     for threshold, lock, retreat in product((.22, .34, .48), locks, (0., .14, .28)):
         yield SwitchRule("threshold", 0., threshold, lock, retreat, False, False)
@@ -193,16 +234,42 @@ def rank(row):
 
 
 def describe(key):
+    if key[0] == "majority":
+        return {"vote": "two of three", "members": [describe(member) for member in key[1]]}
+    if key[0] == "incumbent":
+        return {"incumbent": True}
     source, evidence, rule = key
     return {"source": source, "evidence": evidence, "switch": asdict(rule)}
 
 
-def run_recipe(wave, clock, regime, key):
-    evidence = dict(evidence_bank(wave, clock, regime))[key[1]]
+def run_recipe(wave, clock, regime, key, focused=False):
+    evidence = dict(evidence_bank(wave, clock, regime, focused))[key[1]]
     return announce(wave, evidence, clock, key[2])
 
 
-def simulation(regime, recipe, seed):
+def majority(votes):
+    values = np.asarray(votes)
+    return np.where((values == 0).sum(axis=0) >= 2, 0,
+                    np.where((values == 1).sum(axis=0) >= 2, 1, -1))
+
+
+def run_sources(sources, clock, regime, key, focused=False):
+    if key[0] == "majority":
+        return majority([run_sources(sources, clock, regime, member, True) for member in key[1]])
+    if key[0] == "incumbent":
+        source, rule = PUBLISHED[regime]
+        return guarded(published_evidence(sources[source], regime), rule)
+    return run_recipe(sources[key[0]], clock, regime, key, focused)
+
+
+def simulate_sources(regime, recipe, wave):
+    if recipe[0] == "majority":
+        name, _ = PUBLISHED[regime]
+        return {key[0] if key[0] != "incumbent" else name: wave for key in recipe[1]}
+    return {recipe[0]: wave}
+
+
+def simulation(regime, recipe, seed, focused=False):
     rng = np.random.default_rng(seed)
     time = np.arange(155 * HZ) / HZ
     paced = np.select((time < 36, time < 62, time < 78, time < 108), (6, 11, 0, 8), default=14)
@@ -224,7 +291,7 @@ def simulation(regime, recipe, seed):
     result = {}
     for method, direction in (
         ("published", guarded(published_evidence(wave, regime), PUBLISHED[regime][1])),
-        ("proposed", run_recipe(wave, clock, regime, recipe)),
+        ("proposed", run_sources(simulate_sources(regime, recipe, wave), clock, regime, recipe, focused)),
     ):
         result[method] = {
             **score_both(direction, trials), "unknown_on_stale_clock": bool((direction[~np.isfinite(clock)] == -1).all()),
@@ -233,7 +300,35 @@ def simulation(regime, recipe, seed):
     return result
 
 
-def compare(data, output):
+def candidate_outputs(sources, clock, regime, focused, consensus):
+    if consensus:
+        primary, _ = PUBLISHED[regime]
+        second, third = ("Recursive tangent PCA, 4/8 s", "Rolling tilt PCA, 16 s") if regime == NO_SETUP else (
+            "Paced tilt blend", "10 s | Tilt projection | ridge 0.01"
+        )
+        options = [("incumbent",), (primary, "published slope evidence",
+                                    SwitchRule("threshold", 0., .22, 13, .14, False, False))]
+        for source in (primary, second, third):
+            options.extend((
+                (source, "published slope evidence", SwitchRule("threshold", 0., .28, 12, 0., False, False)),
+                (source, "published slope evidence", SwitchRule("adaptive duration", .62, .55, 13, 0., False, False, .45)),
+                (source, "published plus 2-packet slope",
+                 SwitchRule("adaptive duration", .62, .8, 10, 0., False, False, .45)),
+            ))
+        predictions = {key: run_sources(sources, clock, regime, key, True) for key in options}
+        for members in combinations(options, 3):
+            yield ("majority", members), majority([predictions[key] for key in members])
+        return
+    for source in (DURATION_SOURCES if focused else SOURCES)[regime]:
+        wave = sources[source]
+        amplitude = signed_scale(wave)
+        for label, evidence in evidence_bank(wave, clock, regime, focused):
+            scale = noise_scale(evidence)
+            for rule in rules(regime, focused):
+                yield (source, label, rule), announce(wave, evidence, clock, rule, scale, amplitude)
+
+
+def compare(data, output, focused=False, consensus=False):
     pilots = read_pilots(data)
     baselines, evaluations, recordings, rows = [], [], [], []
     for i, pilot in enumerate(pilots, 1):
@@ -243,22 +338,18 @@ def compare(data, output):
             raise ValueError(f"Expected 35 scored trials for pilot {i}")
         clock = arrivals(packet[packet >= markers[0][-2]], rec.time + origin)
         sources = inputs(pilot)
+        if focused:
+            fixed = sources[NO_SETUP]
+            fixed["Tangent and fixed tilt blend"] = blend(fixed["Recursive tangent PCA, 4/8 s"], fixed[FIXED_SOURCE])
         recordings.append((sources, clock, refs))
         baseline, scored = {}, {}
         for regime, (name, guard) in PUBLISHED.items():
             baseline[regime] = score_both(guarded(published_evidence(sources[regime][name], regime), guard), refs)
             candidates = {}
-            for source in SOURCES[regime]:
-                wave = sources[regime][source]
-                amplitude = signed_scale(wave)
-                for label, evidence in evidence_bank(wave, clock, regime):
-                    scale = noise_scale(evidence)
-                    for rule in rules(regime):
-                        key = source, label, rule
-                        scored_direction = announce(wave, evidence, clock, rule, scale, amplitude)
-                        result = score_both(scored_direction, refs)
-                        candidates[key] = result
-                        rows.append({"pilot": i, "regime": regime, **describe(key), **result})
+            for key, scored_direction in candidate_outputs(sources[regime], clock, regime, focused, consensus):
+                result = score_both(scored_direction, refs)
+                candidates[key] = result
+                rows.append({"pilot": i, "regime": regime, **describe(key), **result})
             scored[regime] = candidates
             print(f"Pilot {i} {regime}: {len(candidates)} candidates on 35 trials", flush=True)
         baselines.append(baseline)
@@ -292,29 +383,31 @@ def compare(data, output):
             if key is None:
                 report[label] = None
                 continue
-            inverted = [score_both(run_recipe(1. - signals[regime][key[0]], clock, regime, key), refs)
+            inverted = [score_both(run_sources({name: 1. - wave for name, wave in signals[regime].items()},
+                                              clock, regime, key, focused), refs)
                         for signals, clock, refs in recordings]
             report[label] = {"recipe": describe(key), "pilots": [m[key] for m in measured],
                              "pooled": pooled[key], "reversed": metrics_mean(*inverted),
-                             "simulation": [simulation(regime, key, seed) for seed in (12, 31, 52)]}
+                             "simulation": [simulation(regime, key, seed, focused) for seed in (12, 31, 52)]}
         results[regime] = report
     write_table(output / "candidates.csv", rows)
     return results
 
 
-def run(data, output):
+def run(data, output, focused=False, consensus=False):
     output.mkdir(parents=True, exist_ok=True)
     source = Path(__file__)
     names = ("benchmark_polar_refinement.py", "benchmark_polar_direction.py", "benchmark_polar_only.py",
              "validate_pilot_breathing.py", "polar_signal_processing.py", "reconstruct_pilot_feedback.py")
+    mode = "majority vote" if consensus else "adaptive duration" if focused else "general"
     manifest = {"status": "started", "utc": datetime.now(timezone.utc).isoformat(),
-                "python": platform.python_version(),
+                "python": platform.python_version(), "search": mode,
                 "code": {part.name: digest(part) for part in (source, *(source.with_name(n) for n in names))}}
     try:
         paths = sorted(path for path in (data / "xdf-csv").glob("*/*") if path.suffix in (".csv", ".json"))
         paths.append(data / "reconstructed-feedback/reconstruction.json")
         manifest["inputs"] = {str(path.relative_to(data)): digest(path) for path in paths}
-        result = compare(data, output)
+        result = compare(data, output, focused, consensus)
         (output / "summary.json").write_text(json.dumps(result, indent=2, allow_nan=False, sort_keys=True) + "\n",
                                               encoding="utf-8")
         manifest.update(status="passed", output={name: digest(output / name) for name in
@@ -331,6 +424,12 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data")
     cli.add_argument("--output", type=Path)
+    search = cli.add_mutually_exclusive_group()
+    search.add_argument("--adaptive-duration", action="store_true")
+    search.add_argument("--consensus", action="store_true")
     args = cli.parse_args()
     with threadpool_limits(1):
-        run(args.data, args.output or args.data / "polar-direction-recovery")
+        name = "polar-direction-consensus" if args.consensus else (
+            "polar-direction-duration" if args.adaptive_duration else "polar-direction-recovery"
+        )
+        run(args.data, args.output or args.data / name, args.adaptive_duration, args.consensus)

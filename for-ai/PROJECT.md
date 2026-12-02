@@ -57,6 +57,12 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   oscillator/slope blend and the fixed-mount dual-slope rule as prospective
   candidates. Both improved one- and two-second F1 in pooled replay.
   Two-second recall and opposite-recording transfer remain limitations.
+- [x] Benchmark [Polar turn recovery](../docs/polar-tracking/direction/recovery/index.md)
+  against the faster guarded detectors. The paced majority vote improved
+  turn recall within two seconds in both recordings. The calibration-free
+  duration-aware variant improved pooled recall with more unmatched turns.
+  Keep the simpler no-setup incumbent as the default until prospective
+  validation.
 - [ ] For the prospective study, qualify the frozen candidates on new
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.
