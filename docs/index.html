@@ -6,10 +6,10 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=playback-controls">
-  <script type="module" src="replay/replay.js?v=playback-controls"></script>
+  <link rel="stylesheet" href="replay/replay.css?v=continuous-air">
+  <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
+  <script type="module" src="replay/replay.js?v=continuous-air"></script>
   <script type="module" src="replay/feedback-agreement.js?v=homepage"></script>
-  <script type="module" src="replay/vendor/model-viewer/model-viewer.min.js"></script>
 </head>
 <body>
   <main>
@@ -26,9 +26,9 @@
       <section class="player" aria-label="Breathing preview">
         <figure class="sensor-figure" aria-labelledby="avatar-title">
           <div class="sensor-stage">
-            <img src="replay/models/polar-vernier.webp?v=lap-pose" width="648" height="920"
+            <img src="replay/models/polar-vernier.webp?v=matte-gray" width="648" height="920"
                  alt="Side profile of a seated mannequin wearing the Polar H10 on the chest and the Vernier belt around the lower ribs.">
-            <model-viewer id="belt-avatar" animation-name="Animation" src="replay/models/polar-vernier.glb?v=lap-pose"
+            <model-viewer id="belt-avatar" animation-name="Animation" src="replay/models/polar-vernier.glb?v=matte-gray"
                           alt="Side profile of the breathing avatar seated in a chair. Drag or use arrow keys to rotate."
                           camera-controls disable-pan interaction-prompt="none" loading="eager"
                           camera-target="0m 0.97m 0.19m" camera-orbit="75deg 88deg 3.14m"
@@ -203,7 +203,7 @@
         <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/for-ai/RECONSTRUCTION.md">CSV fields and reconstruction protocol</a></p>
         <p class="note"><a href="replay/pilot-waveform-replay.json" download>Download the derived waveform replay (JSON)</a></p>
       </section>
-      <p class="note">The avatar illustrates the recorded Vernier waveform for the selected pilot or average. Blue air particles move inward as the belt expands. Amber particles move outward as it contracts. Local replay files drive the avatar with their gain-adjusted feedback trace. The participant view reconstructs the target color and feedback with the gain used in the original trial.</p>
+      <p class="note">The avatar illustrates the recorded Vernier waveform for the selected pilot or average. As the belt expands, the air particles turn blue and move inward. As it contracts, the same particles turn amber and retrace their paths. They stay in place during a hold. Local replay files drive the avatar with their gain-adjusted feedback trace. The participant view reconstructs the target color and feedback with the gain used in the original trial.</p>
       <div class="source">
         <a href="replay/models/polar-vernier.blend" download>Download the Blender model</a>
         <label class="file-button"><span>Open replay file</span><input id="file" type="file" accept=".json,application/json"></label>

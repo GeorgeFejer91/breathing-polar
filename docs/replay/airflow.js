@@ -1,32 +1,42 @@
-// Interpolate two overlapping 400 ms means on the trial clock. Their difference
-// gives the direction of travel, including on the first frame after a seek.
 const STEP_MS = 50;
-const WINDOW_MS = 400;
+const HALF_WINDOW_MS = 250;
 const QUIET_RATE = 0.015; // Fraction of the avatar's full excursion per second.
 
 export function sampleAirflow(levelAt, time, duration) {
-  const center = Math.round(time / STEP_MS) * STEP_MS;
-  const start = center - WINDOW_MS / 2;
-  if (start < 0 || start + WINDOW_MS > duration) return null;
-  let sum = 0, first, last;
-  for (let t = start; t <= start + WINDOW_MS; t += STEP_MS) {
+  if (time < HALF_WINDOW_MS || time > duration - HALF_WINDOW_MS) return null;
+  // A sliding Hann window and its derivative give continuous position and
+  // velocity from the same belt samples, even on the first frame after a seek.
+  const start = (Math.floor(time / STEP_MS) + 1) * STEP_MS - HALF_WINDOW_MS;
+  const radiansPerMs = Math.PI / HALF_WINDOW_MS;
+  const count = 2 * HALF_WINDOW_MS / STEP_MS;
+  let level = 0, rate = 0;
+  for (let t = start; t < time + HALF_WINDOW_MS; t += STEP_MS) {
     const value = levelAt(t);
     if (!Number.isFinite(value)) return null;
-    if (t === start) first = value;
-    sum += value;
-    last = value;
+    const angle = (t - time) * radiansPerMs;
+    level += value * (1 + Math.cos(angle));
+    rate += value * Math.sin(angle);
   }
-  const fraction = (time - center) / STEP_MS + 0.5;
-  const level = (sum - last + fraction * (last - first)) / (WINDOW_MS / STEP_MS);
-  return {level, rate: (last - first) * 1000 / WINDOW_MS};
+  return {level: level / count, rate: rate * radiansPerMs * 1000 / count};
 }
 
 const landmarks = ['air', 'mouth', 'throat', 'left-lung', 'right-lung'];
 const particles = Array.from({length: 18}, (_, i) => ({
-  offset: i / 18,
+  rest: 0.02 + 0.52 * i / 17,
   lane: i % 2,
   radius: 0.8 + 0.35 * ((i * 0.732051) % 1),
 }));
+
+const exhaleColor = [240, 183, 104];
+const inhaleColor = [136, 201, 247];
+
+function airflowColor(rate) {
+  // Slow reversals pass through a shared midpoint tint at zero velocity.
+  const u = Math.max(0, Math.min(1, 0.5 + rate / 0.18));
+  const mix = u * u * (3 - 2 * u);
+  const channels = exhaleColor.map((v, i) => Math.round(v + (inhaleColor[i] - v) * mix));
+  return `rgb(${channels.join(',')})`;
+}
 
 function particleAt(t, lane, [air, mouth, throat, left, right], scale) {
   if (t < 0.46) {
@@ -55,23 +65,20 @@ export function createAirflow(avatar, canvas, label) {
 
   function paint() {
     ctx.clearRect(0, 0, width, height);
-    if (!sample || Math.abs(sample.rate) <= QUIET_RATE || reducedMotion.matches || !avatar.loaded) return;
+    if (!sample || reducedMotion.matches || !avatar.loaded) return;
     const points = landmarks.map(name => avatar.queryHotspot('hotspot-' + name)?.canvasPosition);
     if (points.some(p => !p || !Number.isFinite(p.x) || !Number.isFinite(p.y))) return;
     const [, mouth, , left, right] = points;
     const scale = Math.hypot(mouth.x - (left.x + right.x) / 2, mouth.y - (left.y + right.y) / 2);
     const radius = Math.max(1.3, Math.min(3.5, scale * 0.032));
-    const intensity = Math.min(1, (Math.abs(sample.rate) - QUIET_RATE) / 0.075);
-    ctx.fillStyle = sample.rate > 0 ? '#88c9f7' : '#f0b768';
+    ctx.fillStyle = airflowColor(sample.rate);
     for (const particle of particles) {
-      // Increasing expansion advances toward the lungs. Reversing the signal
-      // retraces the path. Phase and position never depend on animation history.
-      const t = (particle.offset + sample.level * 2.3) % 1;
+      // Each tracer retraces its own bounded excursion as the belt contracts.
+      const t = particle.rest + 0.45 * sample.level;
       const head = particleAt(t, particle.lane, points, scale);
       // Tracers lose opacity beyond the lips and regain it on their return.
       const depth = Math.max(0, (t - 0.46) / 0.54);
-      const opacity = 0.18 + 0.76 * Math.exp(-3.4 * depth);
-      ctx.globalAlpha = opacity * intensity * Math.min(1, t * 13, (1 - t) * 13);
+      ctx.globalAlpha = 0.14 + 0.54 * Math.exp(-3.4 * depth);
       ctx.beginPath();
       ctx.arc(head.x, head.y, radius * particle.radius, 0, 2 * Math.PI);
       ctx.fill();

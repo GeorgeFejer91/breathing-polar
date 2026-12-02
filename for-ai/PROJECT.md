@@ -142,16 +142,17 @@ provide human data for one paced rate, 6 breaths/min.
   Chrome verified playback, seeking, repetition changes, keyboard controls,
   and responsive layout.
 - [x] Show the [dual-belt avatar](../docs/replay/models/polar-vernier.blend) as
-  a flat-chested mannequin seated on a chair with its palms resting on its
-  thighs. The side view frames the whole figure, both belts and the chair.
+  a uniform gray, flat-chested mannequin seated on a chair with its palms
+  resting on its thighs. The side view frames the whole figure, both belts and the chair.
   The avatar panel matches the replay screen's height when side by side. The
   published Vernier samples drive the pose on the replay clock even when the
   waveform is hidden. One scale spans both pilots and all trials. The selected
   average takes precedence, followed by Pilot 1 and Pilot 2. Local replay
-  files use their gain-adjusted feedback trace. Translucent air particles
-  follow the direction of change in that same trace. Blue tracers fade into
-  the chest on expansion. Amber tracers brighten toward the mouth on
-  contraction. The tracers disappear at holds or gaps.
+  files use their gain-adjusted feedback trace. The live model is the first
+  visible avatar on a successful load. Translucent air particles follow the
+  same waveform on fixed paths between the air and chest. They blend toward
+  blue as they move inward and amber as they return. They stay visible on
+  holds, fade with depth, and disappear during gaps.
   The pose exaggerates chest
   excursion for visibility. Local Chrome checked synchronization, recorded
   inhale and exhale poses, both replay formats, and the responsive layout.

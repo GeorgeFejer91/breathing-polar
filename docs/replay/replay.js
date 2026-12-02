@@ -1,7 +1,7 @@
 import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=homepage';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {createAirflow, sampleAirflow} from './airflow.js';
+import {createAirflow, sampleAirflow} from './airflow.js?v=continuous-air';
 
 const get = id => document.getElementById(id);
 const conditionStrip = get('condition-steps');
@@ -22,16 +22,19 @@ function setAvatarSource(value) {
   fit(avatarSource);
 }
 avatar.addEventListener('load', () => {
-  if (!avatar.duration) return;
+  if (!avatar.duration) return showAvatarStill();
   avatar.parentElement.dataset.ready = '';
   render();
 });
-avatar.addEventListener('error', () => {
+function showAvatarStill() {
   airflow(null);
   delete avatar.parentElement.dataset.ready;
+  avatar.parentElement.dataset.still = '';
   avatar.hidden = true;
   setAvatarSource('Sensor placement · still view');
-});
+}
+avatar.addEventListener('error', showAvatarStill);
+import('./vendor/model-viewer/model-viewer.min.js').catch(showAvatarStill);
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const gainControl = get('trial-gain');
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
