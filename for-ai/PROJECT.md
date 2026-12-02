@@ -192,6 +192,9 @@ provide human data for one paced rate, 6 breaths/min.
 - [x] Start the replay when the initial recordings are ready and show inline
   Play and Pause icons. Local Chrome checked the controls at 1440 and 320 CSS
   pixels, including keyboard playback, seeking, and reduced-motion startup.
+- [x] Start the published replay with only Average selected under Recordings.
+  Chrome checked the initial selection, average plot, and keyboard toggles at
+  1440 and 320 CSS pixels. Participant view and local files open on Pilot 1.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

@@ -321,7 +321,7 @@ function showDataset(next, status) {
   setText(get('status'), status);
   setText(title, 'TRACKING');
   fit(title);
-  restoreView();
+  restoreView(next === published || next === demo);
   gainControl.disabled = next !== published || !comparison.ready;
   if (!gainControl.disabled) {
     comparison.select('default');
@@ -331,8 +331,10 @@ function showDataset(next, status) {
   jumpToTrial(trialIndex());
 }
 
-function restoreView() {
-  recordChecks.forEach((box, i) => { box.checked = i === 0; });
+function restoreView(useRecordingDefaults = false) {
+  recordChecks.forEach((box, i) => {
+    box.checked = useRecordingDefaults ? box.defaultChecked : i === 0;
+  });
   get('target').checked = get('vernier').checked = true;
   get('target-trail').checked = gainControl.checked = false;
   comparison.select('none');
