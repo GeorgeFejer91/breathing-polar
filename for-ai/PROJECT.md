@@ -124,6 +124,14 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
 - [x] Overlay the recorded target on the 40-second waveform comparison when
   the target is enabled. Local Chrome checked the curve, replay-time marker,
   and values across all 36 slots for both pilots and their paired average.
+- [x] Group waveform controls under Vernier belt and Polar accelerometer
+  signal. Local Chrome checked the blue square for Vernier and warm-colored
+  shapes for the Polar estimates across both plots, including keyboard
+  toggles and text reflow at 320 pixels.
+- [x] Apply the recorded trial gain to all selected Vernier and Polar
+  waveforms in the preview and full-trial plot. Chrome checked the six pilot
+  conditions, both recordings and their average, display limits, keyboard
+  operation, and narrow layouts. The target cue reflects the original trial.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

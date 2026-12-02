@@ -1,4 +1,4 @@
-import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=target-curve';
+import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -11,10 +11,14 @@ const COLUMNS = [
   'phan_bpm', 'phan_breath_events_since_previous_plot',
 ];
 const CHANNELS = [
-  {id: 'vernier_calibrated', label: 'Vernier belt', color: '#347fa5', shape: 'M2 2H10V10H2Z', initial: true},
-  {id: 'wave_calibration_fir', label: 'Short-calibration FIR', color: '#bb6020', shape: 'M4.5 1H7.5V4.5H11V7.5H7.5V11H4.5V7.5H1V4.5H4.5Z', initial: true},
-  {id: 'wave_signed_tilt_bandpass', label: 'Signed tilt · bandpass', color: '#9457a7', shape: 'M2 1L11 6 2 11Z'},
-  {id: 'wave_recursive_tangent_pca', label: 'Recursive tangent PCA', color: '#337e59', shape: 'M3 1H9L11 6 9 11H3L1 6Z'},
+  {id: 'vernier_calibrated', group: 'vernier-waveforms', label: 'Vernier belt', controlLabel: 'Measured waveform',
+    color: '#247da6', shape: 'M1.5 1.5H10.5V10.5H1.5Z', initial: true},
+  {id: 'wave_calibration_fir', group: 'polar-waveforms', label: 'Short-calibration FIR',
+    color: '#bb6020', shape: 'M6 .5L7.6 4.4 11.5 6 7.6 7.6 6 11.5 4.4 7.6 .5 6 4.4 4.4Z', initial: true},
+  {id: 'wave_signed_tilt_bandpass', group: 'polar-waveforms', label: 'Signed tilt · bandpass',
+    color: '#bd4d3e', shape: 'M2 1L11 6 2 11Z'},
+  {id: 'wave_recursive_tangent_pca', group: 'polar-waveforms', label: 'Recursive tangent PCA',
+    color: '#927000', shape: 'M6 .5L11.5 6 6 11.5 .5 6Z'},
 ];
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
   maxAge: MAX_FRAME_AGE_MS};
@@ -81,14 +85,18 @@ function valueAt(track, time, column, maxAge = MAX_AGE_MS) {
   return frame && time - frame[0] <= maxAge ? frame[column] : null;
 }
 
-function averageAt(tracks, time, column, maxAge) {
-  const left = valueAt(tracks[0], time, column, maxAge);
-  const right = valueAt(tracks[1], time, column, maxAge);
+function displayLevel(value, gain) {
+  return value === null || gain === null ? value : Math.min(1, Math.max(0, 0.5 + gain * (value - 0.5)));
+}
+
+function averageAt(tracks, time, column, maxAge, gain = null) {
+  const left = displayLevel(valueAt(tracks[0], time, column, maxAge), gain);
+  const right = displayLevel(valueAt(tracks[1], time, column, maxAge), gain);
   return left === null || right === null ? null : (left + right) / 2;
 }
 
-function seriesFor(tracks, recording, column, maxAge = MAX_AGE_MS) {
-  if (recording < 2) return tracks[recording].map(frame => [frame[0], frame[column]]);
+function seriesFor(tracks, recording, column, maxAge = MAX_AGE_MS, gain = null) {
+  if (recording < 2) return tracks[recording].map(frame => [frame[0], displayLevel(frame[column], gain)]);
   // The paired average changes when either pilot contributes a sample or its last sample expires.
   const times = new Set();
   for (const track of tracks) {
@@ -98,7 +106,7 @@ function seriesFor(tracks, recording, column, maxAge = MAX_AGE_MS) {
       if (expiry <= DURATION_MS && expiry < (track[index + 1]?.[0] ?? Infinity)) times.add(expiry);
     });
   }
-  return [...times].sort((a, b) => a - b).map(time => [time, averageAt(tracks, time, column, maxAge)]);
+  return [...times].sort((a, b) => a - b).map(time => [time, averageAt(tracks, time, column, maxAge, gain)]);
 }
 
 function xAt(time) { return time / DURATION_MS * WIDTH; }
@@ -119,7 +127,7 @@ function pathFor(points, yAt, maxAge = MAX_AGE_MS) {
   return path.join('');
 }
 
-function drawPanel(series) {
+function drawPanel(series, gain) {
   const panel = html('div', 'comparison-panel');
   let low = 0;
   let high = 1;
@@ -131,7 +139,8 @@ function drawPanel(series) {
     }
   }
   const yAt = value => 5 + (high - value) / (high - low) * (HEIGHT - 10);
-  const unitLine = html('p', 'comparison-unit', 'Calibration-scaled level · ' + Number(low.toPrecision(3)) + ' to ' + Number(high.toPrecision(3)));
+  const scale = gain === null ? 'Calibration-scaled level' : 'Participant display level (' + gain + '× gain)';
+  const unitLine = html('p', 'comparison-unit', scale + ' · ' + Number(low.toPrecision(3)) + ' to ' + Number(high.toPrecision(3)));
   const label = series.some(trace => trace.id === TARGET.id) ? 'Target, belt, and Polar waveforms' : 'Belt and Polar waveforms';
   const graph = svg('svg', {viewBox: '0 0 ' + WIDTH + ' ' + HEIGHT, preserveAspectRatio: 'none',
     role: 'img', 'aria-label': label + ' over 40 seconds. ' + unitLine.textContent});
@@ -170,15 +179,15 @@ export function createComparison(onChange) {
   const readout = document.getElementById('comparison-values');
   const details = document.getElementById('comparison-details');
   details.addEventListener('toggle', onChange);
-  const fields = CHANNELS.map(({id, label: name, color, shape, initial}) => {
+  const fields = CHANNELS.map(({id, group, label: name, controlLabel = name, color, shape, initial}) => {
     const label = html('label');
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.checked = Boolean(initial);
     box.value = id;
     box.addEventListener('change', onChange);
-    label.append(box, signalSymbol(shape, color), html('span', '', name));
-    document.getElementById('waveform-options').append(label);
+    label.append(box, signalSymbol(shape, color), html('span', '', controlLabel));
+    document.getElementById(group).append(label);
     return box;
   });
 
@@ -228,11 +237,11 @@ export function createComparison(onChange) {
     return tracks ? Math.max(...tracks.map(track => track[0][0])) : 0;
   }
 
-  function render(key, position, recordings, published, playing, targetTracks) {
+  function render(key, position, recordings, published, playing, targetTracks, gain) {
     const tracks = published && slots?.get(key);
     const selected = CHANNELS.filter((_, i) => fields[i].checked);
     const next = [key, recordings.join(','), selected.map(channel => channel.id).join(','),
-      Boolean(tracks), published, failed, Boolean(targetTracks)].join('|');
+      Boolean(tracks), published, failed, Boolean(targetTracks), gain].join('|');
     if (next !== signature) {
       signature = next;
       lastReadout = -1;
@@ -241,7 +250,7 @@ export function createComparison(onChange) {
         const column = COLUMNS.indexOf(channel.id) + 1;
         const symbol = new Path2D(channel.shape);
         return recordings.map(recording => ({
-          ...channel, symbol, recording, points: seriesFor(tracks, recording, column),
+          ...channel, symbol, recording, points: seriesFor(tracks, recording, column, MAX_AGE_MS, gain),
         }));
       }) : [];
       if (series.length && targetTracks) {
@@ -250,7 +259,7 @@ export function createComparison(onChange) {
           ...TARGET, recording, points: seriesFor(withinTrial, recording, 1, TARGET.maxAge),
         })));
       }
-      chart = series.length ? drawPanel(series) : null;
+      chart = series.length ? drawPanel(series, gain) : null;
       charts.replaceChildren(...(chart ? [chart.panel] : []));
       readout.replaceChildren();
       details.hidden = !chart;

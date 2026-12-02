@@ -6,8 +6,8 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=condition-playhead">
-  <script type="module" src="replay.js?v=target-curve"></script>
+  <link rel="stylesheet" href="replay.css?v=gain-switch">
+  <script type="module" src="replay.js?v=gain-switch"></script>
   <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
 <body>
@@ -57,10 +57,24 @@
         <div class="readout" id="readout" aria-label="Current displayed heights"></div>
       </section>
       <aside class="settings" aria-labelledby="settings-title">
-        <h2 id="settings-title">Display settings</h2>
+        <header class="settings-header">
+          <h2 id="settings-title">Display settings</h2>
+          <label class="gain-switch">
+            <input id="trial-gain" type="checkbox" role="switch" disabled>
+            <span class="gain-switch-track" aria-hidden="true"></span>
+            <span id="gain-label" data-fit>Gain</span>
+          </label>
+        </header>
         <fieldset id="comparison-fields" hidden>
           <legend>Belt waveform comparison</legend>
-          <div class="comparison-options" id="waveform-options"></div>
+          <div class="comparison-options" id="waveform-options">
+            <fieldset id="vernier-waveforms">
+              <legend>Vernier belt</legend>
+            </fieldset>
+            <fieldset id="polar-waveforms">
+              <legend>Polar accelerometer signal</legend>
+            </fieldset>
+          </div>
           <div class="comparison-actions">
             <button type="button" class="quiet" id="comparison-select-all">Select all</button>
             <button type="button" class="quiet" id="comparison-clear">Clear</button>
@@ -76,14 +90,14 @@
           <legend>Participant display</legend>
           <label><input id="target" type="checkbox" checked> <span>Target and feedback color</span></label>
           <label><input id="target-trail" type="checkbox"> <span>Target trail</span></label>
-          <label><input id="vernier" type="checkbox" checked> <span>Gain-adjusted feedback trace</span><span class="signal-key vernier" aria-hidden="true"></span></label>
+          <label><input id="vernier" type="checkbox" checked> <span>Original Vernier feedback</span><span class="signal-key vernier" aria-hidden="true"></span></label>
         </fieldset>
         <button id="restore" type="button" class="quiet">Restore participant view</button>
       </aside>
     </div>
     <section class="comparison" id="waveform-comparison" aria-labelledby="comparison-title">
       <h2 id="comparison-title">Matched-trial waveform comparison</h2>
-      <p class="note">The preview shows the last 5 seconds. This plot shows the full 40-second trial on the same belt calibration scale. The gray curve shows the target. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
+      <p class="note">The preview shows the last 5 seconds. This plot shows the full 40-second trial on the same belt calibration scale. The gray curve shows the target. Turn on Gain to preview the selected signals as participant feedback. The target dot’s color represents the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
       <details id="comparison-details" hidden>

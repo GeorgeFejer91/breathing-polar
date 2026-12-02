@@ -1,5 +1,5 @@
-import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=target-curve';
-import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=target-curve';
+import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=trial-gain';
+import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
 const get = id => document.getElementById(id);
@@ -29,12 +29,13 @@ avatar.addEventListener('error', () => {
   setAvatarSource('Sensor placement · still view');
 });
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
+const gainControl = get('trial-gain');
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
 const TRAIL_MS = 5000;
 const repeatCount = 6;
 const trialDuration = DURATION * 1000;
-const trials = Array.from({length: repeatCount}, (_, round) => CONDITIONS.map(([condition, breathing, target], conditionIndex) => ({
-  key: `${condition}:${round + 1}`, label: `${breathing} · ${target}`, conditionIndex, repeat: round + 1,
+const trials = Array.from({length: repeatCount}, (_, round) => CONDITIONS.map(([condition, breathing, target, gain], conditionIndex) => ({
+  key: `${condition}:${round + 1}`, label: `${breathing} · ${target}`, conditionIndex, repeat: round + 1, gain,
 }))).flat();
 const trialCount = trials.length;
 const duration = trialDuration * trialCount;
@@ -236,7 +237,7 @@ function revealCondition(button) {
 
 function render() {
   const index = trialIndex();
-  const {key, label, conditionIndex, repeat} = trials[index];
+  const {key, label, conditionIndex, repeat, gain} = trials[index];
   const elapsed = position - index * trialDuration;
   if (index !== activeTrial) {
     if (activeTrial >= 0) conditionSteps[trials[activeTrial].conditionIndex].removeAttribute('aria-current');
@@ -257,7 +258,7 @@ function render() {
   const recordings = [0, 1, 2].filter(i => recordChecks[i].checked);
   const tracks = dataset.get(key);
   const chart = comparison.render(key, elapsed, recordings, dataset === published, frameRequest !== null,
-    get('target').checked ? tracks : null);
+    get('target').checked ? tracks : null, gainControl.checked ? gain : null);
   poseAvatar(key, tracks, elapsed);
   draw(tracks, elapsed, chart, recordings);
 }
@@ -293,7 +294,8 @@ function showDataset(next, status) {
   setText(title, 'TRACKING');
   fit(title);
   restoreView();
-  if (next === published && comparison.ready) {
+  gainControl.disabled = next !== published || !comparison.ready;
+  if (!gainControl.disabled) {
     comparison.select('default');
     get('vernier').checked = false;
   }
@@ -304,7 +306,7 @@ function showDataset(next, status) {
 function restoreView() {
   recordChecks.forEach((box, i) => { box.checked = i === 0; });
   get('target').checked = get('vernier').checked = true;
-  get('target-trail').checked = false;
+  get('target-trail').checked = gainControl.checked = false;
   comparison.select('none');
 }
 
@@ -325,7 +327,7 @@ seek.addEventListener('input', () => {
   position = Math.max(0, Math.min(duration, Number(seek.value) * 1000));
   render();
 });
-for (const control of [...recordChecks, get('target'), get('target-trail'), get('vernier')]) {
+for (const control of [...recordChecks, get('target'), get('target-trail'), get('vernier'), gainControl]) {
   control.addEventListener('change', render);
 }
 get('restore').addEventListener('click', () => { restoreView(); render(); });
@@ -380,12 +382,17 @@ function widestLabel(elements, wrap = false) {
 }
 
 document.fonts.ready.then(() => {
+  fit(get('gain-label'));
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const breathingWidth = widestLabel(conditionSteps.map(button => button.firstElementChild), true);
   const targetWidth = widestLabel(conditionSteps.map(button => button.lastElementChild), true);
   conditionStrip.style.setProperty('--condition-label-width', `${Math.max(breathingWidth, targetWidth) / rem}rem`);
-  const waveLabels = get('waveform-options').querySelectorAll('label span');
-  document.querySelector('.settings').style.setProperty('--waveform-label-width', `${widestLabel(waveLabels) / rem}rem`);
+  const waveOptions = get('waveform-options');
+  const waveformWidth = Math.max(
+    widestLabel(waveOptions.querySelectorAll('label span')) / rem + 2.9,
+    widestLabel(waveOptions.querySelectorAll('legend')) / rem,
+  );
+  document.querySelector('.settings').style.setProperty('--waveform-column-width', `${waveformWidth}rem`);
 });
 
 async function loadPublished() {

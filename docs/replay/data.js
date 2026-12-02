@@ -1,10 +1,11 @@
+// The fourth field is the display gain recorded in the pilot trials.
 export const CONDITIONS = [
-  ['normal', 'Normal breathing', 'Color target'],
-  ['deep', 'Deep breathing', 'Color target'],
-  ['shallow', 'Shallow breathing', 'Color target'],
-  ['normal_no_feedback', 'Normal breathing', 'Gray target'],
-  ['deep_no_feedback', 'Deep breathing', 'Gray target'],
-  ['shallow_no_feedback', 'Shallow breathing', 'Gray target'],
+  ['normal', 'Normal breathing', 'Color target', 1],
+  ['deep', 'Deep breathing', 'Color target', 0.5],
+  ['shallow', 'Shallow breathing', 'Color target', 1.5],
+  ['normal_no_feedback', 'Normal breathing', 'Gray target', 1],
+  ['deep_no_feedback', 'Deep breathing', 'Gray target', 0.5],
+  ['shallow_no_feedback', 'Shallow breathing', 'Gray target', 1.5],
 ];
 
 export const FORMAT = 'respyra-replay-v1';
