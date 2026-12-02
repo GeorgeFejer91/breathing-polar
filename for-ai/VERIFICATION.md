@@ -76,8 +76,11 @@ legacy replay still reads. In Chrome, plot every leader for both pilots and
 the paired average across matched trials. Check gain, clearing, and dropout
 handling against the payloads. On startup, confirm that Vernier and ranks 1–6
 are checked and plotted and only the startup group is fetched. Check that the
-numbered settings follow the condition-balanced joint ranking and that the
-expandable group starting at rank 7 loads upon selection.
+numbered settings start with the condition-balanced joint ranking and that the
+expandable group starting at rank 7 loads upon selection. Change Trials,
+Signal scale, and Rank by. Check that the table's Replay rank matches the
+marker order, selected markers keep their waveforms, and Show all
+configurations preserves the 16 replay ranks.
 
 ## Gate 3: integrated readiness
 

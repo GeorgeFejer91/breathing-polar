@@ -6,10 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=method-references">
+  <link rel="stylesheet" href="replay/replay.css?v=benchmark-rank">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=recording-default"></script>
-  <script type="module" src="replay/feedback-agreement.js?v=homepage"></script>
+  <script type="module" src="replay/replay.js?v=benchmark-rank"></script>
 </head>
 <body>
   <main>
@@ -91,7 +90,7 @@
               <legend>Vernier belt</legend>
             </fieldset>
             <fieldset id="polar-waveforms">
-              <legend>Polar winners by joint rank</legend>
+              <legend>Polar winners by benchmark rank</legend>
             </fieldset>
             <details id="other-winners" hidden>
               <summary>More ranked winners</summary>
@@ -131,7 +130,7 @@
         <summary>Values at the replay time</summary>
         <ul id="comparison-values"></ul>
       </details>
-      <p class="note">The 16 Polar winners are numbered by their joint rank with trial gain applied and equal weight across conditions. The first six start selected. Open <strong>Ranks 7–16</strong> for the rest of the shortlist.</p>
+      <p class="note">The 16 Polar winners follow the benchmark ranking below. The first six start selected. Open <strong>Ranks 7–16</strong> for the rest of the shortlist.</p>
       <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
@@ -152,9 +151,9 @@
       <div class="benchmark-scroll" role="region" aria-label="Polar candidate scores" aria-describedby="benchmark-scroll-hint" tabindex="0" hidden>
         <table class="benchmark-table">
           <caption class="benchmark-caption">Median trial scores</caption>
-          <colgroup span="1"></colgroup><colgroup span="3"></colgroup><colgroup span="3"></colgroup><colgroup span="2"></colgroup>
+          <colgroup span="2"></colgroup><colgroup span="3"></colgroup><colgroup span="3"></colgroup><colgroup span="2"></colgroup>
           <thead>
-            <tr><th scope="col" rowspan="2">Configuration</th><th scope="colgroup" colspan="3">Against the target</th><th scope="colgroup" colspan="3">Against Vernier</th><th scope="col" rowspan="2">Joint rank</th><th scope="col" rowspan="2">Trials</th></tr>
+            <tr><th scope="col" rowspan="2" class="benchmark-rank">Replay rank</th><th scope="col" rowspan="2" class="benchmark-configuration">Configuration</th><th scope="colgroup" colspan="3">Against the target</th><th scope="colgroup" colspan="3">Against Vernier</th><th scope="col" rowspan="2">Joint rank</th><th scope="col" rowspan="2">Trials</th></tr>
             <tr><th scope="col">Pearson r</th><th scope="col">PLV</th><th scope="col">Rate error</th><th scope="col">Pearson r</th><th scope="col">PLV</th><th scope="col">Rate error</th></tr>
           </thead>
           <tbody id="bench-rows"></tbody>
@@ -162,11 +161,11 @@
       </div>
       <p class="note">The default averages the six recorded condition medians with equal weight. Joint rank averages the ranks of all six measures, with more complete trial coverage ranked first. Lower joint rank and rate error are better.</p>
       <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="#ref-lachaux">Phase-locking method</a></p>
-      <p class="note">The shortlist matches the winners in Display settings. It includes the overall measure leaders, leading joint families, and the winners within each pilot and condition. The scores are exploratory and evaluate recorded movement. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a> · <a href="#ref-mesmerprism">MesmerPrism projection and bounds</a></p>
+      <p class="note">The Replay rank column matches the marker numbers in Display settings. The shortlist includes the overall measure leaders, leading joint families, and the winners within each pilot and condition. The scores are exploratory and evaluate recorded movement. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a> · <a href="#ref-mesmerprism">MesmerPrism projection and bounds</a></p>
     </section>
     <section class="waveform-methods" id="waveform-methods" aria-labelledby="waveform-methods-title">
       <h2 id="waveform-methods-title">How the Polar waveforms are estimated</h2>
-      <p>These 16 estimates follow the order in Display settings. Each uses an initial paired calibration with the Vernier belt, then relies on current and past Polar accelerometer readings during tracking.</p>
+      <p>These 16 estimates are listed in the default benchmark order. Each uses an initial paired calibration with the Vernier belt, then relies on current and past Polar accelerometer readings during tracking.</p>
 
       <h3>1. Projection ridge · α 30</h3>
       <p>Combines four views of chest movement into one breathing trace. An initial comparison with the belt teaches the model how much weight to give each view.</p>

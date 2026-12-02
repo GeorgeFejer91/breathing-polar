@@ -186,6 +186,12 @@ provide human data for one paced rate, 6 breaths/min.
   Number and order all 16 by the condition-balanced display-scale joint rank.
   Start with Vernier and ranks 1–6 selected. Load ranks 7–16 when selected, and
   apply the trial gain through the same controls as the Vernier comparison.
+- [x] Use the active benchmark ranking for the replay marker numbers and
+  selection order. The table shows the same Replay rank for all 16 shortlisted
+  markers, including when all configurations are visible. Local Chrome checked
+  all 182 trial, scale, and metric combinations, plus selection retention,
+  lazy loading, waveform values, keyboard focus, and reflow at 1440 and 320
+  CSS pixels.
 - [x] Move the replay to the Pages homepage and the inventory to `/data/`.
   Local Jekyll and Chrome checks at 1440 and 320 CSS pixels covered playback,
   asset loading, the inventory CSV, keyboard navigation, and replay bookmarks.

@@ -163,9 +163,8 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 .benchmark-caption { text-align:start; font-weight:bold; margin-block-end:.3rem; }
 .benchmark-table th,.benchmark-table td { border-bottom:1px solid var(--line); padding:.45rem .55rem; text-align:end; }
 .benchmark-table thead th { background:#e8f0ed; white-space:nowrap; }
-.benchmark-table thead tr:last-child th { min-inline-size:var(--benchmark-score-width,5rem); }
-.benchmark-table th:first-child { text-align:start; }
-.benchmark-table thead tr:last-child th:first-child { text-align:end; }
+.benchmark-table thead tr:last-child th,.benchmark-rank { min-inline-size:var(--benchmark-score-width,5rem); }
+.benchmark-table .benchmark-configuration,.benchmark-table tbody th { text-align:start; }
 .benchmark-table thead th[scope="colgroup"] { text-align:center; }
 .benchmark-table tbody th { min-inline-size:12rem; font-weight:normal; }
 .benchmark-table tbody small { display:block; font-size:.8rem; color:var(--muted); }

@@ -1,7 +1,8 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=homepage';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=benchmark-rank';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
+import {loadFeedbackAgreement} from './feedback-agreement.js?v=benchmark-rank';
 
 const get = id => document.getElementById(id);
 const conditionStrip = get('condition-steps');
@@ -437,11 +438,14 @@ async function loadPublished() {
     comparison.setWinners(entries);
     await document.fonts.ready;
     fitWaveformOptions();
+    return entries;
   }).catch(() => {
     const status = get('winner-status');
     setText(status, 'The benchmark winner list could not load.');
     status.hidden = false;
+    return [];
   });
+  loadFeedbackAgreement(winners, comparison.setWinnerRanks);
   let status = 'Pilot recordings loaded.';
   try {
     const response = await fetch(new URL('pilot-original-replay.json', import.meta.url));

@@ -220,7 +220,9 @@ export function createComparison(onChange) {
   const readout = document.getElementById('comparison-values');
   const details = document.getElementById('comparison-details');
   const winnerStatus = document.getElementById('winner-status');
+  const topWinners = document.getElementById('polar-waveforms');
   const otherWinners = document.getElementById('other-winners');
+  const otherFields = document.getElementById('other-polar-waveforms');
   const otherSummary = otherWinners.querySelector('summary');
   details.addEventListener('toggle', onChange);
   const fields = [];
@@ -229,15 +231,17 @@ export function createComparison(onChange) {
   const pending = new Set();
   const failures = new Set();
   let winnerCount = 0;
+  let winnerRanks = new Map();
 
   function showOtherSummary() {
-    if (winnerCount <= VISIBLE_WINNERS) return;
+    if (otherWinners.hidden) return;
     const selected = otherWinners.querySelectorAll('input:checked').length;
-    otherSummary.textContent = `Ranks ${VISIBLE_WINNERS + 1}–${winnerCount}${selected ? ` · ${selected} selected` : ''}`;
+    const title = winnerRanks.size === winnerCount ? `Ranks ${VISIBLE_WINNERS + 1}–${winnerCount}` : 'More Polar winners';
+    otherSummary.textContent = title + (selected ? ` · ${selected} selected` : '');
   }
 
   function addField(channel) {
-    const {id, group, label: name, controlLabel = name, color, shape, initial, wins, rank} = channel;
+    const {id, group, label: name, controlLabel = name, color, shape, initial, wins} = channel;
     const label = html('label');
     const box = document.createElement('input');
     box.type = 'checkbox';
@@ -248,8 +252,8 @@ export function createComparison(onChange) {
       box.setAttribute('aria-description', label.title);
     }
     box.addEventListener('change', () => { showOtherSummary(); loadSelectedWinners(); onChange(); });
-    const position = html('span', 'winner-position', rank ? `${rank}.` : '');
-    position.hidden = !rank;
+    const position = html('span', 'winner-position');
+    position.hidden = true;
     label.append(box, signalSymbol(shape, color), position, html('span', 'comparison-label', controlLabel));
     document.getElementById(group).append(label);
     fields.push({channel, box, label, position});
@@ -261,30 +265,40 @@ export function createComparison(onChange) {
     for (const group of WINNER_GROUPS) {
       winnerColumns.set(group, entries.filter(entry => entry.group === group && !entry.legacy).map(entry => entry.id));
     }
-    for (const entry of [...entries].sort((a, b) => a.rank - b.rank)) {
-      const {id, group, label, legacy, wins, rank} = entry;
+    for (const [index, {id, group, label, legacy, wins}] of entries.entries()) {
       const initial = group === 'overall';
-      const destination = initial ? 'polar-waveforms' : 'other-polar-waveforms';
       const existing = fields.find(field => field.channel.id === id);
       if (existing) {
         existing.channel = {...existing.channel, initial};
-        document.getElementById(destination).append(existing.label);
-        existing.position.textContent = `${rank}.`;
-        existing.position.hidden = false;
         existing.label.title = wins.join(' · ');
         existing.box.setAttribute('aria-description', existing.label.title);
       } else {
-        const index = entries.indexOf(entry);
         const style = index % WINNER_STYLES.length;
         const [, shape] = WINNER_STYLES[style];
         const [color] = WINNER_STYLES[(style + Math.floor(index / WINNER_STYLES.length)) % WINNER_STYLES.length];
         const source = legacy ? null : group;
         const column = (legacy ? COLUMNS : winnerColumns.get(group)).indexOf(id) + 1;
-        addField({id, group: destination, label, color, shape, source, column, wins, rank, initial});
+        addField({id, group: topWinners.id, label, color, shape, source, column, wins, initial});
       }
     }
-    otherWinners.hidden = winnerCount <= VISIBLE_WINNERS;
+    setWinnerRanks(new Map(entries.map(({id, rank}) => [id, rank])));
+  }
+
+  function setWinnerRanks(ranks) {
+    if (!winnerCount || (ranks.size === winnerRanks.size &&
+        [...ranks].every(([id, rank]) => winnerRanks.get(id) === rank))) return;
+    winnerRanks = ranks;
+    const rankFor = ({channel}) => channel.group === 'vernier-waveforms' ? 0 : ranks.get(channel.id) ?? winnerCount + 1;
+    fields.sort((a, b) => rankFor(a) - rankFor(b));
+    for (const {channel, label, position} of fields.slice(1)) {
+      const rank = ranks.get(channel.id);
+      position.textContent = rank ? `${rank}.` : '';
+      position.hidden = !rank;
+      (rank && rank <= VISIBLE_WINNERS ? topWinners : otherFields).append(label);
+    }
+    otherWinners.hidden = !otherFields.querySelector('input');
     showOtherSummary();
+    onChange();
   }
 
   function showWinnerStatus() {
@@ -424,5 +438,5 @@ export function createComparison(onChange) {
     }
     return chart;
   }
-  return {render, setData, setWinners, fail, select, firstSampleTime, beltPose, get ready() { return Boolean(slots); }};
+  return {render, setData, setWinners, setWinnerRanks, fail, select, firstSampleTime, beltPose, get ready() { return Boolean(slots); }};
 }
