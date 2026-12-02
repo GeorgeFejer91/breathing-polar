@@ -121,6 +121,9 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   published the integrated replay at `630be8b`. Live Chrome checks covered
   the traces, all 36 slots, both pilots, their paired average, the avatar,
   participant-view reset and both local replay formats.
+- [x] Overlay the recorded target on the 40-second waveform comparison when
+  the target is enabled. Local Chrome checked the curve, replay-time marker,
+  and values across all 36 slots for both pilots and their paired average.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

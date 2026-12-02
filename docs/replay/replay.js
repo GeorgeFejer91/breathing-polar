@@ -1,5 +1,5 @@
-import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=side-avatar';
-import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=condition-playhead';
+import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=target-curve';
+import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=target-curve';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
 const get = id => document.getElementById(id);
@@ -31,7 +31,6 @@ avatar.addEventListener('error', () => {
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
 const TRAIL_MS = 5000;
-const MAX_FRAME_AGE_MS = 150;
 const repeatCount = 6;
 const trialDuration = DURATION * 1000;
 const trials = Array.from({length: repeatCount}, (_, round) => CONDITIONS.map(([condition, breathing, target], conditionIndex) => ({
@@ -214,7 +213,7 @@ function draw(tracks, elapsed, chart, recordings) {
       else ctx.stroke();
     });
     for (const trace of chart?.series ?? []) {
-      if (trace.recording !== recording) continue;
+      if (trace.recording !== recording || trace.id === 'target') continue;
       ctx.lineWidth = Math.max(1.25, height * .0028);
       drawWaveform(trace, elapsed, left, right, y);
       parts.push(`${trace.label} ${trace.level === null ? '—' : trace.level.toFixed(2)}`);
@@ -256,8 +255,9 @@ function render() {
   }
   setText(get('screen-instruction'), `Follow the dot -- ${Math.round((trialDuration - elapsed) / 1000)}s remaining`);
   const recordings = [0, 1, 2].filter(i => recordChecks[i].checked);
-  const chart = comparison.render(key, elapsed, recordings, dataset === published, frameRequest !== null);
   const tracks = dataset.get(key);
+  const chart = comparison.render(key, elapsed, recordings, dataset === published, frameRequest !== null,
+    get('target').checked ? tracks : null);
   poseAvatar(key, tracks, elapsed);
   draw(tracks, elapsed, chart, recordings);
 }

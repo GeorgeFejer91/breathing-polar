@@ -7,7 +7,7 @@
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay.css?v=condition-playhead">
-  <script type="module" src="replay.js?v=condition-playhead"></script>
+  <script type="module" src="replay.js?v=target-curve"></script>
   <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
 <body>
@@ -83,7 +83,7 @@
     </div>
     <section class="comparison" id="waveform-comparison" aria-labelledby="comparison-title">
       <h2 id="comparison-title">Matched-trial waveform comparison</h2>
-      <p class="note">The preview shows the last 5 seconds. This plot shows the full 40-second trial on the same belt calibration scale. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
+      <p class="note">The preview shows the last 5 seconds. This plot shows the full 40-second trial on the same belt calibration scale. The gray curve shows the target. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
       <details id="comparison-details" hidden>

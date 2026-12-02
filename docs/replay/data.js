@@ -13,6 +13,7 @@ export const STEP = 0.05;
 export const DURATION = 40;
 export const FRAME_COUNT = 1 + Math.round(DURATION / STEP);
 export const MAX_FILE_BYTES = 16 * 1024 * 1024;
+export const MAX_FRAME_AGE_MS = 150;
 
 export function readReplay(value) {
   if (value?.format !== FORMAT || value.step_s !== STEP || value.duration_s !== DURATION) {
