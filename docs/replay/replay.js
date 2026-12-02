@@ -1,6 +1,7 @@
 import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=top-six';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
+import {createAirflow, sampleAirflow} from './airflow.js';
 
 const get = id => document.getElementById(id);
 const conditionStrip = get('condition-steps');
@@ -13,6 +14,7 @@ const ctx = screen.getContext('2d');
 const title = get('screen-title');
 const avatar = get('belt-avatar');
 const avatarSource = get('avatar-source');
+const airflow = createAirflow(avatar, get('airflow'), get('airflow-phase'));
 function setAvatarSource(value) {
   if (avatarSource.textContent === value) return;
   setText(avatarSource, value);
@@ -24,6 +26,7 @@ avatar.addEventListener('load', () => {
   render();
 });
 avatar.addEventListener('error', () => {
+  airflow(null);
   delete avatar.parentElement.dataset.ready;
   avatar.hidden = true;
   setAvatarSource('Sensor placement · still view');
@@ -109,8 +112,9 @@ function poseAvatar(key, tracks, elapsed) {
   if (!avatar.loaded || !avatar.duration || avatar.hidden) return;
   const recording = recordChecks[2].checked ? 2 : recordChecks.findIndex(box => box.checked);
   const measured = dataset === published && comparison.ready;
-  const value = recording < 0 ? null
-    : measured ? comparison.beltPose(key, elapsed, recording) : signal(tracks, recording, 2, elapsed);
+  const levelAt = time => measured ? comparison.beltPose(key, time, recording) : signal(tracks, recording, 2, time);
+  const value = recording < 0 ? null : levelAt(elapsed);
+  airflow(value === null ? null : sampleAirflow(levelAt, elapsed, trialDuration));
   const source = measured ? 'Vernier' : 'Feedback';
   setAvatarSource(recording < 0 ? 'No recording selected'
     : value === null ? source + ' sample unavailable' : source + ' motion · ' + names[recording]);

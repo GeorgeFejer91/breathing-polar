@@ -6,8 +6,8 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=ranked-winners">
-  <script type="module" src="replay.js?v=top-six"></script>
+  <link rel="stylesheet" href="replay.css?v=airflow">
+  <script type="module" src="replay.js?v=airflow"></script>
   <script type="module" src="feedback-agreement.js?v=top-six"></script>
   <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
@@ -29,13 +29,20 @@
                           camera-target="0m 0.97m 0.19m" camera-orbit="75deg 88deg 3.14m"
                           field-of-view="28deg" min-camera-orbit="auto 20deg 0.35m"
                           max-camera-orbit="auto 155deg 5m" shadow-intensity="0" exposure="1">
+              <span hidden slot="hotspot-air" data-position="0m 1.53m 0.43m"></span>
+              <span hidden slot="hotspot-mouth" data-position="0m 1.506m 0.148m"></span>
+              <span hidden slot="hotspot-throat" data-position="0m 1.50m 0.035m"></span>
+              <span hidden slot="hotspot-left-lung" data-position="-0.078m 1.22m 0.045m"></span>
+              <span hidden slot="hotspot-right-lung" data-position="0.078m 1.22m 0.045m"></span>
             </model-viewer>
+            <canvas id="airflow" aria-hidden="true"></canvas>
           </div>
           <figcaption class="sensor-caption">
             <h2 id="avatar-title" data-fit>Breathing avatar</h2>
             <div><strong>Polar H10</strong><span>Chest</span></div>
             <div><strong>Vernier GDX-RB</strong><span>Lower ribs</span></div>
             <p id="avatar-source" data-fit>Sensor placement</p>
+            <span id="airflow-phase" hidden></span>
           </figcaption>
         </figure>
         <div class="screen" id="screen-box">
@@ -185,7 +192,7 @@
         <p class="note"><a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/for-ai/RECONSTRUCTION.md">CSV fields and reconstruction protocol</a></p>
         <p class="note"><a href="pilot-waveform-replay.json" download>Download the derived waveform replay (JSON)</a></p>
       </section>
-      <p class="note">The avatar illustrates the recorded Vernier waveform for the selected pilot or average. Local replay files drive it with their gain-adjusted feedback trace. The participant view reconstructs the target color and feedback with the gain used in the original trial.</p>
+      <p class="note">The avatar illustrates the recorded Vernier waveform for the selected pilot or average. Blue air particles move inward as the belt expands. Amber particles move outward as it contracts. Local replay files drive the avatar with their gain-adjusted feedback trace. The participant view reconstructs the target color and feedback with the gain used in the original trial.</p>
       <div class="source">
         <a href="models/polar-vernier.blend" download>Download the Blender model</a>
         <a href="pilot-original-replay.json" download>Download replay data (JSON)</a>

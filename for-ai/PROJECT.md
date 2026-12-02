@@ -146,7 +146,11 @@ provide human data for one paced rate, 6 breaths/min.
   published Vernier samples drive the pose on the replay clock even when the
   waveform is hidden. One scale spans both pilots and all trials. The selected
   average takes precedence, followed by Pilot 1 and Pilot 2. Local replay
-  files use their gain-adjusted feedback trace. The pose exaggerates chest
+  files use their gain-adjusted feedback trace. Translucent air particles
+  follow the direction of change in that same trace. Blue tracers fade into
+  the chest on expansion. Amber tracers brighten toward the mouth on
+  contraction. The tracers disappear at holds or gaps.
+  The pose exaggerates chest
   excursion for visibility. Local Chrome checked synchronization, recorded
   inhale and exhale poses, both replay formats, and the responsive layout.
 - [x] Use one waveform selector for the five-second preview and the full-trial

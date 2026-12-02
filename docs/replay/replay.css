@@ -10,13 +10,16 @@ a { color:#155e66; text-underline-offset:.2em; overflow-wrap:anywhere; }
 .player,.settings { min-width:0; }
 .player { display:grid; grid-column:span 2; grid-template-columns:subgrid; align-items:start; }
 .player > :not(.sensor-figure) { grid-column:2; }
-.sensor-figure { align-self:stretch; margin:0; min-width:0; display:grid; grid-template-rows:minmax(0,1fr) auto; border:1px solid #283f44; border-radius:.35rem; background:#142429; color:#f1f5f2; }
+.sensor-figure { position:relative; align-self:stretch; margin:0; min-width:0; display:grid; grid-template-rows:minmax(0,1fr) auto; border:1px solid #283f44; border-radius:.35rem; background:#142429; color:#f1f5f2; }
 .sensor-stage { position:relative; min-width:0; border-radius:.3rem .3rem 0 0; background:radial-gradient(ellipse at 42% 42%,#294046,#15272c 75%); }
 .sensor-stage img,.sensor-stage model-viewer { position:absolute; inset:0; width:100%; height:100%; display:block; }
 .sensor-stage img { object-fit:contain; }
 .sensor-stage model-viewer { opacity:0; --poster-color:transparent; }
 .sensor-stage[data-ready] model-viewer { opacity:1; }
 .sensor-stage[data-ready] img { visibility:hidden; }
+#airflow { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#airflow-phase { position:absolute; inset-block-start:.4rem; inset-inline-start:.5rem; padding:.05rem .3rem; border-radius:.2rem; background:#142429e6; color:#e4f8f6; font-size:.8125rem; line-height:1.4; pointer-events:none; }
+@media (prefers-reduced-motion:reduce) { #airflow { display:none; } }
 .sensor-stage:focus-within { outline:2px solid #d5efdc; outline-offset:-2px; z-index:1; }
 .sensor-caption { min-width:0; overflow-wrap:anywhere; padding:.65rem .85rem .75rem; font-size:.875rem; line-height:1.4; }
 .sensor-caption h2 { margin:0 0 .35rem; }
@@ -122,6 +125,7 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
   .sensor-figure { grid-template-columns:min(36%,10rem) minmax(0,1fr); grid-template-rows:auto; margin-bottom:1.25rem; }
   .sensor-stage { min-height:8.5rem; aspect-ratio:auto; border-radius:.3rem 0 0 .3rem; }
   .sensor-caption { align-self:center; }
+  #airflow-phase { position:static; display:block; padding:0; margin-top:.15rem; }
 }
 
 .comparison { margin-top:1.6rem; padding:1rem; border:1px solid var(--line); border-radius:.35rem; background:#fff; }
