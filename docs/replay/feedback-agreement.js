@@ -1,4 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
+import {loadWinnerCatalog} from './comparison.js?v=replay-winners';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');
@@ -14,17 +15,8 @@ const trialNames = {
   normal_no_feedback: 'Normal · gray target', deep_no_feedback: 'Deep · gray target',
   shallow_no_feedback: 'Shallow · gray target',
 };
-const replayNames = new Map([
-  ['0.5s taps, alpha=100', 'Short-calibration FIR'],
-  ['tilt 0.065-0.22Hz ols', 'Signed tilt · bandpass'],
-  ['gravity tau=4s, covariance tau=20s ols', 'Recursive tangent PCA'],
-]);
-const displayNames = new Map([
-  ...replayNames,
-  ['projections, 0s taps, alpha=30', 'Projection ridge · current inputs · α 30'],
-  ['projections, 0.3s taps, alpha=100', 'Projection ridge · 0.3 s history · α 100'],
-  ['tilt minus circular trailing 6s ols', 'Tilt · 6 s drift removal · least squares'],
-]);
+const winnerNames = new Map();
+const methodKey = method => JSON.stringify(method);
 
 function renderRow(method, scores) {
   const [family, name] = method;
@@ -32,7 +24,7 @@ function renderRow(method, scores) {
   const row = document.createElement('tr');
   const label = document.createElement('th');
   label.scope = 'row';
-  label.textContent = displayNames.get(name) ?? name;
+  label.textContent = winnerNames.get(methodKey(method)) ?? name;
   const familyLabel = document.createElement('small');
   familyLabel.textContent = family;
   label.append(familyLabel);
@@ -54,21 +46,8 @@ function render(data) {
   const candidates = scored.filter(row => row !== reference);
   const lowerIsBetter = new Set([4, 7, 8]);
   const order = metric => (a, b) => b[1] - a[1] || (lowerIsBetter.has(metric) ? a[metric] - b[metric] : b[metric] - a[metric]);
-  const shortlist = new Set(candidates.filter(([id]) => replayNames.has(data.methods[id][1])));
-  for (const metric of [2, 3, 4, 5, 6, 7, 8]) {
-    const ranked = candidates.toSorted(order(metric));
-    const families = new Set();
-    for (const row of ranked) {
-      const family = data.methods[row[0]][0];
-      if (families.has(family)) continue;
-      shortlist.add(row);
-      families.add(family);
-      if (families.size === 2) break;
-    }
-    const mesmer = ranked.find(([id]) => data.methods[id][0] === 'MesmerPrism-inspired');
-    if (mesmer) shortlist.add(mesmer);
-  }
-  const visible = (all.checked ? candidates : [...shortlist]).sort(order(Number(rankSelect.value)));
+  const shortlist = candidates.filter(([id]) => winnerNames.has(methodKey(data.methods[id])));
+  const visible = (all.checked || !winnerNames.size ? candidates : shortlist).sort(order(Number(rankSelect.value)));
   const rows = reference ? [reference, ...visible] : visible;
   body.replaceChildren(...rows.map(scores => renderRow(data.methods[scores[0]], scores)));
   caption.textContent = group.balanced ? 'Equal-weight condition scores' : 'Median trial scores';
@@ -78,10 +57,13 @@ function render(data) {
 
 async function load() {
   try {
-    const response = await fetch('pilot-feedback-agreement.json');
+    const [response, winners] = await Promise.all([
+      fetch('pilot-feedback-agreement.json'), loadWinnerCatalog().catch(() => []),
+    ]);
     if (!response.ok) throw new Error('Scores unavailable');
     const data = await response.json();
     if (data.format !== 'respyra-feedback-agreement-v1') throw new Error('Unexpected score format');
+    for (const entry of winners) winnerNames.set(methodKey(entry.method), entry.label);
     const recorded = document.createElement('optgroup');
     const synthetic = document.createElement('optgroup');
     recorded.label = 'Recorded pilot trials';

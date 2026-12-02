@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=polar-feedback';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=replay-winners';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
@@ -381,22 +381,36 @@ function widestLabel(elements, wrap = false) {
     measureNaturalWidth(prepareWithSegments(text, font, {letterSpacing})))));
 }
 
-document.fonts.ready.then(() => {
-  fit(get('gain-label'));
+function fitWaveformOptions() {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const breathingWidth = widestLabel(conditionSteps.map(button => button.firstElementChild), true);
-  const targetWidth = widestLabel(conditionSteps.map(button => button.lastElementChild), true);
-  conditionStrip.style.setProperty('--condition-label-width', `${Math.max(breathingWidth, targetWidth) / rem}rem`);
   const waveOptions = get('waveform-options');
   const waveformWidth = Math.max(
     widestLabel(waveOptions.querySelectorAll('label span')) / rem + 2.9,
     widestLabel(waveOptions.querySelectorAll('legend')) / rem,
   );
   document.querySelector('.settings').style.setProperty('--waveform-column-width', `${waveformWidth}rem`);
+}
+
+document.fonts.ready.then(() => {
+  fit(get('gain-label'));
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const breathingWidth = widestLabel(conditionSteps.map(button => button.firstElementChild), true);
+  const targetWidth = widestLabel(conditionSteps.map(button => button.lastElementChild), true);
+  conditionStrip.style.setProperty('--condition-label-width', `${Math.max(breathingWidth, targetWidth) / rem}rem`);
+  fitWaveformOptions();
 });
 
 async function loadPublished() {
   const waveforms = loadComparison();
+  loadWinnerCatalog().then(async entries => {
+    comparison.setWinners(entries);
+    await document.fonts.ready;
+    fitWaveformOptions();
+  }).catch(() => {
+    const status = get('winner-status');
+    setText(status, 'The benchmark winner list could not load.');
+    status.hidden = false;
+  });
   try {
     const response = await fetch('pilot-original-replay.json');
     if (!response.ok) throw new Error('Published replay unavailable');

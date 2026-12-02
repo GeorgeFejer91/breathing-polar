@@ -157,6 +157,9 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 .comparison-cursor { stroke:#222; stroke-width:1.25px; }
 .comparison-axis { display:flex; justify-content:space-between; gap:.2rem; color:var(--muted); font-size:.82rem; font-variant-numeric:tabular-nums; }
 .comparison-options { display:grid; gap:.55rem; }
+.comparison-options summary { cursor:pointer; font-size:.875rem; font-weight:bold; }
+.comparison-options details fieldset { margin-block-start:.25rem; }
+.visually-hidden { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .comparison-options legend { max-inline-size:100%; font-size:.875rem; overflow-wrap:anywhere; }
 .comparison-options label { min-width:0; }
 .comparison-symbol { inline-size:.85rem; block-size:.85rem; flex:none; margin-top:.34rem; }

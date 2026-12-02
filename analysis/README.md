@@ -66,7 +66,7 @@ Run `python analysis/export_trial_replay.py` after the MPI feedback reconstructi
 
 Press **Play** to run all 36 matched trials on one 24-minute timeline. Each repetition plays the six conditions once, with 40 seconds per condition. Use the slider to seek anywhere in the sequence, or click a condition beneath it to jump within the current repetition. Select Pilot 1, Pilot 2, or Average to compare recordings at the same point in a matched trial. The average requires a current value from both pilots.
 
-In the published replay, **Belt waveform comparison** controls both the five-second preview beside the avatar and the full 40-second plot. The Vernier belt and short-calibration FIR start selected. You can also show bandpassed signed tilt and recursive tangent PCA. **Restore participant view** returns to the target and the gain-adjusted Vernier feedback seen during the trial. [Open the published trial replay](https://georgefejer91.github.io/respyra-publication/replay/).
+In the published replay, **Belt waveform comparison** controls both the five-second preview beside the avatar and the full 40-second plot. The Vernier belt and short-calibration FIR start selected. The six overall leaders appear under **Polar overall leaders** and ten more can be selected under **Other benchmark winners**. **Restore participant view** returns to the target and the gain-adjusted Vernier feedback seen during the trial. [Open the published trial replay](https://georgefejer91.github.io/respyra-publication/replay/).
 
 ## Central waveform reference CSV
 

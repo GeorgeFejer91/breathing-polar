@@ -15,13 +15,20 @@ class WaveformReferenceTest(unittest.TestCase):
     def test_displayed_polar_waveforms_use_only_calibration_and_available_acceleration(self):
         channels = subprocess.run(
             ["node", "--input-type=module", "-e",
-             "import {CHANNELS} from './docs/replay/comparison.js';"
-             "console.log(JSON.stringify(CHANNELS.map(channel => channel.id)))"],
+             "import {readFileSync} from 'node:fs';"
+             "import {CHANNELS,readWinnerCatalog} from './docs/replay/comparison.js';"
+             "const catalog=readWinnerCatalog(JSON.parse(readFileSync('./docs/replay/pilot-winners.json','utf8')));"
+             "console.log(JSON.stringify([CHANNELS.map(channel=>channel.id),catalog]));"],
             cwd=Path(__file__).resolve().parents[1], check=True, capture_output=True, text=True,
+            encoding="utf-8",
         )
-        candidates = set(json.loads(channels.stdout)) - {"vernier_calibrated"}
+        built_in, catalog = json.loads(channels.stdout)
+        candidates = {tuple(entry["method"]) for entry in catalog}
         self.assertTrue(candidates)
-        self.assertLessEqual(candidates, WAVES.keys(), "Every displayed Polar signal needs a tested waveform")
+        self.assertTrue(set(built_in) - {"vernier_calibrated"} <= {entry["id"] for entry in catalog})
+        for entry in catalog:
+            if entry["legacy"]:
+                self.assertEqual(tuple(entry["method"]), WAVES[entry["id"]])
 
         acc_time = np.arange(250 * PACKET_SAMPLES) / 100
         belt_time = np.arange(900) / 10
@@ -46,7 +53,7 @@ class WaveformReferenceTest(unittest.TestCase):
         metadata = {"recording_id": "test", "calibration": calibration}
         full = load_recording(None, metadata, streams=streams)
         first, expected = feedback_candidates(full, calibration)
-        self.assertLessEqual({WAVES[candidate] for candidate in candidates}, expected.keys())
+        self.assertLessEqual(candidates, expected.keys())
 
         # Replay an input prefix, with a different target and post-calibration belt stream.
         cutoff = 55
@@ -73,7 +80,7 @@ class WaveformReferenceTest(unittest.TestCase):
             with self.subTest(candidate=key):
                 np.testing.assert_allclose(observed[key][compared], expected[key][compared], atol=1e-10)
         for candidate in candidates:
-            self.assertGreater(np.ptp(expected[WAVES[candidate]][compared]), .01)
+            self.assertGreater(np.ptp(expected[candidate][compared]), .01)
 
     def test_alignment_uses_previous_source_and_explicit_freshness(self):
         index, age = causal_indices(np.array([1., 2., 4.]), np.array([.5, 1., 1.5, 3.1, 4.]))

@@ -70,6 +70,13 @@ provenance. Confirm the live score table switches between recorded and
 simulated trials, signal scales and ranking measures. Inspect the table at a
 narrow width and verify its horizontal scroll and keyboard access.
 
+For changes to winner plots, regenerate the catalog and both trace groups.
+Verify every catalog method maps to its tested causal output and that the
+legacy replay still reads. In Chrome, plot every leader for both pilots and
+the paired average across matched trials. Check gain, clearing, and dropout
+handling against the payloads. Verify that opening the replay fetches neither
+trace group until a method from that group is selected.
+
 ## Gate 3: integrated readiness
 
 Run proportionate build, test, lint, type, runtime, visual, device, security,

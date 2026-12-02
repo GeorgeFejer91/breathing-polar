@@ -15,11 +15,14 @@ export const CHANNELS = [
     color: '#247da6', shape: 'M1.5 1.5H10.5V10.5H1.5Z', initial: true},
   {id: 'wave_calibration_fir', group: 'polar-waveforms', label: 'Short-calibration FIR',
     color: '#bb6020', shape: 'M6 .5L7.6 4.4 11.5 6 7.6 7.6 6 11.5 4.4 7.6 .5 6 4.4 4.4Z', initial: true},
-  {id: 'wave_signed_tilt_bandpass', group: 'polar-waveforms', label: 'Signed tilt · bandpass',
-    color: '#bd4d3e', shape: 'M2 1L11 6 2 11Z'},
-  {id: 'wave_recursive_tangent_pca', group: 'polar-waveforms', label: 'Recursive tangent PCA',
-    color: '#927000', shape: 'M6 .5L11.5 6 6 11.5 .5 6Z'},
 ];
+const WINNER_STYLES = [
+  ['#aa3e25', 'M2 1L11 6 2 11Z'], ['#927000', 'M6 .5L11.5 6 6 11.5 .5 6Z'],
+  ['#a14b68', 'M6 .5L11.5 11H.5Z'], ['#956e32', 'M2 1H10V11H2Z'],
+  ['#bc3f3d', 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z'],
+  ['#ae5420', 'M4.5 1H7.5V4.5H11V7.5H7.5V11H4.5V7.5H1V4.5H4.5Z'],
+];
+const WINNER_GROUPS = {overall: 'polar-waveforms', other: 'other-polar-waveforms'};
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
   maxAge: MAX_FRAME_AGE_MS};
 const BELT_COLUMN = COLUMNS.indexOf('vernier_calibrated') + 1;
@@ -50,10 +53,10 @@ function signalSymbol(shape, color) {
   return icon;
 }
 
-export function readWaveforms(payload) {
-  if (payload?.format !== 'respyra-waveforms-v1' || !Array.isArray(payload.trials) || payload.trials.length !== 36
-      || !Array.isArray(payload.columns) || payload.columns.length !== COLUMNS.length
-      || COLUMNS.some((id, index) => payload.columns[index] !== id)) {
+function readProjection(payload, format, columns) {
+  if (payload?.format !== format || !Array.isArray(payload.trials) || payload.trials.length !== 36
+      || !Array.isArray(payload.columns) || payload.columns.length !== columns.length
+      || columns.some((id, index) => payload.columns[index] !== id)) {
     throw new Error('Invalid comparison data');
   }
   const slots = new Map();
@@ -67,7 +70,7 @@ export function readWaveforms(payload) {
       if (!Array.isArray(track) || !track.length) throw new Error('Empty comparison track');
       let last = -1;
       for (const frame of track) {
-        if (!Array.isArray(frame) || frame.length !== COLUMNS.length + 1
+        if (!Array.isArray(frame) || frame.length !== columns.length + 1
             || !Number.isInteger(frame[0]) || frame[0] <= last || frame[0] > DURATION_MS
             || frame.slice(1).some(value => value !== null && !Number.isFinite(value))) {
           throw new Error('Invalid comparison sample');
@@ -78,6 +81,40 @@ export function readWaveforms(payload) {
     slots.set(key, tracks);
   }
   return slots;
+}
+
+export function readWaveforms(payload) {
+  return readProjection(payload, 'respyra-waveforms-v1', COLUMNS);
+}
+
+export function readWinnerCatalog(payload) {
+  if (payload?.format !== 'respyra-winner-catalog-v1' || !Array.isArray(payload.entries)) {
+    throw new Error('Invalid winner catalog');
+  }
+  const ids = new Set();
+  for (const {id, group, label, method, legacy, wins} of payload.entries) {
+    if (typeof id !== 'string' || ids.has(id) || !Object.hasOwn(WINNER_GROUPS, group)
+        || typeof label !== 'string' || !Array.isArray(method) || method.length !== 2
+        || method.some(part => typeof part !== 'string') || typeof legacy !== 'boolean'
+        || (legacy ? !COLUMNS.includes(id) : !/^winner_\d+$/.test(id))
+        || !Array.isArray(wins) || !wins.length || wins.some(reason => typeof reason !== 'string')) {
+      throw new Error('Invalid winner entry');
+    }
+    ids.add(id);
+  }
+  return payload.entries;
+}
+
+let winnerCatalog;
+export function loadWinnerCatalog() {
+  winnerCatalog ??= fetch('pilot-winners.json?v=1').then(response => {
+    if (!response.ok) throw new Error('Winner catalog unavailable');
+    return response.json();
+  }).then(readWinnerCatalog).catch(error => {
+    winnerCatalog = null;
+    throw error;
+  });
+  return winnerCatalog;
 }
 
 function valueAt(track, time, column, maxAge = MAX_AGE_MS) {
@@ -178,23 +215,94 @@ export function createComparison(onChange) {
   const message = document.getElementById('comparison-status');
   const readout = document.getElementById('comparison-values');
   const details = document.getElementById('comparison-details');
+  const winnerStatus = document.getElementById('winner-status');
+  const otherWinners = document.getElementById('other-winners');
   details.addEventListener('toggle', onChange);
-  const fields = CHANNELS.map(({id, group, label: name, controlLabel = name, color, shape, initial}) => {
+  const fields = [];
+  const winnerColumns = new Map();
+  const winnerTracks = new Map();
+  const pending = new Set();
+  const failures = new Set();
+
+  function addField(channel) {
+    const {id, group, label: name, controlLabel = name, color, shape, initial, wins} = channel;
     const label = html('label');
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.checked = Boolean(initial);
     box.value = id;
-    box.addEventListener('change', onChange);
+    if (wins) {
+      label.title = wins.join(' · ');
+      box.setAttribute('aria-description', label.title);
+    }
+    box.addEventListener('change', () => { loadSelectedWinners(); onChange(); });
     label.append(box, signalSymbol(shape, color), html('span', '', controlLabel));
     document.getElementById(group).append(label);
-    return box;
-  });
+    fields.push({channel, box, label});
+  }
+  CHANNELS.forEach(addField);
+
+  function setWinners(entries) {
+    for (const group of Object.keys(WINNER_GROUPS)) {
+      winnerColumns.set(group, entries.filter(entry => entry.group === group && !entry.legacy).map(entry => entry.id));
+    }
+    entries.forEach((entry, index) => {
+      const {id, group, label, legacy, wins} = entry;
+      const destination = WINNER_GROUPS[group];
+      const existing = fields.find(field => field.channel.id === id);
+      if (existing) {
+        document.getElementById(destination).append(existing.label);
+        existing.label.title = wins.join(' · ');
+        existing.box.setAttribute('aria-description', existing.label.title);
+      } else {
+        const style = index % WINNER_STYLES.length;
+        const [, shape] = WINNER_STYLES[style];
+        const [color] = WINNER_STYLES[(style + Math.floor(index / WINNER_STYLES.length)) % WINNER_STYLES.length];
+        const source = legacy ? null : group;
+        const column = (legacy ? COLUMNS : winnerColumns.get(group)).indexOf(id) + 1;
+        addField({id, group: destination, label, color, shape, source, column, wins});
+      }
+    });
+    otherWinners.hidden = !entries.some(entry => entry.group === 'other');
+  }
+
+  function showWinnerStatus() {
+    winnerStatus.textContent = pending.size ? 'Loading the selected winner waveforms…'
+      : failures.size ? 'Some winner waveforms could not load. Select a waveform again to retry.' : '';
+    winnerStatus.hidden = !winnerStatus.textContent;
+  }
+
+  async function loadWinners(group, columns) {
+    pending.add(group);
+    failures.delete(group);
+    showWinnerStatus();
+    try {
+      const response = await fetch(`pilot-winners-${group}.json?v=1`);
+      if (!response.ok) throw new Error('Winner waveforms unavailable');
+      winnerTracks.set(group, readProjection(await response.json(), 'respyra-winner-traces-v1', columns));
+    } catch {
+      failures.add(group);
+    } finally {
+      pending.delete(group);
+      showWinnerStatus();
+      onChange();
+    }
+  }
+
+  function loadSelectedWinners() {
+    for (const group of Object.keys(WINNER_GROUPS)) {
+      if (winnerTracks.has(group) || pending.has(group)) continue;
+      if (fields.some(({channel, box}) => box.checked && channel.source === group)) {
+        loadWinners(group, winnerColumns.get(group));
+      }
+    }
+  }
 
   function select(selection) {
-    fields.forEach((box, i) => {
-      box.checked = selection === 'default' ? Boolean(CHANNELS[i].initial) : selection === 'all';
+    fields.forEach(({box, channel}) => {
+      box.checked = selection === 'default' ? Boolean(channel.initial) : selection === 'all';
     });
+    loadSelectedWinners();
   }
   for (const [id, selection] of [['comparison-select-all', 'all'], ['comparison-clear', 'none']]) {
     document.getElementById(id).addEventListener('click', () => { select(selection); onChange(); });
@@ -239,18 +347,20 @@ export function createComparison(onChange) {
 
   function render(key, position, recordings, published, playing, targetTracks, gain) {
     const tracks = published && slots?.get(key);
-    const selected = CHANNELS.filter((_, i) => fields[i].checked);
+    const selected = fields.filter(({box}) => box.checked).map(({channel}) => channel);
     const next = [key, recordings.join(','), selected.map(channel => channel.id).join(','),
-      Boolean(tracks), published, failed, Boolean(targetTracks), gain].join('|');
+      Boolean(tracks), published, failed, Boolean(targetTracks), gain, ...winnerTracks.keys()].join('|');
     if (next !== signature) {
       signature = next;
       lastReadout = -1;
       controls.hidden = !tracks;
       const series = tracks ? selected.flatMap(channel => {
-        const column = COLUMNS.indexOf(channel.id) + 1;
+        const source = channel.source ? winnerTracks.get(channel.source)?.get(key) : tracks;
+        if (!source) return [];
+        const column = channel.column ?? COLUMNS.indexOf(channel.id) + 1;
         const symbol = new Path2D(channel.shape);
         return recordings.map(recording => ({
-          ...channel, symbol, recording, points: seriesFor(tracks, recording, column, MAX_AGE_MS, gain),
+          ...channel, symbol, recording, points: seriesFor(source, recording, column, MAX_AGE_MS, gain),
         }));
       }) : [];
       if (series.length && targetTracks) {
@@ -292,5 +402,5 @@ export function createComparison(onChange) {
     }
     return chart;
   }
-  return {render, setData, fail, select, firstSampleTime, beltPose, get ready() { return Boolean(slots); }};
+  return {render, setData, setWinners, fail, select, firstSampleTime, beltPose, get ready() { return Boolean(slots); }};
 }

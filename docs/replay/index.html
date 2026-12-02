@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=feedback-agreement">
-  <script type="module" src="replay.js?v=polar-feedback"></script>
-  <script type="module" src="feedback-agreement.js?v=2"></script>
+  <link rel="stylesheet" href="replay.css?v=replay-winners">
+  <script type="module" src="replay.js?v=replay-winners"></script>
+  <script type="module" src="feedback-agreement.js?v=replay-winners"></script>
   <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
 <body>
@@ -73,9 +73,16 @@
               <legend>Vernier belt</legend>
             </fieldset>
             <fieldset id="polar-waveforms">
-              <legend>Polar accelerometer signal</legend>
+              <legend>Polar overall leaders</legend>
             </fieldset>
+            <details id="other-winners" hidden>
+              <summary>Other benchmark winners</summary>
+              <fieldset id="other-polar-waveforms" aria-labelledby="other-winners-label">
+                <legend id="other-winners-label" class="visually-hidden">Other Polar winners</legend>
+              </fieldset>
+            </details>
           </div>
+          <p class="note" id="winner-status" role="status" hidden></p>
           <div class="comparison-actions">
             <button type="button" class="quiet" id="comparison-select-all">Select all</button>
             <button type="button" class="quiet" id="comparison-clear">Clear</button>
@@ -106,7 +113,7 @@
         <summary>Values at the replay time</summary>
         <ul id="comparison-values"></ul>
       </details>
-      <p class="note">Each Polar estimate shown had a median within-trial correlation of at least 0.50 with the Vernier belt in each pilot recording. This is an exploratory display criterion.</p>
+      <p class="note">The six overall leaders won a joint, correlation, phase-locking, or rate comparison with trial gain applied. Open <strong>Other benchmark winners</strong> for calibration-scale, condition, and pilot leaders.</p>
       <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
@@ -137,11 +144,14 @@
       </div>
       <p class="note">The default averages the six recorded condition medians with equal weight. Joint rank averages the ranks of all six measures, with more complete trial coverage ranked first. Lower joint rank and rate error are better.</p>
       <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="https://doi.org/10.1002/(SICI)1097-0193(1999)8:4%3C194::AID-HBM4%3E3.0.CO;2-C">Phase-locking method</a></p>
-      <p class="note">The shortlist shows up to two leading method families per measure, the replay methods, and the strongest MesmerPrism-inspired variants. All inputs during tracking are accelerometer samples available by that time. The scores are exploratory and evaluate recorded movement. <a href="pilot-feedback-agreement.json" download>Download the aggregate scores</a> · <a href="https://github.com/MesmerPrism/PolarH10/blob/main/docs/breathing-formulas.md">MesmerPrism projection and bounds</a></p>
+      <p class="note">The shortlist matches the winners in Display settings. It includes the overall measure leaders, leading joint families, and the winners within each pilot and condition. The scores are exploratory and evaluate recorded movement. <a href="pilot-feedback-agreement.json" download>Download the aggregate scores</a> · <a href="https://github.com/MesmerPrism/PolarH10/blob/main/docs/breathing-formulas.md">MesmerPrism projection and bounds</a></p>
     </section>
     <section class="waveform-methods" id="waveform-methods" aria-labelledby="waveform-methods-title">
       <h2 id="waveform-methods-title">How the Polar waveforms are estimated</h2>
-      <p>These three methods estimate the rise and fall of the Vernier belt signal from Polar H10 acceleration. They use a paired belt and Polar calibration before tracking. During tracking, each estimate uses only the Polar readings available at that point. The replay approximates the display for the breathing recorded in the pilot trials.</p>
+      <p>The six overall leaders and the additional winners use a paired Vernier and Polar calibration before tracking. During tracking, each estimate uses only the Polar samples available by that point. The replay approximates the display for the breathing recorded in the pilot trials.</p>
+
+      <h3>Projection ridge, detrended tilt, and bandpass</h3>
+      <p>The projection ridge leaders blend causal motion projections fitted during calibration. The current-input model uses the latest filtered features, and the history model includes taps through 0.3 seconds. Detrended tilt subtracts a six-second trailing angle baseline. The XYZ bandpass keeps acceleration in the 0.08–0.30 Hz band, then projects along a calibration axis. The PCA detrending leader uses a three-second exponential baseline.</p>
 
       <h3>Short-calibration FIR</h3>
       <p>Learns how to mix several views of chest movement so the result follows the belt. The weights stay fixed after calibration.</p>
@@ -159,16 +169,14 @@
         A causal Butterworth bandpass (0.065–0.22 Hz, about 4–13 cycles/min) filters the angle. The belt estimate is <math><mi>ŷ</mi><mo>=</mo><mi>b</mi><mo>+</mo><mi>m</mi><mi>B</mi><mo>(</mo><mi>θ</mi><mo>)</mo></math>, where <var>B</var> is the bandpass. Least squares sets the offset <var>b</var> and signed scale <var>m</var> during calibration.</p>
       <p class="note"><code>wave_signed_tilt_bandpass</code> · Respyra pilot implementation of accelerometer inclination and bandpass filtering. <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/validate_pilot_tilt.py#L16-L31">Signed tilt source code</a> · <a href="https://www.analog.com/en/resources/app-notes/an-1057.html">Inclination sensing background</a></p>
 
-      <h3>Recursive tangent PCA</h3>
+      <h3>Recursive tangent PCA · range</h3>
       <p>Tracks the main direction of chest motion across the plane perpendicular to gravity. The direction adapts as the signal changes and stays closer to the calibration direction when there is no clear main direction or when it departs from the calibration axis.</p>
       <p>With sensor direction <var>u</var> and an evolving unit gravity estimate <var>g</var> (4-second exponential time constant), subtract the component along gravity to get
         <math><mi>q</mi><mo>=</mo><mi>u</mi><mo>−</mo><mi>d</mi><mi>g</mi></math>, with <math><mi>d</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>g</mi></math>.
         Principal component analysis (PCA) finds the leading eigenvector of an exponentially weighted average of
         <math><mi>q</mi><msup><mi>q</mi><mi>T</mi></msup></math>
-        (20-second time constant). Once per second, the method aligns and blends that vector with the calibration axis to get the projection direction <var>w</var>. A least-squares line fitted during calibration maps
-        <math><mi>q</mi><mo>⋅</mo><mi>w</mi></math>
-        to the belt scale.</p>
-      <p class="note"><code>wave_recursive_tangent_pca</code> · Inspired by Schipper et al. (2021). The pilot version uses its own eigenvector update and belt-calibrated sign. <a href="https://doi.org/10.1088/1361-6579/abf01f">Schipper et al. paper</a> · <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/polar_signal_processing.py#L52-L67">Pilot PCA source code</a></p>
+        (20-second time constant). Once per second, the method aligns and blends that vector with the calibration axis to get the projection direction <var>w</var>. Percentiles of the initial projection set the displayed range.</p>
+      <p class="note">Inspired by Schipper et al. (2021). The pilot version uses its own eigenvector update and belt-calibrated sign. <a href="https://doi.org/10.1088/1361-6579/abf01f">Schipper et al. paper</a> · <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/polar_signal_processing.py#L52-L67">Pilot PCA source code</a></p>
     </section>
     <footer>
       <section id="unified-csv" aria-labelledby="unified-csv-title">

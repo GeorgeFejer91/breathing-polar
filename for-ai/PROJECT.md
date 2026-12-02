@@ -53,6 +53,10 @@ provide human data for one paced rate, 6 breaths/min.
 - The [feedback benchmark](../docs/replay/pilot-feedback-agreement.json)
   publishes aggregate candidate scores and coverage counts by pilot, condition,
   or simulated rate. Source recordings and per-trial benchmark scores stay local.
+- The [winner catalog](../docs/replay/pilot-winners.json) identifies the replay
+  shortlist. The derived winner waveforms contain only the existing matched
+  slots, numbered tracks, within-trial milliseconds, and calibration-scaled
+  levels. The original acquisition streams stay local.
 - Approval to release data and the terms of any data license are separate
   decisions. The data license is **Undecided**.
 
@@ -169,6 +173,10 @@ provide human data for one paced rate, 6 breaths/min.
   Vernier across the six recorded conditions. The common 30-second coverage
   rule retained 61 of 72 trials. Keep the 6, 10, and 14 breaths/min simulations
   separate as a rate screen for future live comparisons.
+- [x] Show the six overall measure leaders and the ten additional joint,
+  calibration-scale, condition, and pilot winners in the matched-trial preview.
+  Load the two new trace groups when selected, and apply the trial gain through
+  the same controls as the Vernier comparison.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

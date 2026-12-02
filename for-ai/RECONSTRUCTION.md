@@ -135,3 +135,23 @@ Each public score row stores the index into the method list, scored trial
 count, target correlation, target PLV, target rate error, Vernier correlation,
 Vernier PLV, Vernier rate error, and joint rank. Each group records the total
 trial windows and windows meeting the common coverage rule.
+
+## Rebuild the winner waveforms
+
+> uv run analysis/export_replay_winners.py
+
+The exporter reads the current benchmark and selects each condition-balanced
+display-scale metric leader, each calibration-scale metric leader, the top
+three distinct joint families on each scale, and each pilot and condition's
+display-scale joint leader. Deduplicate identical configurations and keep the
+display-scale measure leaders in the first group. Use trial coverage as the
+first ranking criterion. The separate synthetic scopes remain in the score
+table to compare the shortlisted methods by their simulated target rate.
+
+The [catalog](../docs/replay/pilot-winners.json) binds each plotted method to an
+approved archived column or to its column in one of the two lazy-loaded trace
+files. New traces use the original 10 Hz inference times within the matched
+40-second trial. Emit null when the inferred packet or candidate is
+unavailable. The browser applies trial gain and clipping, then averages paired
+display values for the Average view. Candidate generation uses the same
+pretrial calibration and causal filters as the scoring benchmark.
