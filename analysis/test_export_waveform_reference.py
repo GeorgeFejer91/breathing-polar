@@ -1,11 +1,80 @@
+import json
+from pathlib import Path
+import subprocess
 import unittest
 
 import numpy as np
 
-from export_waveform_reference import causal_indices, phan_detector
+from benchmark_feedback_agreement import feedback_candidates
+from export_waveform_reference import WAVES, causal_indices, phan_detector
+from reconstruct_pilot_feedback import PACKET_SAMPLES
+from validate_pilot_breathing import load_recording
 
 
 class WaveformReferenceTest(unittest.TestCase):
+    def test_displayed_polar_waveforms_use_only_calibration_and_available_acceleration(self):
+        channels = subprocess.run(
+            ["node", "--input-type=module", "-e",
+             "import {CHANNELS} from './docs/replay/comparison.js';"
+             "console.log(JSON.stringify(CHANNELS.map(channel => channel.id)))"],
+            cwd=Path(__file__).resolve().parents[1], check=True, capture_output=True, text=True,
+        )
+        candidates = set(json.loads(channels.stdout)) - {"vernier_calibrated"}
+        self.assertTrue(candidates)
+        self.assertLessEqual(candidates, WAVES.keys(), "Every displayed Polar signal needs a tested waveform")
+
+        acc_time = np.arange(250 * PACKET_SAMPLES) / 100
+        belt_time = np.arange(900) / 10
+        axes = np.column_stack((
+            20 * np.sin(.62 * acc_time),
+            12 * np.cos(.64 * acc_time),
+            1000 + 8 * np.sin(.69 * acc_time),
+        ))
+        force = (5 + np.sin(.62 * belt_time))[:, None]
+        target = (5 + np.sin(.6 * belt_time))[:, None]
+        markers = (
+            "session_start", "range_cal_start", "range_cal_end", "calibration_accepted|center=5|amplitude=1",
+            "trial_start|n=1|cond=normal|feedback=1", "tracking_start", "tracking_end", "trial_end",
+        )
+        streams = {
+            "Accelerometer": (acc_time, axes, 100),
+            "Respiration": (belt_time, force, 10),
+            "stim": (belt_time, target, 10),
+            "markers": (np.array([0, 2, 20, 21, 24, 25, 85, 86]), markers, 0),
+        }
+        calibration = {"start_s": 3, "end_s": 18, "center_n": 5, "display_min_n": 3, "display_max_n": 7}
+        metadata = {"recording_id": "test", "calibration": calibration}
+        full = load_recording(None, metadata, streams=streams)
+        first, expected = feedback_candidates(full, calibration)
+        self.assertLessEqual({WAVES[candidate] for candidate in candidates}, expected.keys())
+
+        # Replay an input prefix, with a different target and post-calibration belt stream.
+        cutoff = 55
+        packet_ends = acc_time[PACKET_SAMPLES - 1::PACKET_SAMPLES]
+        keep = np.searchsorted(packet_ends, cutoff, side="right") * PACKET_SAMPLES
+        changed_force = force + 10 * (belt_time >= calibration["end_s"])[:, None]
+        partial = dict(
+            streams,
+            Accelerometer=(acc_time[:keep], axes[:keep], 100),
+            Respiration=(belt_time, changed_force, 10),
+            stim=(belt_time, np.zeros_like(target), 10),
+        )
+        shortened = load_recording(None, metadata, streams=partial)
+        shortened_first, observed = feedback_candidates(shortened, calibration)
+
+        self.assertEqual(first, shortened_first)
+        self.assertEqual(expected.keys(), observed.keys())
+        tracking = (full.trial[first:] > 0) & (full.time[first:] < cutoff)
+        full_available = full.available[first:]
+        np.testing.assert_array_equal(full_available[tracking], shortened.available[shortened_first:][tracking])
+        compared = tracking & full_available
+        self.assertGreater(compared.sum(), 100)
+        for key in sorted(expected):
+            with self.subTest(candidate=key):
+                np.testing.assert_allclose(observed[key][compared], expected[key][compared], atol=1e-10)
+        for candidate in candidates:
+            self.assertGreater(np.ptp(expected[WAVES[candidate]][compared]), .01)
+
     def test_alignment_uses_previous_source_and_explicit_freshness(self):
         index, age = causal_indices(np.array([1., 2., 4.]), np.array([.5, 1., 1.5, 3.1, 4.]))
         np.testing.assert_array_equal(index, [-1, 0, 0, -1, 2])

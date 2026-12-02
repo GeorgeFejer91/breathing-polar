@@ -10,7 +10,7 @@ const COLUMNS = [
   'phan_score_g', 'phan_threshold_g', 'phan_abs_dx_g', 'phan_abs_dy_g', 'phan_abs_dz_g',
   'phan_bpm', 'phan_breath_events_since_previous_plot',
 ];
-const CHANNELS = [
+export const CHANNELS = [
   {id: 'vernier_calibrated', group: 'vernier-waveforms', label: 'Vernier belt', controlLabel: 'Measured waveform',
     color: '#247da6', shape: 'M1.5 1.5H10.5V10.5H1.5Z', initial: true},
   {id: 'wave_calibration_fir', group: 'polar-waveforms', label: 'Short-calibration FIR',

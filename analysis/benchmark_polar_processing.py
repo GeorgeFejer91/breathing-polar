@@ -38,7 +38,7 @@ def axes_for_calibration(axes, target, calibration):
     cross = centered.T @ force
     anchor = vectors[0] * (-1 if vectors[0] @ cross < 0 else 1)
     covariance = centered.T @ centered
-    weights = np.linalg.solve(covariance + np.eye(3) * max(0.15 * np.trace(covariance), 1e-10), cross)
+    weights = np.linalg.solve(covariance + np.eye(covariance.shape[0]) * max(0.15 * np.trace(covariance), 1e-10), cross)
     weights /= max(np.linalg.norm(weights), 1e-10)
     return anchor, weights
 

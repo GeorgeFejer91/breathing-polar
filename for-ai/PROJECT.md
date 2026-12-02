@@ -5,6 +5,34 @@
 Prepare a paper and publish cleared data from the breathing target-tracking
 study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0).
 
+## Pilot feedback replay goal
+
+Reconstruct how the recorded breathing would have appeared on the participant
+display if a Polar H10 accelerometer estimator had driven the feedback. Show
+the candidate traces alongside the original Vernier feedback against the same
+target, trial clock, and display gain.
+
+The current candidates use the initial paired Polar and Vernier calibration to
+set their parameters and display scale. Once tracking starts, each estimate
+must depend only on available accelerometer packets and the state carried
+forward from earlier samples. Use the belt and target as comparison references.
+Preserve warm-up, stale samples, and gaps. Apply the original gain and screen
+limits after estimating the waveform.
+
+This replay describes the display for the movements already recorded. The
+packet clock is inferred. Measuring delivery latency or how breathing would
+change under Polar feedback requires a live test. Follow the
+[reconstruction protocol](RECONSTRUCTION.md) and
+[verification gates](VERIFICATION.md) before exposing any candidate.
+
+Find and rank the strongest real-time accelerometer-only waveforms against
+both the paced target and the Vernier belt across all six recorded conditions.
+Use signed Pearson correlation, phase-locking value, and absolute rate error.
+Weight each condition equally in the overall ranking, and retain separate
+rankings by reference, measure, pilot, and condition to check consistency.
+Report simulation results by target rate as engineering evidence. The pilots
+provide human data for one paced rate, 6 breaths/min.
+
 ## Publication boundary
 
 - Respyra 2.0 owns experiment code, acquisition, and recording contracts.
@@ -12,7 +40,7 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   as study methods source. Apply it in the separate MPI experiment checkout.
 - This repository owns publication preparation. GitHub Pages serves `docs/`
   from `main`. The initial site contains the pilot data inventory and a CSV of
-  pooled counts. Manuscript writing and scientific analyses are deferred.
+  pooled counts. Manuscript writing and confirmatory analyses are deferred.
 - [Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/)
   owns the live ACC breathing playground. This publication site links to it
   and redirects the original playground URL.
@@ -22,6 +50,9 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   recordings, relative trial and frame timing, condition, repeat, normalized
   target, Vernier and Polar positions, and reconstructed target hue. The
   approval covers the derived browser replay.
+- The [feedback benchmark](../docs/replay/pilot-feedback-agreement.json)
+  publishes aggregate candidate scores and coverage counts by pilot, condition,
+  or simulated rate. Source recordings and per-trial benchmark scores stay local.
 - Approval to release data and the terms of any data license are separate
   decisions. The data license is **Undecided**.
 
@@ -134,6 +165,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   waveforms in the preview and full-trial plot. Chrome checked the six pilot
   conditions, both recordings and their average, display limits, keyboard
   operation, and narrow layouts. The target cue reflects the original trial.
+- [x] Rank 175 real-time Polar waveform configurations against the target and
+  Vernier across the six recorded conditions. The common 30-second coverage
+  rule retained 61 of 72 trials. Keep the 6, 10, and 14 breaths/min simulations
+  separate as a rate screen for future live comparisons.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

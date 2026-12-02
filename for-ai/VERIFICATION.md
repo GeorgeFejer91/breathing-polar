@@ -44,6 +44,32 @@ Respyra 2.0 checkout to reconcile sample chunks with stream footers. Pool
 counts by stream, then compare them with `docs/index.md` and
 `docs/pilot-data.csv`. Check that only intended aggregate data is staged.
 
+For the participant-feedback replay, run the focused waveform tests before
+publishing any change to the candidate set, input handling, or projection.
+The test checks the browser's selector registry and the scored waveform bank.
+Remove the later accelerometer packets and substitute a different target and
+post-calibration belt stream. Require identical estimates and availability
+before the cutoff. Recheck new source recordings against the
+[reconstruction protocol](RECONSTRUCTION.md) and compare the public projection
+to the checked source rows.
+
+```powershell
+uv run --with numpy==2.4.6 --with scipy==1.17.1 --with scikit-learn==1.8.0 --with matplotlib==3.10.8 python -m unittest discover -s analysis -p test_export_waveform_reference.py
+```
+
+In the rendered replay, turn on Gain and Original Vernier feedback. Check
+that selected Polar alternatives share the trial clock and display scale with
+the original Vernier trace in the preview. Exercise deep, normal, and shallow
+gain, and verify that the target dot shows the original feedback cue. Use
+[the timing protocol](../preregistration/respyra-h10-validation.md#equipment-timing-and-recording)
+before making a device-to-screen latency claim.
+
+For changes to the candidate benchmark, run the full analysis test suite,
+regenerate the aggregate score file, and check ranking, trial counts and data
+provenance. Confirm the live score table switches between recorded and
+simulated trials, signal scales and ranking measures. Inspect the table at a
+narrow width and verify its horizontal scroll and keyboard access.
+
 ## Gate 3: integrated readiness
 
 Run proportionate build, test, lint, type, runtime, visual, device, security,

@@ -53,13 +53,16 @@ to select a matched trial. The native belt measurement is vernier_force_n.
    Run **python analysis/export_trial_replay.py** there when rebuilding the
    participant-view replay as well. This writes the replay candidates under
    private **data/replay/**.
-5. Keep the candidate transforms causal. Fit scale, sign and supervised
-   coefficients using only the allowed initial calibration from that recording
-   or the declared training split. Run continuous filters and Phan's H10-only
+5. Use the [pilot feedback replay contract](PROJECT.md#pilot-feedback-replay-goal)
+   to qualify participant-display candidates. Set scale, sign, and any fitted
+   coefficients from the initial calibration or independent training completed
+   before tracking. During tracking, feed each candidate only accelerometer
+   packets available by the inference time. Run filters and Phan's H10-only
    detector in acquisition order across calibration and gaps, then select and
-   reorder the matched trials. Keep the last available estimate at or before
-   each exact Vernier observation. Preserve missingness, warm-up, and estimate
-   age. Record any timing or calibration deviations.
+   reorder matched trials. Keep the last available estimate at or before each
+   exact Vernier observation. Preserve missingness, warm-up, and estimate age.
+   Use the original trial gain and clipping in the display reconstruction.
+   Record any timing or calibration deviations.
 6. Reconcile every native row with the converted source. Check one plot row
    per in-window Vernier observation, unique source indices, complete and
    correctly annotated trial slots, correct waveform units, and no future
@@ -90,9 +93,45 @@ release covers the display data requested on 2026-12-01. The unified CSV and
 source rows remain private. Any broadened public fields or recordings need
 their own authorized release scope.
 
-Run the projection tests, independently compare the JSON to the source plot
-rows, and validate its exact schema before staging it. Exercise multiple
-overlays, both pilots and their average, condition/repeat changes, seeking,
-keyboard controls, and a narrow layout in a local browser. On publication,
-verify the Pages workflow for the exact release commit, then check the live
-page, projection bytes, and those same replay interactions.
+Run the [feedback eligibility check](VERIFICATION.md#gate-2-focused-change)
+and the projection tests. Independently compare the JSON to the source plot
+rows and validate its exact schema before staging it. In a local browser, turn
+on Gain and Original Vernier feedback and compare multiple Polar overlays
+against the original trace. Exercise both pilots and their average, condition
+and repeat changes, seeking, keyboard controls, and a narrow layout. On
+publication, verify the Pages workflow for the exact release commit, then
+check the live page, projection bytes, and those same replay interactions.
+
+## Rebuild the feedback benchmark
+
+Run the [agreement benchmark](../analysis/benchmark_feedback_agreement.py) after
+the pilot reconstruction and the Polar Stream Mini paired export are current.
+
+> uv run analysis/benchmark_feedback_agreement.py --output docs/replay/pilot-feedback-agreement.json
+
+The benchmark covers the calibration-only waveform bank, signed Polar Stream
+Mini outputs, and independent adaptations of fixed PCA, adaptive range, and
+rolling displacement projection. Review new families for live input
+eligibility before adding them. Track waveforms on the 10 Hz inference grid
+using the latest available inferred packet. Score the same longest contiguous
+span for all candidates in each trial and require at least 30 seconds. Use
+the recorded target and belt only as references during tracking. Keep the
+aggregate statistics separate from the approved waveform projection.
+
+Score calibration levels and trial-gain display levels separately. Correlate
+the signed waveforms at their original alignment. For phase scoring, bandpass
+at 0.04–0.45 Hz, reflect-pad, apply the Hilbert transform, and trim four
+seconds at both ends. Compute PLV as the magnitude of the average unit phase
+difference and estimate rate from the slope of unwrapped phase. Compare
+against the configured target rate and the belt's estimated rate. These
+trial-level operations score already-generated outputs. Combine the six
+condition medians with equal weight. Rank on each outcome separately, and
+average the six outcome ranks for the joint ranking. Prioritize trial
+coverage and keep tied outcomes at the same rank. Publish only aggregate
+scores and counts. Keep simulated 6, 10, and 14 breaths/min trials separate
+from both pilots and keep raw samples under ignored data storage.
+
+Each public score row stores the index into the method list, scored trial
+count, target correlation, target PLV, target rate error, Vernier correlation,
+Vernier PLV, Vernier rate error, and joint rank. Each group records the total
+trial windows and windows meeting the common coverage rule.

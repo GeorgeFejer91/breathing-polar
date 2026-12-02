@@ -6,8 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=waveform-methods-width">
-  <script type="module" src="replay.js?v=seated-replay"></script>
+  <link rel="stylesheet" href="replay.css?v=feedback-agreement">
+  <script type="module" src="replay.js?v=polar-feedback"></script>
+  <script type="module" src="feedback-agreement.js?v=2"></script>
   <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
 <body>
@@ -97,7 +98,8 @@
     </div>
     <section class="comparison" id="waveform-comparison" aria-labelledby="comparison-title">
       <h2 id="comparison-title">Matched-trial waveform comparison</h2>
-      <p class="note">The preview shows the last 5 seconds. This plot shows the full 40-second trial. Turn on Gain to show participant display levels in both views. The gray curve shows the target, and the target dot’s color represents the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
+      <p class="note">Turn on <strong>Gain</strong> to see how each selected Polar method would have displayed the recorded breathing at the original trial gain. Select <strong>Original Vernier feedback</strong> to show the original trace alongside it in the five-second preview. This plot shows the full 40-second trial.</p>
+      <p class="note">The gray curve shows the target. The target dot’s color reflects the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
       <details id="comparison-details" hidden>
@@ -105,11 +107,41 @@
         <ul id="comparison-values"></ul>
       </details>
       <p class="note">Each Polar estimate shown had a median within-trial correlation of at least 0.50 with the Vernier belt in each pilot recording. This is an exploratory display criterion.</p>
-      <p class="note"><a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
+      <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
+    </section>
+    <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
+      <h2 id="feedback-benchmark-title">Real-time Polar feedback benchmark</h2>
+      <p class="note">The pilot target was 6 breaths/min. Switch between recorded conditions or the separate 6, 10, and 14 breaths/min simulations. The simulations use generated acceleration, belt, and target signals.</p>
+      <div class="benchmark-controls" hidden>
+        <label for="bench-group">Trials<select id="bench-group"></select></label>
+        <label for="bench-scale">Signal scale<select id="bench-scale"><option value="display">Trial display gain</option><option value="raw">Calibration scale</option></select></label>
+        <label for="bench-rank">Rank by<select id="bench-rank">
+          <option value="8" selected>Joint rank</option>
+          <option value="2">Target correlation</option><option value="3">Target PLV</option><option value="4">Target rate error</option>
+          <option value="5">Vernier correlation</option><option value="6">Vernier PLV</option><option value="7">Vernier rate error</option>
+        </select></label>
+        <label class="bench-all"><input id="bench-all" type="checkbox"> <span>Show all configurations</span></label>
+      </div>
+      <p class="note" id="bench-status" role="status">Loading candidate scores.</p>
+      <p class="note benchmark-scroll-hint" id="benchmark-scroll-hint">Scroll the table horizontally to see every score.</p>
+      <div class="benchmark-scroll" role="region" aria-label="Polar candidate scores" aria-describedby="benchmark-scroll-hint" tabindex="0" hidden>
+        <table class="benchmark-table">
+          <caption class="benchmark-caption">Median trial scores</caption>
+          <colgroup span="1"></colgroup><colgroup span="3"></colgroup><colgroup span="3"></colgroup><colgroup span="2"></colgroup>
+          <thead>
+            <tr><th scope="col" rowspan="2">Configuration</th><th scope="colgroup" colspan="3">Against the target</th><th scope="colgroup" colspan="3">Against Vernier</th><th scope="col" rowspan="2">Joint rank</th><th scope="col" rowspan="2">Trials</th></tr>
+            <tr><th scope="col">Pearson r</th><th scope="col">PLV</th><th scope="col">Rate error</th><th scope="col">Pearson r</th><th scope="col">PLV</th><th scope="col">Rate error</th></tr>
+          </thead>
+          <tbody id="bench-rows"></tbody>
+        </table>
+      </div>
+      <p class="note">The default averages the six recorded condition medians with equal weight. Joint rank averages the ranks of all six measures, with more complete trial coverage ranked first. Lower joint rank and rate error are better.</p>
+      <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="https://doi.org/10.1002/(SICI)1097-0193(1999)8:4%3C194::AID-HBM4%3E3.0.CO;2-C">Phase-locking method</a></p>
+      <p class="note">The shortlist shows up to two leading method families per measure, the replay methods, and the strongest MesmerPrism-inspired variants. All inputs during tracking are accelerometer samples available by that time. The scores are exploratory and evaluate recorded movement. <a href="pilot-feedback-agreement.json" download>Download the aggregate scores</a> · <a href="https://github.com/MesmerPrism/PolarH10/blob/main/docs/breathing-formulas.md">MesmerPrism projection and bounds</a></p>
     </section>
     <section class="waveform-methods" id="waveform-methods" aria-labelledby="waveform-methods-title">
       <h2 id="waveform-methods-title">How the Polar waveforms are estimated</h2>
-      <p>These three methods estimate the rise and fall of the Vernier belt signal from the Polar H10 accelerometer. Each uses the initial paired calibration to match the belt’s scale, then uses only current and past Polar readings from that recording.</p>
+      <p>These three methods estimate the rise and fall of the Vernier belt signal from Polar H10 acceleration. They use a paired belt and Polar calibration before tracking. During tracking, each estimate uses only the Polar readings available at that point. The replay approximates the display for the breathing recorded in the pilot trials.</p>
 
       <h3>Short-calibration FIR</h3>
       <p>Learns how to mix several views of chest movement so the result follows the belt. The weights stay fixed after calibration.</p>

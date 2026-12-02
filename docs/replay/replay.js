@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=trial-gain';
+import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=polar-feedback';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
