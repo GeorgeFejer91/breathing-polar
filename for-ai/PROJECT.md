@@ -100,7 +100,14 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   playback across repetitions, the final stop and restart, keyboard navigation,
   narrow layouts, waveform values, and both replay file formats. This change
   was verified locally.
-- [x] Add the [dual-belt avatar](../docs/replay/models/polar-vernier.blend) beside the replay. Its browser model maps normalized Vernier force to an illustrative chest pose. The selected average takes precedence, followed by Pilot 1 and Pilot 2. Playback and seeking share the trace clock.
+- [x] Show the [dual-belt avatar](../docs/replay/models/polar-vernier.blend) as
+  a side-profile mannequin in its own panel to the left of the replay. The
+  published Vernier samples drive the pose on the replay clock even when the
+  waveform is hidden. One scale spans both pilots and all trials. The selected
+  average takes precedence, followed by Pilot 1 and Pilot 2. Local replay
+  files use their gain-adjusted feedback trace. The pose exaggerates chest
+  excursion for visibility. Local Chrome checked synchronization, recorded
+  inhale and exhale poses, both replay formats, and the responsive layout.
 - [x] Use one waveform selector for the five-second preview and the full-trial
   plot. The Vernier reference and short-calibration FIR start selected. Signed
   bandpass tilt and recursive tangent PCA are also available. Each Polar method

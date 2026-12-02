@@ -16,6 +16,7 @@ const CHANNELS = [
   {id: 'wave_signed_tilt_bandpass', label: 'Signed tilt · bandpass', color: '#9457a7', shape: 'M2 1L11 6 2 11Z'},
   {id: 'wave_recursive_tangent_pca', label: 'Recursive tangent PCA', color: '#337e59', shape: 'M3 1H9L11 6 9 11H3L1 6Z'},
 ];
+const BELT_COLUMN = COLUMNS.indexOf('vernier_calibrated') + 1;
 const RECORDINGS = ['Pilot 1', 'Pilot 2', 'Average'];
 export const DASH = [[], [8, 5], [2, 5]];
 const WIDTH = 800;
@@ -188,12 +189,36 @@ export function createComparison(onChange) {
   }
 
   let slots;
+  let beltLow = 0;
+  let beltHigh = 1;
   let failed = false;
   let signature = '';
   let chart = null;
   let lastReadout = -1;
 
-  function setData(payload) { slots = readWaveforms(payload); }
+  function setData(payload) {
+    slots = readWaveforms(payload);
+    beltLow = 0;
+    beltHigh = 1;
+    for (const tracks of slots.values()) {
+      for (const track of tracks) {
+        for (const frame of track) {
+          const value = frame[BELT_COLUMN];
+          if (value === null) continue;
+          beltLow = Math.min(beltLow, value);
+          beltHigh = Math.max(beltHigh, value);
+        }
+      }
+    }
+  }
+
+  function beltPose(key, time, recording) {
+    const tracks = slots?.get(key);
+    if (!tracks || recording < 0) return null;
+    const value = recording === 2 ? averageAt(tracks, time, BELT_COLUMN) : valueAt(tracks[recording], time, BELT_COLUMN);
+    // Keep a common scale across trials and pilots, including breaths outside calibration.
+    return value === null ? null : (value - beltLow) / (beltHigh - beltLow);
+  }
   function fail() { failed = true; }
   function firstSampleTime(key) {
     const tracks = slots?.get(key);
@@ -249,5 +274,5 @@ export function createComparison(onChange) {
     }
     return chart;
   }
-  return {render, setData, fail, select, firstSampleTime, get ready() { return Boolean(slots); }};
+  return {render, setData, fail, select, firstSampleTime, beltPose, get ready() { return Boolean(slots); }};
 }

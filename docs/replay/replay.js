@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=belt-preview';
+import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=side-avatar';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
@@ -12,14 +12,20 @@ const ctx = screen.getContext('2d');
 const title = get('screen-title');
 const avatar = get('belt-avatar');
 const avatarSource = get('avatar-source');
+function setAvatarSource(value) {
+  if (avatarSource.textContent === value) return;
+  setText(avatarSource, value);
+  fit(avatarSource);
+}
 avatar.addEventListener('load', () => {
+  if (!avatar.duration) return;
   avatar.parentElement.dataset.ready = '';
   render();
 });
 avatar.addEventListener('error', () => {
   delete avatar.parentElement.dataset.ready;
   avatar.hidden = true;
-  setText(avatarSource, 'Sensor placement · still view');
+  setAvatarSource('Sensor placement · still view');
 });
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
@@ -65,7 +71,8 @@ function fit(element) {
   if (!element.clientWidth || !element.textContent) return;
   const style = getComputedStyle(element);
   const font = `${style.fontWeight} ${style.fontSize} Arial`;
-  const measured = measureNaturalWidth(prepareWithSegments(element.textContent, font));
+  const letterSpacing = parseFloat(style.letterSpacing) || 0;
+  const measured = measureNaturalWidth(prepareWithSegments(element.textContent, font, {letterSpacing}));
   element.dataset.fit = measured <= element.clientWidth ? 'one-line' : 'wrap';
 }
 
@@ -92,20 +99,17 @@ function signal(tracks, recording, channel, time) {
 }
 
 // A single body can show one trace. Prefer the selected average, then the first selected pilot.
-function poseAvatar(tracks, elapsed, chart) {
-  if (!avatar.loaded || avatar.hidden) return;
+function poseAvatar(key, tracks, elapsed) {
+  if (!avatar.loaded || !avatar.duration || avatar.hidden) return;
   const recording = recordChecks[2].checked ? 2 : recordChecks.findIndex(box => box.checked);
-  const belt = chart?.series.find(trace => trace.id === 'vernier_calibrated' && trace.recording === recording);
-  const showBelt = Boolean(belt) || get('vernier').checked;
-  let value = null;
-  if (belt) value = belt.level;
-  else if (showBelt && recording >= 0) value = signal(tracks, recording, 2, elapsed);
-  let source = 'Vernier trace hidden';
-  if (recording < 0) source = 'No recording selected';
-  else if (showBelt) source = value === null ? 'Vernier sample unavailable' : 'Vernier motion · ' + names[recording];
-  setText(avatarSource, source);
-  // The animation runs linearly from expiration to inspiration. Scrub even while paused.
-  const pose = Math.max(0, Math.min(value ?? 0, 0.99999)) * avatar.duration;
+  const measured = dataset === published && comparison.ready;
+  const value = recording < 0 ? null
+    : measured ? comparison.beltPose(key, elapsed, recording) : signal(tracks, recording, 2, elapsed);
+  const source = measured ? 'Vernier' : 'Feedback';
+  setAvatarSource(recording < 0 ? 'No recording selected'
+    : value === null ? source + ' sample unavailable' : source + ' motion · ' + names[recording]);
+  // Scrub the linear clip on the replay clock, stopping just short of its loop point.
+  const pose = Math.min(value ?? 0.5, 0.99999) * avatar.duration;
   if (Math.abs(avatar.currentTime - pose) > 0.000001) avatar.currentTime = pose;
 }
 
@@ -141,7 +145,6 @@ function drawWaveform(trace, elapsed, left, right, y) {
 }
 
 function draw(tracks, elapsed, chart, recordings) {
-  poseAvatar(tracks, elapsed, chart);
   ctx.clearRect(0, 0, width, height);
   if (height <= 0) {
     get('readout').replaceChildren();
@@ -243,7 +246,9 @@ function render() {
   setText(get('screen-instruction'), `Follow the dot -- ${Math.round((trialDuration - elapsed) / 1000)}s remaining`);
   const recordings = [0, 1, 2].filter(i => recordChecks[i].checked);
   const chart = comparison.render(key, elapsed, recordings, dataset === published, frameRequest !== null);
-  draw(dataset.get(key), elapsed, chart, recordings);
+  const tracks = dataset.get(key);
+  poseAvatar(key, tracks, elapsed);
+  draw(tracks, elapsed, chart, recordings);
 }
 
 function stop() {
@@ -345,6 +350,11 @@ new ResizeObserver(() => {
   fit(playLabel);
   render();
 }).observe(get('screen-box'));
+const avatarTitle = get('avatar-title');
+new ResizeObserver(() => {
+  fit(avatarTitle);
+  fit(avatarSource);
+}).observe(avatarTitle);
 seek.max = duration / 1000;
 
 function widestLabel(elements) {
