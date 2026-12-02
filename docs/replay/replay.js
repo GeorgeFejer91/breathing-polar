@@ -37,6 +37,7 @@ function showAvatarStill() {
 avatar.addEventListener('error', showAvatarStill);
 import('./vendor/model-viewer/model-viewer.min.js').catch(showAvatarStill);
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
+const targetTrailControl = get('target-trail');
 const gainControl = get('trial-gain');
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
 const TRAIL_MS = 5000;
@@ -182,7 +183,7 @@ function draw(tracks, elapsed, chart, recordings) {
   const low = chart?.low ?? 0;
   const high = chart?.high ?? 1;
   const y = value => bottom - (value - low) / (high - low) * (bottom - top);
-  const showTargetTrail = get('target-trail').checked;
+  const showTargetTrail = targetTrailControl.checked;
   const metrics = [
     [1, '#aaa', showTargetTrail, 'Target', get('target').checked],
     [2, '#0f0', true, 'Participant feedback', get('vernier').checked],
@@ -332,12 +333,13 @@ function showDataset(next, status) {
   jumpToTrial(trialIndex());
 }
 
-function restoreView(useRecordingDefaults = false) {
+function restoreView(useReplayDefaults = false) {
   recordChecks.forEach((box, i) => {
-    box.checked = useRecordingDefaults ? box.defaultChecked : i === 0;
+    box.checked = useReplayDefaults ? box.defaultChecked : i === 0;
   });
   get('target').checked = get('vernier').checked = true;
-  get('target-trail').checked = gainControl.checked = false;
+  targetTrailControl.checked = useReplayDefaults && targetTrailControl.defaultChecked;
+  gainControl.checked = false;
   comparison.select('none');
 }
 
@@ -355,7 +357,7 @@ seek.addEventListener('input', () => {
   position = Math.max(0, Math.min(duration, Number(seek.value) * 1000));
   render();
 });
-for (const control of [...recordChecks, get('target'), get('target-trail'), get('vernier'), gainControl]) {
+for (const control of [...recordChecks, get('target'), targetTrailControl, get('vernier'), gainControl]) {
   control.addEventListener('change', render);
 }
 get('restore').addEventListener('click', () => { restoreView(); render(); });

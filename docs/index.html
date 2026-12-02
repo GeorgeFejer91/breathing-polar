@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=benchmark-rank">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=benchmark-rank"></script>
+  <script type="module" src="replay/replay.js?v=target-trail-default"></script>
 </head>
 <body>
   <main>
@@ -114,7 +114,7 @@
         <fieldset>
           <legend>Participant display</legend>
           <label><input id="target" type="checkbox" checked> <span>Target and feedback color</span></label>
-          <label><input id="target-trail" type="checkbox"> <span>Target trail</span></label>
+          <label><input id="target-trail" type="checkbox" checked> <span>Target trail</span></label>
           <label><input id="vernier" type="checkbox" checked> <span>Original Vernier feedback</span><span class="signal-key vernier" aria-hidden="true"></span></label>
         </fieldset>
         <button id="restore" type="button" class="quiet">Restore participant view</button>
