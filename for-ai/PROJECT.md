@@ -39,8 +39,9 @@ provide human data for one paced rate, 6 breaths/min.
 - This repository tracks the [MPI live breathing comparison patch](../experiment/mpi-feedback-comparison.patch)
   as study methods source. Apply it in the separate MPI experiment checkout.
 - This repository owns publication preparation. GitHub Pages serves `docs/`
-  from `main`. The initial site contains the pilot data inventory and a CSV of
-  pooled counts. Manuscript writing and confirmatory analyses are deferred.
+  from `main`. The breathing replay is the homepage, the pilot data inventory
+  is at `/data/`, and `/replay/` redirects to the homepage. Manuscript
+  writing and confirmatory analyses are deferred.
 - [Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/)
   owns the live ACC breathing playground. This publication site links to it
   and redirects the original playground URL.
@@ -182,10 +183,13 @@ provide human data for one paced rate, 6 breaths/min.
   Number and order all 16 by the condition-balanced display-scale joint rank.
   Start with Vernier and ranks 1–6 selected. Load ranks 7–16 when selected, and
   apply the trial gain through the same controls as the Vernier comparison.
+- [x] Move the replay to the Pages homepage and the inventory to `/data/`.
+  Local Jekyll and Chrome checks at 1440 and 320 CSS pixels covered playback,
+  asset loading, the inventory CSV, keyboard navigation, and replay bookmarks.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
 
 The overall publication goal remains open. The next data task is to confirm
 public release scope for the source files. The inventory is available on
-[GitHub Pages](https://georgefejer91.github.io/respyra-publication/).
+[GitHub Pages](https://georgefejer91.github.io/respyra-publication/data/).

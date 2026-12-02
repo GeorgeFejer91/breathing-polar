@@ -4,9 +4,9 @@ title: Respyra pilot data
 
 # Respyra pilot data
 
-[Download inventory CSV](pilot-data.csv)
+[Download inventory CSV](../pilot-data.csv)
 
-[Open the breathing trial replay](replay/)
+[Open the breathing trial replay](../)
 
 [Open the ACC breathing playground in Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/)
 

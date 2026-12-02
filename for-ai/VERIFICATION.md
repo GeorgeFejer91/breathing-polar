@@ -41,7 +41,7 @@ Before implementation, name:
 For the pilot inventory, count data rows from the two original CSV exports
 using their header. For each XDF, use `mpi.recording.inspect_xdf` from the
 Respyra 2.0 checkout to reconcile sample chunks with stream footers. Pool
-counts by stream, then compare them with `docs/index.md` and
+counts by stream, then compare them with `docs/data/index.md` and
 `docs/pilot-data.csv`. Check that only intended aggregate data is staged.
 
 For the participant-feedback replay, run the focused waveform tests before
@@ -104,9 +104,11 @@ or irrelevant full matrix for a documentation-only edit.
    viewports, and observed results.
 
 For [GitHub Pages](https://georgefejer91.github.io/respyra-publication/),
-check that the source is `main:/docs`, the live table matches the inventory
-CSV, and the CSV download matches the committed bytes. Headless browser
-screenshots are valid visual evidence when they have been inspected.
+check that the source is `main:/docs` and the homepage loads the replay.
+Check that the [pilot data inventory](https://georgefejer91.github.io/respyra-publication/data/)
+matches the inventory CSV and that its download matches the committed bytes.
+Headless browser screenshots are valid visual evidence when they have been
+inspected.
 
 ## Handoff evidence
 

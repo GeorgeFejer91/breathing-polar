@@ -111,7 +111,7 @@ export function readWinnerCatalog(payload) {
 
 let winnerCatalog;
 export function loadWinnerCatalog() {
-  winnerCatalog ??= fetch('pilot-winners.json?v=top-six').then(response => {
+  winnerCatalog ??= fetch(new URL('pilot-winners.json?v=top-six', import.meta.url)).then(response => {
     if (!response.ok) throw new Error('Winner catalog unavailable');
     return response.json();
   }).then(readWinnerCatalog).catch(error => {
@@ -298,7 +298,7 @@ export function createComparison(onChange) {
     failures.delete(group);
     showWinnerStatus();
     try {
-      const response = await fetch(`pilot-winners-${group}.json?v=top-six`);
+      const response = await fetch(new URL(`pilot-winners-${group}.json?v=top-six`, import.meta.url));
       if (!response.ok) throw new Error('Winner waveforms unavailable');
       winnerTracks.set(group, readProjection(await response.json(), 'respyra-winner-traces-v1', columns));
     } catch {

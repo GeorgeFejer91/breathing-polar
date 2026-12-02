@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=top-six';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=homepage';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js';
@@ -416,7 +416,7 @@ async function loadPublished() {
     status.hidden = false;
   });
   try {
-    const response = await fetch('pilot-original-replay.json');
+    const response = await fetch(new URL('pilot-original-replay.json', import.meta.url));
     if (!response.ok) throw new Error('Published replay unavailable');
     const data = readOriginal(await response.json());
     await Promise.all([waveforms, winners]);
@@ -430,7 +430,7 @@ async function loadPublished() {
 
 async function loadComparison() {
   try {
-    const response = await fetch('pilot-waveform-replay.json');
+    const response = await fetch(new URL('pilot-waveform-replay.json', import.meta.url));
     if (!response.ok) throw new Error('Published comparisons unavailable');
     comparison.setData(await response.json());
   } catch {

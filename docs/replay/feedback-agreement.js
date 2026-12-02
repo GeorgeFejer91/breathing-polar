@@ -1,5 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {loadWinnerCatalog} from './comparison.js?v=top-six';
+import {loadWinnerCatalog} from './comparison.js?v=homepage';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');
@@ -58,7 +58,7 @@ function render(data) {
 async function load() {
   try {
     const [response, winners] = await Promise.all([
-      fetch('pilot-feedback-agreement.json'), loadWinnerCatalog().catch(() => []),
+      fetch(new URL('pilot-feedback-agreement.json', import.meta.url)), loadWinnerCatalog().catch(() => []),
     ]);
     if (!response.ok) throw new Error('Scores unavailable');
     const data = await response.json();

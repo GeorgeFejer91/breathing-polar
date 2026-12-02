@@ -1,6 +1,7 @@
 # Respyra pilot data
 
-- [Pilot data inventory](https://georgefejer91.github.io/respyra-publication/)
+- [Breathing trial replay](https://georgefejer91.github.io/respyra-publication/)
+- [Pilot data inventory](https://georgefejer91.github.io/respyra-publication/data/)
 - [Pilot data inventory CSV](docs/pilot-data.csv)
 - [Reconstructed pilot feedback dataset](analysis/README.md)
 - [Prospective Polar H10 validation protocol](preregistration/respyra-h10-validation.md)
