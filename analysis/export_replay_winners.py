@@ -56,25 +56,25 @@ def winner_catalog(benchmark):
         return sorted((row for row in benchmark["groups"][scope][mode] if methods[row[0]] != REFERENCE),
                       key=lambda row: (-row[1], direction * row[metric]))
 
-    def add(row, group, reason):
+    def add(row, reason):
         index = row[0]
         method = methods[index]
         column = BUILT_IN.get(method)
         entry = selected.setdefault(method, dict(id=column or f"winner_{index}", method=list(method),
-                                                    label=LABELS.get(method, method[1]), group=group,
+                                                    label=LABELS.get(method, method[1]),
                                                     legacy=column is not None, wins=[]))
         entry["wins"].append(reason)
 
-    for mode, group in (("display", "overall"), ("raw", "other")):
+    for mode in ("display", "raw"):
         for metric, label in METRICS.items():
             suffix = " · calibration scale" if mode == "raw" else ""
-            add(ranked(BALANCED, mode, metric)[0], group, label + suffix)
+            add(ranked(BALANCED, mode, metric)[0], label + suffix)
         families = set()
         for row in ranked(BALANCED, mode, 8):
             family = methods[row[0]][0]
             if family in families:
                 continue
-            add(row, "other", "Leading joint family" + suffix)
+            add(row, "Leading joint family" + suffix)
             families.add(family)
             if len(families) == 3:
                 break
@@ -83,10 +83,10 @@ def winner_catalog(benchmark):
         condition = scope.removesuffix("_no_feedback")
         cue = "gray target" if scope.endswith("_no_feedback") else "color target"
         label = f"{condition.capitalize()} breathing · {cue}" if scope in CONDITIONS else scope
-        add(ranked(scope, "display", 8)[0], "other", label)
+        add(ranked(scope, "display", 8)[0], label)
     ordered = (methods[row[0]] for row in ranked(BALANCED, "display", 8))
     for rank, method in enumerate((method for method in ordered if method in selected), 1):
-        selected[method]["rank"] = rank
+        selected[method].update(rank=rank, group="overall" if rank <= 6 else "other")
     return list(selected.values())
 
 

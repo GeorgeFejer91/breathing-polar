@@ -16,6 +16,8 @@ class WinnerReplayTest(unittest.TestCase):
         other = [row for row in catalog if row["group"] == "other"]
         self.assertEqual(len(overall), 6)
         self.assertEqual(len(other), 10)
+        self.assertEqual(sorted(row["rank"] for row in overall), list(range(1, 7)))
+        self.assertEqual(sorted(row["rank"] for row in other), list(range(7, 17)))
         self.assertEqual(len({row["id"] for row in catalog}), 16)
         self.assertIn("Deep breathing · color target", next(
             row["wins"] for row in other if row["method"] == ["MesmerPrism-inspired", "XZ PCA, adaptive bounds"]

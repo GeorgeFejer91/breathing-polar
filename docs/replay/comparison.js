@@ -95,7 +95,7 @@ export function readWinnerCatalog(payload) {
   const ids = new Set();
   const ranks = new Set();
   for (const {id, group, label, method, legacy, wins, rank} of payload.entries) {
-    if (typeof id !== 'string' || ids.has(id) || !WINNER_GROUPS.includes(group)
+    if (typeof id !== 'string' || ids.has(id) || group !== (rank <= VISIBLE_WINNERS ? 'overall' : 'other')
         || !Number.isInteger(rank) || rank < 1 || rank > payload.entries.length || ranks.has(rank)
         || typeof label !== 'string' || !Array.isArray(method) || method.length !== 2
         || method.some(part => typeof part !== 'string') || typeof legacy !== 'boolean'
@@ -111,7 +111,7 @@ export function readWinnerCatalog(payload) {
 
 let winnerCatalog;
 export function loadWinnerCatalog() {
-  winnerCatalog ??= fetch('pilot-winners.json?v=ranked').then(response => {
+  winnerCatalog ??= fetch('pilot-winners.json?v=top-six').then(response => {
     if (!response.ok) throw new Error('Winner catalog unavailable');
     return response.json();
   }).then(readWinnerCatalog).catch(error => {
@@ -263,9 +263,11 @@ export function createComparison(onChange) {
     }
     for (const entry of [...entries].sort((a, b) => a.rank - b.rank)) {
       const {id, group, label, legacy, wins, rank} = entry;
-      const destination = rank <= VISIBLE_WINNERS ? 'polar-waveforms' : 'other-polar-waveforms';
+      const initial = group === 'overall';
+      const destination = initial ? 'polar-waveforms' : 'other-polar-waveforms';
       const existing = fields.find(field => field.channel.id === id);
       if (existing) {
+        existing.channel = {...existing.channel, initial};
         document.getElementById(destination).append(existing.label);
         existing.position.textContent = `${rank}.`;
         existing.position.hidden = false;
@@ -278,7 +280,7 @@ export function createComparison(onChange) {
         const [color] = WINNER_STYLES[(style + Math.floor(index / WINNER_STYLES.length)) % WINNER_STYLES.length];
         const source = legacy ? null : group;
         const column = (legacy ? COLUMNS : winnerColumns.get(group)).indexOf(id) + 1;
-        addField({id, group: destination, label, color, shape, source, column, wins, rank});
+        addField({id, group: destination, label, color, shape, source, column, wins, rank, initial});
       }
     }
     otherWinners.hidden = winnerCount <= VISIBLE_WINNERS;
@@ -296,7 +298,7 @@ export function createComparison(onChange) {
     failures.delete(group);
     showWinnerStatus();
     try {
-      const response = await fetch(`pilot-winners-${group}.json?v=1`);
+      const response = await fetch(`pilot-winners-${group}.json?v=top-six`);
       if (!response.ok) throw new Error('Winner waveforms unavailable');
       winnerTracks.set(group, readProjection(await response.json(), 'respyra-winner-traces-v1', columns));
     } catch {

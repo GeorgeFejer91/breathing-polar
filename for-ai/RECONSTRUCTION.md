@@ -143,10 +143,10 @@ trial windows and windows meeting the common coverage rule.
 The exporter reads the current benchmark and selects each condition-balanced
 display-scale metric leader, each calibration-scale metric leader, the top
 three distinct joint families on each scale, and each pilot and condition's
-display-scale joint leader. Deduplicate identical configurations and put the
-display-scale measure leaders in the first download group. Use trial coverage
-first, then the condition-balanced display-scale joint rank to assign the
-continuous numbers in Display settings. Show the top six by default. The
+display-scale joint leader. Deduplicate identical configurations. Use trial
+coverage first, then the condition-balanced display-scale joint rank to assign
+the continuous numbers in Display settings. Put ranks 1–6 in the startup
+group and select them with Vernier by default. Load ranks 7–16 on selection. The
 separate synthetic scopes remain in the score table by simulated target rate.
 
 The [catalog](../docs/replay/pilot-winners.json) binds each plotted method to an

@@ -150,7 +150,7 @@ provide human data for one paced rate, 6 breaths/min.
   excursion for visibility. Local Chrome checked synchronization, recorded
   inhale and exhale poses, both replay formats, and the responsive layout.
 - [x] Use one waveform selector for the five-second preview and the full-trial
-  plot. The Vernier reference and short-calibration FIR start selected. Signed
+  plot. The initial comparison selected Vernier and short-calibration FIR. Signed
   bandpass tilt and recursive tangent PCA are also available. Each Polar method
   is a signed waveform with median within-trial Pearson r ≥ 0.50 in each
   recording, evaluated on matched samples without trial-specific shifts or fits.
@@ -176,8 +176,8 @@ provide human data for one paced rate, 6 breaths/min.
 - [x] Show the six overall measure leaders and the ten additional joint,
   calibration-scale, condition, and pilot winners in the matched-trial preview.
   Number and order all 16 by the condition-balanced display-scale joint rank.
-  Load the trace groups when selected, and apply the trial gain through the
-  same controls as the Vernier comparison.
+  Start with Vernier and ranks 1–6 selected. Load ranks 7–16 when selected, and
+  apply the trial gain through the same controls as the Vernier comparison.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

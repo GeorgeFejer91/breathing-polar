@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=ranked-winners';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=top-six';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
@@ -402,7 +402,7 @@ document.fonts.ready.then(() => {
 
 async function loadPublished() {
   const waveforms = loadComparison();
-  loadWinnerCatalog().then(async entries => {
+  const winners = loadWinnerCatalog().then(async entries => {
     comparison.setWinners(entries);
     await document.fonts.ready;
     fitWaveformOptions();
@@ -415,7 +415,7 @@ async function loadPublished() {
     const response = await fetch('pilot-original-replay.json');
     if (!response.ok) throw new Error('Published replay unavailable');
     const data = readOriginal(await response.json());
-    await waveforms;
+    await Promise.all([waveforms, winners]);
     published = data;
     if (request === 0) showDataset(published, 'Pilot recordings loaded.');
     else get('published').hidden = false;

@@ -1,5 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {loadWinnerCatalog} from './comparison.js?v=ranked-winners';
+import {loadWinnerCatalog} from './comparison.js?v=top-six';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');
