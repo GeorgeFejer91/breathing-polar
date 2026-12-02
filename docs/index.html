@@ -6,16 +6,22 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=airflow">
-  <script type="module" src="replay/replay.js?v=homepage"></script>
+  <link rel="stylesheet" href="replay/replay.css?v=creator-credit">
+  <script type="module" src="replay/replay.js?v=creator-credit"></script>
   <script type="module" src="replay/feedback-agreement.js?v=homepage"></script>
   <script type="module" src="replay/vendor/model-viewer/model-viewer.min.js"></script>
 </head>
 <body>
   <main>
     <header class="heading">
-      <a class="back" href="data/">← Respyra pilot data</a>
-      <h1>Breathing replay</h1>
+      <div>
+        <a class="back" href="data/">← Respyra pilot data</a>
+        <h1>Breathing replay</h1>
+      </div>
+      <a class="creator-credit" href="https://georgefejer.com/">
+        <img src="replay/george-fejer.webp" width="32" height="32" alt="">
+        <span id="creator-credit-label" data-fit>Made by George Fejer</span>
+      </a>
     </header>
     <div class="workspace">
       <section class="player" aria-label="Breathing preview">

@@ -76,13 +76,13 @@ function setText(element, value) {
   if (element.textContent !== value) element.textContent = value;
 }
 
-function fit(element) {
-  if (!element.clientWidth || !element.textContent) return;
+function fit(element, availableWidth = element.clientWidth) {
+  if (!availableWidth || !element.textContent) return;
   const style = getComputedStyle(element);
   const font = `${style.fontWeight} ${style.fontSize} Arial`;
   const letterSpacing = parseFloat(style.letterSpacing) || 0;
   const measured = measureNaturalWidth(prepareWithSegments(element.textContent, font, {letterSpacing}));
-  element.dataset.fit = measured <= element.clientWidth ? 'one-line' : 'wrap';
+  element.dataset.fit = measured <= availableWidth ? 'one-line' : 'wrap';
 }
 
 function formatTime(ms) {
@@ -396,6 +396,10 @@ function fitWaveformOptions() {
 }
 
 document.fonts.ready.then(() => {
+  const creatorLabel = get('creator-credit-label');
+  if (creatorLabel) {
+    new ResizeObserver(([entry]) => fit(creatorLabel, entry.contentRect.width)).observe(creatorLabel);
+  }
   fit(get('gain-label'));
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const breathingWidth = widestLabel(conditionSteps.map(button => button.firstElementChild), true);
