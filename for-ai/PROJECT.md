@@ -50,7 +50,8 @@ provide human data for one paced rate, 6 breaths/min.
   [browser replay](../docs/replay/pilot-original-replay.json) with numbered
   recordings, relative trial and frame timing, condition, repeat, normalized
   target, Vernier and Polar positions, and reconstructed target hue. The
-  approval covers the derived browser replay.
+  approval covers the derived browser replay. The replay homepage has no
+  links to the inventory or to the JSON used for original-trial playback.
 - The [feedback benchmark](../docs/replay/pilot-feedback-agreement.json)
   publishes aggregate candidate scores and coverage counts by pilot, condition,
   or simulated rate. Source recordings and per-trial benchmark scores stay local.
