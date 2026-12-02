@@ -186,6 +186,9 @@ provide human data for one paced rate, 6 breaths/min.
 - [x] Move the replay to the Pages homepage and the inventory to `/data/`.
   Local Jekyll and Chrome checks at 1440 and 320 CSS pixels covered playback,
   asset loading, the inventory CSV, keyboard navigation, and replay bookmarks.
+- [x] Start the replay when the initial recordings are ready and show inline
+  Play and Pause icons. Local Chrome checked the controls at 1440 and 320 CSS
+  pixels, including keyboard playback, seeking, and reduced-motion startup.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.

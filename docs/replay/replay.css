@@ -74,9 +74,11 @@ label span { overflow-wrap:anywhere; }
 .signal-key { inline-size:.68rem; block-size:.68rem; flex:none; margin-top:.4rem; border:2px solid; }
 .signal-key.vernier { background:#0f0; border-color:#256223; border-radius:50%; }
 .transport { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; padding:.7rem 0 .25rem; }
-.play { background:#163f45; color:#fff; border-color:#163f45; font-weight:bold; min-width:5.7rem; }
+.play { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; background:#163f45; color:#fff; border-color:#163f45; font-weight:bold; min-width:5.7rem; }
 .play:hover { background:#0e555b; }
-.play span { display:block; }
+.play svg { flex:none; }
+.play span { min-width:0; overflow-wrap:anywhere; }
+.play:not([data-playing]) .pause-icon,.play[data-playing] .play-icon { display:none; }
 .seek { display:grid; flex:1 1 11rem; min-width:min(100%,11rem); font-size:.9rem; }
 .seek input { width:100%; margin:0; min-height:1.5rem; }
 #time { font-variant-numeric:tabular-nums; min-width:6ch; text-align:right; }

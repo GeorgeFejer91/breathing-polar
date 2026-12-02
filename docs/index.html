@@ -6,8 +6,8 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=creator-credit">
-  <script type="module" src="replay/replay.js?v=creator-credit"></script>
+  <link rel="stylesheet" href="replay/replay.css?v=playback-controls">
+  <script type="module" src="replay/replay.js?v=playback-controls"></script>
   <script type="module" src="replay/feedback-agreement.js?v=homepage"></script>
   <script type="module" src="replay/vendor/model-viewer/model-viewer.min.js"></script>
 </head>
@@ -57,7 +57,13 @@
           <p id="screen-instruction"></p>
         </div>
         <div class="transport">
-          <button type="button" id="play" class="play"><span data-fit>Play</span></button>
+          <button type="button" id="play" class="play">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+              <path class="play-icon" d="M4 3l9 5-9 5z"/>
+              <path class="pause-icon" d="M4 3h3v10H4zm5 0h3v10H9z"/>
+            </svg>
+            <span data-fit>Play</span>
+          </button>
           <div class="seek"><label for="seek">Replay time</label><input id="seek" type="range" min="0" value="0" step="0.001"></div>
           <output id="time" for="seek" aria-hidden="true">0:00.0</output>
         </div>

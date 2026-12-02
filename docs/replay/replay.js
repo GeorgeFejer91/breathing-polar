@@ -8,6 +8,7 @@ const conditionStrip = get('condition-steps');
 const conditionPlayhead = get('condition-playhead');
 const seek = get('seek');
 const play = get('play');
+const playIcon = play.querySelector('svg');
 const playLabel = play.querySelector('span');
 const screen = get('screen');
 const ctx = screen.getContext('2d');
@@ -48,6 +49,7 @@ let published = null;
 let position = 0;
 let activeTrial = -1;
 let frameRequest = null;
+let autoplayPending = true;
 let wallTime = 0;
 let width = 0;
 let height = 0;
@@ -83,6 +85,13 @@ function fit(element, availableWidth = element.clientWidth) {
   const letterSpacing = parseFloat(style.letterSpacing) || 0;
   const measured = measureNaturalWidth(prepareWithSegments(element.textContent, font, {letterSpacing}));
   element.dataset.fit = measured <= availableWidth ? 'one-line' : 'wrap';
+}
+
+function fitPlayLabel() {
+  const style = getComputedStyle(play);
+  const availableWidth = play.clientWidth - playIcon.getBoundingClientRect().width -
+    parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - parseFloat(style.columnGap);
+  fit(playLabel, availableWidth);
 }
 
 function formatTime(ms) {
@@ -270,8 +279,19 @@ function render() {
 function stop() {
   if (frameRequest !== null) cancelAnimationFrame(frameRequest);
   frameRequest = null;
+  delete play.dataset.playing;
   setText(playLabel, 'Play');
-  fit(playLabel);
+  fitPlayLabel();
+}
+
+function start() {
+  if (position >= duration) position = 0;
+  wallTime = performance.now() - position;
+  play.dataset.playing = '';
+  setText(playLabel, 'Pause');
+  fitPlayLabel();
+  seek.removeAttribute('aria-valuetext');
+  frameRequest = requestAnimationFrame(tick);
 }
 
 function tick(now) {
@@ -315,18 +335,15 @@ function restoreView() {
 }
 
 play.addEventListener('click', () => {
+  autoplayPending = false;
   if (frameRequest !== null) {
     stop();
     return render();
   }
-  if (position >= duration) position = 0;
-  wallTime = performance.now() - position;
-  setText(playLabel, 'Pause');
-  fit(playLabel);
-  seek.removeAttribute('aria-valuetext');
-  frameRequest = requestAnimationFrame(tick);
+  start();
 });
 seek.addEventListener('input', () => {
+  autoplayPending = false;
   stop();
   position = Math.max(0, Math.min(duration, Number(seek.value) * 1000));
   render();
@@ -364,7 +381,7 @@ new ResizeObserver(() => {
   screen.height = Math.round(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   fit(title);
-  fit(playLabel);
+  fitPlayLabel();
   render();
   revealCondition(conditionSteps[trials[activeTrial].conditionIndex]);
 }).observe(get('screen-box'));
@@ -419,16 +436,23 @@ async function loadPublished() {
     setText(status, 'The benchmark winner list could not load.');
     status.hidden = false;
   });
+  let status = 'Pilot recordings loaded.';
   try {
     const response = await fetch(new URL('pilot-original-replay.json', import.meta.url));
     if (!response.ok) throw new Error('Published replay unavailable');
     const data = readOriginal(await response.json());
     await Promise.all([waveforms, winners]);
     published = data;
-    if (request === 0) showDataset(published, 'Pilot recordings loaded.');
-    else get('published').hidden = false;
   } catch {
-    if (request === 0) showDataset(demo, 'Pilot replay unavailable. Showing synthetic matched trials.');
+    status = 'Pilot replay unavailable. Showing synthetic matched trials.';
+  }
+  if (request === 0) {
+    const shouldPlay = frameRequest !== null ||
+      (autoplayPending && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    showDataset(published ?? demo, status);
+    if (shouldPlay) start();
+  } else if (published) {
+    get('published').hidden = false;
   }
 }
 
