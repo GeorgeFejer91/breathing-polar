@@ -1,10 +1,10 @@
 export const CONDITIONS = [
-  ['normal', 'Normal · color'],
-  ['deep', 'Deep · color'],
-  ['shallow', 'Shallow · color'],
-  ['normal_no_feedback', 'Normal · gray'],
-  ['deep_no_feedback', 'Deep · gray'],
-  ['shallow_no_feedback', 'Shallow · gray'],
+  ['normal', 'Normal breathing', 'Color target'],
+  ['deep', 'Deep breathing', 'Color target'],
+  ['shallow', 'Shallow breathing', 'Color target'],
+  ['normal_no_feedback', 'Normal breathing', 'Gray target'],
+  ['deep_no_feedback', 'Deep breathing', 'Gray target'],
+  ['shallow_no_feedback', 'Shallow breathing', 'Gray target'],
 ];
 
 export const FORMAT = 'respyra-replay-v1';

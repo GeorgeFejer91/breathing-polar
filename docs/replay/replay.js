@@ -1,9 +1,10 @@
 import {createComparison, DASH, MAX_AGE_MS} from './comparison.js?v=side-avatar';
-import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js';
+import {CONDITIONS, DURATION, MAX_FILE_BYTES, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=condition-playhead';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 
 const get = id => document.getElementById(id);
 const conditionStrip = get('condition-steps');
+const conditionPlayhead = get('condition-playhead');
 const seek = get('seek');
 const play = get('play');
 const playLabel = play.querySelector('span');
@@ -33,8 +34,8 @@ const TRAIL_MS = 5000;
 const MAX_FRAME_AGE_MS = 150;
 const repeatCount = 6;
 const trialDuration = DURATION * 1000;
-const trials = Array.from({length: repeatCount}, (_, round) => CONDITIONS.map(([condition, label], conditionIndex) => ({
-  key: `${condition}:${round + 1}`, label, conditionIndex, repeat: round + 1,
+const trials = Array.from({length: repeatCount}, (_, round) => CONDITIONS.map(([condition, breathing, target], conditionIndex) => ({
+  key: `${condition}:${round + 1}`, label: `${breathing} · ${target}`, conditionIndex, repeat: round + 1,
 }))).flat();
 const trialCount = trials.length;
 const duration = trialDuration * trialCount;
@@ -50,18 +51,23 @@ let height = 0;
 let request = 0;
 const comparison = createComparison(render);
 
-const conditionSteps = CONDITIONS.map(([, label], index) => {
+const conditionSteps = CONDITIONS.map(([condition, breathing, target], index) => {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'condition-step';
-  button.textContent = label;
+  button.dataset.condition = condition;
+  const breathingLabel = document.createElement('span');
+  const targetLabel = document.createElement('span');
+  breathingLabel.textContent = breathing;
+  targetLabel.textContent = target;
+  button.append(breathingLabel, targetLabel);
   button.addEventListener('click', () => {
     const roundStart = Math.floor(trialIndex() / CONDITIONS.length) * CONDITIONS.length;
     jumpToTrial(roundStart + index);
   });
   return button;
 });
-conditionStrip.append(...conditionSteps);
+conditionPlayhead.before(...conditionSteps);
 
 function setText(element, value) {
   if (element.textContent !== value) element.textContent = value;
@@ -219,6 +225,16 @@ function draw(tracks, elapsed, chart, recordings) {
   setText(get('readout'), value);
 }
 
+function revealCondition(button) {
+  if (conditionStrip.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) return;
+  const left = button.offsetLeft;
+  const right = left + button.offsetWidth;
+  if (left < conditionStrip.scrollLeft) conditionStrip.scrollLeft = left;
+  else if (right > conditionStrip.scrollLeft + conditionStrip.clientWidth) {
+    conditionStrip.scrollLeft = right - conditionStrip.clientWidth;
+  }
+}
+
 function render() {
   const index = trialIndex();
   const {key, label, conditionIndex, repeat} = trials[index];
@@ -228,16 +244,11 @@ function render() {
     activeTrial = index;
     const button = conditionSteps[conditionIndex];
     button.setAttribute('aria-current', 'step');
-    if (!conditionStrip.contains(document.activeElement)) {
-      const left = button.offsetLeft;
-      const right = left + button.offsetWidth;
-      if (left < conditionStrip.scrollLeft) conditionStrip.scrollLeft = left;
-      else if (right > conditionStrip.scrollLeft + conditionStrip.clientWidth) {
-        conditionStrip.scrollLeft = right - conditionStrip.clientWidth;
-      }
-    }
+    conditionPlayhead.style.gridColumn = `${conditionIndex + 1} / span 1`;
+    revealCondition(button);
     setText(get('position-info'), `Matched trial ${index + 1} of ${trialCount} · ${label} · Repeat ${repeat} of ${repeatCount}`);
   }
+  conditionPlayhead.style.setProperty('--condition-progress', elapsed / trialDuration);
   seek.value = position / 1000;
   setText(get('time'), formatTime(position));
   if (frameRequest === null) {
@@ -349,6 +360,7 @@ new ResizeObserver(() => {
   fit(title);
   fit(playLabel);
   render();
+  revealCondition(conditionSteps[trials[activeTrial].conditionIndex]);
 }).observe(get('screen-box'));
 const avatarTitle = get('avatar-title');
 new ResizeObserver(() => {
@@ -357,18 +369,22 @@ new ResizeObserver(() => {
 }).observe(avatarTitle);
 seek.max = duration / 1000;
 
-function widestLabel(elements) {
+function widestLabel(elements, wrap = false) {
   const style = getComputedStyle(elements[0]);
   const font = `${style.fontWeight} ${style.fontSize} Arial`;
   const letterSpacing = parseFloat(style.letterSpacing) || 0;
-  return Math.ceil(Math.max(...Array.from(elements, label =>
-    measureNaturalWidth(prepareWithSegments(label.textContent, font, {letterSpacing})))));
+  const labels = Array.from(elements, element => element.textContent);
+  const runs = wrap ? labels.flatMap(label => label.split(' ')) : labels;
+  return Math.ceil(Math.max(...runs.map(text =>
+    measureNaturalWidth(prepareWithSegments(text, font, {letterSpacing})))));
 }
 
 document.fonts.ready.then(() => {
-  conditionStrip.style.setProperty('--condition-label-width', `${widestLabel(conditionSteps)}px`);
-  const waveLabels = get('waveform-options').querySelectorAll('label span');
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const breathingWidth = widestLabel(conditionSteps.map(button => button.firstElementChild), true);
+  const targetWidth = widestLabel(conditionSteps.map(button => button.lastElementChild), true);
+  conditionStrip.style.setProperty('--condition-label-width', `${Math.max(breathingWidth, targetWidth) / rem}rem`);
+  const waveLabels = get('waveform-options').querySelectorAll('label span');
   document.querySelector('.settings').style.setProperty('--waveform-label-width', `${widestLabel(waveLabels) / rem}rem`);
 });
 

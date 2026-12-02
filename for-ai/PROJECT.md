@@ -100,6 +100,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   playback across repetitions, the final stop and restart, keyboard navigation,
   narrow layouts, waveform values, and both replay file formats. This change
   was verified locally.
+- [x] Label all six replay conditions by breathing type and target mode.
+  The colored boxes carry a vertical playhead on the replay clock. Local
+  Chrome verified playback, seeking, repetition changes, keyboard controls,
+  and responsive layout.
 - [x] Show the [dual-belt avatar](../docs/replay/models/polar-vernier.blend) as
   a side-profile mannequin in its own panel to the left of the replay. The
   published Vernier samples drive the pose on the replay clock even when the

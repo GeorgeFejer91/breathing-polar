@@ -53,15 +53,46 @@ label span { overflow-wrap:anywhere; }
   position:relative;
   display:grid;
   grid-auto-flow:column;
-  grid-auto-columns:minmax(max(7rem, calc(var(--condition-label-width, 0px) + 1.1rem + 4px)), 1fr);
+  grid-auto-columns:minmax(min(100%, max(7rem, calc(var(--condition-label-width, 0rem) + .7rem + 4px))), 1fr);
   gap:.35rem;
   overflow-x:auto;
   scrollbar-width:thin;
   padding:.2rem 0 .35rem;
 }
-.condition-step { min-width:0; font-size:.875rem; font-weight:600; overflow-wrap:anywhere; }
-.condition-step[aria-current="step"] { border-color:var(--accent); background:#e1ede8; box-shadow:inset 0 -3px var(--accent); }
+.condition-step {
+  display:grid;
+  align-content:center;
+  min-width:0;
+  padding-inline:.35rem;
+  font-size:.8125rem;
+  font-weight:600;
+  line-height:1.3;
+  overflow-wrap:anywhere;
+  border-color:var(--condition-edge);
+  background:var(--condition-fill);
+}
+.condition-step span + span { font-size:.75rem; font-weight:400; }
+.condition-step[data-condition^="normal"] { --condition-fill:#cbe5de; --condition-pale:#eaf4f0; --condition-edge:#4d7b70; }
+.condition-step[data-condition^="deep"] { --condition-fill:#cadcf0; --condition-pale:#e9f0f9; --condition-edge:#577497; }
+.condition-step[data-condition^="shallow"] { --condition-fill:#f1d9ab; --condition-pale:#faf0db; --condition-edge:#8a692d; }
+.condition-step[data-condition$="_no_feedback"] { --condition-fill:var(--condition-pale); }
+.condition-step:hover,.condition-step[aria-current="step"] { border-color:var(--ink); background:var(--condition-fill); }
+.condition-step[aria-current="step"] { box-shadow:inset 0 -3px var(--ink); }
+.condition-step[aria-current="step"] span { position:relative; z-index:2; }
 .condition-step:focus-visible { outline-offset:-5px; }
+#condition-playhead {
+  position:absolute;
+  z-index:1;
+  inset-block:0 .1rem;
+  inset-inline-start:calc((100% - 3px) * var(--condition-progress, 0));
+  inline-size:3px;
+  background:linear-gradient(var(--ink) 0 .45rem, #192d3655 .45rem calc(100% - .55rem), var(--ink) 0);
+  pointer-events:none;
+}
+@media (forced-colors:active) {
+  #condition-playhead { background:Highlight; forced-color-adjust:none; }
+  .condition-step[aria-current="step"] { border-color:Highlight; }
+}
 .note,.readout { color:var(--muted); font-size:.9rem; margin:.45rem 0 0; }
 .readout { display:flex; flex-wrap:wrap; gap:.3rem 1rem; }
 .readout span { font-variant-numeric:tabular-nums; }
