@@ -5,6 +5,8 @@ layout: default
 
 # Tracking expansion and contraction with Polar H10
 
+[Faster direction detection benchmark](refinement/)
+
 A direction detector can ignore a brief reversal by requiring opposite
 evidence before switching. It observes the recent Polar chest-motion trend
 and keeps its current state while the evidence is weak. This decision rule

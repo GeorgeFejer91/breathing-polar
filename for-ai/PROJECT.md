@@ -52,6 +52,11 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   switch guard reduced brief false reversals in both regimes. The fixed
   no-setup detector used negative-X anchored rolling tilt PCA. Preserve
   the turn timing, stricter tolerance and polarity-inversion results.
+- [x] Benchmark [faster causal direction estimators](../docs/polar-tracking/direction/refinement/index.md)
+  against the published guarded detectors. Recommend the 10-second paced
+  oscillator/slope blend and the fixed-mount dual-slope rule as prospective
+  candidates. Both improved one- and two-second F1 in pooled replay.
+  Two-second recall and opposite-recording transfer remain limitations.
 - [ ] For the prospective study, qualify the frozen candidates on new
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.

@@ -188,3 +188,31 @@ The best fixed recipe across both pilots is exploratory. Opposite-recording
 selection shows how tuning settings transfer in these two recordings. Show
 the effect of deliberately reversing the signed waveform separately from
 transient jitter. Simulated jitter comparisons are engineering checks.
+
+## Polar direction refinement
+
+Run `uv run analysis/benchmark_polar_refinement.py` from the main checkout.
+An isolated worktree can pass `--data path/to/the/main/checkout/data`.
+The default output under ignored `data/polar-direction-refinement/` records
+the configuration scores, finalist and baseline summaries, and input and
+output hashes. Keep the aggregate [refinement report](../docs/polar-tracking/direction/refinement/index.md)
+with the deployed methods.
+
+The script reproduces the previously published guarded detectors on the same
+70 held-out-from-setup pilot trials. It tests short-history polynomial and
+dual-slope derivatives, a bounded position/velocity observer, broad
+oscillator estimates, oriented signal blends, and several switch guards.
+Rank qualifying candidates primarily by turn F1 within one second, with
+separate limits on two-second turn F1, pointwise direction accuracy, short
+false switches, unmatched turns and coverage. Evaluate fixed candidates
+descriptively across the two recordings and use opposite-recording selection
+as a transfer check. The separate simulation checks quiet holds, changing
+rates, noise pulses and missing data with the same input for the incumbent
+and selected decision rule.
+
+To reproduce the published balanced shortlist, group the CSV by regime,
+source, method and guard, then average the two pilot rows for each group.
+Apply the initial eligibility limits from the report and require direction
+accuracy, two-second F1, unmatched turns, short flip-backs and typical
+turn offset to match or improve on the pooled incumbent. Use the same
+weighted ranking over this narrower set.
