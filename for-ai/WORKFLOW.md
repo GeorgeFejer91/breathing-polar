@@ -13,7 +13,8 @@
    context.
 7. Update the active checklist with evidence, blockers, and the next concrete
    action. Record observed branch/commit/publication state for the next session.
-   Publish only when the rules below apply.
+8. Publish the completed changes and finish the [publication gate](VERIFICATION.md#gate-4-publication)
+   before handoff.
 
 ## Control-plane update triggers
 
@@ -43,15 +44,18 @@ require explicit authorization before destructive resets or worktree removal.
 - Inspect status and diff before and after edits.
 - Stage explicit paths; never absorb unrelated work to make the tree clean.
 - Keep one coherent concern per commit and checkpoint meaningful milestones.
-- Push completed, verified work only when requested or covered by continuing
-  explicit authorization. Respect the repository's branch/PR policy and keep
-  unrelated local changes out of the commit.
+- The repository owner has given standing authorization to publish all
+  completed, verified repository changes to `origin/main` at every handoff.
+  Integrate any newer remote changes before pushing. Respect branch protection,
+  the [publication boundary](PROJECT.md#publication-boundary), and any explicit
+  user instruction to keep a change local.
 - Never force-push, rewrite shared history, bypass branch protection, bypass
   secret scanning, or publish known-broken/private material.
 - If credentials, network, CI, conflicts, ownership, or validation block
   publication, report the exact blocker and preserve the ready local state.
-- After pushing, verify the remote SHA and applicable CI/deployment. A push by
-  itself is not deployment evidence.
+- After pushing, wait for the Pages deployment of the exact pushed SHA and
+  visually verify the live site using the publication gate. Fix any issues in
+  scope and verify the replacement deployment before handoff.
 
 ## Self-review
 

@@ -57,12 +57,21 @@ or irrelevant full matrix for a documentation-only edit.
 3. Confirm all required gates passed or are honestly reported.
 4. Create one coherent commit under normal repository policy.
 5. Push without force and without bypassing protection or secret scanning.
-6. Verify the remote commit and required CI/deployment for that exact SHA.
+6. Confirm `origin/main` matches the pushed SHA and wait for the GitHub Pages
+   workflow for that SHA to succeed.
+7. Open the public site in a real browser after deployment. Confirm the
+   changed pages and assets came from that SHA. Visually inspect screenshots
+   or the rendered pages at desktop and narrow widths. For a change outside
+   the site, inspect the live landing page as a smoke check.
+8. Check the applicable UI rules in [SKILLS.md](SKILLS.md) on the live page.
+   Check text reflow, clipping, overlap, contrast, keyboard focus, and the
+   changed interactions when applicable. Record the deployment URL, pages,
+   viewports, and observed results.
 
 For [GitHub Pages](https://georgefejer91.github.io/respyra-publication/),
-check that the source is `main:/docs`, the Pages workflow succeeds, the live
-table matches the inventory CSV, and the CSV download matches the committed
-bytes. Run rendered checks headlessly.
+check that the source is `main:/docs`, the live table matches the inventory
+CSV, and the CSV download matches the committed bytes. Headless browser
+screenshots are valid visual evidence when they have been inspected.
 
 ## Handoff evidence
 
