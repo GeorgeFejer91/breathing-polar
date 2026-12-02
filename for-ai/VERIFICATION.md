@@ -103,9 +103,9 @@ or irrelevant full matrix for a documentation-only edit.
    changed interactions when applicable. Record the deployment URL, pages,
    viewports, and observed results.
 
-For [GitHub Pages](https://georgefejer91.github.io/respyra-publication/),
+For [GitHub Pages](https://georgefejer91.github.io/breathing-polar/),
 check that the source is `main:/docs` and the homepage loads the replay.
-Check that the [pilot data inventory](https://georgefejer91.github.io/respyra-publication/data/)
+Check that the [pilot data inventory](https://georgefejer91.github.io/breathing-polar/data/)
 matches the inventory CSV and that its download matches the committed bytes.
 Headless browser screenshots are valid visual evidence when they have been
 inspected.

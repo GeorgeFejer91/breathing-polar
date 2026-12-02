@@ -179,14 +179,14 @@
         where <var>z</var> contains the eight standardized inputs. Ridge regression learns the intercept <var>b</var> and weights <var>w</var> during calibration, with a penalty of
         <math><mn>100</mn><mo>‖</mo><mi>w</mi><msup><mo>‖</mo><mn>2</mn></msup></math>
         added to the sum of squared errors.</p>
-      <p class="note"><code>wave_calibration_fir</code> · Respyra pilot implementation using standard ridge regression. <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/benchmark_polar_processing.py#L125-L142">FIR source code</a> · <a href="https://scikit-learn.org/1.8/modules/generated/sklearn.linear_model.Ridge.html">scikit-learn Ridge</a></p>
+      <p class="note"><code>wave_calibration_fir</code> · Respyra pilot implementation using standard ridge regression. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_processing.py#L125-L142">FIR source code</a> · <a href="https://scikit-learn.org/1.8/modules/generated/sklearn.linear_model.Ridge.html">scikit-learn Ridge</a></p>
 
       <h3>Signed tilt · bandpass</h3>
       <p>Tracks which way the sensor tips as the chest moves. The filter keeps breathing-scale changes and reduces slower drift and faster motion.</p>
       <p>For sensor direction <var>u</var>, calibration gravity direction <var>g</var>, and the main calibration tilt axis <var>v</var>, the signed angle is
         <math><mi>θ</mi><mo>=</mo><mi>atan2</mi><mo>(</mo><mi>s</mi><mo>,</mo><mi>c</mi><mo>)</mo></math>, with <math><mi>s</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>v</mi></math> and <math><mi>c</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>g</mi></math>.
         A causal Butterworth bandpass (0.065–0.22 Hz, about 4–13 cycles/min) filters the angle. The belt estimate is <math><mi>ŷ</mi><mo>=</mo><mi>b</mi><mo>+</mo><mi>m</mi><mi>B</mi><mo>(</mo><mi>θ</mi><mo>)</mo></math>, where <var>B</var> is the bandpass. Least squares sets the offset <var>b</var> and signed scale <var>m</var> during calibration.</p>
-      <p class="note"><code>wave_signed_tilt_bandpass</code> · Respyra pilot implementation of accelerometer inclination and bandpass filtering. <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/validate_pilot_tilt.py#L16-L31">Signed tilt source code</a> · <a href="https://www.analog.com/en/resources/app-notes/an-1057.html">Inclination sensing background</a></p>
+      <p class="note"><code>wave_signed_tilt_bandpass</code> · Respyra pilot implementation of accelerometer inclination and bandpass filtering. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/validate_pilot_tilt.py#L16-L31">Signed tilt source code</a> · <a href="https://www.analog.com/en/resources/app-notes/an-1057.html">Inclination sensing background</a></p>
 
       <h3>Recursive tangent PCA · range</h3>
       <p>Tracks the main direction of chest motion across the plane perpendicular to gravity. The direction adapts as the signal changes and stays closer to the calibration direction when there is no clear main direction or when it departs from the calibration axis.</p>
@@ -195,13 +195,13 @@
         Principal component analysis (PCA) finds the leading eigenvector of an exponentially weighted average of
         <math><mi>q</mi><msup><mi>q</mi><mi>T</mi></msup></math>
         (20-second time constant). Once per second, the method aligns and blends that vector with the calibration axis to get the projection direction <var>w</var>. Percentiles of the initial projection set the displayed range.</p>
-      <p class="note">Inspired by Schipper et al. (2021). The pilot version uses its own eigenvector update and belt-calibrated sign. <a href="https://doi.org/10.1088/1361-6579/abf01f">Schipper et al. paper</a> · <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/polar_signal_processing.py#L52-L67">Pilot PCA source code</a></p>
+      <p class="note">Inspired by Schipper et al. (2021). The pilot version uses its own eigenvector update and belt-calibrated sign. <a href="https://doi.org/10.1088/1361-6579/abf01f">Schipper et al. paper</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_signal_processing.py#L52-L67">Pilot PCA source code</a></p>
     </section>
     <footer>
       <section id="unified-csv" aria-labelledby="unified-csv-title">
         <h2 id="unified-csv-title">Unified waveform reference CSV</h2>
         <p class="note"><code>data/waveform-reference.csv</code> is the private analysis source for the overlays. Its <code>plot</code> rows align the Vernier measurements and Polar estimates by condition, repeat, and time within the trial.</p>
-        <p class="note"><a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/for-ai/RECONSTRUCTION.md">CSV fields and reconstruction protocol</a></p>
+        <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/for-ai/RECONSTRUCTION.md">CSV fields and reconstruction protocol</a></p>
         <p class="note"><a href="replay/pilot-waveform-replay.json" download>Download the derived waveform replay (JSON)</a></p>
       </section>
       <p class="note">The avatar illustrates the recorded Vernier waveform for the selected pilot or average. Blue air particles move inward as the belt expands. Amber particles move outward as it contracts. Local replay files drive the avatar with their gain-adjusted feedback trace. The participant view reconstructs the target color and feedback with the gain used in the original trial.</p>

@@ -1,7 +1,7 @@
 # Respyra pilot data
 
-- [Breathing trial replay](https://georgefejer91.github.io/respyra-publication/)
-- [Pilot data inventory](https://georgefejer91.github.io/respyra-publication/data/)
+- [Breathing trial replay](https://georgefejer91.github.io/breathing-polar/)
+- [Pilot data inventory](https://georgefejer91.github.io/breathing-polar/data/)
 - [Pilot data inventory CSV](docs/pilot-data.csv)
 - [Reconstructed pilot feedback dataset](analysis/README.md)
 - [Prospective Polar H10 validation protocol](preregistration/respyra-h10-validation.md)
@@ -15,8 +15,8 @@ to the original `MPI-main(2).zip` experiment source. Run both commands from the
 root of that source tree and substitute the path to this repository.
 
 ```sh
-git apply --check --ignore-space-change "/path/to/respyra-publication/experiment/mpi-feedback-comparison.patch"
-git apply --ignore-space-change "/path/to/respyra-publication/experiment/mpi-feedback-comparison.patch"
+git apply --check --ignore-space-change "/path/to/breathing-polar/experiment/mpi-feedback-comparison.patch"
+git apply --ignore-space-change "/path/to/breathing-polar/experiment/mpi-feedback-comparison.patch"
 ```
 
 The launcher records `respyra_feedback_comparison` by default. It assigns each

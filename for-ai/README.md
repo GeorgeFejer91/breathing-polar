@@ -1,4 +1,4 @@
-# respyra-publication agent control plane
+# breathing-polar agent control plane
 
 Read this file first. It is a router, not the complete project manual.
 
@@ -54,7 +54,7 @@ leave evidence, blockers, and a concrete next action in that same state owner.
 ## New-project state
 
 Created: 2026-11-26
-Repository: https://github.com/GeorgeFejer91/respyra-publication
+Repository: https://github.com/GeorgeFejer91/breathing-polar
 Visibility at initialization: public
 
 The study source is maintained in [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0).

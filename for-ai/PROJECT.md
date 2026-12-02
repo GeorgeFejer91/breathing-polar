@@ -71,7 +71,7 @@ provide human data for one paced rate, 6 breaths/min.
   against the source recordings. Exports are stored under the ignored
   `data/xdf-csv/` directory with the original LSL sample timestamps.
 - [x] Verify the deployed inventory and CSV against the local totals.
-  The initial [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/45835782812)
+  The initial [Pages deployment](https://github.com/GeorgeFejer91/breathing-polar/actions/runs/45835782812)
   succeeded from `main` at `5cdd96f`. Headless Chrome matched the live table
   and CSV download to the checked records.
 - [x] Compare the pilot acquisition with published respiration validation
@@ -108,12 +108,12 @@ provide human data for one paced rate, 6 breaths/min.
 - [x] Build the browser trial replay for the 72 pilot trials and both MPI Polar
   feedback candidates. Checked the release payload against the exact approved
   fields and all 57,672 replay frames against the reconstruction. Published
-  source at `299161e`. The [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/46671385202)
+  source at `299161e`. The [Pages deployment](https://github.com/GeorgeFejer91/breathing-polar/actions/runs/46671385202)
   passed. The live replay, assets and payload matched the checkout and passed
   Chrome interaction checks. The chart matches by condition, repeat and trial time.
 - [x] Recreate the participant's black tracking display in a single preview
   with settings at the right. Checked 172,773 frames and 72 trial boundaries
-  against the reconstruction. The [live original-clock view](https://georgefejer91.github.io/respyra-publication/replay/)
+  against the reconstruction. The [live original-clock view](https://georgefejer91.github.io/breathing-polar/replay/)
   at `93f8440` matched the checkout and passed Chrome playback, overlay and layout checks.
 - [x] Limit the browser display to the 40-second matched trial selected by
   condition and repeat. Local Chrome checked paired values and averages,
@@ -127,7 +127,7 @@ provide human data for one paced rate, 6 breaths/min.
   The comparisons are exploratory and the dataset is stored under ignored data.
 - [x] Publish the matched-trial waveform comparison with 21 selectable
   signals. Checked all 28,801 public observations against the private CSV.
-  Verified the [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/46699645919)
+  Verified the [Pages deployment](https://github.com/GeorgeFejer91/breathing-polar/actions/runs/46699645919)
   at fb7e52c and exercised the live controls in Chrome. The site links to
   the [reconstruction protocol](RECONSTRUCTION.md) for future recordings.
 - [x] Play all 36 matched trials on one 24-minute timeline. Each repetition
@@ -159,7 +159,7 @@ provide human data for one paced rate, 6 breaths/min.
   bandpass tilt and recursive tangent PCA are also available. Each Polar method
   is a signed waveform with median within-trial Pearson r ≥ 0.50 in each
   recording, evaluated on matched samples without trial-specific shifts or fits.
-  The [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/46861429660)
+  The [Pages deployment](https://github.com/GeorgeFejer91/breathing-polar/actions/runs/46861429660)
   published the integrated replay at `630be8b`. Live Chrome checks covered
   the traces, all 36 slots, both pilots, their paired average, the avatar,
   participant-view reset and both local replay formats.
@@ -195,4 +195,4 @@ provide human data for one paced rate, 6 breaths/min.
 
 The overall publication goal remains open. The next data task is to confirm
 public release scope for the source files. The inventory is available on
-[GitHub Pages](https://georgefejer91.github.io/respyra-publication/data/).
+[GitHub Pages](https://georgefejer91.github.io/breathing-polar/data/).
