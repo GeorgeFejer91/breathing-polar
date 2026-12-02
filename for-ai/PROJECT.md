@@ -106,8 +106,10 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   bandpass tilt and recursive tangent PCA are also available. Each Polar method
   is a signed waveform with median within-trial Pearson r ≥ 0.50 in each
   recording, evaluated on matched samples without trial-specific shifts or fits.
-  Local Chrome checks covered the traces, 36 slots, both pilots, their paired
-  average, the avatar, participant-view reset and both local replay formats.
+  The [Pages deployment](https://github.com/GeorgeFejer91/respyra-publication/actions/runs/46861429660)
+  published the integrated replay at `630be8b`. Live Chrome checks covered
+  the traces, all 36 slots, both pilots, their paired average, the avatar,
+  participant-view reset and both local replay formats.
 - [ ] Resolve whether the source recordings or a reviewed export can be
   released publicly. Record the approved files and metadata scope.
 - [ ] Prepare a manuscript when requested.
