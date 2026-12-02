@@ -13,5 +13,9 @@ it. Read only the task-routed documents and skills, preserve unrelated work,
 apply YAGNI, and never claim a check or deployment that was not observed.
 
 System, developer, and current user instructions take precedence. Before
-handoff, run the applicable gates in `for-ai/VERIFICATION.md` and update the
-control plane only when a durable fact or rule changed.
+finishing every task, run the applicable verification gates, publish completed
+changes to GitHub Pages, and visually verify the live deployment. Follow the
+standing authorization in
+[for-ai/WORKFLOW.md](./for-ai/WORKFLOW.md) and the
+[publication gate](./for-ai/VERIFICATION.md#gate-4-publication).
+Update the control plane only when a durable fact or rule changed.
