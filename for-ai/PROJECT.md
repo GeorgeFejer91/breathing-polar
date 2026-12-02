@@ -149,10 +149,11 @@ provide human data for one paced rate, 6 breaths/min.
   waveform is hidden. One scale spans both pilots and all trials. The selected
   average takes precedence, followed by Pilot 1 and Pilot 2. Local replay
   files use their gain-adjusted feedback trace. The live model is the first
-  visible avatar on a successful load. Translucent air particles follow the
-  same waveform on fixed paths between the air and chest. They blend toward
-  blue as they move inward and amber as they return. They stay visible on
-  holds, fade with depth, and disappear during gaps.
+  visible avatar on a successful load. The air particles and their phase label
+  follow the selected recording’s target position on the replay clock. As the
+  target rises, particles move inward and blend toward blue. As it falls,
+  they retrace their paths and blend toward amber. They fade with depth,
+  stay visible on target holds, and disappear during gaps in the target.
   The pose exaggerates chest
   excursion for visibility. Local Chrome checked synchronization, recorded
   inhale and exhale poses, both replay formats, and the responsive layout.

@@ -1,7 +1,7 @@
 import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=homepage';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {createAirflow, sampleAirflow} from './airflow.js?v=continuous-air';
+import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
 
 const get = id => document.getElementById(id);
 const conditionStrip = get('condition-steps');
@@ -126,7 +126,8 @@ function poseAvatar(key, tracks, elapsed) {
   const measured = dataset === published && comparison.ready;
   const levelAt = time => measured ? comparison.beltPose(key, time, recording) : signal(tracks, recording, 2, time);
   const value = recording < 0 ? null : levelAt(elapsed);
-  airflow(value === null ? null : sampleAirflow(levelAt, elapsed, trialDuration));
+  const targetAt = time => signal(tracks, recording, 1, time);
+  airflow(recording < 0 || targetAt(elapsed) === null ? null : sampleAirflow(targetAt, elapsed, trialDuration));
   const source = measured ? 'Vernier' : 'Feedback';
   setAvatarSource(recording < 0 ? 'No recording selected'
     : value === null ? source + ' sample unavailable' : source + ' motion · ' + names[recording]);

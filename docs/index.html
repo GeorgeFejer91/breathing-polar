@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=method-references">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=continuous-air"></script>
+  <script type="module" src="replay/replay.js?v=target-phase"></script>
   <script type="module" src="replay/feedback-agreement.js?v=homepage"></script>
 </head>
 <body>
@@ -255,7 +255,7 @@
         <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/for-ai/RECONSTRUCTION.md">CSV fields and reconstruction protocol</a></p>
         <p class="note"><a href="replay/pilot-waveform-replay.json" download>Download the derived waveform replay (JSON)</a></p>
       </section>
-      <p class="note">The avatar illustrates the recorded Vernier waveform for the selected pilot or average. As the belt expands, the air particles turn blue and move inward. As it contracts, the same particles turn amber and retrace their paths. They stay in place during a hold. Local replay files drive the avatar with their gain-adjusted feedback trace. The participant view reconstructs the target color and feedback with the gain used in the original trial.</p>
+      <p class="note">The avatar’s chest follows the recorded Vernier waveform for the selected pilot or average. Local replay files drive the chest with their gain-adjusted feedback trace. The air particles follow the breathing target. As the target rises, they turn blue and move inward. As it falls, they turn amber and retrace their paths. They stay in place when the target holds steady. The participant view reconstructs the target color and feedback with the gain used in the original trial.</p>
       <div class="source">
         <a href="replay/models/polar-vernier.blend" download>Download the Blender model</a>
         <label class="file-button"><span>Open replay file</span><input id="file" type="file" accept=".json,application/json"></label>

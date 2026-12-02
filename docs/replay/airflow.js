@@ -1,11 +1,11 @@
 const STEP_MS = 50;
 const HALF_WINDOW_MS = 250;
-const QUIET_RATE = 0.015; // Fraction of the avatar's full excursion per second.
+const QUIET_RATE = 0.015; // Normalized target units per second.
 
 export function sampleAirflow(levelAt, time, duration) {
   if (time < HALF_WINDOW_MS || time > duration - HALF_WINDOW_MS) return null;
   // A sliding Hann window and its derivative give continuous position and
-  // velocity from the same belt samples, even on the first frame after a seek.
+  // velocity from the recorded target, even on the first frame after a seek.
   const start = (Math.floor(time / STEP_MS) + 1) * STEP_MS - HALF_WINDOW_MS;
   const radiansPerMs = Math.PI / HALF_WINDOW_MS;
   const count = 2 * HALF_WINDOW_MS / STEP_MS;
@@ -73,7 +73,7 @@ export function createAirflow(avatar, canvas, label) {
     const radius = Math.max(1.3, Math.min(3.5, scale * 0.032));
     ctx.fillStyle = airflowColor(sample.rate);
     for (const particle of particles) {
-      // Each tracer retraces its own bounded excursion as the belt contracts.
+      // Each tracer retraces its own bounded excursion as the target falls.
       const t = particle.rest + 0.45 * sample.level;
       const head = particleAt(t, particle.lane, points, scale);
       // Tracers lose opacity beyond the lips and regain it on their return.
@@ -102,9 +102,9 @@ export function createAirflow(avatar, canvas, label) {
     sample = next;
     let phase = '';
     if (sample) {
-      if (sample.rate > QUIET_RATE) phase = 'Inhaling';
-      else if (sample.rate < -QUIET_RATE) phase = 'Exhaling';
-      else phase = 'Steady';
+      if (sample.rate > QUIET_RATE) phase = 'Target inhale';
+      else if (sample.rate < -QUIET_RATE) phase = 'Target exhale';
+      else phase = 'Target steady';
     }
     if (label.textContent !== phase) label.textContent = phase;
     label.hidden = !phase;
