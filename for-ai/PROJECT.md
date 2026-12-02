@@ -101,7 +101,8 @@ study conducted with [Respyra 2.0](https://github.com/GeorgeFejer91/respyra-2.0)
   narrow layouts, waveform values, and both replay file formats. This change
   was verified locally.
 - [x] Show the [dual-belt avatar](../docs/replay/models/polar-vernier.blend) as
-  a side-profile mannequin in its own panel to the left of the replay. The
+  a flat-chested mannequin seated on a chair. The left panel opens in side
+  view and frames the whole seated figure, both belts and the chair. The
   published Vernier samples drive the pose on the replay clock even when the
   waveform is hidden. One scale spans both pilots and all trials. The selected
   average takes precedence, followed by Pilot 1 and Pilot 2. Local replay

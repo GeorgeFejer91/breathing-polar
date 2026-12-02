@@ -6,7 +6,7 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=side-avatar">
+  <link rel="stylesheet" href="replay.css?v=seated-avatar">
   <script type="module" src="replay.js?v=side-avatar"></script>
   <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
@@ -19,14 +19,14 @@
     <div class="workspace">
       <figure class="sensor-figure" aria-labelledby="avatar-title">
         <div class="sensor-stage">
-          <img src="models/polar-vernier.webp?v=side-avatar" width="648" height="920"
-               alt="Side profile showing the Polar H10 on the chest and the Vernier belt around the lower ribs.">
-          <model-viewer id="belt-avatar" animation-name="Animation" src="models/polar-vernier.glb?v=side-avatar"
-                        alt="Side profile of the breathing avatar. Drag or use arrow keys to rotate."
+          <img src="models/polar-vernier.webp?v=seated-avatar" width="648" height="920"
+               alt="Side profile of a seated mannequin wearing the Polar H10 on the chest and the Vernier belt around the lower ribs.">
+          <model-viewer id="belt-avatar" animation-name="Animation" src="models/polar-vernier.glb?v=seated-avatar"
+                        alt="Side profile of the breathing avatar seated in a chair. Drag or use arrow keys to rotate."
                         camera-controls disable-pan interaction-prompt="none" loading="eager"
-                        camera-target="0m 1.34m 0.065m" camera-orbit="78deg 88deg 1.68m"
+                        camera-target="0m 0.97m 0.19m" camera-orbit="75deg 88deg 3.14m"
                         field-of-view="28deg" min-camera-orbit="auto 20deg 0.35m"
-                        max-camera-orbit="auto 155deg 3m" shadow-intensity="0" exposure="1">
+                        max-camera-orbit="auto 155deg 5m" shadow-intensity="0" exposure="1">
           </model-viewer>
         </div>
         <figcaption class="sensor-caption">
