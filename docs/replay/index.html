@@ -6,7 +6,7 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay.css?v=seated-replay">
+  <link rel="stylesheet" href="replay.css?v=waveform-methods">
   <script type="module" src="replay.js?v=seated-replay"></script>
   <script type="module" src="vendor/model-viewer/model-viewer.min.js"></script>
 </head>
@@ -105,7 +105,38 @@
         <ul id="comparison-values"></ul>
       </details>
       <p class="note">Each Polar estimate shown had a median within-trial correlation of at least 0.50 with the Vernier belt in each pilot recording. This is an exploratory display criterion.</p>
-      <p class="note"><a href="#unified-csv">Unified CSV source and reconstruction</a></p>
+      <p class="note"><a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
+    </section>
+    <section class="waveform-methods" id="waveform-methods" aria-labelledby="waveform-methods-title">
+      <h2 id="waveform-methods-title">How the Polar waveforms are estimated</h2>
+      <p>These three methods estimate the rise and fall of the Vernier belt signal from the Polar H10 accelerometer. Each uses the initial paired calibration to match the belt’s scale, then uses only current and past Polar readings from that recording.</p>
+
+      <h3>Short-calibration FIR</h3>
+      <p>Learns how to mix several views of chest movement so the result follows the belt. The weights stay fixed after calibration.</p>
+      <p>The finite impulse response (FIR) model combines a drift-corrected acceleration projection, a bandpassed projection, detrended tilt, and a short-minus-long acceleration estimate (ChestDT, with a 20-second baseline). It takes each input now and 0.5 seconds earlier. The estimated belt value is
+        <math><mi>ŷ</mi><mo>=</mo><mi>b</mi><mo>+</mo><mi>w</mi><mo>⋅</mo><mi>z</mi></math>,
+        where <var>z</var> contains the eight standardized inputs. Ridge regression learns the intercept <var>b</var> and weights <var>w</var> during calibration, with a penalty of
+        <math><mn>100</mn><mo>‖</mo><mi>w</mi><msup><mo>‖</mo><mn>2</mn></msup></math>
+        added to the sum of squared errors.</p>
+      <p class="note"><code>wave_calibration_fir</code> · Respyra pilot implementation using standard ridge regression. <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/benchmark_polar_processing.py#L125-L142">FIR source code</a> · <a href="https://scikit-learn.org/1.8/modules/generated/sklearn.linear_model.Ridge.html">scikit-learn Ridge</a></p>
+
+      <h3>Signed tilt · bandpass</h3>
+      <p>Tracks which way the sensor tips as the chest moves. The filter keeps breathing-scale changes and reduces slower drift and faster motion.</p>
+      <p>For sensor direction <var>u</var>, calibration gravity direction <var>g</var>, and the main calibration tilt axis <var>v</var>, the signed angle is
+        <math><mi>θ</mi><mo>=</mo><mi>atan2</mi><mo>(</mo><mi>s</mi><mo>,</mo><mi>c</mi><mo>)</mo></math>, with <math><mi>s</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>v</mi></math> and <math><mi>c</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>g</mi></math>.
+        A causal Butterworth bandpass (0.065–0.22 Hz, about 4–13 cycles/min) filters the angle. The belt estimate is <math><mi>ŷ</mi><mo>=</mo><mi>b</mi><mo>+</mo><mi>m</mi><mi>B</mi><mo>(</mo><mi>θ</mi><mo>)</mo></math>, where <var>B</var> is the bandpass. Least squares sets the offset <var>b</var> and signed scale <var>m</var> during calibration.</p>
+      <p class="note"><code>wave_signed_tilt_bandpass</code> · Respyra pilot implementation of accelerometer inclination and bandpass filtering. <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/validate_pilot_tilt.py#L16-L31">Signed tilt source code</a> · <a href="https://www.analog.com/en/resources/app-notes/an-1057.html">Inclination sensing background</a></p>
+
+      <h3>Recursive tangent PCA</h3>
+      <p>Tracks the main direction of chest motion across the plane perpendicular to gravity. The direction adapts as the signal changes and stays closer to the calibration direction when there is no clear main direction or when it departs from the calibration axis.</p>
+      <p>With sensor direction <var>u</var> and an evolving unit gravity estimate <var>g</var> (4-second exponential time constant), subtract the component along gravity to get
+        <math><mi>q</mi><mo>=</mo><mi>u</mi><mo>−</mo><mi>d</mi><mi>g</mi></math>, with <math><mi>d</mi><mo>=</mo><mi>u</mi><mo>⋅</mo><mi>g</mi></math>.
+        Principal component analysis (PCA) finds the leading eigenvector of an exponentially weighted average of
+        <math><mi>q</mi><msup><mi>q</mi><mi>T</mi></msup></math>
+        (20-second time constant). Once per second, the method aligns and blends that vector with the calibration axis to get the projection direction <var>w</var>. A least-squares line fitted during calibration maps
+        <math><mi>q</mi><mo>⋅</mo><mi>w</mi></math>
+        to the belt scale.</p>
+      <p class="note"><code>wave_recursive_tangent_pca</code> · Inspired by Schipper et al. (2021). The pilot version uses its own eigenvector update and belt-calibrated sign. <a href="https://doi.org/10.1088/1361-6579/abf01f">Schipper et al. paper</a> · <a href="https://github.com/GeorgeFejer91/respyra-publication/blob/main/analysis/polar_signal_processing.py#L52-L67">Pilot PCA source code</a></p>
     </section>
     <footer>
       <section id="unified-csv" aria-labelledby="unified-csv-title">
