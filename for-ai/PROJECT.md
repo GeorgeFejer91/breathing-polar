@@ -98,7 +98,10 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
 - [x] Add the three paced harmonic variants to the leaderboard's
   24 reserved trials view. Re-score all 16 replay trackers and Vernier
   on the study windows, with raw and trial-gain scores and equal pilot
-  and condition weighting. Keep harmonic variants as benchmark rows.
+  and condition weighting. Plot the variants in their own Display
+  settings group using the scored causal estimates. Start with Vernier
+  and all three variants at the first trial that follows setup for both
+  pilots. Link directly to a reserved repetition.
 - [ ] For the prospective study, qualify the frozen candidates on new
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.
@@ -128,7 +131,9 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
 - The [winner catalog](../docs/replay/pilot-winners.json) identifies the replay
   shortlist. The derived winner waveforms contain only the existing matched
   slots, numbered tracks, within-trial milliseconds, and calibration-scaled
-  levels. The original acquisition streams stay local.
+  levels. The [paced harmonic replay](../docs/replay/pilot-winners-harmonic.json)
+  uses that same projection, with null values for each pilot's setup trial.
+  The original acquisition streams stay local.
 - Approval to release data and the terms of any data license are separate
   decisions. The data license is **Undecided**.
 

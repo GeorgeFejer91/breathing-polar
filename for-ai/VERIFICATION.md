@@ -74,13 +74,18 @@ For changes to winner plots, regenerate the catalog and both trace groups.
 Verify every catalog method maps to its tested causal output and that the
 legacy replay still reads. In Chrome, plot every leader for both pilots and
 the paired average across matched trials. Check gain, clearing, and dropout
-handling against the payloads. On startup, confirm that Vernier and ranks 1–6
-are checked and plotted and only the startup group is fetched. Check that the
+handling against the payloads. On startup, confirm Vernier and the three
+harmonic traces plot from the first matched trial after both setups.
+Confirm the harmonic group is fetched and both ranked groups load on demand.
+Check that the
 numbered settings start with the condition-balanced joint ranking and that the
 expandable group starting at rank 7 loads upon selection. Change Trials,
 Signal scale, and Rank by. Check that the table's Replay rank matches the
 marker order, selected markers keep their waveforms, and Show all
-configurations preserves the 16 replay ranks.
+configurations preserves the 16 replay ranks. Open the scored-trial link
+and check that all three harmonic variants render in both plots. Verify
+null traces in the initial setup trial of each pilot and in their paired
+average when either pilot is in setup.
 
 For changes to published metrics or their documentation, check each current
 benchmark configuration and replay marker against the

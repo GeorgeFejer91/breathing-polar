@@ -14,7 +14,7 @@ export const CHANNELS = [
   {id: 'vernier_calibrated', group: 'vernier-waveforms', label: 'Vernier belt', controlLabel: 'Measured waveform',
     color: '#247da6', shape: 'M1.5 1.5H10.5V10.5H1.5Z', initial: true},
   {id: 'wave_calibration_fir', group: 'polar-waveforms', label: 'Short-calibration FIR',
-    color: '#bb6020', shape: 'M6 .5L7.6 4.4 11.5 6 7.6 7.6 6 11.5 4.4 7.6 .5 6 4.4 4.4Z', initial: true},
+    color: '#bb6020', shape: 'M6 .5L7.6 4.4 11.5 6 7.6 7.6 6 11.5 4.4 7.6 .5 6 4.4 4.4Z'},
 ];
 const WINNER_STYLES = [
   ['#aa3e25', 'M2 1L11 6 2 11Z'], ['#927000', 'M6 .5L11.5 6 6 11.5 .5 6Z'],
@@ -23,6 +23,11 @@ const WINNER_STYLES = [
   ['#ae5420', 'M4.5 1H7.5V4.5H11V7.5H7.5V11H4.5V7.5H1V4.5H4.5Z'],
 ];
 const WINNER_GROUPS = ['overall', 'other'];
+export const HARMONIC_CHANNELS = [
+  {id: 'harmonic_guarded', controlLabel: 'With motion guard', color: '#b34377', shape: WINNER_STYLES[5][1]},
+  {id: 'harmonic_unguarded', controlLabel: 'Unguarded', color: '#ba5426', shape: WINNER_STYLES[4][1]},
+  {id: 'harmonic_off_rate', controlLabel: 'Motion guard and off-rate fallback', color: '#a5790c', shape: WINNER_STYLES[1][1]},
+];
 const VISIBLE_WINNERS = 6;
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
   maxAge: MAX_FRAME_AGE_MS};
@@ -190,9 +195,10 @@ function drawPanel(series, gain) {
     const x = xAt(time);
     graph.append(svg('line', {x1: x, x2: x, y1: 0, y2: HEIGHT, class: 'comparison-gridline'}));
   }
-  for (const {points, color, recording, id, maxAge} of series) {
+  for (const {points, color, recording, id, maxAge, dashOffset = 0} of series) {
     graph.append(svg('path', {d: pathFor(points, yAt, maxAge), stroke: color,
-      'stroke-dasharray': DASH[recording].join(' '), 'data-signal': id, 'data-recording': recording}));
+      'stroke-dasharray': DASH[recording].join(' '), 'stroke-dashoffset': dashOffset,
+      'data-signal': id, 'data-recording': recording}));
   }
   const cursor = svg('line', {x1: 0, x2: 0, y1: 0, y2: HEIGHT, class: 'comparison-cursor'});
   graph.append(cursor);
@@ -261,6 +267,11 @@ export function createComparison(onChange) {
     fields.push({channel, box, label, position});
   }
   CHANNELS.forEach(addField);
+  winnerColumns.set('harmonic', HARMONIC_CHANNELS.map(channel => channel.id));
+  HARMONIC_CHANNELS.forEach((channel, index) => addField({
+    ...channel, group: 'paced-harmonic-waveforms', source: 'harmonic', initial: true, column: index + 1, dashOffset: index * 2,
+    label: `Paced harmonic · ${channel.controlLabel}`,
+  }));
 
   function setWinners(entries) {
     winnerCount = entries.length;
@@ -273,10 +284,8 @@ export function createComparison(onChange) {
       winnerColumns.set(group, entries.filter(entry => entry.group === group && !entry.legacy).map(entry => entry.id));
     }
     for (const [index, {id, group, label, legacy, wins}] of entries.entries()) {
-      const initial = group === 'overall';
       const existing = fields.find(field => field.channel.id === id);
       if (existing) {
-        existing.channel = {...existing.channel, initial};
         existing.label.title = wins.join(' · ');
         existing.box.setAttribute('aria-description', existing.label.title);
       } else {
@@ -285,7 +294,7 @@ export function createComparison(onChange) {
         const [color] = WINNER_STYLES[(style + Math.floor(index / WINNER_STYLES.length)) % WINNER_STYLES.length];
         const source = legacy ? null : group;
         const column = (legacy ? COLUMNS : winnerColumns.get(group)).indexOf(id) + 1;
-        addField({id, group: topWinners.id, label, color, shape, source, column, wins, initial});
+        addField({id, group: topWinners.id, label, color, shape, source, column, wins});
       }
     }
     setWinnerRanks(new Map(entries.map(({id, rank}) => [id, rank])));
@@ -299,6 +308,7 @@ export function createComparison(onChange) {
     const rankFor = ({channel}) => channel.group === 'vernier-waveforms' ? 0 : ranks.get(channel.id) ?? winnerCount + 1;
     fields.sort((a, b) => rankFor(a) - rankFor(b));
     for (const {channel, label, position} of fields.slice(1)) {
+      if (channel.source === 'harmonic') continue;
       const rank = ranks.get(channel.id);
       position.textContent = rank ? `${rank}.` : '';
       position.hidden = !rank;
@@ -311,8 +321,8 @@ export function createComparison(onChange) {
   }
 
   function showWinnerStatus() {
-    winnerStatus.textContent = pending.size ? 'Loading the selected winner waveforms…'
-      : failures.size ? 'Some winner waveforms could not load. Select a waveform again to retry.' : '';
+    winnerStatus.textContent = pending.size ? 'Loading the selected waveforms…'
+      : failures.size ? 'Some waveforms could not load. Select a waveform again to retry.' : '';
     winnerStatus.hidden = !winnerStatus.textContent;
   }
 
@@ -321,7 +331,8 @@ export function createComparison(onChange) {
     failures.delete(group);
     showWinnerStatus();
     try {
-      const response = await fetch(new URL(`pilot-winners-${group}.json?v=polar-modes`, import.meta.url));
+      const version = group === 'harmonic' ? 'harmonic-plots' : 'polar-modes';
+      const response = await fetch(new URL(`pilot-winners-${group}.json?v=${version}`, import.meta.url));
       if (!response.ok) throw new Error('Winner waveforms unavailable');
       winnerTracks.set(group, readProjection(await response.json(), 'respyra-winner-traces-v1', columns));
     } catch {
@@ -334,10 +345,10 @@ export function createComparison(onChange) {
   }
 
   function loadSelectedWinners() {
-    for (const group of WINNER_GROUPS) {
-      if (winnerTracks.has(group) || pending.has(group)) continue;
+    for (const [group, columns] of winnerColumns) {
+      if (!columns.length || winnerTracks.has(group) || pending.has(group)) continue;
       if (fields.some(({channel, box}) => box.checked && channel.source === group)) {
-        loadWinners(group, winnerColumns.get(group));
+        loadWinners(group, columns);
       }
     }
   }

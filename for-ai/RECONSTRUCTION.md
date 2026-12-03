@@ -144,8 +144,11 @@ trials to the same leaderboard payload. It uses repetitions 5 and 6 for
 each pilot and condition, the [paced study's shared sample windows](../docs/polar-tracking/correlation/index.md),
 and the existing six measures. Re-score all 16 catalog trackers and Vernier
 on those samples alongside the three harmonic variants. Verify the raw
-correlations against the study's aggregate report. Only aggregate scores
-are added to the leaderboard payload.
+correlations against the study's aggregate report. The same command exports
+`pilot-winners-harmonic.json` from the same three causal estimates. The
+projection contains only the existing matched slots, two numbered tracks,
+within-trial milliseconds and derived levels. Keep gaps and each pilot's
+first trial null. The browser applies gain and averaging as for other tracks.
 
 ## Rebuild the winner waveforms
 
@@ -162,9 +165,10 @@ Trials.
 
 The 16 markers include the overall measure leaders and leading joint families
 on both scales, the tracker-mode joint leaders, and the paced correlation
-runner-up. Fill the remaining places by display-scale joint score. Put ranks
-1–6 in the startup group and select them with Vernier by default. Load ranks
-7–16 on selection. Tracker tabs filter the marker list and leaderboard
+runner-up. Fill the remaining places by display-scale joint score. Load
+ranks 1–6 and ranks 7–16 in separate groups when selected. The replay starts
+with Vernier and the paced harmonic variants at the first matched trial
+after both pilots' setup trials. Tracker tabs filter the marker list and leaderboard
 together. Joint rank within a tracker mode uses all tested methods in that mode.
 
 The [catalog](../docs/replay/pilot-winners.json) binds each plotted method to an

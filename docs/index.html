@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=paced-harmonic">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=paced-harmonic"></script>
+  <script type="module" src="replay/replay.js?v=harmonic-plots"></script>
 </head>
 <body>
   <main>
@@ -89,6 +89,10 @@
             <fieldset id="vernier-waveforms">
               <legend>Vernier belt</legend>
             </fieldset>
+            <fieldset id="paced-harmonic-waveforms">
+              <legend>Paced harmonic · Polar only</legend>
+            </fieldset>
+            <p class="note"><a href="?plot=harmonic#screen-box">Plot all three on a scored trial</a>. Each pilot’s setup trial has no harmonic trace.</p>
             <div id="tracker-tabs" class="tracker-tabs" role="tablist" aria-label="Polar tracker modes" hidden></div>
             <div id="tracker-panel" class="tracker-panel">
               <fieldset id="polar-waveforms">
@@ -133,13 +137,13 @@
         <summary>Values at the replay time</summary>
         <ul id="comparison-values"></ul>
       </details>
-      <p class="note"><strong>Overall</strong> shows all 16 ranked Polar markers, with six selected at startup. The other tabs show trackers by setup or smoothing. Checked traces stay plotted across tabs.</p>
+      <p class="note">The replay opens with Vernier and all three paced harmonic variants, at the first trial with a harmonic trace from both pilots. <strong>Overall</strong> lists 16 additional ranked Polar trackers. Checked traces stay plotted across tabs.</p>
       <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
       <h2 id="feedback-benchmark-title">Real-time Polar feedback benchmark</h2>
       <p class="note">The default covers 70 later trials from two pilots at 6 breaths/min. The first trial in each pilot supplied the paced setup. The wider configuration screen and the 6, 10, and 14 breaths/min simulations are also under Trials.</p>
-      <p class="note"><a href="?benchmark=reserved#feedback-benchmark">Compare the belt-free paced tracker on 24 reserved trials</a>. All rows in that view use the same trial windows. Three paced harmonic variants appear alongside the 16 replay trackers and the Vernier reference.</p>
+      <p class="note"><a href="?benchmark=reserved#feedback-benchmark">Compare the belt-free paced tracker on 24 reserved trials</a> or <a href="?plot=harmonic#screen-box">plot its three variants</a>. The scores use the same trial windows for all variants, the 16 replay trackers and the Vernier reference.</p>
       <div class="benchmark-controls" hidden>
         <label for="bench-group">Trials<select id="bench-group"></select></label>
         <label for="bench-mode">Tracker mode<select id="bench-mode">

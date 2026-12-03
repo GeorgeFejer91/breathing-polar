@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=polar-modes';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=harmonic-plots';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -139,13 +139,14 @@ function poseAvatar(key, tracks, elapsed) {
 }
 
 function drawWaveform(trace, elapsed, left, right, y) {
-  const {points, index, level, color, recording, symbol} = trace;
+  const {points, index, level, color, recording, symbol, dashOffset = 0} = trace;
   const start = elapsed - TRAIL_MS;
   const x = time => right - (elapsed - time) / TRAIL_MS * (right - left);
   const first = Math.max(0, atOrBefore(points, start, point => point[0]));
   let previous = -Infinity;
   ctx.strokeStyle = ctx.fillStyle = color;
   ctx.setLineDash(DASH[recording]);
+  ctx.lineDashOffset = dashOffset;
   ctx.beginPath();
   for (let i = first; i <= index; i++) {
     const [time, value] = points[i];
@@ -158,6 +159,7 @@ function drawWaveform(trace, elapsed, left, right, y) {
     previous = time;
   }
   ctx.stroke();
+  ctx.lineDashOffset = 0;
   if (level !== null) {
     ctx.save();
     ctx.translate(x(points[index][0]), y(level));
@@ -449,10 +451,14 @@ async function loadPublished() {
   });
   loadFeedbackAgreement(winners, comparison.setWinnerRanks);
   let status = 'Pilot recordings loaded.';
+  let firstTrackingTrial = 0;
   try {
     const response = await fetch(new URL('pilot-original-replay.json', import.meta.url));
     if (!response.ok) throw new Error('Published replay unavailable');
-    const data = readOriginal(await response.json());
+    const payload = await response.json();
+    const data = readOriginal(payload);
+    const setup = new Set(payload.recordings.map(([trial]) => `${trial.condition}:${trial.repeat}`));
+    firstTrackingTrial = trials.findIndex(trial => !setup.has(trial.key));
     await Promise.all([waveforms, winners]);
     published = data;
   } catch {
@@ -461,6 +467,10 @@ async function loadPublished() {
   if (request === 0) {
     const shouldPlay = frameRequest !== null ||
       (autoplayPending && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (published) {
+      const scoredTrial = new URLSearchParams(location.search).get('plot') === 'harmonic';
+      position = (scoredTrial ? trials.findIndex(trial => trial.repeat === 5) : firstTrackingTrial) * trialDuration;
+    }
     showDataset(published ?? demo, status);
     if (shouldPlay) start();
   } else if (published) {

@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy==2.4.2", "scipy==1.17.0", "scikit-learn==1.8.0", "matplotlib==3.10.8"]
 # ///
-"""Add the matched 24-trial harmonic comparison to the public leaderboard."""
+"""Export the paced harmonic waveform replay and matched leaderboard scores."""
 
 import argparse
 import json
@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from benchmark_feedback_agreement import (
+    CONDITIONS,
     GAINS,
     REFERENCE,
     TARGET_BPM,
@@ -26,17 +27,43 @@ HARMONIC = {
     ("Paced harmonic", "Unguarded"): (False, False),
     ("Paced harmonic", "Motion guard and off-rate fallback"): (True, True),
 }
+HARMONIC_COLUMNS = ("harmonic_guarded", "harmonic_unguarded", "harmonic_off_rate")
 
 
-def add_reserved_scores(benchmark, catalog, recordings):
+def harmonic_waveforms(recordings):
+    return {
+        method: {(t.pilot, t.number): wave for t, wave, _ in harmonic_trials(recordings, *options)}
+        for method, options in HARMONIC.items()
+    }
+
+
+def harmonic_projection(recordings, waveforms):
+    """Use only the existing matched slots, 10 Hz clock and derived levels."""
+    tracks = {}
+    for t in recordings:
+        if t.number == 1:
+            values = np.full((len(t.elapsed_ms), len(HARMONIC)), np.nan)
+        else:
+            values = np.column_stack([waves[t.pilot, t.number] for waves in waveforms.values()])
+        levels = np.where(np.isfinite(values), values.round(6).astype(object), None)
+        tracks[t.condition, t.repeat, t.pilot] = [
+            [time, *row] for time, row in zip(t.elapsed_ms.astype(int).tolist(), levels.tolist(), strict=True)
+        ]
+    return {
+        "format": "respyra-winner-traces-v1",
+        "columns": list(HARMONIC_COLUMNS),
+        "trials": [
+            {"condition": condition, "repeat": repeat, "tracks": [tracks[condition, repeat, p] for p in (1, 2)]}
+            for condition in CONDITIONS
+            for repeat in range(1, 7)
+        ],
+    }
+
+
+def add_reserved_scores(benchmark, catalog, recordings, waveforms):
     reserved = [t for t in recordings if t.number > 1 and t.repeat in (5, 6)]
     if len(reserved) != 24:
         raise ValueError("Expected 24 reserved trial windows")
-    setups = [t for t in recordings if t.number == 1]
-    waveforms = {
-        method: {(t.pilot, t.number): wave for t, wave, _ in harmonic_trials([*setups, *reserved], *options)}
-        for method, options in HARMONIC.items()
-    }
     replay = {tuple(entry["method"]): entry["id"] for entry in catalog}
     methods = (REFERENCE, *replay, *HARMONIC)
     if len(set(methods)) != len(methods):
@@ -87,6 +114,10 @@ if __name__ == "__main__":
     benchmark = json.loads(destination.read_bytes())
     catalog = json.loads((args.replay / "pilot-winners.json").read_bytes())["entries"]
     with threadpool_limits(1):
-        result = add_reserved_scores(benchmark, catalog, load_trials(args.replay, include_setup=True))
+        recordings = load_trials(args.replay, include_setup=True)
+        waveforms = harmonic_waveforms(recordings)
+        result = add_reserved_scores(benchmark, catalog, recordings, waveforms)
+        projection = harmonic_projection(recordings, waveforms)
+    write_json(args.replay / "pilot-winners-harmonic.json", projection)
     write_json(destination, result)
     print(f"{RESERVED}: {result['groups'][RESERVED]['scored']} shared trial windows")
