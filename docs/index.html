@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=polar-modes">
+  <link rel="stylesheet" href="replay/replay.css?v=paced-harmonic">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=polar-modes"></script>
+  <script type="module" src="replay/replay.js?v=paced-harmonic"></script>
 </head>
 <body>
   <main>
@@ -138,7 +138,8 @@
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
       <h2 id="feedback-benchmark-title">Real-time Polar feedback benchmark</h2>
-      <p class="note">The default compares new and existing trackers on 70 later trials from two pilots at 6 breaths/min. The first trial in each pilot supplied the paced setup. The original, wider configuration screen and the 6, 10, and 14 breaths/min simulations are available under Trials.</p>
+      <p class="note">The default covers 70 later trials from two pilots at 6 breaths/min. The first trial in each pilot supplied the paced setup. The wider configuration screen and the 6, 10, and 14 breaths/min simulations are also under Trials.</p>
+      <p class="note"><a href="?benchmark=reserved#feedback-benchmark">Compare the belt-free paced tracker on 24 reserved trials</a>. All rows in that view use the same trial windows. Three paced harmonic variants appear alongside the 16 replay trackers and the Vernier reference.</p>
       <div class="benchmark-controls" hidden>
         <label for="bench-group">Trials<select id="bench-group"></select></label>
         <label for="bench-mode">Tracker mode<select id="bench-mode">

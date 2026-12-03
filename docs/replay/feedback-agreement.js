@@ -12,8 +12,10 @@ const rankSelect = document.getElementById('bench-rank');
 const all = document.getElementById('bench-all');
 const body = document.getElementById('bench-rows');
 const caption = document.querySelector('.benchmark-caption');
+const reservedTrials = 'Reserved repeats · paced harmonic';
 const trialNames = {
   'Later trials · replay ranking': '70 later trials',
+  [reservedTrials]: '24 reserved trials',
   'Condition-balanced pilot ranking': 'Original joint ranking',
   normal: 'Normal · color target', deep: 'Deep · color target', shallow: 'Shallow · color target',
   normal_no_feedback: 'Normal · gray target', deep_no_feedback: 'Deep · gray target',
@@ -108,8 +110,10 @@ function render(data, winners, onRankChange) {
   const group = data.groups[groupSelect.value];
   const scored = group[scaleSelect.value];
   const reference = scored.find(([id]) => data.methods[id][0] === 'Reference');
+  const reserved = groupSelect.value === reservedTrials;
   const hasModes = groupSelect.selectedIndex === 0 && Boolean(data.trackingModes);
   modeSelect.closest('label').hidden = !hasModes;
+  all.closest('label').hidden = reserved;
   const mode = hasModes ? modeSelect.value : 'overall';
   updateTabs(mode);
   let eligible = scored.filter(row => row !== reference);
@@ -123,20 +127,21 @@ function render(data, winners, onRankChange) {
     });
   const shortlist = candidates.filter(({winner}) => winner);
   const ranks = new Map(shortlist.map(({winner}, index) => [winner.id, index + 1]));
-  const visible = all.checked || !winners.size ? candidates : shortlist;
+  const visible = reserved || all.checked || !winners.size ? candidates : shortlist;
   const rows = visible.map(({method, scores, winner}) => renderRow(method, scores, winner, ranks.get(winner?.id)));
   if (reference) rows.unshift(renderRow(data.methods[reference[0]], reference));
   body.replaceChildren(...rows);
   onRankChange(ranks, mode !== 'overall');
   caption.textContent = group.balanced ? 'Equal-weight condition scores' : 'Median trial scores';
   scroll.hidden = !rows.length;
-  status.textContent = `${visible.length} of ${candidates.length} Polar configurations shown · ${group.scored} of ${group.trials} trial windows scored.`;
+  status.textContent = `${visible.length} of ${candidates.length} Polar configurations shown · ${group.scored} of ${group.trials} trial windows scored.`
+    + (reserved ? ' The paced harmonic rows use Polar-only setup and tracking.' : '');
 }
 
 export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
   try {
     const [response, winners] = await Promise.all([
-      fetch(new URL('pilot-feedback-agreement.json?v=polar-modes', import.meta.url)), winnerCatalog,
+      fetch(new URL('pilot-feedback-agreement.json?v=paced-harmonic', import.meta.url)), winnerCatalog,
     ]);
     if (!response.ok) throw new Error('Scores unavailable');
     const data = await response.json();
@@ -151,6 +156,11 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
       group.append(new Option(trialNames[name] ?? name, name));
     }
     groupSelect.append(recorded, synthetic);
+    if (data.groups[reservedTrials] && new URLSearchParams(location.search).get('benchmark') === 'reserved') {
+      groupSelect.value = reservedTrials;
+      scaleSelect.value = 'raw';
+      rankSelect.value = '2';
+    }
     if (data.trackingModes) mountTabs();
     for (const control of [groupSelect, scaleSelect, rankSelect, all, modeSelect]) {
       control.addEventListener('change', () => render(data, winnerMethods, onRankChange));
@@ -158,6 +168,13 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
     controls.hidden = false;
     render(data, winnerMethods, onRankChange);
     await document.fonts.ready;
+    const selectStyle = getComputedStyle(groupSelect);
+    const selectFont = `${selectStyle.fontWeight} ${selectStyle.fontSize} Arial`;
+    const optionWidth = Math.max(...[...groupSelect.options].map(option =>
+      measureNaturalWidth(prepareWithSegments(option.textContent, selectFont))));
+    const selectInsets = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+      .reduce((sum, name) => sum + parseFloat(selectStyle[name]), 0);
+    groupSelect.style.setProperty('--benchmark-trials-width', `${Math.ceil(optionWidth + selectInsets + 24)}px`);
     const headers = [...scroll.querySelectorAll('.benchmark-rank, thead tr:last-child th')];
     const style = getComputedStyle(headers[0]);
     const font = `${style.fontWeight} ${style.fontSize} Arial`;

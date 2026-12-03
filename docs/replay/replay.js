@@ -2,7 +2,7 @@ import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './compariso
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
-import {loadFeedbackAgreement} from './feedback-agreement.js?v=polar-modes';
+import {loadFeedbackAgreement} from './feedback-agreement.js?v=paced-harmonic';
 
 const get = id => document.getElementById(id);
 const conditionStrip = get('condition-steps');

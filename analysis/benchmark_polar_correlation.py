@@ -61,6 +61,7 @@ class Trial:
     inputs: np.ndarray
     references: np.ndarray
     score_span: slice
+    replay: dict[str, np.ndarray]
 
 
 def load_trials(directory, include_setup=False):
@@ -83,7 +84,8 @@ def load_trials(directory, include_setup=False):
             time = parts[0][:, 0]
             if not np.array_equal(time, parts[1][:, 0]) or np.any(np.diff(time) != 100):
                 raise ValueError("Polar estimates must share the original 10 Hz inference clock")
-            inputs = np.column_stack([a[:, 1:] for a in parts])[:, ids]
+            replay = np.column_stack([a[:, 1:] for a in parts])
+            inputs = replay[:, ids]
             index = list(INPUTS).index
             blends = [np.median(inputs[:, list(map(index, names))], axis=1) for names in BLENDS.values()]
             inputs = np.column_stack([inputs, *blends])
@@ -105,7 +107,18 @@ def load_trials(directory, include_setup=False):
             a, b = max(spans(common), key=lambda p: p[1] - p[0], default=(0, 0))
             if number != 1 and b - a < 30 * HZ:
                 raise ValueError(f"Under 30 shared seconds for pilot {pilot + 1}, trial {number}")
-            trials.append(Trial(pilot + 1, number, *key, time, inputs, references, slice(a, b)))
+            trials.append(
+                Trial(
+                    pilot + 1,
+                    number,
+                    *key,
+                    time,
+                    inputs,
+                    references,
+                    slice(a, b),
+                    dict(zip(columns, replay.T, strict=True)),
+                )
+            )
     if len(trials) != (72 if include_setup else 70):
         raise ValueError("Expected 35 post-setup trials in each recording")
     return trials
@@ -424,9 +437,8 @@ def summarize(trials, keys, values, belt):
     }
 
 
-def frozen_diagnostics(recordings, motion_guard, rate_fallback=False):
-    """Score the streaming implementation directly and challenge the paced prior."""
-    results = []
+def harmonic_trials(recordings, motion_guard, rate_fallback=False):
+    """Fit on each pilot's initial setup and replay the remaining trials."""
     cols = [NAMES.index(n) for n in ("fixedX", "uncuedPCA")]
     for pilot in (1, 2):
         setup = next(t for t in recordings if t.pilot == pilot and t.number == 1)
@@ -435,18 +447,23 @@ def frozen_diagnostics(recordings, motion_guard, rate_fallback=False):
         for t in recordings:
             if t.pilot != pilot or t.number == 1:
                 continue
-            levels = t.inputs[:, cols]
             tracker.reset()
-            wave = np.array([tracker.step(row) for row in levels])
+            yield t, np.array([tracker.step(row) for row in t.inputs[:, cols]]), tracker.weights
+
+
+def frozen_diagnostics(recordings, motion_guard, rate_fallback=False):
+    """Score the streaming implementation directly and challenge the paced prior."""
+    results = []
+    for t, wave, weights in harmonic_trials(recordings, motion_guard, rate_fallback):
+        if not motion_guard and not rate_fallback:
             matrix = setup_features(t, ("fixedX", "uncuedPCA"), 0.1, 20.0, 0.20, False)
             c, s = np.hsplit(matrix, 2)
-            wc, ws = np.split(tracker.weights, 2)
-            projected = matrix @ tracker.weights
+            wc, ws = np.split(weights, 2)
+            projected = matrix @ weights
             expected = 0.5 + 0.20 * projected / np.maximum(0.10, np.hypot(projected, s @ wc - c @ ws))
-            if not motion_guard:
-                np.testing.assert_allclose(wave, expected, rtol=0, atol=1e-10)
-            scores = correlations(wave[t.score_span, None], t.references[t.score_span])[0]
-            results.append((t, scores, wave[t.score_span]))
+            np.testing.assert_allclose(wave, expected, rtol=0, atol=1e-10)
+        scores = correlations(wave[t.score_span, None], t.references[t.score_span])[0]
+        results.append((t, scores, wave[t.score_span]))
 
     def summary(rows):
         trials, scores, _ = zip(*rows, strict=True)

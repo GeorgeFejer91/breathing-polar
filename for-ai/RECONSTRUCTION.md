@@ -136,6 +136,17 @@ count, target correlation, target PLV, target rate error, Vernier correlation,
 Vernier PLV, Vernier rate error, and joint rank. Each group records the total
 trial windows and windows meeting the common coverage rule.
 
+### Add the reserved paced harmonic comparison
+
+After generating the winner catalog and traces, run
+`uv run analysis/export_reserved_leaderboard.py`. This adds the 24 reserved
+trials to the same leaderboard payload. It uses repetitions 5 and 6 for
+each pilot and condition, the [paced study's shared sample windows](../docs/polar-tracking/correlation/index.md),
+and the existing six measures. Re-score all 16 catalog trackers and Vernier
+on those samples alongside the three harmonic variants. Verify the raw
+correlations against the study's aggregate report. Only aggregate scores
+are added to the leaderboard payload.
+
 ## Rebuild the winner waveforms
 
 > uv run analysis/export_replay_winners.py

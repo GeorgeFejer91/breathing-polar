@@ -11,6 +11,8 @@ The result concerns the shared six-breath/min rhythm. The guarded Polar waveform
 
 ## Same-sample comparisons
 
+[Open the leaderboard for these 24 trials](../../?benchmark=reserved#feedback-benchmark)
+
 | Waveform | Against target | Against Vernier |
 | --- | ---: | ---: |
 | Vernier belt | 0.938 | 1.000 |
