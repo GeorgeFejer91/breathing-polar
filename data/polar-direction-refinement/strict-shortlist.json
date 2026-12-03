@@ -1,0 +1,254 @@
+{
+  "No setup, fixed mounting": {
+    "recipe": {
+      "source": "Tilt minus trailing 6 s",
+      "method": [
+        "dual slope blend",
+        8,
+        0.65
+      ],
+      "guard": [
+        0.28,
+        1,
+        14,
+        0
+      ]
+    },
+    "pilots": [
+      {
+        "balanced_accuracy": 0.7787402665741858,
+        "macro_f1": 0.775910006614458,
+        "coverage": 1.0,
+        "inverted_balanced_accuracy": 0.22125973342581415,
+        "event_f1": 0.6473108164577582,
+        "event_recall": 0.6494176732288066,
+        "event_precision": 0.6584663203442465,
+        "extra_per_min": 5.89656263402807,
+        "brief_per_min": 0.0,
+        "signed_delay_s": 0.15,
+        "abs_delay_s": 0.5791666666666666,
+        "trials": 35,
+        "conditions": 6,
+        "reference_turns": 408,
+        "f1_1s": 0.48439804774920747,
+        "recall_1s": 0.48403174212345146
+      },
+      {
+        "balanced_accuracy": 0.6415723565806283,
+        "macro_f1": 0.6408388882067335,
+        "coverage": 1.0,
+        "inverted_balanced_accuracy": 0.3584276434193718,
+        "event_f1": 0.5498918879012062,
+        "event_recall": 0.5839855403398189,
+        "event_precision": 0.52326176324235,
+        "extra_per_min": 10.668616011715908,
+        "brief_per_min": 0.0,
+        "signed_delay_s": 0.5125,
+        "abs_delay_s": 0.7125,
+        "trials": 35,
+        "conditions": 6,
+        "reference_turns": 425,
+        "f1_1s": 0.3694053677882313,
+        "recall_1s": 0.3954588021908376
+      }
+    ],
+    "pooled": {
+      "macro_f1": 0.7083744474105957,
+      "f1_1s": 0.4269017077687194,
+      "extra_per_min": 8.282589322871988,
+      "event_recall": 0.6167016067843127,
+      "coverage": 1.0,
+      "balanced_accuracy": 0.710156311577407,
+      "brief_per_min": 0.0,
+      "event_f1": 0.5986013521794822,
+      "abs_delay_s": 0.6458333333333333,
+      "recall_1s": 0.43974527215714454,
+      "event_precision": 0.5908640417932982,
+      "inverted_balanced_accuracy": 0.28984368842259295,
+      "signed_delay_s": 0.33125
+    },
+    "inverted": {
+      "macro_f1": 0.28859969303171873,
+      "f1_1s": 0.11790857040847698,
+      "extra_per_min": 14.341422130194843,
+      "event_recall": 0.25519765603420486,
+      "coverage": 1.0,
+      "balanced_accuracy": 0.28984368842259295,
+      "brief_per_min": 0.0,
+      "event_f1": 0.24204064804430064,
+      "abs_delay_s": 1.0145833333333334,
+      "recall_1s": 0.12408950765053939,
+      "event_precision": 0.23369624104662523,
+      "inverted_balanced_accuracy": 0.710156311577407,
+      "signed_delay_s": -0.33958333333333335
+    },
+    "stress": {
+      "published": {
+        "balanced_accuracy": 0.8201394585726005,
+        "macro_f1": 0.8291257637875119,
+        "coverage": 0.977326968973747,
+        "inverted_balanced_accuracy": 0.15745488105004102,
+        "event_f1": 0.8695652173913043,
+        "event_recall": 0.967741935483871,
+        "event_precision": 0.7894736842105263,
+        "extra_per_min": 4.571428571428571,
+        "brief_per_min": 0.5714285714285714,
+        "signed_delay_s": 0.6,
+        "abs_delay_s": 0.6,
+        "trials": 1,
+        "conditions": 1,
+        "reference_turns": 31,
+        "f1_1s": 0.8405797101449275,
+        "recall_1s": 0.9354838709677419,
+        "unknown_during_gap": true,
+        "hold_turns": 7
+      },
+      "candidate": {
+        "balanced_accuracy": 0.8033736669401148,
+        "macro_f1": 0.8137847642079806,
+        "coverage": 0.9737470167064439,
+        "inverted_balanced_accuracy": 0.17068293683347005,
+        "event_f1": 0.9230769230769231,
+        "event_recall": 0.967741935483871,
+        "event_precision": 0.8823529411764706,
+        "extra_per_min": 2.2857142857142856,
+        "brief_per_min": 0.0,
+        "signed_delay_s": 0.6,
+        "abs_delay_s": 0.6,
+        "trials": 1,
+        "conditions": 1,
+        "reference_turns": 31,
+        "f1_1s": 0.8923076923076924,
+        "recall_1s": 0.9354838709677419,
+        "unknown_during_gap": true,
+        "hold_turns": 4
+      }
+    }
+  },
+  "Paced Polar only": {
+    "recipe": {
+      "source": "10 s | Tilt projection with 0.6 s history | ridge 0.01",
+      "method": [
+        "oscillator blend",
+        2.0,
+        0.0
+      ],
+      "guard": [
+        0.35,
+        2,
+        8,
+        0
+      ]
+    },
+    "pilots": [
+      {
+        "balanced_accuracy": 0.7932843486440296,
+        "macro_f1": 0.7864470184636844,
+        "coverage": 1.0,
+        "inverted_balanced_accuracy": 0.20671565135597034,
+        "event_f1": 0.6624280882030669,
+        "event_recall": 0.5895506637951367,
+        "event_precision": 0.7664428021463349,
+        "extra_per_min": 3.1148456267070204,
+        "brief_per_min": 0.1415819983430433,
+        "signed_delay_s": 0.11666666666666667,
+        "abs_delay_s": 0.7791666666666667,
+        "trials": 35,
+        "conditions": 6,
+        "reference_turns": 408,
+        "f1_1s": 0.43693184458133116,
+        "recall_1s": 0.38686637407181945
+      },
+      {
+        "balanced_accuracy": 0.7523464320353018,
+        "macro_f1": 0.7489130904379332,
+        "coverage": 1.0,
+        "inverted_balanced_accuracy": 0.2476535679646982,
+        "event_f1": 0.5714323125283158,
+        "event_recall": 0.5974706928502197,
+        "event_precision": 0.5515154899602935,
+        "extra_per_min": 9.977140093237589,
+        "brief_per_min": 3.164619602365237,
+        "signed_delay_s": 0.3041666666666667,
+        "abs_delay_s": 0.5375,
+        "trials": 35,
+        "conditions": 6,
+        "reference_turns": 425,
+        "f1_1s": 0.49003852127532144,
+        "recall_1s": 0.5108770194126486
+      }
+    ],
+    "pooled": {
+      "macro_f1": 0.7676800544508088,
+      "f1_1s": 0.4634851829283263,
+      "extra_per_min": 6.545992859972305,
+      "event_recall": 0.5935106783226782,
+      "coverage": 1.0,
+      "balanced_accuracy": 0.7728153903396657,
+      "brief_per_min": 1.65310080035414,
+      "event_f1": 0.6169302003656914,
+      "abs_delay_s": 0.6583333333333333,
+      "recall_1s": 0.44887169674223404,
+      "event_precision": 0.6589791460533142,
+      "inverted_balanced_accuracy": 0.22718460966033427,
+      "signed_delay_s": 0.2104166666666667
+    },
+    "inverted": {
+      "macro_f1": 0.22148759970214643,
+      "f1_1s": 0.07878298274682054,
+      "extra_per_min": 13.799954662258399,
+      "event_recall": 0.1631285498649454,
+      "coverage": 1.0,
+      "balanced_accuracy": 0.22718460966033427,
+      "brief_per_min": 1.65310080035414,
+      "event_f1": 0.16194425279039745,
+      "abs_delay_s": 1.0541666666666667,
+      "recall_1s": 0.08001830794684216,
+      "event_precision": 0.16576686043882027,
+      "inverted_balanced_accuracy": 0.7728153903396657,
+      "signed_delay_s": 0.024999999999999994
+    },
+    "stress": {
+      "published": {
+        "balanced_accuracy": 0.6745624829094887,
+        "macro_f1": 0.68390595684803,
+        "coverage": 0.9713603818615751,
+        "inverted_balanced_accuracy": 0.29710714611247835,
+        "event_f1": 0.9230769230769231,
+        "event_recall": 0.967741935483871,
+        "event_precision": 0.8823529411764706,
+        "extra_per_min": 2.2857142857142856,
+        "brief_per_min": 0.0,
+        "signed_delay_s": 1.0,
+        "abs_delay_s": 1.0,
+        "trials": 1,
+        "conditions": 1,
+        "reference_turns": 31,
+        "f1_1s": 0.5846153846153846,
+        "recall_1s": 0.6129032258064516,
+        "unknown_during_gap": true,
+        "hold_turns": 4
+      },
+      "candidate": {
+        "balanced_accuracy": 0.868830325403336,
+        "macro_f1": 0.885724308506623,
+        "coverage": 0.9618138424821002,
+        "inverted_balanced_accuracy": 0.09317746786983866,
+        "event_f1": 0.9523809523809523,
+        "event_recall": 0.967741935483871,
+        "event_precision": 0.9375,
+        "extra_per_min": 1.1428571428571428,
+        "brief_per_min": 0.0,
+        "signed_delay_s": 0.4,
+        "abs_delay_s": 0.4,
+        "trials": 1,
+        "conditions": 1,
+        "reference_turns": 31,
+        "f1_1s": 0.9523809523809523,
+        "recall_1s": 0.967741935483871,
+        "unknown_during_gap": true,
+        "hold_turns": 1
+      }
+    }
+  }
+}

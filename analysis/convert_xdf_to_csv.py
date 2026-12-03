@@ -7,7 +7,7 @@
 Run with `uv run analysis/convert_xdf_to_csv.py FILE.xdf [FILE.xdf ...]`.
 Each recording produces one CSV per stream, a clock-offset CSV, and a JSON
 sidecar containing the XDF headers and footers. Use --output-dir to choose
-where they are written. The default is the repository's ignored data directory.
+where they are written. The default is the repository's data/xdf-csv directory.
 """
 
 import argparse

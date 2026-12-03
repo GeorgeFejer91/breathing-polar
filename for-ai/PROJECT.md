@@ -118,22 +118,22 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
 - [Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/)
   owns the live ACC breathing playground. This publication site links to it
   and redirects the original playground URL.
-- Original study files remain local. The inventory contains pooled counts and
-  generic stream labels. On 2026-12-01, the user approved release of the
-  [browser replay](../docs/replay/pilot-original-replay.json) with numbered
+- On 2026-12-03, the user authorized publication of the two pilots' original
+  XDFs, original acceleration CSVs, stream exports with acquisition metadata,
+  and derived data. See the [dataset index](../data/README.md). Store the full
+  waveform reference CSV with Git LFS. Review the release scope for any
+  future recordings separately.
+- The [browser replay](../docs/replay/pilot-original-replay.json) uses numbered
   recordings, relative trial and frame timing, condition, repeat, normalized
-  target, Vernier and Polar positions, and reconstructed target hue. The
-  approval covers the derived browser replay. The replay homepage has no
-  links to the inventory or to the JSON used for original-trial playback.
+  target, Vernier and Polar positions, and reconstructed target hue.
 - The [feedback benchmark](../docs/replay/pilot-feedback-agreement.json)
   publishes aggregate candidate scores and coverage counts by pilot, condition,
-  or simulated rate. Source recordings and per-trial benchmark scores stay local.
+  or simulated rate. The detailed analysis outputs are in `data/`.
 - The [winner catalog](../docs/replay/pilot-winners.json) identifies the replay
   shortlist. The derived winner waveforms contain only the existing matched
   slots, numbered tracks, within-trial milliseconds, and calibration-scaled
   levels. The [paced harmonic replay](../docs/replay/pilot-winners-harmonic.json)
   uses that same projection, with null values for each pilot's setup trial.
-  The original acquisition streams stay local.
 - Approval to release data and the terms of any data license are separate
   decisions. The data license is **Undecided**.
 
@@ -144,7 +144,7 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
 - [x] Convert both pilot XDFs locally with
   [the XDF converter](../analysis/convert_xdf_to_csv.py). Verified 1,975,441
   sample and marker rows, 8,892 clock offsets, and both metadata sidecars
-  against the source recordings. Exports are stored under the ignored
+  against the source recordings. Exports are stored under the
   `data/xdf-csv/` directory with the original LSL sample timestamps.
 - [x] Verify the deployed inventory and CSV against the local totals.
   The initial [Pages deployment](https://github.com/GeorgeFejer91/breathing-polar/actions/runs/45835782812)
@@ -160,26 +160,26 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   target output, and CSV rows across 180 simulated frames. Eight focused tests
   passed on the patched source. Physical sensor timing remains unverified.
 - [x] Generate the [offline pilot feedback replay](../analysis/README.md)
-  from both recordings for analysis-plan development. The private CSV contains
+  from both recordings for analysis-plan development. The CSV contains
   172,773 frames from 72 tracking trials, with all three feedback channels.
   The replay uses target timestamps, inferred Polar packet timing, and the
   calibration markers. It remains development data for any preregistration.
 - [x] Run the [exploratory waveform and phase comparison](../analysis/README.md)
   and draft the [prospective protocol](../preregistration/respyra-h10-validation.md)
   and [AsPredicted form](../preregistration/aspredicted.md). Results remain in
-  ignored `data/pilot-validation/`. The next prospective step is to qualify
+  `data/pilot-validation/`. The next prospective step is to qualify
   physical timing and airflow acquisition and approve the model-freeze plan.
 - [x] Benchmark [real-time filters](../analysis/polar-processing-plan.md)
-  on both pilots. Keep private scores in `data/pilot-processing/`. Test the
+  on both pilots. Scores are in `data/pilot-processing/`. Test the
   candidate short-calibration filter on new recordings before model freeze.
 - [x] Pair 28,814 original Vernier measurements from the 72 pilot trials with
   real ACC replay through the five Polar Stream Mini waveform modes. Verified
   every belt row and causal Polar packet match against the exports. Keep the
   dataset and [interactive overlay](../analysis/README.md#vernier-and-polar-stream-mini-waveform-overlay)
-  in the ignored `data/breathing-benchmark/` directory.
+  in the `data/breathing-benchmark/` directory.
 - [x] Export the [condition-ordered pilot segments](../analysis/README.md#condition-ordered-pilot-segments)
   with all 28,814 paired Vernier rows and 292,390 native Polar acceleration
-  samples across 72 tracking windows. The private export preserves original
+  samples across 72 tracking windows. The export preserves original
   trial numbers, block order and within-trial timing.
 - [x] Build the browser trial replay for the 72 pilot trials and both MPI Polar
   feedback candidates. Checked the release payload against the exact approved
@@ -195,14 +195,14 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   condition and repeat. Local Chrome checked paired values and averages,
   playback, keyboard controls, responsive layout, and both replay file formats.
   GitHub Pages was last verified at `93f8440`.
-- [x] Generate the private [central waveform reference CSV](../analysis/README.md#central-waveform-reference-csv).
+- [x] Generate the [central waveform reference CSV](../analysis/README.md#central-waveform-reference-csv).
   Reconciled all 1,975,441 native observations and markers, 8,892 clock
   offsets, both metadata documents, 72 trials and 28,814 measured belt rows.
   The aligned rows contain eight Polar waveform estimates, the existing Polar
   Stream Mini modes and the H10 adaptation of Phan's breath-event detector.
-  The comparisons are exploratory and the dataset is stored under ignored data.
+  The comparisons are exploratory. The unified CSV is tracked with Git LFS.
 - [x] Publish the matched-trial waveform comparison with 21 selectable
-  signals. Checked all 28,801 public observations against the private CSV.
+  signals. Checked all 28,801 public observations against the waveform CSV.
   Verified the [Pages deployment](https://github.com/GeorgeFejer91/breathing-polar/actions/runs/46699645919)
   at fb7e52c and exercised the live controls in Chrome. The site links to
   the [reconstruction protocol](RECONSTRUCTION.md) for future recordings.
@@ -283,10 +283,10 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   and Target trail checked. Chrome checked the initial selection, average
   plot, keyboard toggles, and the trail on reload at 1440 and 320 CSS pixels.
   Participant view and local files open on Pilot 1 with the trail off.
-- [ ] Resolve whether the source recordings or a reviewed export can be
-  released publicly. Record the approved files and metadata scope.
+- [x] Record the approved release scope for source recordings and working data
+  from the two recorded pilots in the [dataset index](../data/README.md).
 - [ ] Prepare a manuscript when requested.
 
-The overall publication goal remains open. The next data task is to confirm
-public release scope for the source files. The inventory is available on
-[GitHub Pages](https://georgefejer91.github.io/breathing-polar/data/).
+The overall publication goal remains open. The next scientific step is
+prospective qualification of the frozen candidates. The inventory is
+available on [GitHub Pages](https://georgefejer91.github.io/breathing-polar/data/).

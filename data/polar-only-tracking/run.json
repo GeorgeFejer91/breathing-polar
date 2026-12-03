@@ -1,0 +1,35 @@
+{
+  "status": "passed",
+  "start_utc": "2026-12-02T14:19:27.805395+00:00",
+  "python": "3.14.7",
+  "script_sha256": "e7405fedcdc322797a58373dd777e076ba33501a188dc265b9ef0b2b247939c0",
+  "packages": {
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "scikit-learn": "1.8.0"
+  },
+  "inputs": {
+    "reconstructed-feedback\\reconstruction.json": "400241256105697c52df56cbbc564e3e935c7c92584011780d667c321b42fc42",
+    "xdf-csv\\sub-Pilot01_ses-01_recording-20261110T115132\\01_GDX-RB_0K7013L0_Force.csv": "1130924e1a33be8fd0d27e3fd65393d0198b9e5fa762a348bcfc2f6e22873676",
+    "xdf-csv\\sub-Pilot01_ses-01_recording-20261110T115132\\02_Polar_H10_D675D428_Acceleration.csv": "de05dfbce9a1c9dae8af2930bea9695129e8ffcbbd0a64eb8b2b5738fd060829",
+    "xdf-csv\\sub-Pilot01_ses-01_recording-20261110T115132\\03_respyra_markers.csv": "e3cb5353fd835b4e7d356effb28e0d730e7d072bd709e67f088f08b1c3079c94",
+    "xdf-csv\\sub-Pilot01_ses-01_recording-20261110T115132\\04_respyra_metadata.csv": "8db6543d6f0d7d263f78d0f59966e95ad2c1b2630d25efdb205e3e7860b57c22",
+    "xdf-csv\\sub-Pilot01_ses-01_recording-20261110T115132\\05_Polar_H10_D675D428_ECG.csv": "6127f6d021d390ad57cc3737676e4be5c461f7ee72a7a3b73d74a83b95822e99",
+    "xdf-csv\\sub-Pilot01_ses-01_recording-20261110T115132\\06_respyra_target.csv": "17176885b54ef88ce7a001539ac4d4a2deec0448cb1690ea114272687ad02789",
+    "xdf-csv\\sub-Pilot01_ses-01_recording-20261110T115132\\clock-offsets.csv": "381989f312819e6f491afc9cd0b79a20a61cfe9fe87adceaabba1dffc9556d33",
+    "xdf-csv\\sub-Pilot01_ses-01_recording-20261110T115132\\metadata.json": "c76fa2250f86e0a930070a02eaa651dfd07bfd7ddec75c6398ed3d1ea9ae610c",
+    "xdf-csv\\sub-Pilot02_ses-01_recording-20261110T145719\\01_GDX-RB_0K7013L0_Force.csv": "d21609fb9e60b003c39408068021c5d94dc50a8575fbb246683eea34199c073c",
+    "xdf-csv\\sub-Pilot02_ses-01_recording-20261110T145719\\02_respyra_target.csv": "2070131a7be0a186aa8e5f46b0ee70bd7f2a1240c72c5959fbb845c2e9ecda4e",
+    "xdf-csv\\sub-Pilot02_ses-01_recording-20261110T145719\\03_Polar_H10_D675D428_Acceleration.csv": "ddec7895ee1f6e9ed5b76652e266561b5073bd5fd6979c190a01ee0f97b978be",
+    "xdf-csv\\sub-Pilot02_ses-01_recording-20261110T145719\\04_respyra_markers.csv": "a2b3727a8d41de589a429e399a0b2a9e4d5fd42961e3eeb8d98a61bef85e9449",
+    "xdf-csv\\sub-Pilot02_ses-01_recording-20261110T145719\\05_respyra_metadata.csv": "8db6543d6f0d7d263f78d0f59966e95ad2c1b2630d25efdb205e3e7860b57c22",
+    "xdf-csv\\sub-Pilot02_ses-01_recording-20261110T145719\\06_Polar_H10_D675D428_ECG.csv": "03ad9c729853d4ea5b1d10185491acc14c836c0798ffffc586a6b9f602a61cfc",
+    "xdf-csv\\sub-Pilot02_ses-01_recording-20261110T145719\\clock-offsets.csv": "02bc7c998c4b1b4221b5d4f04dd075e21e27c69680b9f0d3c57842893c541f42",
+    "xdf-csv\\sub-Pilot02_ses-01_recording-20261110T145719\\metadata.json": "3b8c41d564b1574ae429806a1375713baf28f9348287a2e5f7b60f2f49830df9"
+  },
+  "outputs": {
+    "summary.json": "f71892c6d0e53eb91195ceca33ca7a6cf582432ce7fa1138caaee8fdd81a8674",
+    "exploratory-leaderboard.csv": "04734a301c569bb033377d15fb6a6888ca601bc9557cd10a86950f7d80456053"
+  },
+  "end_utc": "2026-12-02T14:19:56.717910+00:00"
+}

@@ -42,7 +42,10 @@ For the pilot inventory, count data rows from the two original CSV exports
 using their header. For each XDF, use `mpi.recording.inspect_xdf` from the
 Respyra 2.0 checkout to reconcile sample chunks with stream footers. Pool
 counts by stream, then compare them with `docs/data/index.md` and
-`docs/pilot-data.csv`. Check that only intended aggregate data is staged.
+`docs/pilot-data.csv`. For dataset releases, verify the staged originals
+against the source bytes and reconcile the per-stream exports, offsets, and
+metadata. Check the unified CSV's Git LFS pointer against its byte count and
+SHA-256, then fetch the object from GitHub after publication.
 
 For the participant-feedback replay, run the focused waveform tests before
 publishing any change to the candidate set, input handling, or projection.

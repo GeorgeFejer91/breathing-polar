@@ -8,7 +8,7 @@ From the repository root, regenerate the CSV and its provenance manifest with:
 uv run analysis/reconstruct_pilot_feedback.py
 ```
 
-The outputs are `data/reconstructed-feedback/pilot-feedback-reconstructed.csv` and `data/reconstructed-feedback/reconstruction.json`. Both are in the repository's Git-ignored data directory. The CSV has one row per recorded target emission within a tracking interval. Rows carry an explicit `pilot_offline_reconstruction` label and recording IDs that identify files. The manifest gives per-recording frame counts, calibration diagnostics, and SHA-256 checksums for the CSV and patch.
+The outputs are `data/reconstructed-feedback/pilot-feedback-reconstructed.csv` and `data/reconstructed-feedback/reconstruction.json`. The CSV has one row per recorded target emission within a tracking interval. Rows carry an explicit `pilot_offline_reconstruction` label and recording IDs that identify files. The manifest gives per-recording frame counts, calibration diagnostics, and SHA-256 checksums for the CSV and patch.
 
 | Columns | Meaning |
 | --- | --- |
@@ -44,7 +44,7 @@ Run `uv run analysis/benchmark_polar_processing.py` for the [causal filter compa
 
 ## Vernier and Polar Stream Mini waveform overlay
 
-Run `uv run analysis/build_breathing_benchmark.py` with Cargo installed and the adjacent `polar-stream-mini` checkout available. Use `--polar-repo` for a different checkout location. The generator runs the Polar Stream Mini metric engine used for the guide previews on the recorded ACC. Open `data/breathing-benchmark/breathing-overlay.html` locally, select a tracking trial, and click the legend entries to compare any of the five waveform modes with Vernier. The directory also includes the first trial as a static PNG, `paired-breathing.csv`, and `benchmark.json` with the engine revision, scaling parameters and CSV checksum. All four outputs contain or describe private pilot data and belong in the ignored `data/` directory.
+Run `uv run analysis/build_breathing_benchmark.py` with Cargo installed and the adjacent `polar-stream-mini` checkout available. Use `--polar-repo` for a different checkout location. The generator runs the Polar Stream Mini metric engine used for the guide previews on the recorded ACC. Open `data/breathing-benchmark/breathing-overlay.html` locally, select a tracking trial, and click the legend entries to compare any of the five waveform modes with Vernier. The directory also includes the first trial as a static PNG, `paired-breathing.csv`, and `benchmark.json` with the engine revision, scaling parameters and CSV checksum.
 
 The CSV has 28,814 rows across 72 tracking trials. Each row contains an original Vernier measurement in newtons, its tracking time and condition, the latest available Polar packet's index, corrected end time, age and final X/Y/Z sample in milligravity units, five native waveform outputs, their validity or quality indicators, and display columns ending in `_scaled`. The same Polar packet can pair with several Vernier samples. The join uses a linear correction from the XDF clock offsets and an inferred packet endpoint up to one second before the belt sample. It uses no waveform-based time shift. The filters run on nominal 100 Hz sample order because the recorded timestamps overlap across packet boundaries. Physical device and transport delays remain uncertain.
 
@@ -52,7 +52,7 @@ For the overlay, the Vernier trace uses the initial Respyra calibration. Polar w
 
 ## Condition-ordered pilot segments
 
-Run `uv run analysis/export_condition_ordered.py` after building the paired benchmark above. The three CSVs in the ignored `data/condition-ordered/` directory use the same order within each recording. The color-cue conditions are Normal, Deep, and Shallow, followed by the same three gains with a gray dot. Each condition has six repeats, ordered by when they occurred in that recording. `reordered_trial` runs from 1 to 36 within each recording. `trial_number` and `original_block` preserve the exposure order. The pair `recording_id` and `reordered_trial` links the three CSVs.
+Run `uv run analysis/export_condition_ordered.py` after building the paired benchmark above. The three CSVs in `data/condition-ordered/` use the same order within each recording. The color-cue conditions are Normal, Deep, and Shallow, followed by the same three gains with a gray dot. Each condition has six repeats, ordered by when they occurred in that recording. `reordered_trial` runs from 1 to 36 within each recording. `trial_number` and `original_block` preserve the exposure order. The pair `recording_id` and `reordered_trial` links the three CSVs.
 
 - `trial-index.csv` lists 72 tracking windows, their position in both orders, and the sample count for each sensor.
 - `paired-breathing.csv` keeps all 28,814 original belt rows and their paired Polar packet, acceleration, waveform and validity fields. It adds the ordering columns without transforming the existing values.
@@ -62,7 +62,7 @@ Time starts at zero at each `tracking_start` marker, with samples selected from 
 
 ## Browser trial replay
 
-Run `python analysis/export_trial_replay.py` after the MPI feedback reconstruction and condition-ordered export. The generator writes both files under the ignored `data/` directory. Open `data/replay/respyra-original-replay.json` or the 20 Hz `respyra-pilot-replay.json` export with the browser's file picker. The native export keeps each target timestamp to the nearest millisecond, the original tracking boundaries and gaps, four normalized display positions, and the reconstructed target hue. The cue uses the MPI graded error function and the inferred latest Vernier sample. Gray-dot trials use a constant gray target. Exact display flips and sensor-arrival timing remain unobserved by the recording.
+Run `python analysis/export_trial_replay.py` after the MPI feedback reconstruction and condition-ordered export. Open `data/replay/respyra-original-replay.json` or the 20 Hz `respyra-pilot-replay.json` export with the browser's file picker. The native export keeps each target timestamp to the nearest millisecond, the original tracking boundaries and gaps, four normalized display positions, and the reconstructed target hue. The cue uses the MPI graded error function and the inferred latest Vernier sample. Gray-dot trials use a constant gray target. Exact display flips and sensor-arrival timing remain unobserved by the recording.
 
 Press **Play** to run all 36 matched trials on one 24-minute timeline. Each repetition plays the six conditions once, with 40 seconds per condition. Use the slider to seek anywhere in the sequence, or click a condition beneath it to jump within the current repetition. Select Pilot 1, Pilot 2, or Average to compare recordings at the same point in a matched trial. The average requires a current value from both pilots.
 
@@ -72,8 +72,8 @@ In the published replay, **Belt waveform comparison** controls both the five-sec
 
 Run `uv run analysis/export_waveform_reference.py` after generating
 **data/breathing-benchmark/paired-breathing.csv** with the overlay benchmark.
-The export writes **data/waveform-reference.csv** under the ignored data
-directory. It includes both complete XDF CSV exports with the original LSL
+The export writes **data/waveform-reference.csv**. Run `git lfs pull` to fetch
+the committed CSV. It includes both complete XDF CSV exports with the original LSL
 timestamps, sample values, clock offsets, and metadata. Reassemble each
 recording's metadata by joining its `metadata_json_chunk` fields in source
 sample index order. The stream and sample
@@ -117,7 +117,7 @@ and transport latency are unmeasured. [Phan's Unity source](https://github.com/l
 Run `uv run analysis/benchmark_polar_only.py` from the main checkout. From
 an isolated worktree, pass `--data path/to/the/main/checkout/data`. Inputs are
 the existing XDF CSV exports and reconstruction manifest. The default output
-is the ignored `data/polar-only-tracking/` directory. It contains the
+is the `data/polar-only-tracking/` directory. It contains the
 exploratory leaderboard, opposite-recording selection and scoring, fitted
 donor coefficients, cold-start and simulation checks, and input and output
 hashes. Only the aggregate [study methods report](../docs/polar-tracking/index.md)
@@ -154,7 +154,7 @@ evaluation with measured hardware timing and a separate reference.
 
 Run `uv run analysis/benchmark_polar_direction.py` after reconstructing the
 pilot exports. An isolated worktree can pass `--data path/to/the/main/checkout/data`.
-The default output under ignored `data/polar-only-direction/` contains the
+The default output under `data/polar-only-direction/` contains the
 configuration scores, per-pilot comparisons, simulation and hashes. The
 [aggregate direction report](../docs/polar-tracking/direction/index.md)
 gives the winners and their complete causal settings.
@@ -193,7 +193,7 @@ transient jitter. Simulated jitter comparisons are engineering checks.
 
 Run `uv run analysis/benchmark_polar_refinement.py` from the main checkout.
 An isolated worktree can pass `--data path/to/the/main/checkout/data`.
-The default output under ignored `data/polar-direction-refinement/` records
+The default output under `data/polar-direction-refinement/` records
 the configuration scores, finalist and baseline summaries, and input and
 output hashes. Keep the aggregate [refinement report](../docs/polar-tracking/direction/refinement/index.md)
 with the deployed methods.
@@ -221,7 +221,7 @@ weighted ranking over this narrower set.
 
 Run `uv run analysis/benchmark_polar_recovery.py` from the main checkout.
 An isolated worktree can pass `--data path/to/the/main/checkout/data`.
-The default output under ignored `data/polar-direction-recovery/` contains
+The default output under `data/polar-direction-recovery/` contains
 the configuration scores, exact incumbent replays, finalists, opposite
 recording tests, simulations and input and code hashes. See the [turn recovery
 report](../docs/polar-tracking/direction/recovery/index.md) for the comparison
@@ -238,7 +238,7 @@ The fixed selection uses both pilots. Selection on the opposite pilot and
 the simulated gap and hold tests remain separate evidence.
 
 Run the same script with `--adaptive-duration` and `--consensus` to
-reproduce the focused follow-ups. These write to the ignored
+reproduce the focused follow-ups. These write to the
 `data/polar-direction-duration/` and `data/polar-direction-consensus/`
 directories. The published paced recommendation is the vote that qualified
 on both pilots separately. The no-setup recommendation is the pooled
@@ -249,9 +249,9 @@ unmatched turns and weaker accuracy and transfer.
 
 Run `uv run analysis/benchmark_polar_correlation.py` from the repository root.
 The benchmark reads the four published replay projections in `docs/replay/`.
-It writes the aggregate report and private per-trial score arrays to
-`data/polar-correlation/`. The report includes SHA-256 hashes of the inputs.
-Only the aggregate `summary.json` is published as
+It writes the aggregate report and per-trial score arrays to
+[`data/polar-correlation/`](../data/polar-correlation/). The report includes
+SHA-256 hashes of the inputs. The site uses the aggregate summary at
 `docs/polar-tracking/correlation/scores.json`.
 [Study design, splits and results](../docs/polar-tracking/correlation/index.md)
 

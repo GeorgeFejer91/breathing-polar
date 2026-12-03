@@ -2,11 +2,10 @@
 
 ## Scope and outputs
 
-The unified waveform reference is **data/waveform-reference.csv** in the
-private analysis checkout. Keep it with the original XDFs, source CSV
-exports, clock offsets, calibration records, and reconstruction receipts
-under ignored data storage. The replay page links here for the source and
-field definitions. The public download is the derived waveform projection.
+The unified waveform reference is **data/waveform-reference.csv**. Run
+`git lfs pull` to fetch the full CSV. The [dataset index](../data/README.md)
+links to the original XDFs, source CSVs and stream exports with clock offsets
+and metadata.
 
 The unified CSV uses these row types.
 
@@ -22,7 +21,7 @@ and plot vernier_calibrated alongside columns beginning with wave_ or the
 scaled adr_ columns. Use recording_id, condition, and condition_repeat
 to select a matched trial. The native belt measurement is vernier_force_n.
 
-## Rebuild in the private analysis checkout
+## Rebuild from the pilot recordings
 
 1. Preserve the source files and previous receipts. Record source SHA-256
    hashes and the exact reconstruction and Polar Stream Mini Git revisions.
@@ -30,7 +29,7 @@ to select a matched trial. The native belt measurement is vernier_force_n.
    version, sensor configuration, and recorded conditions. Maintain the
    original recording order alongside the matched condition/repeat order.
 2. Run the existing **analysis/convert_xdf_to_csv.py** through uv with the
-   authorized XDF inputs. Use a fresh private output directory when replacing
+   XDF inputs in `data/source/`. Use a fresh output directory when replacing
    or checking an existing export. Reconcile native stream and marker counts
    with the XDF footers and check timestamp and clock-offset coverage.
 3. Identify tracking, rest, and accepted calibration markers using the recorded
@@ -39,7 +38,7 @@ to select a matched trial. The native belt measurement is vernier_force_n.
    The original pilot reconstruction infers 36-sample packets at 100 Hz and
    applies one linear LSL clock correction per stream. Update and verify those
    assumptions if the new capture differs.
-4. Run the following in the private checkout after placing verified exports
+4. Run the following in the repository after placing verified exports
    in **data/xdf-csv/**. Use the reviewed Polar Stream Mini checkout with its
    checked-in Cargo.lock. The scripts declare their Python dependencies.
 
@@ -52,7 +51,7 @@ to select a matched trial. The native belt measurement is vernier_force_n.
 
    Run **python analysis/export_trial_replay.py** there when rebuilding the
    participant-view replay as well. This writes the replay candidates under
-   private **data/replay/**.
+   **data/replay/**.
 5. Use the [pilot feedback replay contract](PROJECT.md#pilot-feedback-replay-goal)
    to qualify participant-display candidates. Set scale, sign, and any fitted
    coefficients from the initial calibration or independent training completed
@@ -72,7 +71,7 @@ to select a matched trial. The native belt measurement is vernier_force_n.
 
 The existing scripts check a two-pilot design with six conditions, six
 repeats and 40-second playback. For an added cohort or changed protocol,
-update the private recording manifest and the explicit schedule, packet,
+update the recording manifest and the explicit schedule, packet,
 calibration, and alignment checks before it enters the unified CSV. Keep
 the original pilot release reproducible. A changed public slot layout or
 column set needs a versioned projection and corresponding browser tests.
@@ -80,18 +79,16 @@ column set needs a versioned projection and corresponding browser tests.
 ## Publish the reviewed replay projection
 
 Run the [projection generator](../analysis/export_waveform_replay.py) against the
-private unified CSV from a checkout containing this generator.
+unified CSV from a checkout containing this generator.
 
-> python analysis/export_waveform_replay.py PATH_TO_PRIVATE_CSV docs/replay/pilot-waveform-replay.json
+> python analysis/export_waveform_replay.py data/waveform-reference.csv docs/replay/pilot-waveform-replay.json
 
 The playback projection exposes only fixed matched slots, numbered tracks,
 millisecond time within 40 seconds, the calibration-scaled belt and waveform
 values, and Phan's derived motion, threshold, axis differences, rate, and
 event counts. The current projection retains 28,801 of the 28,814 plot
-observations inside the 40-second window. Blank outputs are JSON null. This
-release covers the display data requested on 2026-12-01. The unified CSV and
-source rows remain private. Any broadened public fields or recordings need
-their own authorized release scope.
+observations inside the 40-second window. Blank outputs are JSON null. Review
+the release scope for any additional recordings or browser fields.
 
 Run the [feedback eligibility check](VERIFICATION.md#gate-2-focused-change)
 and the projection tests. Independently compare the JSON to the source plot
@@ -127,9 +124,9 @@ against the configured target rate and the belt's estimated rate. These
 trial-level operations score already-generated outputs. Combine the six
 condition medians with equal weight. Rank on each outcome separately, and
 average the six outcome ranks for the joint ranking. Prioritize trial
-coverage and keep tied outcomes at the same rank. Publish only aggregate
-scores and counts. Keep simulated 6, 10, and 14 breaths/min trials separate
-from both pilots and keep raw samples under ignored data storage.
+coverage and keep tied outcomes at the same rank. The browser benchmark uses
+aggregate scores and counts. Keep simulated 6, 10, and 14 breaths/min trials
+separate from both pilots.
 
 Each public score row stores the index into the method list, scored trial
 count, target correlation, target PLV, target rate error, Vernier correlation,

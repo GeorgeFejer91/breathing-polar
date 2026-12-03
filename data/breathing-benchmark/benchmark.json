@@ -1,0 +1,99 @@
+{
+  "data_origin": "paired pilot replay",
+  "polar_stream_mini_commit": "b2adb5203c87a8221afe8fa954a14a19f09597c0",
+  "paired_csv_sha256": "079a8968f611c36b7a45ee64da79e628b7575c8b44101eab47f0feca6d764bdd",
+  "pairing": "One row per measured belt sample during tracking. Last corrected Polar packet endpoint at or before belt time, up to 1 second old.",
+  "processing_clock": "Nominal 100 Hz sample order within the Polar engine; corrected LSL packet endpoints for pairing. No waveform-derived shift.",
+  "recordings": [
+    {
+      "recording_id": "pilot-01",
+      "packets": 10583,
+      "trials": 36,
+      "rows": 14409,
+      "belt_calibration": {
+        "start_s": 382.00922645418905,
+        "end_s": 397.00922645418905,
+        "matching_windows": 29,
+        "candidate_start_span_s": 2.796999998157844,
+        "center_n": 6.809074401855469,
+        "display_min_n": 2.888685607910156,
+        "display_max_n": 10.729463195800781
+      },
+      "polar_display_calibration": {
+        "adr_pca_waveform": {
+          "polarity": 1,
+          "p05": -0.33937648,
+          "p95": -0.3066784,
+          "paired_samples": 151
+        },
+        "adr_pca_relative_amplitude": {
+          "scaling": "native 0\u20131",
+          "polarity": 1
+        },
+        "adr_axis_mean_difference": {
+          "polarity": 1,
+          "p05": 0.017764669,
+          "p95": 0.052995823,
+          "paired_samples": 151
+        },
+        "adr_moving_average_difference": {
+          "polarity": 1,
+          "p05": -0.036056682,
+          "p95": 0.043117397,
+          "paired_samples": 151
+        },
+        "adr_axis_difference_magnitude": {
+          "polarity": 1,
+          "p05": 0.0282730275,
+          "p95": 0.06262217,
+          "paired_samples": 151
+        }
+      }
+    },
+    {
+      "recording_id": "pilot-02",
+      "packets": 10300,
+      "trials": 36,
+      "rows": 14405,
+      "belt_calibration": {
+        "start_s": 97.49314831895754,
+        "end_s": 112.49314831895754,
+        "matching_windows": 39,
+        "candidate_start_span_s": 3.797000002581626,
+        "center_n": 3.8427200317382812,
+        "display_min_n": 1.0991592407226562,
+        "display_max_n": 6.586280822753906
+      },
+      "polar_display_calibration": {
+        "adr_pca_waveform": {
+          "polarity": -1,
+          "p05": -0.009177720799999999,
+          "p95": 0.030195694,
+          "paired_samples": 150
+        },
+        "adr_pca_relative_amplitude": {
+          "scaling": "native 0\u20131",
+          "polarity": 1
+        },
+        "adr_axis_mean_difference": {
+          "polarity": -1,
+          "p05": -0.024843086,
+          "p95": 0.015074478,
+          "paired_samples": 150
+        },
+        "adr_moving_average_difference": {
+          "polarity": -1,
+          "p05": -0.547383694,
+          "p95": 0.53709936,
+          "paired_samples": 150
+        },
+        "adr_axis_difference_magnitude": {
+          "polarity": 1,
+          "p05": 0.00561646666,
+          "p95": 0.032574855,
+          "paired_samples": 150
+        }
+      }
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 - [Breathing trial replay](https://georgefejer91.github.io/breathing-polar/)
 - [Pilot data inventory](https://georgefejer91.github.io/breathing-polar/data/)
 - [Pilot data inventory CSV](docs/pilot-data.csv)
+- [Pilot recordings, CSV exports, and analysis data](data/README.md)
 - [Reconstructed pilot feedback dataset](analysis/README.md)
 - [Prospective Polar H10 validation protocol](preregistration/respyra-h10-validation.md)
 - [AsPredicted form draft](preregistration/aspredicted.md)

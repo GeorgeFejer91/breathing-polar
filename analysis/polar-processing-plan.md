@@ -27,7 +27,7 @@ comparator.
   as exploratory reuse of the pilots.
 - Verify causal paths by changing future inputs and checking the unchanged
   prefix. Verify scoring, window boundaries, source isolation and output coverage.
-- Keep participant-derived outputs under ignored `data/`. The study did not
-  vary its pacing rate, establish unique participants, measure airflow or log
+- Store the pilot analysis outputs under `data/`. The study did not vary its
+  pacing rate, establish unique participants, measure airflow or log
   physical sensor latency. The benchmark is exploratory and supports a candidate
   freeze for a prospective sample.

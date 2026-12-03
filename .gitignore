@@ -1,10 +1,11 @@
 # Local agent/runtime artifacts
 .for-ai-local/
+.sass-cache/
 __pycache__/
 
-# Private study inputs and derived working files
-/data/
+# New captures outside the published pilot data
 *.xdf
+!/data/source/*.xdf
 
 # Local configuration and credentials
 .env
