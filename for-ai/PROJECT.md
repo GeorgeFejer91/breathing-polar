@@ -88,6 +88,13 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   duration-aware variant improved pooled recall with more unmatched turns.
   Keep the simpler no-setup incumbent as the default until prospective
   validation.
+- [x] Search for a causal Polar waveform reaching signed target correlation
+  0.90 and approaching the same-sample Vernier benchmark. Across 7,567
+  configurations, 4,811 eligible without a Vernier calibration, the [paced harmonic study](../docs/polar-tracking/correlation/index.md)
+  reached 0.913 on 24 reserved repetitions, or 0.909 with the motion guard,
+  versus 0.938 for Vernier. Guarded target correlation across all 70
+  post-setup trials was 0.887. Removing the paced cycle left a guarded
+  Polar–Vernier correlation of 0.077 on the reserved repetitions.
 - [ ] For the prospective study, qualify the frozen candidates on new
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.

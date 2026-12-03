@@ -244,3 +244,28 @@ directories. The published paced recommendation is the vote that qualified
 on both pilots separately. The no-setup recommendation is the pooled
 duration-aware alternative. Its sensitivity gains come with additional
 unmatched turns and weaker accuracy and transfer.
+
+## Reproduce the paced waveform correlation search
+
+Run `uv run analysis/benchmark_polar_correlation.py` from the repository root.
+The benchmark reads the four published replay projections in `docs/replay/`.
+It writes the aggregate report and private per-trial score arrays to
+`data/polar-correlation/`. The report includes SHA-256 hashes of the inputs.
+Only the aggregate `summary.json` is published as
+`docs/polar-tracking/correlation/scores.json`.
+[Study design, splits and results](../docs/polar-tracking/correlation/index.md)
+
+For the [streaming reference implementation](polar_paced_tracker.py), feed
+`PolarTiltViews.fit_uncued` a 300-row, 10 Hz XYZ grid in g. Each row is the
+mean of the last 12 native samples of the latest available 36-sample H10
+packet. Start the fixed 10 Hz clock at a fresh packet. During the paced setup,
+display `paced_setup_cue(elapsed_s)` and collect 200 consecutive outputs of
+`views.step(latest_packet_mg, packet_age_s)`. Call
+`readout.fit_paced(levels, first_tick_s=offset)`, where the offset is the
+first grid tick's time after cue onset (0–0.1 s). The tracker generates the
+setup cue from its own clock. On every subsequent tick,
+use `readout.step(views.step(latest_packet_mg, packet_age_s))`. Feed a missing
+or stale packet on missed ticks to propagate gaps. Continue updating the tilt
+views between trials and call `readout.reset()` at each trial start. The
+default readout enables the motion guard. Set `rate_fallback=True` to test
+the optional off-rate pathway. The output is a relative display level.

@@ -1,0 +1,1563 @@
+{
+  "candidates": 7243,
+  "eligible_counts": {
+    "all": 7243,
+    "no paired belt setup": 4568,
+    "no setup": 1173,
+    "rate agnostic": 3628
+  },
+  "samples": 27931,
+  "incumbent": {
+    "n": 70,
+    "recipe": [
+      "paced10",
+      "identity"
+    ],
+    "target_r": 0.6585459150111488,
+    "belt_r": 0.6534823689641264,
+    "vernier_target_r": 0.9329007612907437,
+    "gap": 0.27435484627959494,
+    "trials_at_90": 3
+  },
+  "exploratory_best": {
+    "n": 70,
+    "recipe": [
+      "paired",
+      "setup paced",
+      20,
+      20.0,
+      null,
+      0.3,
+      "compressed"
+    ],
+    "target_r": 0.9007029967823521,
+    "belt_r": 0.8346670042149965,
+    "vernier_target_r": 0.9329007612907437,
+    "gap": 0.032197764508391624,
+    "trials_at_90": 38
+  },
+  "belt_selected_reserved": {
+    "n": 24,
+    "recipe": [
+      "paced pair",
+      "paced",
+      20.0,
+      null,
+      0.3,
+      "compressed"
+    ],
+    "target_r": 0.855125191608901,
+    "belt_r": 0.8014830876722377,
+    "vernier_target_r": 0.9378003620668508,
+    "gap": 0.08267517045794981,
+    "trials_at_90": 14
+  },
+  "folds": [
+    {
+      "split": "transfer to pilot 1",
+      "regime": "all",
+      "n": 35,
+      "recipe": [
+        "paced10",
+        "paced",
+        20.0,
+        null,
+        0.9,
+        "compressed"
+      ],
+      "target_r": 0.7249800503729339,
+      "belt_r": 0.642080756786168,
+      "vernier_target_r": 0.8841314158671857,
+      "gap": 0.1591513654942518,
+      "trials_at_90": 5,
+      "by_pilot": [
+        {
+          "n": 35,
+          "recipe": [
+            "paced10",
+            "paced",
+            20.0,
+            null,
+            0.9,
+            "compressed"
+          ],
+          "target_r": 0.7249800503729339,
+          "belt_r": 0.642080756786168,
+          "vernier_target_r": 0.8841314158671857,
+          "gap": 0.1591513654942518,
+          "trials_at_90": 5
+        }
+      ]
+    },
+    {
+      "split": "transfer to pilot 1",
+      "regime": "no paired belt setup",
+      "n": 35,
+      "recipe": [
+        "paced10",
+        "paced",
+        20.0,
+        null,
+        0.9,
+        "compressed"
+      ],
+      "target_r": 0.7249800503729339,
+      "belt_r": 0.642080756786168,
+      "vernier_target_r": 0.8841314158671857,
+      "gap": 0.1591513654942518,
+      "trials_at_90": 5,
+      "by_pilot": [
+        {
+          "n": 35,
+          "recipe": [
+            "paced10",
+            "paced",
+            20.0,
+            null,
+            0.9,
+            "compressed"
+          ],
+          "target_r": 0.7249800503729339,
+          "belt_r": 0.642080756786168,
+          "vernier_target_r": 0.8841314158671857,
+          "gap": 0.1591513654942518,
+          "trials_at_90": 5
+        }
+      ]
+    },
+    {
+      "split": "transfer to pilot 1",
+      "regime": "no setup",
+      "n": 35,
+      "recipe": [
+        "fixedX",
+        "paced",
+        20.0,
+        null,
+        1.2,
+        "compressed"
+      ],
+      "target_r": 0.1163567183335895,
+      "belt_r": 0.09637412802122648,
+      "vernier_target_r": 0.8841314158671857,
+      "gap": 0.7677746975335962,
+      "trials_at_90": 0,
+      "by_pilot": [
+        {
+          "n": 35,
+          "recipe": [
+            "fixedX",
+            "paced",
+            20.0,
+            null,
+            1.2,
+            "compressed"
+          ],
+          "target_r": 0.1163567183335895,
+          "belt_r": 0.09637412802122648,
+          "vernier_target_r": 0.8841314158671857,
+          "gap": 0.7677746975335962,
+          "trials_at_90": 0
+        }
+      ]
+    },
+    {
+      "split": "transfer to pilot 1",
+      "regime": "rate agnostic",
+      "n": 35,
+      "recipe": [
+        "paced10",
+        "bandpass",
+        0.08,
+        0.16,
+        0.0
+      ],
+      "target_r": 0.7871671863577858,
+      "belt_r": 0.7169927828499335,
+      "vernier_target_r": 0.8841314158671857,
+      "gap": 0.09696422950939987,
+      "trials_at_90": 6,
+      "by_pilot": [
+        {
+          "n": 35,
+          "recipe": [
+            "paced10",
+            "bandpass",
+            0.08,
+            0.16,
+            0.0
+          ],
+          "target_r": 0.7871671863577858,
+          "belt_r": 0.7169927828499335,
+          "vernier_target_r": 0.8841314158671857,
+          "gap": 0.09696422950939987,
+          "trials_at_90": 6
+        }
+      ]
+    },
+    {
+      "split": "transfer to pilot 2",
+      "regime": "all",
+      "n": 35,
+      "recipe": [
+        "paired",
+        "setup paced",
+        10,
+        20.0,
+        0.2,
+        0.03,
+        "compressed"
+      ],
+      "target_r": -0.5948902809419959,
+      "belt_r": -0.5673498186730684,
+      "vernier_target_r": 0.981670106714302,
+      "gap": 1.576560387656298,
+      "trials_at_90": 0,
+      "by_pilot": [
+        {
+          "n": 35,
+          "recipe": [
+            "paired",
+            "setup paced",
+            10,
+            20.0,
+            0.2,
+            0.03,
+            "compressed"
+          ],
+          "target_r": -0.5948902809419959,
+          "belt_r": -0.5673498186730684,
+          "vernier_target_r": 0.981670106714302,
+          "gap": 1.576560387656298,
+          "trials_at_90": 0
+        }
+      ]
+    },
+    {
+      "split": "transfer to pilot 2",
+      "regime": "no paired belt setup",
+      "n": 35,
+      "recipe": [
+        "paced20",
+        "paced",
+        12.0,
+        null,
+        0.3,
+        "compressed"
+      ],
+      "target_r": 0.8165601006144656,
+      "belt_r": 0.7899933950346014,
+      "vernier_target_r": 0.981670106714302,
+      "gap": 0.1651100060998364,
+      "trials_at_90": 11,
+      "by_pilot": [
+        {
+          "n": 35,
+          "recipe": [
+            "paced20",
+            "paced",
+            12.0,
+            null,
+            0.3,
+            "compressed"
+          ],
+          "target_r": 0.8165601006144656,
+          "belt_r": 0.7899933950346014,
+          "vernier_target_r": 0.981670106714302,
+          "gap": 0.1651100060998364,
+          "trials_at_90": 11
+        }
+      ]
+    },
+    {
+      "split": "transfer to pilot 2",
+      "regime": "no setup",
+      "n": 35,
+      "recipe": [
+        "fixedX",
+        "paced",
+        12.0,
+        0.2,
+        -0.6,
+        "compressed"
+      ],
+      "target_r": 0.24453293094259299,
+      "belt_r": 0.2512661608531638,
+      "vernier_target_r": 0.981670106714302,
+      "gap": 0.737137175771709,
+      "trials_at_90": 0,
+      "by_pilot": [
+        {
+          "n": 35,
+          "recipe": [
+            "fixedX",
+            "paced",
+            12.0,
+            0.2,
+            -0.6,
+            "compressed"
+          ],
+          "target_r": 0.24453293094259299,
+          "belt_r": 0.2512661608531638,
+          "vernier_target_r": 0.981670106714302,
+          "gap": 0.737137175771709,
+          "trials_at_90": 0
+        }
+      ]
+    },
+    {
+      "split": "transfer to pilot 2",
+      "regime": "rate agnostic",
+      "n": 35,
+      "recipe": [
+        "paired",
+        "setup adaptive",
+        20,
+        12.0,
+        0.2,
+        0.03,
+        "compressed"
+      ],
+      "target_r": 0.5266394145513137,
+      "belt_r": 0.5081408810557088,
+      "vernier_target_r": 0.981670106714302,
+      "gap": 0.4550306921629883,
+      "trials_at_90": 0,
+      "by_pilot": [
+        {
+          "n": 35,
+          "recipe": [
+            "paired",
+            "setup adaptive",
+            20,
+            12.0,
+            0.2,
+            0.03,
+            "compressed"
+          ],
+          "target_r": 0.5266394145513137,
+          "belt_r": 0.5081408810557088,
+          "vernier_target_r": 0.981670106714302,
+          "gap": 0.4550306921629883,
+          "trials_at_90": 0
+        }
+      ]
+    },
+    {
+      "split": "reserved repetitions",
+      "regime": "all",
+      "n": 24,
+      "recipe": [
+        "paced20",
+        "paced",
+        20.0,
+        null,
+        0.3,
+        "compressed"
+      ],
+      "target_r": 0.7824735908610753,
+      "belt_r": 0.7322392094703257,
+      "vernier_target_r": 0.9378003620668508,
+      "gap": 0.15532677120577554,
+      "trials_at_90": 12,
+      "by_pilot": [
+        {
+          "n": 12,
+          "recipe": [
+            "paced20",
+            "paced",
+            20.0,
+            null,
+            0.3,
+            "compressed"
+          ],
+          "target_r": 0.9119896536870763,
+          "belt_r": 0.817219961671903,
+          "vernier_target_r": 0.8906513650400362,
+          "gap": -0.021338288647040127,
+          "trials_at_90": 9
+        },
+        {
+          "n": 12,
+          "recipe": [
+            "paced20",
+            "paced",
+            20.0,
+            null,
+            0.3,
+            "compressed"
+          ],
+          "target_r": 0.6529575280350742,
+          "belt_r": 0.6472584572687486,
+          "vernier_target_r": 0.9849493590936654,
+          "gap": 0.3319918310585912,
+          "trials_at_90": 3
+        }
+      ]
+    },
+    {
+      "split": "reserved repetitions",
+      "regime": "no paired belt setup",
+      "n": 24,
+      "recipe": [
+        "paced20",
+        "paced",
+        20.0,
+        null,
+        0.3,
+        "compressed"
+      ],
+      "target_r": 0.7824735908610753,
+      "belt_r": 0.7322392094703257,
+      "vernier_target_r": 0.9378003620668508,
+      "gap": 0.15532677120577554,
+      "trials_at_90": 12,
+      "by_pilot": [
+        {
+          "n": 12,
+          "recipe": [
+            "paced20",
+            "paced",
+            20.0,
+            null,
+            0.3,
+            "compressed"
+          ],
+          "target_r": 0.9119896536870763,
+          "belt_r": 0.817219961671903,
+          "vernier_target_r": 0.8906513650400362,
+          "gap": -0.021338288647040127,
+          "trials_at_90": 9
+        },
+        {
+          "n": 12,
+          "recipe": [
+            "paced20",
+            "paced",
+            20.0,
+            null,
+            0.3,
+            "compressed"
+          ],
+          "target_r": 0.6529575280350742,
+          "belt_r": 0.6472584572687486,
+          "vernier_target_r": 0.9849493590936654,
+          "gap": 0.3319918310585912,
+          "trials_at_90": 3
+        }
+      ]
+    },
+    {
+      "split": "reserved repetitions",
+      "regime": "no setup",
+      "n": 24,
+      "recipe": [
+        "directX",
+        "cycle average",
+        0.3,
+        9.5,
+        0.35
+      ],
+      "target_r": 0.5906687593473587,
+      "belt_r": 0.5334215030016966,
+      "vernier_target_r": 0.9378003620668508,
+      "gap": 0.34713160271949206,
+      "trials_at_90": 0,
+      "by_pilot": [
+        {
+          "n": 12,
+          "recipe": [
+            "directX",
+            "cycle average",
+            0.3,
+            9.5,
+            0.35
+          ],
+          "target_r": 0.5661855325605029,
+          "belt_r": 0.45509925122562733,
+          "vernier_target_r": 0.8906513650400362,
+          "gap": 0.3244658324795333,
+          "trials_at_90": 0
+        },
+        {
+          "n": 12,
+          "recipe": [
+            "directX",
+            "cycle average",
+            0.3,
+            9.5,
+            0.35
+          ],
+          "target_r": 0.6151519861342146,
+          "belt_r": 0.6117437547777659,
+          "vernier_target_r": 0.9849493590936654,
+          "gap": 0.3697973729594508,
+          "trials_at_90": 0
+        }
+      ]
+    },
+    {
+      "split": "reserved repetitions",
+      "regime": "rate agnostic",
+      "n": 24,
+      "recipe": [
+        "paced and fixed",
+        "bandpass",
+        0.08,
+        0.16,
+        0.0
+      ],
+      "target_r": 0.7858309977242995,
+      "belt_r": 0.7341378672844514,
+      "vernier_target_r": 0.9378003620668508,
+      "gap": 0.15196936434255126,
+      "trials_at_90": 6,
+      "by_pilot": [
+        {
+          "n": 12,
+          "recipe": [
+            "paced and fixed",
+            "bandpass",
+            0.08,
+            0.16,
+            0.0
+          ],
+          "target_r": 0.7570475079562597,
+          "belt_r": 0.664864855053985,
+          "vernier_target_r": 0.8906513650400362,
+          "gap": 0.13360385708377642,
+          "trials_at_90": 1
+        },
+        {
+          "n": 12,
+          "recipe": [
+            "paced and fixed",
+            "bandpass",
+            0.08,
+            0.16,
+            0.0
+          ],
+          "target_r": 0.8146144874923392,
+          "belt_r": 0.8034108795149176,
+          "vernier_target_r": 0.9849493590936654,
+          "gap": 0.1703348716013262,
+          "trials_at_90": 5
+        }
+      ]
+    }
+  ],
+  "setup_trials_excluded": 2,
+  "extended_setup_comparison": {
+    "candidates": 7567,
+    "eligible_counts": {
+      "all": 7567,
+      "no paired belt setup": 4811,
+      "no setup": 1173,
+      "rate agnostic": 3736
+    },
+    "samples": 26334,
+    "incumbent": {
+      "n": 66,
+      "recipe": [
+        "paced10",
+        "identity"
+      ],
+      "target_r": 0.6539370300483419,
+      "belt_r": 0.6532867948665761,
+      "vernier_target_r": 0.9329041415744271,
+      "gap": 0.2789671115260852,
+      "trials_at_90": 2
+    },
+    "exploratory_best": {
+      "n": 66,
+      "recipe": [
+        "paired",
+        "setup paced",
+        20,
+        12.0,
+        null,
+        0.3,
+        "compressed"
+      ],
+      "target_r": 0.9010096853651843,
+      "belt_r": 0.8327454988939316,
+      "vernier_target_r": 0.9329041415744271,
+      "gap": 0.031894456209242805,
+      "trials_at_90": 37
+    },
+    "belt_selected_reserved": {
+      "n": 24,
+      "recipe": [
+        "uncued",
+        "setup paced",
+        20,
+        20.0,
+        0.2,
+        0.003,
+        "compressed"
+      ],
+      "target_r": 0.9127774027014924,
+      "belt_r": 0.8639830528783926,
+      "vernier_target_r": 0.9378003620668508,
+      "gap": 0.025022959365358366,
+      "trials_at_90": 17
+    },
+    "folds": [
+      {
+        "split": "transfer to pilot 1",
+        "regime": "all",
+        "n": 33,
+        "recipe": [
+          "uncued",
+          "setup paced",
+          20,
+          20.0,
+          null,
+          0.003,
+          "compressed"
+        ],
+        "target_r": 0.8556639457225481,
+        "belt_r": 0.7783705106012618,
+        "vernier_target_r": 0.8841314158671857,
+        "gap": 0.028467470144637574,
+        "trials_at_90": 16,
+        "by_pilot": [
+          {
+            "n": 33,
+            "recipe": [
+              "uncued",
+              "setup paced",
+              20,
+              20.0,
+              null,
+              0.003,
+              "compressed"
+            ],
+            "target_r": 0.8556639457225481,
+            "belt_r": 0.7783705106012618,
+            "vernier_target_r": 0.8841314158671857,
+            "gap": 0.028467470144637574,
+            "trials_at_90": 16
+          }
+        ]
+      },
+      {
+        "split": "transfer to pilot 1",
+        "regime": "no paired belt setup",
+        "n": 33,
+        "recipe": [
+          "uncued",
+          "setup paced",
+          20,
+          20.0,
+          null,
+          0.003,
+          "compressed"
+        ],
+        "target_r": 0.8556639457225481,
+        "belt_r": 0.7783705106012618,
+        "vernier_target_r": 0.8841314158671857,
+        "gap": 0.028467470144637574,
+        "trials_at_90": 16,
+        "by_pilot": [
+          {
+            "n": 33,
+            "recipe": [
+              "uncued",
+              "setup paced",
+              20,
+              20.0,
+              null,
+              0.003,
+              "compressed"
+            ],
+            "target_r": 0.8556639457225481,
+            "belt_r": 0.7783705106012618,
+            "vernier_target_r": 0.8841314158671857,
+            "gap": 0.028467470144637574,
+            "trials_at_90": 16
+          }
+        ]
+      },
+      {
+        "split": "transfer to pilot 1",
+        "regime": "no setup",
+        "n": 33,
+        "recipe": [
+          "fixedX",
+          "paced",
+          20.0,
+          null,
+          1.2,
+          "compressed"
+        ],
+        "target_r": 0.10006589440157687,
+        "belt_r": 0.09425123758865957,
+        "vernier_target_r": 0.8841314158671857,
+        "gap": 0.7840655214656088,
+        "trials_at_90": 0,
+        "by_pilot": [
+          {
+            "n": 33,
+            "recipe": [
+              "fixedX",
+              "paced",
+              20.0,
+              null,
+              1.2,
+              "compressed"
+            ],
+            "target_r": 0.10006589440157687,
+            "belt_r": 0.09425123758865957,
+            "vernier_target_r": 0.8841314158671857,
+            "gap": 0.7840655214656088,
+            "trials_at_90": 0
+          }
+        ]
+      },
+      {
+        "split": "transfer to pilot 1",
+        "regime": "rate agnostic",
+        "n": 33,
+        "recipe": [
+          "paced and fixed",
+          "bandpass",
+          0.08,
+          0.16,
+          0.0
+        ],
+        "target_r": 0.7927903256300025,
+        "belt_r": 0.7261535323311782,
+        "vernier_target_r": 0.8841314158671857,
+        "gap": 0.09134109023718318,
+        "trials_at_90": 5,
+        "by_pilot": [
+          {
+            "n": 33,
+            "recipe": [
+              "paced and fixed",
+              "bandpass",
+              0.08,
+              0.16,
+              0.0
+            ],
+            "target_r": 0.7927903256300025,
+            "belt_r": 0.7261535323311782,
+            "vernier_target_r": 0.8841314158671857,
+            "gap": 0.09134109023718318,
+            "trials_at_90": 5
+          }
+        ]
+      },
+      {
+        "split": "transfer to pilot 2",
+        "regime": "all",
+        "n": 33,
+        "recipe": [
+          "paired",
+          "setup paced",
+          10,
+          20.0,
+          0.2,
+          0.03,
+          "compressed"
+        ],
+        "target_r": -0.6051950157760447,
+        "belt_r": -0.5783284703746248,
+        "vernier_target_r": 0.9816768672816689,
+        "gap": 1.5868718830577135,
+        "trials_at_90": 0,
+        "by_pilot": [
+          {
+            "n": 33,
+            "recipe": [
+              "paired",
+              "setup paced",
+              10,
+              20.0,
+              0.2,
+              0.03,
+              "compressed"
+            ],
+            "target_r": -0.6051950157760447,
+            "belt_r": -0.5783284703746248,
+            "vernier_target_r": 0.9816768672816689,
+            "gap": 1.5868718830577135,
+            "trials_at_90": 0
+          }
+        ]
+      },
+      {
+        "split": "transfer to pilot 2",
+        "regime": "no paired belt setup",
+        "n": 33,
+        "recipe": [
+          "paced tilt",
+          "harmonic",
+          20.0,
+          3,
+          0.003,
+          "compressed"
+        ],
+        "target_r": 0.7119110172068942,
+        "belt_r": 0.6991703725847263,
+        "vernier_target_r": 0.9816768672816689,
+        "gap": 0.2697658500747747,
+        "trials_at_90": 7,
+        "by_pilot": [
+          {
+            "n": 33,
+            "recipe": [
+              "paced tilt",
+              "harmonic",
+              20.0,
+              3,
+              0.003,
+              "compressed"
+            ],
+            "target_r": 0.7119110172068942,
+            "belt_r": 0.6991703725847263,
+            "vernier_target_r": 0.9816768672816689,
+            "gap": 0.2697658500747747,
+            "trials_at_90": 7
+          }
+        ]
+      },
+      {
+        "split": "transfer to pilot 2",
+        "regime": "no setup",
+        "n": 33,
+        "recipe": [
+          "fixedX",
+          "paced",
+          12.0,
+          0.2,
+          -0.6,
+          "compressed"
+        ],
+        "target_r": 0.25068017186530284,
+        "belt_r": 0.2561587796469513,
+        "vernier_target_r": 0.9816768672816689,
+        "gap": 0.730996695416366,
+        "trials_at_90": 0,
+        "by_pilot": [
+          {
+            "n": 33,
+            "recipe": [
+              "fixedX",
+              "paced",
+              12.0,
+              0.2,
+              -0.6,
+              "compressed"
+            ],
+            "target_r": 0.25068017186530284,
+            "belt_r": 0.2561587796469513,
+            "vernier_target_r": 0.9816768672816689,
+            "gap": 0.730996695416366,
+            "trials_at_90": 0
+          }
+        ]
+      },
+      {
+        "split": "transfer to pilot 2",
+        "regime": "rate agnostic",
+        "n": 33,
+        "recipe": [
+          "paced tilt",
+          "FIR",
+          [
+            0,
+            10,
+            20,
+            30,
+            40,
+            50,
+            60,
+            70,
+            80,
+            90,
+            100,
+            110,
+            120,
+            130,
+            140,
+            150
+          ],
+          3,
+          0.3,
+          "level"
+        ],
+        "target_r": 0.7618538753756469,
+        "belt_r": 0.745580574301704,
+        "vernier_target_r": 0.9816768672816689,
+        "gap": 0.21982299190602206,
+        "trials_at_90": 6,
+        "by_pilot": [
+          {
+            "n": 33,
+            "recipe": [
+              "paced tilt",
+              "FIR",
+              [
+                0,
+                10,
+                20,
+                30,
+                40,
+                50,
+                60,
+                70,
+                80,
+                90,
+                100,
+                110,
+                120,
+                130,
+                140,
+                150
+              ],
+              3,
+              0.3,
+              "level"
+            ],
+            "target_r": 0.7618538753756469,
+            "belt_r": 0.745580574301704,
+            "vernier_target_r": 0.9816768672816689,
+            "gap": 0.21982299190602206,
+            "trials_at_90": 6
+          }
+        ]
+      },
+      {
+        "split": "reserved repetitions",
+        "regime": "all",
+        "n": 24,
+        "recipe": [
+          "paired",
+          "setup paced",
+          20,
+          12.0,
+          0.2,
+          0.3,
+          "compressed"
+        ],
+        "target_r": 0.8885420819679252,
+        "belt_r": 0.8408140491206882,
+        "vernier_target_r": 0.9378003620668508,
+        "gap": 0.04925828009892563,
+        "trials_at_90": 11,
+        "by_pilot": [
+          {
+            "n": 12,
+            "recipe": [
+              "paired",
+              "setup paced",
+              20,
+              12.0,
+              0.2,
+              0.3,
+              "compressed"
+            ],
+            "target_r": 0.9077458388402991,
+            "belt_r": 0.819186428540065,
+            "vernier_target_r": 0.8906513650400362,
+            "gap": -0.017094473800262966,
+            "trials_at_90": 7
+          },
+          {
+            "n": 12,
+            "recipe": [
+              "paired",
+              "setup paced",
+              20,
+              12.0,
+              0.2,
+              0.3,
+              "compressed"
+            ],
+            "target_r": 0.8693383250955516,
+            "belt_r": 0.8624416697013114,
+            "vernier_target_r": 0.9849493590936654,
+            "gap": 0.11561103399811379,
+            "trials_at_90": 4
+          }
+        ]
+      },
+      {
+        "split": "reserved repetitions",
+        "regime": "no paired belt setup",
+        "n": 24,
+        "recipe": [
+          "uncued",
+          "setup paced",
+          20,
+          20.0,
+          0.2,
+          0.003,
+          "compressed"
+        ],
+        "target_r": 0.9127774027014924,
+        "belt_r": 0.8639830528783926,
+        "vernier_target_r": 0.9378003620668508,
+        "gap": 0.025022959365358366,
+        "trials_at_90": 17,
+        "by_pilot": [
+          {
+            "n": 12,
+            "recipe": [
+              "uncued",
+              "setup paced",
+              20,
+              20.0,
+              0.2,
+              0.003,
+              "compressed"
+            ],
+            "target_r": 0.8925040472751536,
+            "belt_r": 0.8075685482617377,
+            "vernier_target_r": 0.8906513650400362,
+            "gap": -0.0018526822351174754,
+            "trials_at_90": 7
+          },
+          {
+            "n": 12,
+            "recipe": [
+              "uncued",
+              "setup paced",
+              20,
+              20.0,
+              0.2,
+              0.003,
+              "compressed"
+            ],
+            "target_r": 0.9330507581278312,
+            "belt_r": 0.9203975574950475,
+            "vernier_target_r": 0.9849493590936654,
+            "gap": 0.05189860096583421,
+            "trials_at_90": 10
+          }
+        ]
+      },
+      {
+        "split": "reserved repetitions",
+        "regime": "no setup",
+        "n": 24,
+        "recipe": [
+          "fixedX",
+          "paced",
+          12.0,
+          null,
+          0.0,
+          "compressed"
+        ],
+        "target_r": 0.6189165153392323,
+        "belt_r": 0.5599687907128964,
+        "vernier_target_r": 0.9378003620668508,
+        "gap": 0.3188838467276185,
+        "trials_at_90": 0,
+        "by_pilot": [
+          {
+            "n": 12,
+            "recipe": [
+              "fixedX",
+              "paced",
+              12.0,
+              null,
+              0.0,
+              "compressed"
+            ],
+            "target_r": 0.6109335955908457,
+            "belt_r": 0.5069713460762114,
+            "vernier_target_r": 0.8906513650400362,
+            "gap": 0.27971776944919047,
+            "trials_at_90": 0
+          },
+          {
+            "n": 12,
+            "recipe": [
+              "fixedX",
+              "paced",
+              12.0,
+              null,
+              0.0,
+              "compressed"
+            ],
+            "target_r": 0.6268994350876189,
+            "belt_r": 0.6129662353495814,
+            "vernier_target_r": 0.9849493590936654,
+            "gap": 0.3580499240060465,
+            "trials_at_90": 0
+          }
+        ]
+      },
+      {
+        "split": "reserved repetitions",
+        "regime": "rate agnostic",
+        "n": 24,
+        "recipe": [
+          "paced tilt",
+          "FIR",
+          [
+            0,
+            10,
+            20,
+            30,
+            40,
+            50,
+            60,
+            70,
+            80,
+            90,
+            100,
+            110,
+            120,
+            130,
+            140,
+            150
+          ],
+          2,
+          0.3,
+          "level"
+        ],
+        "target_r": 0.8032357821222083,
+        "belt_r": 0.7606445242196141,
+        "vernier_target_r": 0.9378003620668508,
+        "gap": 0.13456457994464255,
+        "trials_at_90": 9,
+        "by_pilot": [
+          {
+            "n": 12,
+            "recipe": [
+              "paced tilt",
+              "FIR",
+              [
+                0,
+                10,
+                20,
+                30,
+                40,
+                50,
+                60,
+                70,
+                80,
+                90,
+                100,
+                110,
+                120,
+                130,
+                140,
+                150
+              ],
+              2,
+              0.3,
+              "level"
+            ],
+            "target_r": 0.8782163580658788,
+            "belt_r": 0.797611502130526,
+            "vernier_target_r": 0.8906513650400362,
+            "gap": 0.012435006974157337,
+            "trials_at_90": 7
+          },
+          {
+            "n": 12,
+            "recipe": [
+              "paced tilt",
+              "FIR",
+              [
+                0,
+                10,
+                20,
+                30,
+                40,
+                50,
+                60,
+                70,
+                80,
+                90,
+                100,
+                110,
+                120,
+                130,
+                140,
+                150
+              ],
+              2,
+              0.3,
+              "level"
+            ],
+            "target_r": 0.7282552061785378,
+            "belt_r": 0.7236775463087025,
+            "vernier_target_r": 0.9849493590936654,
+            "gap": 0.25669415291512765,
+            "trials_at_90": 2
+          }
+        ]
+      }
+    ],
+    "setup_trials_excluded": 6,
+    "additional_candidates": 324
+  },
+  "frozen_candidate": {
+    "all": {
+      "n": 70,
+      "target_r": 0.8925489880500854,
+      "belt_r": 0.8405043001997594,
+      "trials_at_90": 38
+    },
+    "reserved": {
+      "n": 24,
+      "target_r": 0.9127774027014919,
+      "belt_r": 0.8639830528783922,
+      "trials_at_90": 17
+    },
+    "pilot_reserved": [
+      {
+        "n": 12,
+        "target_r": 0.8925040472751532,
+        "belt_r": 0.8075685482617373,
+        "trials_at_90": 7
+      },
+      {
+        "n": 12,
+        "target_r": 0.933050758127831,
+        "belt_r": 0.9203975574950466,
+        "trials_at_90": 10
+      }
+    ],
+    "belt_checks_reserved": {
+      "same_trial": 0.864768439050618,
+      "different_repeat": 0.8583136720149551,
+      "after_removing_paced_cycle": 0.08173169124953651
+    },
+    "conditions_reserved": {
+      "normal": [
+        0.9318731683909933,
+        0.8771226458824777
+      ],
+      "deep": [
+        0.939736734954877,
+        0.8902476016216392
+      ],
+      "shallow": [
+        0.9188901556826234,
+        0.9006936032907525
+      ],
+      "normal_no_feedback": [
+        0.9353404853525502,
+        0.9141461820295425
+      ],
+      "deep_no_feedback": [
+        0.8629417338220298,
+        0.8155832064304928
+      ],
+      "shallow_no_feedback": [
+        0.8878821380058787,
+        0.7861050780154475
+      ]
+    },
+    "flat_hold_last_excursion_s": 59.4,
+    "hold_peak_by_decade": {
+      "0": 0.1999985497491794,
+      "10": 0.1999985497491794,
+      "20": 0.1999985497491794,
+      "30": 0.1999985497491794,
+      "40": 0.13089361372400699,
+      "50": 0.07939098988419224
+    }
+  },
+  "motion_guard": {
+    "all": {
+      "n": 70,
+      "target_r": 0.8869216503067068,
+      "belt_r": 0.8355263460947692,
+      "trials_at_90": 35
+    },
+    "reserved": {
+      "n": 24,
+      "target_r": 0.9092508264800935,
+      "belt_r": 0.8604045807222912,
+      "trials_at_90": 16
+    },
+    "pilot_reserved": [
+      {
+        "n": 12,
+        "target_r": 0.8876593491897337,
+        "belt_r": 0.8019721241891155,
+        "trials_at_90": 6
+      },
+      {
+        "n": 12,
+        "target_r": 0.9308423037704533,
+        "belt_r": 0.9188370372554671,
+        "trials_at_90": 10
+      }
+    ],
+    "belt_checks_reserved": {
+      "same_trial": 0.861210781665899,
+      "different_repeat": 0.854567320656276,
+      "after_removing_paced_cycle": 0.07695903731433906
+    },
+    "conditions_reserved": {
+      "normal": [
+        0.9316013349417559,
+        0.8763431407519067
+      ],
+      "deep": [
+        0.9393232671546687,
+        0.8887526286068445
+      ],
+      "shallow": [
+        0.9105662471585744,
+        0.8918138043147821
+      ],
+      "normal_no_feedback": [
+        0.9358727284556582,
+        0.9104470210791231
+      ],
+      "deep_no_feedback": [
+        0.8617343139290212,
+        0.814500072224186
+      ],
+      "shallow_no_feedback": [
+        0.8764070672408827,
+        0.7805708173569056
+      ]
+    },
+    "flat_hold_last_excursion_s": 2.5,
+    "hold_peak_by_decade": {
+      "0": 0.1615757953102137,
+      "10": 6.430411758628907e-13,
+      "20": 0.0,
+      "30": 0.0,
+      "40": 0.0,
+      "50": 0.0
+    }
+  },
+  "rate_fallback": {
+    "all": {
+      "n": 70,
+      "target_r": 0.8809513030101358,
+      "belt_r": 0.8297841113843928,
+      "trials_at_90": 34
+    },
+    "reserved": {
+      "n": 24,
+      "target_r": 0.9065798411514306,
+      "belt_r": 0.8564598404206561,
+      "trials_at_90": 16
+    },
+    "pilot_reserved": [
+      {
+        "n": 12,
+        "target_r": 0.8852196826933331,
+        "belt_r": 0.7973014243197224,
+        "trials_at_90": 6
+      },
+      {
+        "n": 12,
+        "target_r": 0.9279399996095282,
+        "belt_r": 0.9156182565215899,
+        "trials_at_90": 10
+      }
+    ],
+    "belt_checks_reserved": {
+      "same_trial": 0.8572064153997054,
+      "different_repeat": 0.8511821851727563,
+      "after_removing_paced_cycle": 0.06942455780461222
+    },
+    "conditions_reserved": {
+      "normal": [
+        0.92796605303096,
+        0.86789493335609
+      ],
+      "deep": [
+        0.9382702183025368,
+        0.8868428848085739
+      ],
+      "shallow": [
+        0.9090191767922515,
+        0.8895994648876828
+      ],
+      "normal_no_feedback": [
+        0.9358477247953024,
+        0.9103193676717793
+      ],
+      "deep_no_feedback": [
+        0.8586969149383852,
+        0.8111124242046697
+      ],
+      "shallow_no_feedback": [
+        0.869678959049148,
+        0.772989967595141
+      ]
+    },
+    "flat_hold_last_excursion_s": 2.5,
+    "hold_peak_by_decade": {
+      "0": 0.1615757953102137,
+      "10": 6.430411758628907e-13,
+      "20": 0.0,
+      "30": 0.0,
+      "40": 0.0,
+      "50": 0.0
+    }
+  },
+  "synthetic_xyz": [
+    {
+      "bpm": 6,
+      "noise_mg": 0.2,
+      "guard": false,
+      "fallback": false,
+      "target_r": 0.91692404896171,
+      "hold_peak_20_to_40s": 0.19995593175517035
+    },
+    {
+      "bpm": 6,
+      "noise_mg": 0.2,
+      "guard": true,
+      "fallback": false,
+      "target_r": 0.8987179810331503,
+      "hold_peak_20_to_40s": 0.01344052736813417
+    },
+    {
+      "bpm": 6,
+      "noise_mg": 0.2,
+      "guard": true,
+      "fallback": true,
+      "target_r": 0.8987179810331503,
+      "hold_peak_20_to_40s": 0.01344052736813417
+    },
+    {
+      "bpm": 6,
+      "noise_mg": 2.0,
+      "guard": false,
+      "fallback": false,
+      "target_r": 0.9162334913252682,
+      "hold_peak_20_to_40s": 0.19998828239969746
+    },
+    {
+      "bpm": 6,
+      "noise_mg": 2.0,
+      "guard": true,
+      "fallback": false,
+      "target_r": 0.8987391400808856,
+      "hold_peak_20_to_40s": 0.13236439554292478
+    },
+    {
+      "bpm": 6,
+      "noise_mg": 2.0,
+      "guard": true,
+      "fallback": true,
+      "target_r": 0.8987391400808856,
+      "hold_peak_20_to_40s": 0.13236439554292478
+    },
+    {
+      "bpm": 10,
+      "noise_mg": 0.2,
+      "guard": false,
+      "fallback": false,
+      "target_r": -0.6659165570444409,
+      "hold_peak_20_to_40s": 0.17403546390376085
+    },
+    {
+      "bpm": 10,
+      "noise_mg": 0.2,
+      "guard": true,
+      "fallback": false,
+      "target_r": -0.6659483487352792,
+      "hold_peak_20_to_40s": 0.008871039381399548
+    },
+    {
+      "bpm": 10,
+      "noise_mg": 0.2,
+      "guard": true,
+      "fallback": true,
+      "target_r": 0.7145905521488336,
+      "hold_peak_20_to_40s": 0.008871039381399548
+    },
+    {
+      "bpm": 10,
+      "noise_mg": 2.0,
+      "guard": false,
+      "fallback": false,
+      "target_r": -0.650189665299135,
+      "hold_peak_20_to_40s": 0.16234067958109044
+    },
+    {
+      "bpm": 10,
+      "noise_mg": 2.0,
+      "guard": true,
+      "fallback": false,
+      "target_r": -0.6502248949985966,
+      "hold_peak_20_to_40s": 0.11869017828935768
+    },
+    {
+      "bpm": 10,
+      "noise_mg": 2.0,
+      "guard": true,
+      "fallback": true,
+      "target_r": 0.715208669049042,
+      "hold_peak_20_to_40s": 0.08232086666733895
+    },
+    {
+      "bpm": 14,
+      "noise_mg": 0.2,
+      "guard": false,
+      "fallback": false,
+      "target_r": -0.16331711263432427,
+      "hold_peak_20_to_40s": 0.11948736363529844
+    },
+    {
+      "bpm": 14,
+      "noise_mg": 0.2,
+      "guard": true,
+      "fallback": false,
+      "target_r": -0.16337574603155686,
+      "hold_peak_20_to_40s": 0.008001198953741295
+    },
+    {
+      "bpm": 14,
+      "noise_mg": 0.2,
+      "guard": true,
+      "fallback": true,
+      "target_r": 0.7601335077708198,
+      "hold_peak_20_to_40s": 0.004892988466662085
+    },
+    {
+      "bpm": 14,
+      "noise_mg": 2.0,
+      "guard": false,
+      "fallback": false,
+      "target_r": -0.15315305693001194,
+      "hold_peak_20_to_40s": 0.12787859432836846
+    },
+    {
+      "bpm": 14,
+      "noise_mg": 2.0,
+      "guard": true,
+      "fallback": false,
+      "target_r": -0.15320623423574234,
+      "hold_peak_20_to_40s": 0.06315108470062647
+    },
+    {
+      "bpm": 14,
+      "noise_mg": 2.0,
+      "guard": true,
+      "fallback": true,
+      "target_r": 0.7601867441891331,
+      "hold_peak_20_to_40s": 0.04554651691589995
+    }
+  ],
+  "donor_deviation_correction": {
+    "n": 24,
+    "target_r": 0.9115872425841158,
+    "belt_r": 0.8635038289264383,
+    "residual_r": 0.08996372741883206
+  },
+  "input_sha256": {
+    "pilot-original-replay.json": "c131abb83f4369716c713bb3e40662ea383c61659858a24d56ee79730ef73a4a",
+    "pilot-waveform-replay.json": "177f5689c5cf743f7aa4446b289fd1d831eb84be31aed458235bd0a1646d1c45",
+    "pilot-winners-overall.json": "6d6aab14d9e52ee24963da25853c242d081defef1e163f75473655d431ab66c1",
+    "pilot-winners-other.json": "2f5ed20eab9a32592b1c8a4ab2a1b2428ddd7296dc27ba270ac0b902ffa1c3b5"
+  }
+}

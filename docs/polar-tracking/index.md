@@ -5,7 +5,9 @@ layout: default
 
 # Tracking breathing with Polar H10 alone
 
-The strongest candidate for the next Respyra study is a **10-second paced setup followed by a Polar-only chest-tilt filter**. The setup uses Polar acceleration and the study's breathing cue. Once setup ends, the displayed level uses only current and past accelerometer packets. On the two pilot recordings it achieved signed Vernier correlations of **0.737 and 0.568**, with expansion/contraction balanced accuracy of **78% and 65%**.
+The original **10-second paced setup followed by a Polar-only chest-tilt filter** uses Polar acceleration and the study's breathing cue. Once setup ends, the displayed level uses only current and past accelerometer packets. On the two pilot recordings it achieved signed Vernier correlations of **0.737 and 0.568**, with expansion/contraction balanced accuracy of **78% and 65%**.
+
+A subsequent search reached **0.909** against the six-breath/min target on 24 reserved trials with a motion guard. Vernier reached **0.938** on the same samples. [Paced waveform results, hold test and limits of breath-specific tracking](correlation/)
 
 [Expansion and contraction detection benchmark](direction/)
 
