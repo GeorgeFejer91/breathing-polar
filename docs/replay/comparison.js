@@ -111,7 +111,7 @@ export function readWinnerCatalog(payload) {
 
 let winnerCatalog;
 export function loadWinnerCatalog() {
-  winnerCatalog ??= fetch(new URL('pilot-winners.json?v=top-six', import.meta.url)).then(response => {
+  winnerCatalog ??= fetch(new URL('pilot-winners.json?v=polar-modes', import.meta.url)).then(response => {
     if (!response.ok) throw new Error('Winner catalog unavailable');
     return response.json();
   }).then(readWinnerCatalog).catch(error => {
@@ -232,11 +232,13 @@ export function createComparison(onChange) {
   const failures = new Set();
   let winnerCount = 0;
   let winnerRanks = new Map();
+  let filtered = false;
 
   function showOtherSummary() {
     if (otherWinners.hidden) return;
-    const selected = otherWinners.querySelectorAll('input:checked').length;
-    const title = winnerRanks.size === winnerCount ? `Ranks ${VISIBLE_WINNERS + 1}–${winnerCount}` : 'More Polar winners';
+    const selected = otherWinners.querySelectorAll('label:not([hidden]) input:checked').length;
+    const title = filtered || winnerRanks.size === winnerCount
+      ? `Ranks ${VISIBLE_WINNERS + 1}–${winnerRanks.size}` : 'More Polar winners';
     otherSummary.textContent = title + (selected ? ` · ${selected} selected` : '');
   }
 
@@ -262,6 +264,11 @@ export function createComparison(onChange) {
 
   function setWinners(entries) {
     winnerCount = entries.length;
+    const fallback = fields.findIndex(({channel}) => channel.id === 'wave_calibration_fir');
+    if (fallback >= 0 && !entries.some(entry => entry.id === fields[fallback].channel.id)) {
+      fields[fallback].label.remove();
+      fields.splice(fallback, 1);
+    }
     for (const group of WINNER_GROUPS) {
       winnerColumns.set(group, entries.filter(entry => entry.group === group && !entry.legacy).map(entry => entry.id));
     }
@@ -284,9 +291,10 @@ export function createComparison(onChange) {
     setWinnerRanks(new Map(entries.map(({id, rank}) => [id, rank])));
   }
 
-  function setWinnerRanks(ranks) {
-    if (!winnerCount || (ranks.size === winnerRanks.size &&
+  function setWinnerRanks(ranks, visibleOnly = false) {
+    if (!winnerCount || (visibleOnly === filtered && ranks.size === winnerRanks.size &&
         [...ranks].every(([id, rank]) => winnerRanks.get(id) === rank))) return;
+    filtered = visibleOnly;
     winnerRanks = ranks;
     const rankFor = ({channel}) => channel.group === 'vernier-waveforms' ? 0 : ranks.get(channel.id) ?? winnerCount + 1;
     fields.sort((a, b) => rankFor(a) - rankFor(b));
@@ -294,9 +302,10 @@ export function createComparison(onChange) {
       const rank = ranks.get(channel.id);
       position.textContent = rank ? `${rank}.` : '';
       position.hidden = !rank;
+      label.hidden = filtered && !rank;
       (rank && rank <= VISIBLE_WINNERS ? topWinners : otherFields).append(label);
     }
-    otherWinners.hidden = !otherFields.querySelector('input');
+    otherWinners.hidden = !otherFields.querySelector('label:not([hidden])');
     showOtherSummary();
     onChange();
   }
@@ -312,7 +321,7 @@ export function createComparison(onChange) {
     failures.delete(group);
     showWinnerStatus();
     try {
-      const response = await fetch(new URL(`pilot-winners-${group}.json?v=top-six`, import.meta.url));
+      const response = await fetch(new URL(`pilot-winners-${group}.json?v=polar-modes`, import.meta.url));
       if (!response.ok) throw new Error('Winner waveforms unavailable');
       winnerTracks.set(group, readProjection(await response.json(), 'respyra-winner-traces-v1', columns));
     } catch {
@@ -334,7 +343,8 @@ export function createComparison(onChange) {
   }
 
   function select(selection) {
-    fields.forEach(({box, channel}) => {
+    fields.forEach(({box, channel, label}) => {
+      if (selection === 'all' && label.hidden) return;
       box.checked = selection === 'default' ? Boolean(channel.initial) : selection === 'all';
     });
     showOtherSummary();

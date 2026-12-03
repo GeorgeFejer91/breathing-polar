@@ -308,28 +308,29 @@ def setup_window(packet, xyz, start, end, seconds):
     return grid
 
 
+def load_pilot(streams, meta):
+    rec = load_recording(None, meta, streams=streams, polar_clock=True)
+    origin, start, stop, _, _, trials = parse_markers(*streams["markers"][:2])
+    packet, xyz = align_packets(*streams["Accelerometer"])
+    first = packet >= trials[0][-2]
+    grid, fresh, _ = packet_grid(packet[first], xyz[first], rec.time + origin)
+    setup = {n: setup_window(packet, xyz, start, stop, n) for n in SETUP_SECONDS}
+    paired = build_filters(rec, meta["calibration"])
+    pairs = {}
+    for key, label in PAIRED.items():
+        value = np.full(len(grid), np.nan)
+        value[paired.first:] = paired.waves[key]
+        pairs[(label, "paired", "paired")] = np.where(fresh, value, np.nan)
+    target_t, target, _ = streams["stim"]
+    i = previous_indices(target_t, rec.time + origin)
+    cue = np.where((i >= 0) & (rec.time + origin - target_t[i] <= .15), target[i, 0], np.nan)
+    return rec, grid, fresh, setup, pairs, packet, xyz, origin, trials, cue
+
+
 def read_pilots(data):
     manifest = json.loads((data / "reconstructed-feedback/reconstruction.json").read_bytes())
     folders = sorted(path.parent for path in (data / "xdf-csv").glob("*/metadata.json"))
-    pilots = []
-    for path, meta in zip(folders, manifest["recordings"], strict=True):
-        streams = read_recording(path)
-        rec = load_recording(path, meta, streams=streams, polar_clock=True)
-        origin, start, stop, _, _, trials = parse_markers(*streams["markers"][:2])
-        packet, xyz = align_packets(*streams["Accelerometer"])
-        first = packet >= trials[0][-2]
-        grid, fresh, _ = packet_grid(packet[first], xyz[first], rec.time + origin)
-        setup = {n: setup_window(packet, xyz, start, stop, n) for n in SETUP_SECONDS}
-        paired = build_filters(rec, meta["calibration"])
-        pairs = {}
-        for key, label in PAIRED.items():
-            value = np.full(len(grid), np.nan)
-            value[paired.first:] = paired.waves[key]
-            pairs[(label, "paired", "paired")] = np.where(fresh, value, np.nan)
-        target_t, target, _ = streams["stim"]
-        i = previous_indices(target_t, rec.time + origin)
-        cue = np.where((i >= 0) & (rec.time + origin - target_t[i] <= .15), target[i, 0], np.nan)
-        pilots.append((rec, grid, fresh, setup, pairs, packet, xyz, origin, trials, cue))
+    pilots = [load_pilot(read_recording(path), meta) for path, meta in zip(folders, manifest["recordings"], strict=True)]
     if len(pilots) != 2 or sum(len(pilot[8]) for pilot in pilots) != 72:
         raise ValueError("Expected 72 tracking trials in the two pilot recordings")
     return pilots

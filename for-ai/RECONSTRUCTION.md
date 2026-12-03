@@ -140,19 +140,27 @@ trial windows and windows meeting the common coverage rule.
 
 > uv run analysis/export_replay_winners.py
 
-The exporter reads the current benchmark and selects each condition-balanced
-display-scale metric leader, each calibration-scale metric leader, the top
-three distinct joint families on each scale, and each pilot and condition's
-display-scale joint leader. Deduplicate identical configurations. Use trial
-coverage first, then the condition-balanced display-scale joint rank to assign
-the continuous numbers in Display settings. Put ranks 1–6 in the startup
-group and select them with Vernier by default. Load ranks 7–16 on selection. The
-separate synthetic scopes remain in the score table by simulated target rate.
+The exporter uses the original benchmark to identify the previous 16
+waveforms. It replays them with nine Polar-only waveforms on the same
+Polar-clock inference grid, and scores the same 35 later trials in each pilot.
+Reserve each first trial for the paced setup proxy. Give both pilots and all
+six conditions equal weight. Add the comparison as the default scope in the
+aggregate file, with preparation and smoothing metadata for the tracker tabs.
+The original pilot scopes and synthetic rate screen remain available under
+Trials.
+
+The 16 markers include the overall measure leaders and leading joint families
+on both scales, the tracker-mode joint leaders, and the paced correlation
+runner-up. Fill the remaining places by display-scale joint score. Put ranks
+1–6 in the startup group and select them with Vernier by default. Load ranks
+7–16 on selection. Tracker tabs filter the marker list and leaderboard
+together. Joint rank within a tracker mode uses all tested methods in that mode.
 
 The [catalog](../docs/replay/pilot-winners.json) binds each plotted method to an
 approved archived column or to its column in one of the two lazy-loaded trace
 files. New traces use the original 10 Hz inference times within the matched
 40-second trial. Emit null when the inferred packet or candidate is
 unavailable. The browser applies trial gain and clipping, then averages paired
-display values for the Average view. Candidate generation uses the same
-pretrial calibration and causal filters as the scoring benchmark.
+display values for the Average view. Candidate generation uses the same causal
+outputs for scoring and plotting. Direct-sample trackers take the newest native
+sample in each available packet and subtract a trailing six-second baseline.

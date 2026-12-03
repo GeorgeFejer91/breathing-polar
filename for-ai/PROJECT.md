@@ -12,10 +12,11 @@ display if a Polar H10 accelerometer estimator had driven the feedback. Show
 the candidate traces alongside the original Vernier feedback against the same
 target, trial clock, and display gain.
 
-The current candidates use the initial paired Polar and Vernier calibration to
-set their parameters and display scale. Once tracking starts, each estimate
-must depend only on available accelerometer packets and the state carried
-forward from earlier samples. Use the belt and target as comparison references.
+The candidates cover paired Polar and Vernier calibration, paced or uncued
+Polar-only setup, and fixed-mount tracking without a dedicated setup. Once
+setup ends, each estimate must depend only on available accelerometer packets
+and the state carried forward from earlier samples. Use the belt and target
+as comparison references.
 Preserve warm-up, stale samples, and gaps. Apply the original gain and screen
 limits after estimating the waveform.
 
@@ -226,6 +227,12 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   all 182 trial, scale, and metric combinations, plus selection retention,
   lazy loading, waveform values, keyboard focus, and reflow at 1440 and 320
   CSS pixels.
+- [x] Rebuild the default 16-marker shortlist from the earlier 16 and nine
+  Polar-only candidates on 70 shared later trials. Keep the overall measure
+  and tracker-mode leaders, with rank by joint score as the default. Link the
+  marker tabs and benchmark tracker filter. Preserve aggregate scores from
+  the original wider screen and keep turn detection on its own outcome
+  measures. The aggregate contains 25 candidates scored on every later trial.
 - [x] Move the replay to the Pages homepage and the inventory to `/data/`.
   Local Jekyll and Chrome checks at 1440 and 320 CSS pixels covered playback,
   asset loading, the inventory CSV, keyboard navigation, and replay bookmarks.

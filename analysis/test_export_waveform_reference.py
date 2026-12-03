@@ -6,6 +6,7 @@ import unittest
 import numpy as np
 
 from benchmark_feedback_agreement import feedback_candidates
+from benchmark_replay_shortlist import SETUPS, comparison_signals
 from export_waveform_reference import WAVES, causal_indices, phan_detector
 from reconstruct_pilot_feedback import PACKET_SAMPLES
 from validate_pilot_breathing import load_recording
@@ -25,7 +26,7 @@ class WaveformReferenceTest(unittest.TestCase):
         built_in, catalog = json.loads(channels.stdout)
         candidates = {tuple(entry["method"]) for entry in catalog}
         self.assertTrue(candidates)
-        self.assertTrue(set(built_in) - {"vernier_calibrated"} <= {entry["id"] for entry in catalog})
+        self.assertTrue({WAVES[key] for key in built_in if key != "vernier_calibrated"} <= candidates)
         for entry in catalog:
             if entry["legacy"]:
                 self.assertEqual(tuple(entry["method"]), WAVES[entry["id"]])
@@ -47,19 +48,21 @@ class WaveformReferenceTest(unittest.TestCase):
             "Accelerometer": (acc_time, axes, 100),
             "Respiration": (belt_time, force, 10),
             "stim": (belt_time, target, 10),
-            "markers": (np.array([0, 2, 20, 21, 24, 25, 85, 86]), markers, 0),
+            "markers": (np.array([0, 2, 35, 36, 39, 40, 85, 86]), markers, 0),
         }
         calibration = {"start_s": 3, "end_s": 18, "center_n": 5, "display_min_n": 3, "display_max_n": 7}
         metadata = {"recording_id": "test", "calibration": calibration}
         full = load_recording(None, metadata, streams=streams)
         first, expected = feedback_candidates(full, calibration)
-        self.assertLessEqual(candidates, expected.keys())
+        paired = {key for key in candidates if key[0] not in SETUPS}
+        self.assertLessEqual(paired, expected.keys())
 
         # Replay an input prefix, with a different target and post-calibration belt stream.
-        cutoff = 55
+        cutoff = 78
         packet_ends = acc_time[PACKET_SAMPLES - 1::PACKET_SAMPLES]
         keep = np.searchsorted(packet_ends, cutoff, side="right") * PACKET_SAMPLES
-        changed_force = force + 10 * (belt_time >= calibration["end_s"])[:, None]
+        # Leave the immediately adjacent force sample used to interpolate the calibration boundary.
+        changed_force = force + 10 * (belt_time >= calibration["end_s"] + .2)[:, None]
         partial = dict(
             streams,
             Accelerometer=(acc_time[:keep], axes[:keep], 100),
@@ -79,8 +82,20 @@ class WaveformReferenceTest(unittest.TestCase):
         for key in sorted(expected):
             with self.subTest(candidate=key):
                 np.testing.assert_allclose(observed[key][compared], expected[key][compared], atol=1e-10)
-        for candidate in candidates:
+        for candidate in paired:
             self.assertGreater(np.ptp(expected[candidate][compared]), .01)
+
+        # Polar-only setup can use the cue through its prescribed first-trial window.
+        original_replay, full_waves = comparison_signals(streams, metadata, paired, None)
+        partial["stim"] = (belt_time, np.where(belt_time[:, None] < 70, target, 0.), 10)
+        _, prefix_waves = comparison_signals(partial, metadata, paired, None)
+        self.assertLessEqual(candidates, full_waves.keys())
+        prefix = original_replay.time < cutoff
+        for key in sorted(candidates):
+            with self.subTest(shortlist_candidate=key):
+                samples = full_waves[key][prefix]
+                self.assertGreater(np.isfinite(samples).sum(), 50)
+                np.testing.assert_allclose(prefix_waves[key][prefix], samples, atol=1e-10)
 
     def test_alignment_uses_previous_source_and_explicit_freshness(self):
         index, age = causal_indices(np.array([1., 2., 4.]), np.array([.5, 1., 1.5, 3.1, 4.]))

@@ -4,17 +4,83 @@ const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');
 const status = document.getElementById('bench-status');
 const groupSelect = document.getElementById('bench-group');
+const modeSelect = document.getElementById('bench-mode');
+const tabs = document.getElementById('tracker-tabs');
+const panel = document.getElementById('tracker-panel');
 const scaleSelect = document.getElementById('bench-scale');
 const rankSelect = document.getElementById('bench-rank');
 const all = document.getElementById('bench-all');
 const body = document.getElementById('bench-rows');
 const caption = document.querySelector('.benchmark-caption');
 const trialNames = {
+  'Later trials · replay ranking': '70 later trials',
+  'Condition-balanced pilot ranking': 'Original joint ranking',
   normal: 'Normal · color target', deep: 'Deep · color target', shallow: 'Shallow · color target',
   normal_no_feedback: 'Normal · gray target', deep_no_feedback: 'Deep · gray target',
   shallow_no_feedback: 'Shallow · gray target',
 };
 const methodKey = method => JSON.stringify(method);
+const lowerIsBetter = new Set([4, 7, 8]);
+const compareScores = metric => (a, b) => b[1] - a[1] || (a[metric] - b[metric]) * (lowerIsBetter.has(metric) ? 1 : -1);
+
+function rankSubset(rows) {
+  const total = new Map(rows.map(([id]) => [id, 0]));
+  for (let metric = 2; metric <= 7; metric++) {
+    const compare = compareScores(metric);
+    const ordered = [...rows].sort(compare);
+    for (let start = 0; start < ordered.length;) {
+      let end = start + 1;
+      while (end < ordered.length && compare(ordered[start], ordered[end]) === 0) end++;
+      for (const [id] of ordered.slice(start, end)) total.set(id, total.get(id) + (start + end + 1) / 2);
+      start = end;
+    }
+  }
+  return rows.map(row => [...row.slice(0, 8), total.get(row[0]) / 6]);
+}
+
+function matchesMode(categories, mode) {
+  return mode === 'polar' ? categories[0] !== 'paired' : categories.includes(mode);
+}
+
+function mountTabs() {
+  if (!tabs.hidden) return;
+  for (const option of modeSelect.options) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.id = `tracker-tab-${option.value}`;
+    tab.value = option.value;
+    tab.textContent = option.textContent;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', panel.id);
+    tab.addEventListener('click', () => {
+      if (modeSelect.closest('label').hidden) groupSelect.selectedIndex = 0;
+      modeSelect.value = tab.value;
+      modeSelect.dispatchEvent(new Event('change'));
+    });
+    tabs.append(tab);
+  }
+  tabs.addEventListener('keydown', event => {
+    const index = [...tabs.children].indexOf(event.target);
+    const count = tabs.children.length;
+    const next = {ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1};
+    if (!Object.hasOwn(next, event.key)) return;
+    event.preventDefault();
+    const tab = tabs.children[next[event.key]];
+    tab.click();
+    tab.focus();
+  });
+  panel.setAttribute('role', 'tabpanel');
+  tabs.hidden = false;
+}
+
+function updateTabs(mode) {
+  for (const tab of tabs.children) {
+    const selected = tab.value === mode;
+    tab.setAttribute('aria-selected', selected);
+    tab.tabIndex = selected ? 0 : -1;
+    if (selected) panel.setAttribute('aria-labelledby', tab.id);
+  }
+}
 
 function renderRow(method, scores, winner, rank) {
   const [family, name] = method;
@@ -42,11 +108,15 @@ function render(data, winners, onRankChange) {
   const group = data.groups[groupSelect.value];
   const scored = group[scaleSelect.value];
   const reference = scored.find(([id]) => data.methods[id][0] === 'Reference');
-  const lowerIsBetter = new Set([4, 7, 8]);
-  const metric = Number(rankSelect.value);
-  const direction = lowerIsBetter.has(metric) ? 1 : -1;
-  const candidates = scored.filter(row => row !== reference)
-    .sort((a, b) => b[1] - a[1] || direction * (a[metric] - b[metric]))
+  const hasModes = groupSelect.selectedIndex === 0 && Boolean(data.trackingModes);
+  modeSelect.closest('label').hidden = !hasModes;
+  const mode = hasModes ? modeSelect.value : 'overall';
+  updateTabs(mode);
+  let eligible = scored.filter(row => row !== reference);
+  if (mode !== 'overall') {
+    eligible = rankSubset(eligible.filter(([id]) => matchesMode(data.trackingModes[id], mode)));
+  }
+  const candidates = eligible.sort(compareScores(Number(rankSelect.value)))
     .map(scores => {
       const method = data.methods[scores[0]];
       return {method, scores, winner: winners.get(methodKey(method))};
@@ -57,7 +127,7 @@ function render(data, winners, onRankChange) {
   const rows = visible.map(({method, scores, winner}) => renderRow(method, scores, winner, ranks.get(winner?.id)));
   if (reference) rows.unshift(renderRow(data.methods[reference[0]], reference));
   body.replaceChildren(...rows);
-  onRankChange(ranks);
+  onRankChange(ranks, mode !== 'overall');
   caption.textContent = group.balanced ? 'Equal-weight condition scores' : 'Median trial scores';
   scroll.hidden = !rows.length;
   status.textContent = `${visible.length} of ${candidates.length} Polar configurations shown · ${group.scored} of ${group.trials} trial windows scored.`;
@@ -66,7 +136,7 @@ function render(data, winners, onRankChange) {
 export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
   try {
     const [response, winners] = await Promise.all([
-      fetch(new URL('pilot-feedback-agreement.json', import.meta.url)), winnerCatalog,
+      fetch(new URL('pilot-feedback-agreement.json?v=polar-modes', import.meta.url)), winnerCatalog,
     ]);
     if (!response.ok) throw new Error('Scores unavailable');
     const data = await response.json();
@@ -81,7 +151,8 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
       group.append(new Option(trialNames[name] ?? name, name));
     }
     groupSelect.append(recorded, synthetic);
-    for (const control of [groupSelect, scaleSelect, rankSelect, all]) {
+    if (data.trackingModes) mountTabs();
+    for (const control of [groupSelect, scaleSelect, rankSelect, all, modeSelect]) {
       control.addEventListener('change', () => render(data, winnerMethods, onRankChange));
     }
     controls.hidden = false;
@@ -93,6 +164,13 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
     const textWidth = Math.max(...headers.map(header => measureNaturalWidth(prepareWithSegments(header.textContent, font))));
     const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     scroll.style.setProperty('--benchmark-score-width', `${Math.ceil(textWidth + padding + 2)}px`);
+    for (const tab of tabs.children) {
+      const style = getComputedStyle(tab);
+      const width = measureNaturalWidth(prepareWithSegments(tab.textContent, `${style.fontWeight} ${style.fontSize} Arial`));
+      const insets = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+        .reduce((sum, name) => sum + parseFloat(style[name]), 0);
+      tab.style.setProperty('--tracker-tab-width', `${Math.ceil(width + insets + 2)}px`);
+    }
   } catch {
     status.textContent = 'Candidate scores could not be loaded.';
   }
