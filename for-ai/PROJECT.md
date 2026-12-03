@@ -34,6 +34,30 @@ rankings by reference, measure, pilot, and condition to check consistency.
 Report simulation results by target rate as engineering evidence. The pilots
 provide human data for one paced rate, 6 breaths/min.
 
+### Public metric explanations
+
+Give every published Polar tracker, detector, and benchmark outcome a named
+entry under [How the Polar waveforms are estimated](../docs/index.html#waveform-methods).
+Publish or update the entry in the same change as the metric. Each entry has
+three labeled parts in this order.
+
+1. **Plain language.** Say what the metric estimates or measures. Name the
+   Polar accelerometer axes or features it reads, explain the transformation
+   in everyday terms, and give the main settings with units. State which inputs
+   are needed for setup, tracking, or scoring, including Vernier or a cue.
+2. **Technical calculation.** Give the formula or reproducible algorithm with
+   defined inputs and outputs, units, and the settings actually used. Include
+   applicable windows, cutoffs, lags, fits, thresholds, or gains. For scores,
+   name the source waveform, comparison reference, and aggregation.
+3. **Sources.** Link to the exact implementation and the paper or upstream
+   repository that supplied or inspired the method when applicable. Distinguish
+   adaptations, library references, and study-specific choices. Identify
+   study-developed metrics and cite their project code or protocol.
+
+Give individually selectable replay markers and current benchmark
+configurations their own entries, even when they share an algorithm. Describe
+historical parameter sweeps by method family with a link to the full settings.
+
 ## Polar-only biofeedback study goal
 
 Use Vernier recordings to benchmark a low-latency, signed chest-motion

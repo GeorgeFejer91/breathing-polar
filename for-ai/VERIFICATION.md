@@ -82,6 +82,13 @@ Signal scale, and Rank by. Check that the table's Replay rank matches the
 marker order, selected markers keep their waveforms, and Show all
 configurations preserves the 16 replay ranks.
 
+For changes to published metrics or their documentation, check each current
+benchmark configuration and replay marker against the
+[public metric explanation contract](PROJECT.md#public-metric-explanations).
+Verify the three labeled parts, exact settings and reference roles against
+the implementation. Resolve the linked sources and inspect the rendered
+sections. Mark a release with a missing explanation or source as incomplete.
+
 ## Gate 3: integrated readiness
 
 Run proportionate build, test, lint, type, runtime, visual, device, security,
