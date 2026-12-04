@@ -147,9 +147,7 @@ candidate. Reset scale or offset only under a defined setup or repositioning
 action. The display must preserve usable headroom separately from the signal
 representation.
 
-- [x] Re-score the guarded harmonic tracker against Vernier and audit
-  amplitude on 24 reserved trials. It reached r = 0.860 and PLV = 0.969
-  with 53% of Vernier’s robust excursion.
+- [x] Audit the guarded harmonic tracker on 24 reserved trials. Vernier r = 0.860, PLV = 0.969 and robust excursion was 53% of the belt’s.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials
@@ -309,6 +307,8 @@ representation.
 - [x] Plot [fast fixed smoothing](../analysis/README.md#bio-responsiveness-view-in-the-replay) against Vernier. On 24 reserved trials r = 0.700, PLV = 0.905 and rise/fall gains were 0.417/0.436.
 - [x] Test [packet cadence and voluntary movement](../analysis/README.md#faster-packet-delivery-and-voluntary-breathing). At the lower site modeled 200 Hz reached median r = 0.931 in five supine wearers. In WESAD seated guided breathing the 360 ms timing variant reached 0.267. The lower optical proxy recovered 46% of hold entry and 71% of release.
 - [x] Compare [direct and timing-adjusted feedback live](../analysis/README.md#compare-packet-timing-during-live-tracking) using Polar Stream Mini OSC notifications, a shared three-level setup and paired emissions. Software loopbacks verified four-second over-range holds and dropout.
+- [x] [Compare repeated attempts at the same cue](../analysis/README.md#does-polar-follow-differences-between-two-attempts-at-the-same-cue). The magnitude-corrected trace reached difference r = 0.196 and gain = 0.214 across 12 pairs. Training on another wearer’s differences reached r = 0.087.
+- [x] [Plot both final three-minute baselines](../analysis/README.md#three-minute-relaxation-baselines) with the previously frozen fast settings. Vernier r was 0.570 and 0.630 and mean level error was +0.927 and +0.105 setup units.
 - [ ] Compare H10 placement, posture, peak and trough fidelity in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
 - [ ] Validate depth changes, four-second and longer holds at multiple levels, and self-chosen pace with isolated cues and independent airflow for hold labels.
 

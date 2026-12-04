@@ -114,6 +114,18 @@ control-gain tolerances before recording the confirmation cohort.
    instruction changes on the shared recording clock. The measured belt
    and airflow determine what happened and when.
 
+Within the same mounting, repeat a short box sequence with identical phase
+timing and the same fixed display scale. Separately ask for a comfortable
+smaller or larger breath, counterbalance the order, and record the request
+on the event stream. Keep the requested depth and phase outside the Polar
+estimator. At matched times compare the difference in displayed Polar
+level with the difference in measured belt level. Report signed gain,
+which attempt reached higher, and the level retained across each
+airflow-verified four-second hold. Report requests the wearer did not
+achieve separately from attempts where the belt changed and the display
+missed it. Keep this paced comparison alongside the free-pace block.
+[Pilot repeat comparison](../analysis/README.md#does-polar-follow-differences-between-two-attempts-at-the-same-cue)
+
 In the separate development block, compare the ordinary lower-sternum
 placement with a midline position approximately 4 cm below the xiphoid
 and a reproducible lateral placement, if each can be fitted without

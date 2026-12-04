@@ -42,8 +42,13 @@ export const CONTROL_CHANNELS = [
   {id: 'control_gravity_fast', label: 'Magnitude correction · fast smoothing', controlLabel: 'Correction · fast smoothing',
     method: 'control-gravity-fast', color: '#397436', shape: 'M.5 .5H11.5V11.5H.5ZM3.5 3.5V8.5H8.5V3.5Z', initial: true},
 ];
-const CONTROL_VERSION = 'fast-smoothing';
+const CONTROL_VERSION = 'repeat-differences';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
+const REPEAT_SCORES = ['delta_r', 'delta_slope'];
+const REPEAT_CHANNELS = [...CONTROL_CHANNELS,
+  {id: 'harmonic_guarded', label: 'Paced harmonic with motion guard', method: 'control-harmonic-guard'},
+  {id: 'recorded_cue', label: 'Recorded cue'},
+];
 const VISIBLE_WINNERS = 6;
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
   maxAge: MAX_FRAME_AGE_MS};
@@ -365,20 +370,40 @@ export function createComparison(onChange) {
         || CONTROL_CHANNELS.some(({id}) => CONTROL_SCORES.some(key => !Number.isFinite(payload.scores?.[id]?.[key])))) {
       throw new Error('Invalid control scores');
     }
-    const rows = CONTROL_CHANNELS.map(({id, label, method}) => {
-      const row = html('tr');
-      const name = html('th');
-      name.scope = 'row';
-      const link = html('a', '', label);
-      link.href = '#' + method;
-      name.append(link);
-      row.append(name, ...CONTROL_SCORES.map(key => html('td', '', payload.scores[id][key].toFixed(3))));
-      return row;
-    });
+    function scoreRows(channels, scores, keys) {
+      return channels.map(({id, label, method}) => {
+        const row = html('tr');
+        const name = html('th');
+        name.scope = 'row';
+        if (method) {
+          const link = html('a', '', label);
+          link.href = '#' + method;
+          name.append(link);
+        } else name.textContent = label;
+        row.append(name, ...keys.map(key => {
+          const value = scores[id][key];
+          return html('td', '', value === null ? 'Undefined' : value.toFixed(3));
+        }));
+        return row;
+      });
+    }
     document.getElementById('control-scores-caption').textContent = payload.reserved_trials + ' reserved paced trials';
     controlScale = [low, high];
-    controlRows.replaceChildren(...rows);
+    controlRows.replaceChildren(...scoreRows(CONTROL_CHANNELS, payload.scores, CONTROL_SCORES));
     document.getElementById('control-scores').hidden = false;
+    const repeats = payload.repeat_differences;
+    if (!Number.isInteger(repeats?.pairs) || !Number.isInteger(repeats.scored_ticks)
+        || REPEAT_CHANNELS.some(({id}) => REPEAT_SCORES.some(key => {
+          const value = repeats.scores?.[id]?.[key];
+          return value !== null && !Number.isFinite(value);
+        }))) {
+      controlStatus.textContent = 'Scores for changes between attempts are unavailable.';
+      return;
+    }
+    document.getElementById('control-repeat-caption').textContent =
+      `${repeats.pairs} pairs of trials · ${repeats.scored_ticks.toLocaleString('en')} matched sample times`;
+    document.getElementById('control-repeat-rows').replaceChildren(...scoreRows(REPEAT_CHANNELS, repeats.scores, REPEAT_SCORES));
+    document.getElementById('control-repeat-scores').hidden = false;
     controlStatus.textContent = '';
   }
 

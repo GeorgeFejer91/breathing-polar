@@ -841,6 +841,111 @@ next screening protocol. The existing live mode still needs a paired
 wearer experiment to qualify peaks, troughs, holds and self-chosen pace.
 [External plateau selection](#compare-fixed-readouts-on-independent-human-plateaus)
 
+### Does Polar follow differences between two attempts at the same cue?
+
+Pair reserved repetitions 5 and 6 within each wearer and each of the six
+conditions. At each elapsed time, subtract the second belt reading from the
+first and do the same for Polar. **Difference r** asks whether Polar captured
+the changes specific to that attempt. **Difference gain** is the slope of
+the Polar differences against the belt differences. A gain of 1 means a
+one-unit increase in the belt difference corresponds to a one-unit increase
+in Polar, on average. Neither measure adjusts the live output.
+[Replay scores](https://georgefejer91.github.io/breathing-polar/?plot=control#control-benchmark-title)
+
+Run `uv run analysis/benchmark_paired_deviations.py`. Match 4,787 shared
+10 Hz ticks across the 12 pairs by trial elapsed time (largest mismatch
+49 ms). Use the original zero-lag signals and fixed setup scales. Calculate
+each correlation and slope within a pair, then average the 12 pair scores.
+The smallest correlation between paired cues was 0.99946. Their mean
+within-pair RMS difference was 0.0035 setup units, compared with 0.1148
+for the measured belt. The cue row below is a scoring control.
+
+Run `uv run analysis/plot_paired_deviations.py` to draw the fast Polar
+estimate and belt differences for each of the 12 pairs. All panels use
+the same vertical scale and show repetition 5 minus repetition 6.
+[Matched-attempt plots](https://georgefejer91.github.io/breathing-polar/?plot=control#repeat-difference-plot)
+
+| Estimate | Whole waveform r on matched ticks | Difference r | Difference gain |
+| --- | ---: | ---: | ---: |
+| Magnitude correction, 0.65 s | 0.692 | 0.196 | 0.214 |
+| Same correction, gain 1.4 | 0.692 | 0.196 | 0.374 |
+| Magnitude correction, 0.12 s | 0.700 | 0.182 | 0.195 |
+| Guarded harmonic tracker | 0.860 | 0.035 | 0.019 |
+| Recorded pacing cue alone | 0.938 | 0.008 | 0.006 |
+
+For the 0.65 s correction, removing the small linear contribution of the
+cue difference from both series gave difference r = 0.189. Pairing Polar
+with its own belt attempt gave r = 0.692. Swapping the belt attempts within
+each pair gave r = 0.669. Of 48 nominal breathing cycles, 20 showed a belt
+depth difference of at least 0.05 setup units under both percentile-range
+definitions (10th–90th and 5th–95th). All 20 came from Pilot 1. Polar ranked
+the deeper attempt correctly in 12 of them. Across 64 two-second windows
+where each one-second mean belt difference was at least 0.05 in the same
+direction, Polar ranked the higher attempt correctly in 35. The median
+gain was 0.092. Sixty of these windows came from Pilot 1. These comparisons measure repeat-to-repeat variation with
+Vernier-driven feedback. Posture changes, sensor noise and responses to
+feedback can all contribute. Neither pilot received marked instructions to
+vary depth independently in these trials.
+
+We also tested whether learning from the differences could improve feedback
+for the other wearer. Run `uv run analysis/benchmark_deviation_transfer.py`.
+The wearer supplying training data provided both Polar and Vernier. The
+receiving wearer used a 30-second Polar range capture and the known phase of
+a 20-second pacing cue to set the signed breathing direction. After setup
+the estimator read only the receiving wearer’s Polar acceleration. A regression
+learned how much to adjust direct tilt from the last 0.3, 0.8 and 1.5 s of
+motion. The adjustment was limited to a quarter of the setup span and
+settled to zero on steady input. The direct level retained its full range.
+Fit on donor repetitions 1–3, choose gain and penalty on repetition 4 using
+its level error and its differences from 1–3, then refit on 1–4. Score
+repetitions 5 and 6 in the other wearer. The absolute-level and shuffled
+controls use the settings chosen for the paired model. Training on paired
+differences improved whole-waveform r from 0.389 for direct tilt at the
+same gain to 0.466. Difference r reached 0.087, compared with 0.070 for
+direct tilt, 0.041 for training on absolute levels and 0.078 for symmetric
+shuffling of belt assignments. This transfer model remains experimental.
+
+### Three-minute relaxation baselines
+
+The original H10 and Vernier recordings each include two three-minute
+periods marked as baselines, one after range setup and one after all 36
+paced trials. The target stream has zero samples in all four periods.
+The recordings preserve the sensor readings and markers. The exact
+on-screen instruction and the wearers’ intended breath depths during
+these periods are unknown.
+[Full traces for both pilots](https://georgefejer91.github.io/breathing-polar/?plot=control#relaxation-baselines)
+
+Run `uv run analysis/benchmark_pilot_baselines.py` for the scores and
+`uv run analysis/plot_pilot_baselines.py` for the figure. Use the same
+packet-available inference clock as the paced replay. Independently scale
+each device using its original setup, interpolate the measured belt between
+valid force samples, and carry the last paced trial’s posture weights
+through the final baseline. Both final records had complete overlapping
+sensor coverage, with 1,801 and 1,800 paired ticks. No baseline-specific
+lag, polarity, offset or gain was fitted for the published fast readout.
+
+| Final baseline | Vernier r | Phase locking | Rise gain | Fall gain | Mean Polar minus belt, setup units |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pilot 1, published fast readout | 0.570 | 0.968 | 0.869 | 0.852 | +0.927 |
+| Pilot 2, published fast readout | 0.630 | 0.795 | 0.363 | 0.361 | +0.105 |
+
+The detected belt peaks were a median of 6.3 s apart in Pilot 1 and 9.45 s
+apart in Pilot 2. In Pilot 1 the fast estimate followed most of the belt’s
+upward and downward excursion while sitting nearly a full setup span high.
+In Pilot 2 it recovered about a third of the excursion. Switching off the
+timing correction raised r to 0.700 in Pilot 1 and reduced it to 0.317 in
+Pilot 2. A fixed principal-component direction derived from the earlier
+Polar range setup gave final r = 0.679 and 0.436. Fitting the direction to the first minute
+of baseline breathing instead gave 0.667 and 0.436 for the band-limited
+direction and 0.572 and 0.430 after penalizing out-of-band motion. These
+two pilots provide no consistent advantage for either timing choice or a
+rest-trained breathing axis. Four-second holds and deliberate changes of
+depth still require an independently marked wearer-directed session.
+
+The figure generators use Matplotlib. The fixed-axis, redundant line-style
+and narrow-screen checks followed the scientific visualization workflow in
+[Kassis et al. (2026)](https://doi.org/10.48550/arXiv.2609.00065).
+
 ### Score a wearer-directed recording
 
 Run the [wearer-control scorer](score_wearer_control.py) on one recording at
@@ -2175,8 +2280,11 @@ spans while the horizontal alignment stays the same. At gain 0.8 the
 [fast-smoothing variant](#compare-fixed-and-movement-dependent-smoothing)
 uses a 0.12 s tracking smoother with the original 0.65 s setup geometry.
 It reaches r = 0.700, PLV = 0.905 and rise/fall gains of 0.417/0.436.
-Human H10–Vernier hold and
-free-pace performance remain pending.
+The [repeat comparison](#does-polar-follow-differences-between-two-attempts-at-the-same-cue)
+also reports how closely Polar followed the belt when the same cue was
+repeated. The [three-minute baselines](#three-minute-relaxation-baselines)
+show both complete final recordings at a fixed scale. Deliberate H10–Vernier
+hold and free-pace performance remain pending.
 
 Regenerate both assets with `uv run analysis/export_control_replay.py`.
 The summary loads separately from the traces, which the browser requests

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from benchmark_feedback_agreement import CONDITIONS
+from benchmark_paired_deviations import evaluate, released_estimates
 from benchmark_polar_correlation import balanced, load_trials
 from benchmark_volitional_asymmetric import FIXED_CENTER_RECIPES
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
@@ -98,7 +99,7 @@ def build(data, replay):
                     )
                 )
     levels = balanced(np.asarray(score_rows), held_out, range(len(held_out)))
-    return {
+    projection = {
         "format": "respyra-winner-traces-v1",
         "columns": list(COLUMNS),
         "scale": [
@@ -122,6 +123,19 @@ def build(data, replay):
             for condition, repeat in product(CONDITIONS, REPEATS)
         ],
     }
+    estimates, methods = released_estimates(
+        replay, held_out, control_projection=projection
+    )
+    paired = evaluate(held_out, estimates, methods)["balanced"]
+    projection["repeat_differences"] = {
+        "pairs": paired["pairs"],
+        "scored_ticks": paired["scored_ticks"],
+        "scores": {
+            method: {key: scores[key] for key in ("delta_r", "delta_slope")}
+            for method, scores in paired["methods"].items()
+        },
+    }
+    return projection
 
 
 if __name__ == "__main__":
@@ -132,7 +146,8 @@ if __name__ == "__main__":
     with threadpool_limits(1):
         payload = build(args.data, args.replay)
         metadata = {
-            key: payload.pop(key) for key in ("scale", "reserved_trials", "scores")
+            key: payload.pop(key)
+            for key in ("scale", "reserved_trials", "scores", "repeat_differences")
         }
         write_json(args.replay / "pilot-control-scores.json", metadata)
         write_json(args.replay / "pilot-winners-control.json", payload)

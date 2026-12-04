@@ -1,10 +1,15 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=fast-smoothing';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=repeat-differences';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
 import {loadFeedbackAgreement} from './feedback-agreement.js?v=paced-harmonic';
 
 const get = id => document.getElementById(id);
+function openLinkedPlot() {
+  if (location.hash === '#repeat-difference-plot') get('repeat-difference-plot').open = true;
+}
+window.addEventListener('hashchange', openLinkedPlot);
+openLinkedPlot();
 const conditionStrip = get('condition-steps');
 const conditionPlayhead = get('condition-playhead');
 const seek = get('seek');
@@ -459,9 +464,12 @@ document.fonts.ready.then(() => {
     for (const {target, contentRect} of entries) fit(target, contentRect.width);
   });
   get('control-waveforms').querySelectorAll('.comparison-label').forEach(label => controlLabels.observe(label));
-  const controlHeaders = get('control-scores').querySelectorAll('thead th');
-  const valueWidth = widestLabel([...controlHeaders].slice(1)) + 20;
-  get('control-scores').style.setProperty('--control-score-width', `${valueWidth}px`);
+  for (const id of ['control-scores', 'control-repeat-scores']) {
+    const table = get(id);
+    for (const header of table.querySelectorAll('thead th:not(:first-child)')) {
+      header.style.setProperty('--control-score-width', `${widestLabel([header]) + 20}px`);
+    }
+  }
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const breathingWidth = widestLabel(conditionSteps.map(button => button.firstElementChild), true);
   const targetWidth = widestLabel(conditionSteps.map(button => button.lastElementChild), true);
