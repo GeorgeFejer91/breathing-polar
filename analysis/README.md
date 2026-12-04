@@ -335,3 +335,77 @@ long holds require new paired recordings.
 **Sources.** [Direct tilt and scoring implementation](benchmark_volitional_feedback.py) ·
 [Pilot waveform scoring](benchmark_feedback_agreement.py) ·
 [Paced harmonic comparison](../docs/polar-tracking/correlation/index.md)
+
+### Posture correction and breath-by-breath level scoring
+
+Run `uv run analysis/benchmark_volitional_posture.py`. This evaluates 162
+variants on the same 46 development and 24 reserved pilot trials. It also
+simulates repeated prior postures and a lean during a prolonged high hold.
+The reserved repetitions come from the same two participants as development.
+This result is exploratory.
+
+**Plain language.** Estimate the main breathing tilt during Polar-only setup
+and track both that direction and the tilt sideways to it. Observations from
+before the trials help estimate how much sideways motion also changes the
+breathing direction. Subtract that estimated contribution to reduce the
+effect of leaning. A separate correction from recent changes can move the
+estimate earlier or later as the wearer moves. Steady Polar input removes
+the recent-change correction and preserves the direct measured level.
+
+**Technical calculation.** At 10 Hz, apply a 0.12, 0.35, or 0.65 s
+exponential smoother to the most recent available Polar acceleration and
+normalize the vector. Use mean gravity from 30 s of the marked setup. The
+20 s clock cue provides the direction and sign of breathing tilt only during
+setup. Project into the tangent plane along that direction and its
+orthogonal lateral axis. A fixed span is 1.4 times the 5th–95th percentile
+width along the breathing axis during setup. In each trial, use either
+the setup median or the preceding five-second Polar median as center.
+
+The lateral coefficient is the negative longitudinal–lateral pose covariance
+divided by the lateral variance plus 0.03 or 0.20 times the covariance trace.
+Estimate these covariances from the medians of available five-second
+pretrial intervals, including the current trial's preceding interval.
+The setup-fitted history correction draws on differences between the
+current sample and samples 0.4, 0.8, 1.2, 1.6 and 2.0 s earlier along both
+axes. Ridge penalties are 0.03 or 0.15 times the training Gram trace.
+Use a fixed gain of 0.8, 1.0, or 1.4 and include variants of each correction
+set to zero. Tracking keeps the same coefficients and center throughout a
+trial. After two seconds of constant tilt, all finite-history differences
+are zero apart from smoothing settling and sensor noise.
+
+**Breath-by-breath scoring.** Smooth the Vernier reference only for turn
+detection with Gaussian standard deviation 150 ms. Retain peaks and
+troughs with 1.5 s minimum within-type separation and prominence at least
+10% of the reference's 5th–95th percentile width. At those exact times,
+compare unclipped Polar and measured belt levels at the original alignment.
+Pair a peak with its preceding trough if the belt excursion meets the
+same 10% threshold. Breath depth is the signed Polar excursion between
+the two measured turn times divided by the belt excursion. Aggregate by
+pilot and condition as in the direct-tilt benchmark.
+
+| Candidate on the 24 reserved trials | Vernier r | PLV | Level RMSE | Upper MAE | Lower MAE | Depth at belt turns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier direct tilt, lowest level error | 0.454 | 0.891 | 0.312 | 0.289 | 0.337 | 30% |
+| Posture and history correction, lowest level error | 0.669 | 0.906 | 0.291 | 0.244 | 0.363 | 40% |
+| Same settings, lateral correction disabled | 0.640 | 0.910 | 0.302 | 0.252 | 0.344 | 43% |
+| Same settings, history correction disabled | 0.494 | 0.916 | 0.315 | 0.276 | 0.389 | 32% |
+| Guarded harmonic tracker | 0.860 | 0.969 | 0.191 | 0.261 | 0.273 | 45% |
+
+Upper and lower MAE are absolute errors in normalized display units. Disabling
+the history correction removed more of the correlation gain than disabling
+the lateral correction. The full method improved upper levels and increased
+lower-level error relative to earlier direct tilt. For the separate setting
+selected with equal ranks on correlation, phase locking and extrema, results
+were r = 0.662, PLV = 0.855, and a 0.495 depth ratio at Vernier turns.
+
+In the constructed oblique-lean case, the late shift during a high hold
+dropped from 0.547 to 0.0003 display units with lateral correction.
+The estimate reached 1.293 and −0.198 in the deep holds. When simulated
+leaning and breathing were in the same direction, both methods shifted by
+about 0.62 during the high hold. These are engineering scenarios using one
+noise realization. Confirm separability and actual volitional control with
+measured high and low holds and voluntary pace changes in new recordings.
+
+**Sources.** [Posture correction implementation](benchmark_volitional_posture.py) ·
+[Vernier extrema scoring](benchmark_volitional_feedback.py) ·
+[Chest tilt and posture effects in Schipper et al.](https://doi.org/10.1088/1361-6579/abf01f)

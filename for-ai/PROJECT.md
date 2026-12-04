@@ -135,9 +135,15 @@ representation.
   preserve over-range movement and stable holds. On the reserved human trials
   the development-selected direct correlation leader reached r = 0.470 and
   the lowest level-error setting reproduced 51% of the belt excursion.
-- [ ] Improve separation of chest motion from posture and strap shifts while
-  preserving a stable estimate at a held level. Re-evaluate range and shape
-  on the same recorded samples.
+- [x] Screen [lateral posture correction and finite-history phase correction](../analysis/README.md#posture-correction-and-breath-by-breath-level-scoring)
+  on the same pilot windows. The lowest level-error setting reached
+  Vernier r = 0.669, PLV = 0.906, and 40% of the actual excursion between
+  Vernier turns. Simulated lateral lean was separable from a sustained
+  hold. Lean in the breathing direction still displaced the estimate.
+- [ ] Improve contemporaneous peaks and troughs with an independently
+  set Polar scale. Test whether alternate strap placement or calibration
+  positions supply a distinguishable signal when breathing and posture
+  affect the same tilt axis.
 - [ ] Validate variable depth, high and low four-second holds, longer and
   mid-level holds, and voluntary pace changes on new paired recordings.
   Include a live feedback task where wearers intentionally move the trace

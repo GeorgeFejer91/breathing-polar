@@ -22,11 +22,23 @@ from benchmark_polar_only import (
 )
 from polar_signal_processing import ema
 from reconstruct_pilot_feedback import parse_markers, read_recording
+from scipy.ndimage import gaussian_filter1d
+from scipy.signal import find_peaks
 from threadpoolctl import threadpool_limits
 
 NEGATIVE_X = np.array([-1.0, 0.0, 0.0])
 SMOOTHING = (0.0, 0.2, 0.5)
-OUTCOMES = ("r", "plv", "peak_bias", "trough_bias", "range_ratio", "level_rmse")
+OUTCOMES = (
+    "r",
+    "plv",
+    "peak_bias",
+    "trough_bias",
+    "range_ratio",
+    "level_rmse",
+    "upper_mae_at_vernier_peak",
+    "lower_mae_at_vernier_trough",
+    "depth_ratio_at_vernier_turns",
+)
 
 
 def project(xyz, axis, angular, gravity):
@@ -105,6 +117,7 @@ def vernier_scores(reference, attempts):
     metrics = score_block(np.column_stack((reference, reference, attempts)), 0.0)
     lo, hi = np.quantile(attempts, [0.05, 0.95], axis=0)
     belt_lo, belt_hi = np.quantile(reference, [0.05, 0.95])
+    peak_error, trough_error, depth_ratio = extrema_scores(reference, attempts, belt_hi - belt_lo)
     return np.column_stack(
         (
             metrics[3][1:],
@@ -113,11 +126,35 @@ def vernier_scores(reference, attempts):
             lo - belt_lo,
             (hi - lo) / (belt_hi - belt_lo),
             np.sqrt(np.mean((attempts - reference[:, None]) ** 2, axis=0)),
+            peak_error,
+            trough_error,
+            depth_ratio,
         )
     )
 
 
-def pilot_screen(data, replay):
+def extrema_scores(reference, attempts, belt_range):
+    """Measure level at belt turns on the original clock, without matching or shifting Polar peaks."""
+    filtered = gaussian_filter1d(reference, 1.5)
+    peak, _ = find_peaks(filtered, prominence=0.10 * belt_range, distance=1.5 * HZ)
+    trough, _ = find_peaks(-filtered, prominence=0.10 * belt_range, distance=1.5 * HZ)
+    # A trough must precede the peak, with a large enough excursion to count as a pair.
+    left = np.searchsorted(trough, peak) - 1
+    right = peak[left >= 0]
+    left = trough[left[left >= 0]]
+    depth = reference[right] - reference[left]
+    complete = depth >= 0.10 * belt_range
+    if not len(peak) or not len(trough) or not complete.any():
+        raise ValueError("No complete Vernier excursion on the common pilot window")
+    signed_ratio = (attempts[right[complete]] - attempts[left[complete]]) / depth[complete, None]
+    return (
+        np.mean(np.abs(attempts[peak] - reference[peak, None]), axis=0),
+        np.mean(np.abs(attempts[trough] - reference[trough, None]), axis=0),
+        np.median(signed_ratio, axis=0),
+    )
+
+
+def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None):
     """Evaluate every candidate on both pilots and freeze selection before repeats 5–6."""
     trials = load_trials(replay)
     catalog = json.loads((replay / "pilot-winners.json").read_bytes())["entries"]
@@ -138,7 +175,7 @@ def pilot_screen(data, replay):
         # Place trial-relative exports on the original inferred 10 Hz Polar clock.
         by_number = {number: begin for number, _, _, begin, _ in windows}
         grid = packet[0] + np.arange(round((windows[-1][-1] - packet[0]) * HZ) + 2) / HZ
-        bank = frozen_bank(packet, xyz, setup, windows, grid)
+        bank = candidate_bank(packet, xyz, setup, windows, grid)
         labels = [str(key) for key in bank] + [e["label"] for e in catalog] + ["Harmonic guard"]
         for t in trials_for_pilot:
             time = by_number[t.number] + t.elapsed_ms / 1000
@@ -165,19 +202,46 @@ def pilot_screen(data, replay):
     # Keep both primary outcomes visible instead of hiding one inside a combined rank.
     direct = range(len(bank))
     fixed_center = [i for i, recipe in enumerate(bank) if recipe[-1] == "fixed"]
+
+    def joint(i):
+        return (np.mean(dev[direct, 0] > dev[i, 0]) + np.mean(dev[direct, 5] < dev[i, 5])) / 2
+
+    def equal_outcomes(i):
+        # Shape, phase and level carry equal weight. Emphasize contemporaneous level error.
+        upper = dev[direct, 6] < dev[i, 6]
+        lower = dev[direct, 7] < dev[i, 7]
+        depth = abs(dev[direct, 8] - 1) < abs(dev[i, 8] - 1)
+        amplitude_rank = (upper.mean() + lower.mean() + depth.mean()) / 3
+        return (np.mean(dev[direct, 0] > dev[i, 0]) + np.mean(dev[direct, 1] > dev[i, 1]) + amplitude_rank) / 3
+
     named = {
         "best Vernier correlation among direct candidates": max(direct, key=lambda i: dev[i, 0]),
         "lowest Vernier level RMSE among direct candidates": min(direct, key=lambda i: dev[i, 5]),
-        "lowest level RMSE with no resetting": min(fixed_center, key=lambda i: dev[i, 5]),
+        "lowest level RMSE with a fixed center": min(fixed_center, key=lambda i: dev[i, 5]),
+        "balanced Vernier correlation and level error": min(direct, key=joint),
+        "balanced shape phase and extrema": min(direct, key=equal_outcomes),
+        "closest contemporaneous extrema": min(direct, key=lambda i: dev[i, 6] + dev[i, 7]),
         "previous 10-second paced tilt": labels.index("Paced tilt · 10 s"),
         "harmonic control": labels.index("Harmonic guard"),
     }
+    if comparisons:
+        named.update({name: labels.index(str(recipe)) for name, recipe in comparisons.items()})
     held = balanced(scores, trials, reserved)
     output = {}
     for title, i in named.items():
         output[title] = {
             "configuration": labels[i],
             "reserved": dict(zip(OUTCOMES, held[i].tolist(), strict=True)),
+        }
+        output[title]["by_pilot_reserved"] = {
+            str(p): dict(
+                zip(
+                    OUTCOMES,
+                    balanced(scores[:, i], trials, [k for k in reserved if trials[k].pilot == p]),
+                    strict=True,
+                )
+            )
+            for p in (1, 2)
         }
     return {
         "direct_settings": len(bank),
