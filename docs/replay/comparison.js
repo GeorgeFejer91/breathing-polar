@@ -39,8 +39,10 @@ export const CONTROL_CHANNELS = [
     color: '#287f78', shape: WINNER_STYLES[0][1]},
   {id: 'control_tilt_high', label: 'Direct tilt · higher gain', method: 'control-direct-tilt-high',
     color: '#b34f17', shape: WINNER_STYLES[1][1]},
+  {id: 'control_gravity_fast', label: 'Magnitude correction · fast smoothing', controlLabel: 'Correction · fast smoothing',
+    method: 'control-gravity-fast', color: '#397436', shape: 'M.5 .5H11.5V11.5H.5ZM3.5 3.5V8.5H8.5V3.5Z', initial: true},
 ];
-const CONTROL_VERSION = 'magnitude-comparison';
+const CONTROL_VERSION = 'fast-smoothing';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const VISIBLE_WINNERS = 6;
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',

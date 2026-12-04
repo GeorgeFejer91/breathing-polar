@@ -1230,6 +1230,96 @@ magnitude correction. The external recordings use a different sensor
 and belt with no wearer-directed hold or pace changes. Test the new site
 and its hold transitions with paired H10, Vernier and airflow data.
 
+### Faster packet delivery and voluntary breathing
+
+The H10 supports 200 Hz acceleration. A bench study observed 36 XYZ samples
+per notification at that setting. We tested whether receiving new chest motion
+about every 180 ms could improve feedback while keeping the same 120 ms trailing
+average, 0.12 s exponential smoother, 10 Hz display and fixed output scale.
+The timing adjustment uses the last three packets and adds at most 0.25 setup
+spans in either direction. A steady input makes the adjustment zero. These
+benchmarks use recorded movement with modeled notification times.
+[Polar H10 specifications](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md)
+· [Measured H10 packet configuration](https://arxiv.org/abs/2611.30774)
+
+**Quiet supine breathing.** In the [16-site chest array](#compare-sixteen-recorded-chest-placements),
+the same site 4 cm below the xiphoid and the same direction were selected on the
+four development wearers at both rates. Each rate uses the latest available
+native observation, rounded to 1 mg, and its own earlier sensor-only setup scale.
+The results below are medians across the same five reserved wearers. Small gains
+describe the smaller half of reference rises and falls. One is the ideal gain.
+
+| Modeled rate and timing | Belt r | PLV | Level RMSE | Small rise / fall gain | Wearers at r ≥ 0.90 |
+|---|---:|---:|---:|---:|---:|
+| 100 Hz, direct | 0.833 | 0.993 | 0.371 | 0.82 / 0.85 | 1 of 5 |
+| 100 Hz, limited timing adjustment | 0.918 | 0.994 | 0.359 | 1.12 / 1.14 | 3 of 5 |
+| 200 Hz, direct | 0.897 | 0.995 | 0.355 | 1.04 / 0.90 | 2 of 5 |
+| 200 Hz, limited timing adjustment | 0.931 | 0.996 | 0.346 | 1.07 / 1.10 | 3 of 5 |
+
+With the four source quality exclusions restored, 5 of 9 reached 0.90 at
+200 Hz with limited timing. Median r was 0.924 and level RMSE was 0.527.
+Two of the original five reserved wearers still had r close to 0.62.
+[Reproduce the cadence and placement comparisons](benchmark_chest_array.py)
+
+**Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
+acceleration in inferred 36-sample packets. As an optimistic sensitivity
+check, release the first 18 samples of each packet at their backdated endpoint,
+then release the second half at the usual endpoint. Skip the six midpoints
+that did not advance beyond the previous endpoint. This changes timing only
+in the replay. The actual first half arrived with the full packet. Each arm
+uses the original magnitude correction, setup geometry, trial posture weights
+and gain. The timing cap here applies to the final display units. Across the
+24 reserved trials direct r moved from 0.511 to 0.519. With the timing
+adjustment it moved from 0.508 to 0.500. A faster delivery schedule alone
+did little at the original pilot placement.
+
+**Irregular breathing and holds.** Run
+`uv run analysis/benchmark_optical_packet_lead.py "Breath Hold.zip" "Irregular Breathing.zip"`.
+We modeled gravity from four optical markers at each of two midline regions
+in the measured supine posture. The grid has no exact xiphoid coordinate.
+Both methods used the 360 ms schedule. Two separate wearers supplied the
+population polarity, then we compared the frozen estimates with the strain
+belt during irregular breathing. Across five wearers, limited timing gave
+median signed r of −0.136 at the lower-center patch and 0.379 at the
+middle-center patch. Even choosing the lower-patch sign after inspecting each
+recording would bring its median correlation magnitude only to 0.136.
+[Optical data](https://doi.org/10.6084/m9.figshare.c.3258022)
+· [Marker layout and recording protocol](https://doi.org/10.1038/sdata.2017.52)
+
+During likely holds we scored against vertical movement of two separate belt
+markers. The hand switch and quieter nasal signal identified the hold windows.
+When an earlier marked high hold set each stream's direction and scale
+independently, the lower patch reproduced 46% of entry and 71% of release
+on 15 later holds in six wearers. Median level error during a settled
+four-second window was 0.455 earlier hold excursions, compared with 0.459
+for direct tilt. All qualifying later entries were elevated. Low holds,
+mouth airflow and the exact behavior at the H10 placement remain unmeasured.
+[Hold definitions and calculations](benchmark_optical_packet_lead.py)
+
+**Seated guided breathing.** Run
+`uv run analysis/benchmark_wesad_breathing.py <extracted-WESAD-folder>`.
+The 700 Hz RespiBAN chest accelerometer and respiratory belt share a sample
+counter. Use the original text files and the conservative overlap of the
+scheduled intervals. Four development wearers set a common housing axis
+and polarity. Each test wearer supplied 30 seconds of accelerometer setup
+during the first seated meditation. Both later guided blocks retained that
+scale and the belt's independently set scale. The simulation again used
+360 ms packets. Scores give both sessions equal weight within a wearer and
+then take the median across 11 reserved wearers.
+[Original WESAD study](https://doi.org/10.1145/3242969.3242985)
+· [Dataset](https://doi.org/10.24432/C57K5T)
+
+On the tilt toward the selected housing axis, direct r was 0.232 and
+limited-timing r was 0.267 across 22 sessions. The timing variant reached
+PLV 0.630 and level RMSE 0.789, with rise and fall gains of 0.147 and 0.143.
+All 84,980 guided inference ticks were covered and no wearer reached 0.90.
+Median r rose to 0.399 on 40-second windows. An alternative measuring signed
+rotation about a fixed housing axis reached whole-session r = 0.266. Using
+the earlier baseline setup throughout the guided blocks gave r = 0.276 and
+level RMSE = 0.980. The archive has a different device and gives no confirmed
+four-second high and low hold labels.
+[Seated transfer calculations](benchmark_wesad_breathing.py)
+
 ### Screen strap placement with optical chest motion
 
 Run `uv run analysis/benchmark_optical_placement.py "Breath Hold.zip"`
@@ -1838,6 +1928,57 @@ The marked low/high lean setup remains unavailable in the paced Polar
 pilots, so there is no new Polar-to-Vernier correlation estimate.
 [Optical recording protocol](https://www.nature.com/articles/sdata201752)
 
+### Compare packet timing during live tracking
+
+Enable the raw accelerometer OSC output in Polar Stream Mini and send it
+to the tracker on the same PC. Use the actual OSC address and configured
+native sample rate. For example, with a stream named `H10_ACC` at 200 Hz, run
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --csv session-polar.csv --feedback-mapping polar_packet_lead
+```
+
+The receiver listens on loopback port 9000 by default. Each OSC message
+carries one complete accelerometer notification with the strap's timestamp
+and its XYZ samples in mg. In the archived three-axis LSL streams, about 18%
+of inferred packet boundaries had exactly normal sample spacing. Inlet pull
+sizes and timestamp jumps alone cannot reliably identify the hardware packets.
+[Mini's OSC packet format](https://github.com/GeorgeFejer91/Polar-Mini-Stream/blob/7c002cc4005106d5f90cf4dd0f08179b4c64259b/crates/polar-h10-output/src/osc.rs#L64-L88)
+
+Mark comfortable low, middle and high levels using the H10 alone.
+Both branches map those three angles to 0, 0.5 and 1, continue past
+the outer levels and smooth the latest 120 ms of acceleration with a
+0.12 s time constant. The direct branch follows the measured level.
+The timing branch uses device-time differences to estimate a slope from up
+to three packets. A slowing movement reduces the slope. A reversal cancels
+an older opposing trend and equal successive levels clear the adjustment.
+The branch adds the slope times the time since local receipt plus 0.2 s,
+limited to ±0.25 of the full setup excursion. This limit applies to the
+added correction. Both branches retain the full measured range.
+[Packet readout](polar_packet_readout.py)
+
+Use `--feedback-mapping polar_direct` for direct feedback (the default).
+For either choice, record the raw sensors, `respyra_polar_control`,
+`respyra_polar_comparison` and the display stream in LabRecorder.
+The comparison contains direct and timing-adjusted values at every shared
+10 Hz emission. The setup JSON records the active display mapping and
+timing settings. The accompanying `.packets.csv` records each decoded
+tracking datagram's original integer device timestamp, local receipt
+and sample count. In this mode the primary outlet's sample time is the
+local receipt proxy. The clocks have different origins and the absolute
+latency of the first packet is unknown. A device clock restart requires
+a fresh session. Both estimates suppress output when the expected packet
+cadence is unconfirmed or the 0.75 s freshness check fails.
+[Shared-clock export](#prepare-a-wearer-control-xdf-for-scoring)
+
+In two independent software loopbacks, one per display assignment, 114
+OSC datagrams of varying sizes yielded 208 paired ticks each. The timing
+term reached +0.25 on rises and −0.25 on falls. Both branches settled at
+1.90, 0.50 and −0.50 during four-second holds, went missing during a
+1.6 s dropout and resumed at 0.50. These checks cover known sensor input.
+Wearer-directed H10–Vernier validation still requires independent paired
+hold, depth and pace observations. [Development protocol](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+
 ### Compare magnitude correction during live tracking
 
 ```powershell
@@ -2012,14 +2153,14 @@ to the [wearer-control scorer](#score-a-wearer-directed-recording).
 ### Bio-responsiveness view in the replay
 
 The [replay’s bio-responsiveness view](https://georgefejer91.github.io/breathing-polar/?plot=control#screen-box)
-opens with Vernier, magnitude-corrected tilt and the matched trace
-without magnitude correction. Both Polar traces use 0.65 s exponential
+opens with Vernier, magnitude-corrected tilt, its fast-smoothing variant,
+and the matched trace without magnitude correction. The original pair uses 0.65 s exponential
 smoothing, posture shrinkage 0.03, timing penalty 0.03 and gain 0.8.
 The corrected trace uses the between-packet interference direction.
 Select **Correction · higher gain** to see it at gain 1.4. The two
 earlier direct-tilt traces remain selectable at gains 0.8 and 1.4 with
 0.12 s smoothing, timing penalty 0.03 and no lateral reweighting. All
-five traces use the same replay clock and start after each pilot’s
+six traces use the same replay clock and start after each pilot’s
 setup trial.
 
 The display uses one fixed vertical range across all matched trials with
@@ -2030,7 +2171,11 @@ and fall gains, and absolute level RMSE on the 24 reserved paced trials.
 At matched gain, magnitude correction raises r from 0.662 to 0.691.
 Increasing its gain raises rise and fall gains from 0.430 and 0.448
 to 0.752 and 0.784. Level RMSE increases from 0.492 to 0.764 setup
-spans while the horizontal alignment stays the same. Human hold and
+spans while the horizontal alignment stays the same. At gain 0.8 the
+[fast-smoothing variant](#compare-fixed-and-movement-dependent-smoothing)
+uses a 0.12 s tracking smoother with the original 0.65 s setup geometry.
+It reaches r = 0.700, PLV = 0.905 and rise/fall gains of 0.417/0.436.
+Human H10–Vernier hold and
 free-pace performance remain pending.
 
 Regenerate both assets with `uv run analysis/export_control_replay.py`.

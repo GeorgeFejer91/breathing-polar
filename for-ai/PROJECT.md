@@ -306,12 +306,11 @@ representation.
 - [x] [Test Polar-only directional interference correction](../analysis/README.md#use-acceleration-magnitude-to-correct-directional-interference).
   The [replay](../analysis/README.md#bio-responsiveness-view-in-the-replay) compares r = 0.691 with matched r = 0.662 and shows the higher-gain option.
 - [x] [Pair magnitude correction live](../analysis/README.md#compare-magnitude-correction-during-live-tracking) with synthetic LSL and XDF checks.
-- [x] [Screen movement-dependent smoothing](../analysis/README.md#compare-fixed-and-movement-dependent-smoothing). Short fixed smoothing reached r = 0.700 with slightly weaker gains.
-- [x] [Screen recorded chest placements](../analysis/README.md#compare-sixteen-recorded-chest-placements). Below the xiphoid reached median belt r = 0.918 with emulated packets and a limited timing correction.
-- [ ] Compare H10 placement, posture and calibration for peak and trough fidelity in paired recordings.
-- [ ] Validate variable depth, four-second and longer holds at multiple levels,
-  and self-chosen pace in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
-  with isolated cues and independent airflow for hold labels.
+- [x] Plot [fast fixed smoothing](../analysis/README.md#bio-responsiveness-view-in-the-replay) against Vernier. On 24 reserved trials r = 0.700, PLV = 0.905 and rise/fall gains were 0.417/0.436.
+- [x] Test [packet cadence and voluntary movement](../analysis/README.md#faster-packet-delivery-and-voluntary-breathing). At the lower site modeled 200 Hz reached median r = 0.931 in five supine wearers. In WESAD seated guided breathing the 360 ms timing variant reached 0.267. The lower optical proxy recovered 46% of hold entry and 71% of release.
+- [x] Compare [direct and timing-adjusted feedback live](../analysis/README.md#compare-packet-timing-during-live-tracking) using Polar Stream Mini OSC notifications, a shared three-level setup and paired emissions. Software loopbacks verified four-second over-range holds and dropout.
+- [ ] Compare H10 placement, posture, peak and trough fidelity in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
+- [ ] Validate depth changes, four-second and longer holds at multiple levels, and self-chosen pace with isolated cues and independent airflow for hold labels.
 
 ## Publication boundary
 

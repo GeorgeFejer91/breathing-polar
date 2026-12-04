@@ -23,6 +23,7 @@ from benchmark_volitional_gravity import calibrate, corrected_inputs
 from benchmark_volitional_packet_trend import slopes
 from benchmark_volitional_posture import posture_bank
 from benchmark_volitional_smoothing import fixed_geometry
+from polar_gravity_correction import remove_direction
 from polar_signal_processing import HZ, ema
 from reconstruct_pilot_feedback import PACKET_SAMPLES, previous_indices
 from scipy.io import loadmat
@@ -42,6 +43,7 @@ WINDOW = (5, 35)
 MODELS = ("vertical", "setup PCA")
 SCORE_NAMES = (*OUTCOMES, "smaller_rise_gain", "smaller_fall_gain")
 POLAR_DELIVERY = "360 ms delivery, 1 mg"
+FAST_DELIVERY = "180 ms delivery, 200 Hz, 1 mg"
 
 
 def block_means(values, width):
@@ -49,16 +51,20 @@ def block_means(values, width):
     return values[:used].reshape((-1, width, *values.shape[1:])).mean(axis=1)
 
 
-def polar_rate_grid(xyz, sample_hz, clock, *, packet_samples, quantized):
+def polar_rate_grid(xyz, sample_hz, clock, *, packet_samples, quantized, native_hz=100):
     """Reduce alternate sampling and delivery schedules to the common host clock."""
-    decimation = sample_hz // 100
-    native = xyz[decimation - 1 :: decimation]
+    # Last available source sample strictly before each native sampling boundary.
+    # The 500 Hz recordings have alternating two/three-sample bins at 200 Hz.
+    sample_count = len(xyz) * native_hz // sample_hz
+    indices = (np.arange(1, sample_count + 1) * sample_hz - 1) // native_hz
+    native = xyz[indices]
     if quantized:
         native = np.rint(native)
     ends = np.arange(packet_samples - 1, len(native), packet_samples)
-    ends = ends[ends >= 11]
-    readings = native[ends[:, None] - np.arange(11, -1, -1)].mean(axis=1)
-    stamps = ((ends + 1) * decimation - 1) / sample_hz
+    width = round(0.12 * native_hz)
+    ends = ends[ends >= width - 1]
+    readings = native[ends[:, None] - np.arange(width - 1, -1, -1)].mean(axis=1)
+    stamps = indices[ends] / sample_hz
     available = previous_indices(stamps, clock)
     valid = available >= 0
     return clock[valid], readings[available[valid]], (stamps, readings)
@@ -93,6 +99,15 @@ def load_recording(path):
                 xyz, sample_hz, clock, packet_samples=size, quantized=quantized
             )
             modes[name] = ticks, held, reference[-len(ticks) :], packets
+    ticks, held, packets = polar_rate_grid(
+        xyz,
+        sample_hz,
+        clock,
+        packet_samples=PACKET_SAMPLES,
+        quantized=True,
+        native_hz=200,
+    )
+    modes[FAST_DELIVERY] = ticks, held, reference[-len(ticks) :], packets
     return modes
 
 
@@ -175,7 +190,7 @@ def subject_inputs(directory, subject):
             xyz,
             setup,
             clock=time,
-            packets=packets if source == POLAR_DELIVERY else None,
+            packets=packets if source in (POLAR_DELIVERY, FAST_DELIVERY) else None,
         )
         for model, (levels, span, lean) in readouts.items():
             output[source, model] = (
@@ -302,7 +317,57 @@ def polar_pilot_bank(packet, xyz, setup, windows, time, _folder, acceleration):
         point = coordinates + adjustment
         level = 0.5 + 0.8 * (point[:, 0] + point[:, 1] * weights)
         result[(*setting, "fixed")] = np.where(usable, level, np.nan)
+
+    # Keep these pilot setup axes, center, gains and posture weights identical
+    # across cadences. Change only when the latest 120 ms becomes available.
+    half_time, half_xyz = half_packet_proxy(*acceleration)
+    half_xyz = remove_direction(half_xyz, axes["between packets"], radius, 1.0)
+    for cadence, ends, samples in (
+        ("recorded", packet, xyz),
+        ("half packet proxy", half_time, half_xyz),
+    ):
+        held, valid, _ = packet_grid(ends, samples, time)
+        smoothed = np.full((len(time), 2), np.nan)
+        for part in spans(valid):
+            smoothed[part] = (unit(ema(held[part], 0.12)) @ tangent - center) / scale
+        base = 0.5 + 0.8 * (smoothed[:, 0] + smoothed[:, 1] * weights)
+        points = (unit(samples) @ tangent - center) / scale
+        ix = np.maximum(0, previous_indices(ends, time))
+        # Form both slopes in final display units before the bound. Project
+        # the same three recent observations with the current posture weights.
+        motion = []
+        for length in (3, 2):
+            slopes_at_ticks = np.column_stack(
+                [slopes(ends, component, length, False)[ix] for component in points.T]
+            )
+            motion.append(
+                0.8 * (slopes_at_ticks[:, 0] + slopes_at_ticks[:, 1] * weights)
+            )
+        fitted, latest = motion
+        velocity = np.sign(fitted) * np.clip(
+            latest * np.sign(fitted), 0, np.abs(fitted)
+        )
+        extra = np.clip((time - ends[ix] + 0.2) * velocity, -0.25, 0.25)
+        result[cadence, "direct", "fixed"] = np.where(usable & valid, base, np.nan)
+        result[cadence, "bounded timing", "fixed"] = np.where(
+            usable & valid, base + extra, np.nan
+        )
     return result
+
+
+def half_packet_proxy(times, raw, rate):
+    """Optimistic earlier release of the first 18 recorded samples in each group."""
+    if rate != 100:
+        raise ValueError(
+            "The half-packet sensitivity requires the original 100 Hz acquisition"
+        )
+    size = PACKET_SAMPLES // 2
+    ends = times.reshape(-1, size)[:, -1]
+    latest = raw.reshape(-1, size, 3)[:, -round(0.12 * rate) :].mean(axis=1) / 1000
+    # Backdating occasionally puts a first-half stamp before the previous
+    # complete packet. A half that did not advance time adds no earlier update.
+    ordered = np.r_[True, ends[1:] > np.maximum.accumulate(ends[:-1])]
+    return ends[ordered], latest[ordered]
 
 
 def hold_challenge():
@@ -361,6 +426,11 @@ def main():
                         0.25,
                         "fixed",
                     ),
+                    **{
+                        f"{cadence}, {mode}": (cadence, mode, "fixed")
+                        for cadence in ("recorded", "half packet proxy")
+                        for mode in ("direct", "bounded timing")
+                    },
                 },
                 with_raw=True,
             )

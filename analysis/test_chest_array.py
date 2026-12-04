@@ -1,10 +1,41 @@
 import unittest
 
 import numpy as np
-from benchmark_chest_array import hold_challenge, polar_rate_grid, timing_adjustments
+from benchmark_chest_array import (
+    half_packet_proxy,
+    hold_challenge,
+    polar_rate_grid,
+    timing_adjustments,
+)
 
 
 class ChestArrayTimingTests(unittest.TestCase):
+    def test_200_hz_releases_only_available_120_ms_at_both_source_rates(self):
+        for hz in (500, 1000):
+            source = np.arange(hz, dtype=float)[:, None]
+            clock = np.arange(10) / 10
+            ticks, held, (stamps, packets) = polar_rate_grid(
+                source, hz, clock, packet_samples=36, quantized=False, native_hz=200
+            )
+            expected = (np.ceil(np.arange(13, 37) * hz / 200) - 1).mean()
+            self.assertAlmostEqual(packets[0, 0], expected)
+            self.assertAlmostEqual(stamps[0], (36 * hz / 200 - 1) / hz)
+            self.assertEqual(ticks[0], 0.2)
+            self.assertEqual(held[0, 0], packets[0, 0])
+            changed = source.copy()
+            changed[round(0.36 * hz) :] = -999
+            _, _, (_, changed_packets) = polar_rate_grid(
+                changed, hz, clock, packet_samples=36, quantized=False, native_hz=200
+            )
+            np.testing.assert_array_equal(changed_packets[:2], packets[:2])
+
+    def test_half_packet_proxy_discards_a_nonadvancing_backdated_midpoint(self):
+        times = np.r_[np.arange(36) / 100, 0.17 + np.arange(36) / 100]
+        xyz = np.repeat(np.arange(72)[:, None], 3, axis=1)
+        ends, means = half_packet_proxy(times, xyz, 100)
+        np.testing.assert_allclose(ends, [0.17, 0.35, 0.52])
+        np.testing.assert_allclose(means[:, 0], np.array([11.5, 29.5, 65.5]) / 1000)
+
     def test_grid_reads_the_last_twelve_samples_of_only_complete_packets(self):
         source = np.arange(600, dtype=float)[:, None] / 5
         inference_ticks = (np.arange(1, 13) * 50 - 1) / 500

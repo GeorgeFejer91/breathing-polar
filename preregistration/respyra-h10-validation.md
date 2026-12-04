@@ -120,6 +120,12 @@ and a reproducible lateral placement, if each can be fitted without
 moving the Vernier belt. Record the measured offset from the anatomical
 landmark and the orientation of the H10. At each position, record a
 fresh Polar-only setup.
+For the packet timing comparison, record the native H10 sample rate, the
+device timestamp and sample count per notification, and its host receipt.
+Check the 200 Hz setting on the available hardware. Record both direct and
+timing-adjusted levels on each display tick and which one the wearer saw.
+Inspect the first second of every hold separately from the settled plateau.
+[Live packet timing comparison](../analysis/README.md#compare-packet-timing-during-live-tracking)
 Observe short forward/backward and sideways position changes separately,
 with both chest level and breathing activity documented by the independent
 sensors. Keep the model and gain fixed for the subsequent control blocks.

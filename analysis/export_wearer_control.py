@@ -126,7 +126,8 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError("Polar comparison must share every original emission tick")
     labels = COMPARISON_MODES[mode]
     chosen = setup["feedback_mapping"]
-    corrected = setup["corrected_calibration"] is not None
+    # Packet comparison uses one shared geometry for both timing variants.
+    corrected = mode == "packet" or setup["corrected_calibration"] is not None
     expected = np.isfinite(polar)
     if (
         chosen not in labels

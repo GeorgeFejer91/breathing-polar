@@ -35,6 +35,7 @@ FILTERS = (
 GAINS = (0.8, 1.1, 1.4)
 PENALTIES = (None, 0.03, 0.15)
 PUBLISHED = ("published gravity", 0.65, 0.03, 0.8, "fixed")
+FAST_CORRECTED = ("fixed", 0.12, 0.0, 0.03, 0.8, "fixed")
 
 
 def smooth_levels(values, method, seconds, sensitivity, *, driver=None):
@@ -88,10 +89,9 @@ def fixed_geometry(grid, fresh, segments, setup_xyz, windows, time):
     )
 
 
-def bank(packet, xyz, setup, windows, time, _folder, acceleration):
-    _, raw_mg, _ = acceleration
-    radius, _, axes = calibrate(packet, xyz, raw_mg, windows[0][-2])
-    xyz, setup = corrected_inputs(xyz, setup, axes["between packets"], radius, 1.0)
+def smoothing_candidates(
+    packet, xyz, setup, windows, time, *, filters, penalties, gains
+):
     grid, fresh, _ = packet_grid(packet, xyz, time)
     segments = tuple(spans(fresh))
     geometry, setup_cue, scoring = fixed_geometry(
@@ -101,9 +101,8 @@ def bank(packet, xyz, setup, windows, time, _folder, acceleration):
     cued, phase = setup_cue
     weights, usable = scoring
     driver = (unit(grid) @ tangent[:, 0] - center[0]) / scale
-    incumbent = posture_bank(packet, xyz, setup, windows, time, fixed_only=True)
-    result = {PUBLISHED: incumbent[FIXED_CENTER_RECIPES[1]]}
-    for method, seconds, sensitivity in FILTERS:
+    result = {}
+    for method, seconds, sensitivity in filters:
         smoothed = np.full((len(time), 2), np.nan)
         features = np.full((len(time), 2 * len(DELAYS)), np.nan)
         for part in segments:
@@ -115,18 +114,38 @@ def bank(packet, xyz, setup, windows, time, _folder, acceleration):
         setup_level = level(smoothed[cued, 0], lower, upper)
         point = (smoothed - center) / scale
         projection = point[:, 0] + point[:, 1] * weights
-        for penalty in PENALTIES:
+        for penalty in penalties:
             adjusted = projection
             if penalty is not None:
                 coef = corrections(
                     features[cued], 0.5 + 0.25 * phase, setup_level, penalty
                 )
                 adjusted = projection + features @ coef
-            for gain in GAINS:
+            for gain in gains:
                 result[method, seconds, sensitivity, penalty, gain, "fixed"] = np.where(
                     usable, 0.5 + gain * adjusted, np.nan
                 )
     return result
+
+
+def bank(packet, xyz, setup, windows, time, _folder, acceleration):
+    _, raw_mg, _ = acceleration
+    radius, _, axes = calibrate(packet, xyz, raw_mg, windows[0][-2])
+    xyz, setup = corrected_inputs(xyz, setup, axes["between packets"], radius, 1.0)
+    incumbent = posture_bank(packet, xyz, setup, windows, time, fixed_only=True)
+    return {
+        PUBLISHED: incumbent[FIXED_CENTER_RECIPES[1]],
+        **smoothing_candidates(
+            packet,
+            xyz,
+            setup,
+            windows,
+            time,
+            filters=FILTERS,
+            penalties=PENALTIES,
+            gains=GAINS,
+        ),
+    }
 
 
 def plateau_challenge():

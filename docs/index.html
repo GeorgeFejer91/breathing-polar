@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=magnitude-comparison">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=magnitude-comparison"></script>
+  <script type="module" src="replay/replay.js?v=fast-smoothing"></script>
 </head>
 <body>
   <main>
@@ -188,7 +188,7 @@
       <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="#ref-lachaux">Phase-locking method</a></p>
       <p class="note">The Replay rank column matches the marker numbers in Display settings. <strong>Polar only</strong> includes paced, uncued, and no-setup trackers. <strong>Direct sample</strong> uses the latest native sample in each packet with a recent baseline. The scores are exploratory and evaluate recorded movement. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a></p>
       <h3 id="control-benchmark-title">Bio-responsiveness against Vernier</h3>
-      <p class="note"><a href="?plot=control#screen-box">Plot magnitude correction against Vernier and uncorrected tilt</a>. The two traces use the same gain. Select <strong>Correction · higher gain</strong> in Display settings to compare a larger movement range. Movement gain of 1 means the Polar estimate moves as far as the belt. Level error is RMSE in setup spans. The paced recordings lack verified wearer-directed holds.</p>
+      <p class="note">The three Polar traces shown by default use the same gain. Select <strong>Correction · higher gain</strong> in Display settings to compare a larger movement range. A rise or fall gain of 1 means the Polar estimate moves as far as the belt. Level error is RMSE in setup spans. These pilots followed a breathing cue. The <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#faster-packet-delivery-and-voluntary-breathing">separate placement and breath-hold analysis</a> uses other recordings. <a href="?plot=control#screen-box">Plot magnitude correction against Vernier and uncorrected tilt</a></p>
       <p class="note" id="control-scores-status" role="status">Loading bio-responsiveness scores.</p>
       <p class="note benchmark-scroll-hint" id="control-scroll-hint">Scroll the table for phase, movement gain and level error.</p>
       <div class="benchmark-scroll" id="control-scores" role="region" aria-labelledby="control-benchmark-title" aria-describedby="control-scroll-hint" tabindex="0" hidden>
@@ -213,7 +213,7 @@
       <p>Trackers estimate relative chest motion from the Polar H10 accelerometer. Positive movement represents expansion with the calibrated or assumed strap orientation. The leaderboard compares these estimates with the Vernier belt and the paced target. <a href="#polar-turn-methods">Turn detectors</a> · <a href="#polar-score-methods">Benchmark scores</a></p>
 
       <h3>Fixed-scale bio-responsiveness comparison</h3>
-      <p>These five traces use all three Polar H10 axes and a 20 s paced cue for orientation and timing setup. Tracking uses Polar samples alone. Levels are shown on a common axis without clipping. All five scores compare against the measured Vernier waveform on the same 24 reserved trial windows, weighting both pilots and all six conditions equally.</p>
+      <p>These six traces use all three Polar H10 axes and a 20 s paced cue for orientation and timing setup. Tracking uses Polar samples alone. Levels are shown on a common axis without clipping. All five scores compare against the measured Vernier waveform on the same 24 reserved trial windows, weighting both pilots and all six conditions equally.</p>
 
       <h4 id="control-gravity-base">Tilt without magnitude correction</h4>
       <p><strong>Plain language.</strong> Uses how the strap tilts, with a fixed center and the same smoothing, timing and gain as the corrected trace. The typical setup movement helps define the scale.</p>
@@ -224,6 +224,11 @@
       <p><strong>Plain language.</strong> The Polar measures the direction and strength of acceleration. A simple tip changes the direction of gravity as seen by the sensor. Brief changes in measured strength can help estimate added motion that would otherwise look like a breath.</p>
       <p><strong>Technical calculation.</strong> Estimate the median acceleration magnitude from the first 20 s of Polar setup. Fit the direction of interference from successive packet differences and their projection along the setup gravity direction. For a new packet, keep the component perpendicular to that interference direction and restore the parallel component that puts the vector on the learned gravity sphere. Reduce the correction linearly when that restored component lies between 25% and 50% of the sphere radius. Then apply the <a href="#control-gravity-base">matched tilt calculation</a> with the corrected setup and samples, at gain 0.8.</p>
       <p><strong>Sources.</strong> Study-developed directional correction. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_volitional_gravity.py">Implementation and pilot benchmark</a> · <a href="https://www.analog.com/en/resources/app-notes/2020/07/22/16/49/an-1057.html">Accelerometer inclination model</a></p>
+
+      <h4 id="control-gravity-fast">Magnitude correction · fast smoothing</h4>
+      <p><strong>Plain language.</strong> The Polar uses acceleration along three axes to estimate how the chest strap tilts. During setup, 20 s of breathing to a cue at six breaths per minute teaches it which way the strap moves on a breath. After setup, it gives recent Polar measurements more weight, so the trace responds sooner when the strap changes direction. The trace follows the measured movement and can extend beyond the setup range. Vernier supplies the comparison waveform.</p>
+      <p><strong>Technical calculation.</strong> Apply the magnitude correction to the XYZ packet averages from the final 120 ms. Use a 0.65 s exponential mean to set the cue-aligned axes and fixed scale from setup and to estimate the cross-axis adjustment from pretrial rests. During tracking, use a 0.12 s exponential mean at 10 Hz. Project its unit vector onto both axes. Add the cue-fitted timing adjustment from changes over 0.4, 0.8, 1.2, 1.6 and 2.0 s, using ridge factor 0.03. Multiply the adjusted projection by 0.8 and add 0.5. The timing term reaches zero when both coordinates stay constant through the two-second history.</p>
+      <p><strong>Sources.</strong> Study-developed smoothing comparison. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_volitional_smoothing.py">Setup geometry, filters and pilot benchmark</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_volitional_gravity.py">Directional magnitude correction</a></p>
 
       <h4 id="control-gravity-high">Magnitude correction · higher gain</h4>
       <p><strong>Plain language.</strong> Uses the same corrected Polar movement and a larger display response around the midpoint.</p>

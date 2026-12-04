@@ -138,8 +138,11 @@ class WearerExportTest(unittest.TestCase):
             setup["comparison_source_id"] = "session-polar-comparison"
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
-                "corrected_calibration": {} if corrected_available else None,
             }
+            if mode != "packet":
+                setup[f"{mode}_check"]["corrected_calibration"] = (
+                    {} if corrected_available else None
+                )
             self.setup.write_text(json.dumps(setup), encoding="utf-8")
         shown = np.clip(polar, -1, 2)
         display_flags = (shown != polar).astype(float)
@@ -240,6 +243,9 @@ class WearerExportTest(unittest.TestCase):
 
     def test_magnitude_comparison_scores_the_same_holds_as_the_displayed_mapping(self):
         self.assert_comparison_scores_holds("magnitude")
+
+    def test_packet_lead_scores_holds_with_one_shared_calibration(self):
+        self.assert_comparison_scores_holds("packet")
 
     def assert_comparison_scores_holds(self, mode):
         labels = COMPARISON_MODES[mode]

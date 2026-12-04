@@ -8,6 +8,7 @@ import argparse
 import csv
 import json
 import time
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
@@ -24,9 +25,11 @@ COMPARISON_NAME = "respyra_polar_comparison"
 COMPARISON_TYPE = "PolarControlComparison"
 COMPARISON_LEVELS = ("polar_direct", "polar_posture_corrected")
 MAGNITUDE_LEVELS = ("polar_direct", "polar_magnitude_corrected")
+PACKET_LEVELS = ("polar_direct", "polar_packet_lead")
 COMPARISON_MODES = {
     "posture": COMPARISON_LEVELS,
     "magnitude": MAGNITUDE_LEVELS,
+    "packet": PACKET_LEVELS,
 }
 MAGNITUDE_CAPTURE_S = 20
 MAGNITUDE_GROUP_S = 0.36
@@ -385,19 +388,29 @@ def capture_anchor(inlet, clock, duration, *, contiguous=False):
     return rows, (start, stop)
 
 
-def live(inlet, outlet, clock, writer, readout, duration, *, comparison=None):
+def live(
+    inlet, outlet, clock, writer, readout, duration, *, comparison=None, packet_log=None
+):
     started = clock()
     readouts = (readout,) if comparison is None else comparison[1]
     active = readouts.index(readout)
     missing = float("nan")
     while duration is None or clock() - started < duration:
         scheduled = clock()
-        samples, stamps = inlet.pull_chunk(timeout=0, max_samples=512)
-        if stamps:
-            received = clock()
-            for branch in readouts:
-                if branch is not None:
-                    branch.observe(received, stamps, samples)
+        if packet_log is not None:
+            for packet in inlet.pull_packets():
+                for branch in readouts:
+                    branch.observe_packet(packet)
+                packet_log.writerow(
+                    (packet.received_s, packet.sensor_ns, len(packet.xyz_mg))
+                )
+        else:
+            samples, stamps = inlet.pull_chunk(timeout=0, max_samples=512)
+            if stamps:
+                received = clock()
+                for branch in readouts:
+                    if branch is not None:
+                        branch.observe(received, stamps, samples)
         inference = clock()
         levels = [
             branch.step(inference) if branch is not None else None
@@ -432,22 +445,40 @@ def main(args):
     import pylsl
 
     setup_path = args.csv.with_suffix(".setup.json")
-    if args.csv.exists() or setup_path.exists():
+    mode = args.comparison_mode
+    packet_path = args.csv.with_suffix(".packets.csv")
+    if (
+        args.csv.exists()
+        or setup_path.exists()
+        or (mode == "packet" and packet_path.exists())
+    ):
         raise SystemExit(
             "Use a new session filename. Existing recordings are preserved."
         )
-    sources = pylsl.resolve_byprop("name", args.stream, timeout=3.0)
-    if len(sources) != 1:
-        raise SystemExit("Expected one LSL stream with the specified name")
-    spec = sources[0]
-    if (
-        spec.type() != "Accelerometer"
-        or spec.channel_count() != 3
-        or spec.nominal_srate() <= 0
-    ):
-        raise SystemExit("Expected the three-axis Polar H10 Accelerometer stream")
-    inlet = pylsl.StreamInlet(spec, max_buflen=1, processing_flags=pylsl.proc_clocksync)
-    inlet.open_stream(timeout=3.0)
+    if mode == "packet":
+        import polar_packet_readout as packet_mode
+
+        sample_rate = args.osc_acc_rate
+        axis_source = args.osc_acc_address
+        inlet = packet_mode.PolarOscInlet(
+            axis_source, sample_rate, pylsl.local_clock, port=args.osc_port
+        )
+    else:
+        sources = pylsl.resolve_byprop("name", args.stream, timeout=3.0)
+        if len(sources) != 1:
+            raise SystemExit("Expected one LSL stream with the specified name")
+        spec = sources[0]
+        if (
+            spec.type() != "Accelerometer"
+            or spec.channel_count() != 3
+            or spec.nominal_srate() <= 0
+        ):
+            raise SystemExit("Expected the three-axis Polar H10 Accelerometer stream")
+        sample_rate, axis_source = spec.nominal_srate(), spec.name()
+        inlet = pylsl.StreamInlet(
+            spec, max_buflen=1, processing_flags=pylsl.proc_clocksync
+        )
+        inlet.open_stream(timeout=3.0)
 
     def make_outlet(name, kind, labels, source_id):
         info = pylsl.StreamInfo(
@@ -464,7 +495,6 @@ def main(args):
 
     outlet = make_outlet(OUTLET_NAME, "PolarControl", OUTLET_LABELS, args.csv.stem)
     comparison_id = f"{args.csv.stem}-comparison"
-    mode = args.comparison_mode
     comparison_outlet = (
         make_outlet(
             COMPARISON_NAME, COMPARISON_TYPE, COMPARISON_MODES[mode], comparison_id
@@ -488,11 +518,13 @@ def main(args):
         for label in ("low", "middle", "high"):
             input(f"At the comfortable {label} chest level, press Enter to sample.")
             readings, windows[label] = capture_anchor(
-                inlet, pylsl.local_clock, args.anchor_s, contiguous=mode == "magnitude"
+                inlet,
+                pylsl.local_clock,
+                args.anchor_s,
+                contiguous=mode in ("magnitude", "packet"),
             )
             levels.append(readings)
         comparison = summary = None
-        sample_rate = spec.nominal_srate()
         if mode == "posture":
             posture = {}
             for label, cue in POSTURE_PROMPTS.items():
@@ -552,6 +584,28 @@ def main(args):
                     correction=correction,
                 ),
             )
+        elif mode == "packet":
+            calibration = ThreeLevelCalibration.fit(*levels)
+            paired_readouts = tuple(
+                packet_mode.PacketReadout(calibration, sample_rate, lead=lead)
+                for lead in (False, True)
+            )
+            default_mapping = PACKET_LEVELS[0]
+            summary = {
+                "transport": "Polar Stream Mini raw ACC OSC on loopback",
+                "udp_port": args.osc_port,
+                "osc_address": axis_source,
+                "packet_log": packet_path.name,
+                "sample_time_s": "local OSC receipt time proxy",
+                "slope_clock": "Polar device nanoseconds",
+                "age_clock": "local time since OSC reception",
+                "history_packets": packet_mode.HISTORY,
+                "advance_s": packet_mode.ADVANCE_S,
+                "correction_limit_setup_spans": packet_mode.LIMIT,
+                "trailing_average_s": packet_mode.AVERAGE_S,
+                "smoothing_s": packet_mode.SMOOTHING_S,
+                "max_age_s": packet_mode.MAX_AGE_S,
+            }
         else:
             readout = CausalReadout(ThreeLevelCalibration.fit(*levels), sample_rate)
         if mode is not None:
@@ -576,8 +630,8 @@ def main(args):
                 f"Both must reach {args.min_anchor_gap_deg:g}°. Refit and repeat setup."
             )
         setup = {
-            "axis_stream": spec.name(),
-            "sample_rate_hz": spec.nominal_srate(),
+            "axis_stream": axis_source,
+            "sample_rate_hz": sample_rate,
             "windows_lsl_s": windows,
             "calibration": asdict(calibration),
             "min_anchor_gap_deg": args.min_anchor_gap_deg,
@@ -587,7 +641,20 @@ def main(args):
             setup["comparison_source_id"] = comparison_id
         with setup_path.open("x", encoding="utf-8") as file:
             json.dump(setup, file, indent=2)
-        with args.csv.open("x", newline="", encoding="utf-8", buffering=1) as file:
+        with ExitStack() as stack:
+            file = stack.enter_context(
+                args.csv.open("x", newline="", encoding="utf-8", buffering=1)
+            )
+            packet_log = None
+            if mode == "packet":
+                packet_file = stack.enter_context(
+                    packet_path.open("x", newline="", encoding="utf-8", buffering=1)
+                )
+                packet_log = csv.writer(packet_file)
+                packet_log.writerow(
+                    ("receipt_lsl_s", "device_endpoint_ns", "sample_count")
+                )
+                inlet.flush()
             writer = csv.writer(file)
             writer.writerow(("time_s", "source", "level", "clipped"))
             print("Tracking. Press Ctrl+C to finish.")
@@ -599,6 +666,7 @@ def main(args):
                 readout,
                 args.duration_s,
                 comparison=comparison,
+                packet_log=packet_log,
             )
     except KeyboardInterrupt:
         print("Recording stopped.")
@@ -606,10 +674,23 @@ def main(args):
         inlet.close_stream()
 
 
-if __name__ == "__main__":
+def arguments(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
+    source = cli.add_mutually_exclusive_group(required=True)
+    source.add_argument("--stream", help="exact Polar acceleration LSL stream name")
+    source.add_argument(
+        "--osc-acc-address", help="exact Polar Stream Mini raw ACC OSC address"
+    )
     cli.add_argument(
-        "--stream", required=True, help="exact Polar acceleration LSL stream name"
+        "--osc-acc-rate",
+        type=int,
+        choices=(25, 50, 100, 200),
+        help="configured native ACC rate in Hz",
+    )
+    cli.add_argument(
+        "--osc-port",
+        type=int,
+        help="local Polar Stream Mini OSC destination port (default 9000)",
     )
     cli.add_argument("--csv", required=True, type=Path, help="new Polar emission CSV")
     cli.add_argument("--anchor-s", type=float, default=1.5)
@@ -642,11 +723,32 @@ if __name__ == "__main__":
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
-        choices=("setup-choice", *COMPARISON_LEVELS, MAGNITUDE_LEVELS[1]),
+        choices=(
+            "setup-choice",
+            *COMPARISON_LEVELS,
+            MAGNITUDE_LEVELS[1],
+            PACKET_LEVELS[1],
+        ),
         default="setup-choice",
         help="choose which of the paired readouts appears in the live display",
     )
-    args = cli.parse_args()
+    args = cli.parse_args(argv)
+    if args.osc_acc_address is not None:
+        if args.osc_acc_rate is None or args.comparison_mode is not None:
+            cli.error(
+                "OSC packet comparison needs --osc-acc-rate and its own three-level setup"
+            )
+        if (
+            not args.osc_acc_address.startswith("/")
+            or not 1 <= (9000 if args.osc_port is None else args.osc_port) <= 65535
+        ):
+            cli.error(
+                "Specify an OSC address beginning with / and a port from 1 through 65535"
+            )
+        args.osc_port = 9000 if args.osc_port is None else args.osc_port
+        args.comparison_mode = "packet"
+    elif args.osc_acc_rate is not None or args.osc_port is not None:
+        cli.error("--osc-acc-rate and --osc-port require --osc-acc-address")
     requested = args.feedback_mapping
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())
     if requested != "setup-choice" and requested not in allowed:
@@ -664,4 +766,8 @@ if __name__ == "__main__":
         not np.isfinite(args.duration_s) or args.duration_s <= 0
     ):
         cli.error("--duration-s must be positive")
-    main(args)
+    return args
+
+
+if __name__ == "__main__":
+    main(arguments())

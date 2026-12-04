@@ -16,6 +16,7 @@ from benchmark_volitional_asymmetric import FIXED_CENTER_RECIPES
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
 from benchmark_volitional_gravity import calibrate, corrected_inputs
 from benchmark_volitional_posture import posture_bank
+from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from export_replay_winners import REPEATS, trial_rows, write_json
 from threadpoolctl import threadpool_limits
 
@@ -25,6 +26,7 @@ COLUMNS = (
     "control_gravity_high",
     "control_tilt",
     "control_tilt_high",
+    "control_gravity_fast",
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -40,12 +42,23 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
     bank = posture_bank(packet, corrected, anchors, windows, clock, fixed_only=True)
     corrected_track = bank[GRAVITY_RECIPE]
     high = 0.5 + (1.4 / GRAVITY_RECIPE[3]) * (corrected_track - 0.5)
+    fast = smoothing_candidates(
+        packet,
+        corrected,
+        anchors,
+        windows,
+        clock,
+        filters=[FAST_CORRECTED[:3]],
+        penalties=[FAST_CORRECTED[3]],
+        gains=[FAST_CORRECTED[4]],
+    )[FAST_CORRECTED]
     return np.column_stack(
         (
             baseline[GRAVITY_RECIPE],
             corrected_track,
             high,
             *(baseline[key] for key in RECIPES),
+            fast,
         )
     )
 
