@@ -91,6 +91,26 @@ function signalSymbol(shape, color) {
   return icon;
 }
 
+function readTrialScores(data, total) {
+  if (!Array.isArray(data?.columns) || data.columns.length !== CONTROL_SCORES.length
+      || CONTROL_SCORES.some((name, i) => data.columns[i] !== name)
+      || !Array.isArray(data.trials) || data.trials.length !== total) return null;
+  const rows = new Map();
+  for (const trial of data.trials) {
+    if (!trial || ![1, 2].includes(trial.pilot) || ![5, 6].includes(trial.repeat)
+        || !Number.isInteger(trial.number) || trial.number < 1 || trial.number > 36
+        || !CONDITIONS.some(([id]) => id === trial.condition)) return null;
+    const key = `${trial.pilot}:${trial.condition}:${trial.repeat}`;
+    if (rows.has(key) || [...CONTROL_CHANNELS, CUE_CONTROL].some(({id}) => {
+      const values = trial.scores?.[id];
+      return !Array.isArray(values) || values.length !== CONTROL_SCORES.length
+        || values.some(value => value !== null && !Number.isFinite(value));
+    })) return null;
+    rows.set(key, trial);
+  }
+  return rows;
+}
+
 function readProjection(payload, format, columns) {
   if (payload?.format !== format || !Array.isArray(payload.trials) || payload.trials.length !== 36
       || !Array.isArray(payload.columns) || payload.columns.length !== columns.length
@@ -279,7 +299,9 @@ export function createComparison(onChange) {
   const controlToggle = document.getElementById('control-view');
   const controlRows = document.getElementById('control-scores-rows');
   const controlStatus = document.getElementById('control-scores-status');
+  const trialScore = document.getElementById('control-trial-score');
   let controlScale = null;
+  let trialScores = null;
   let scoreLoad = null;
   details.addEventListener('toggle', onChange);
   const fields = [];
@@ -389,7 +411,7 @@ export function createComparison(onChange) {
         || CONTROL_CHANNELS.some(({id}) => CONTROL_SCORES.some(key => !Number.isFinite(payload.scores?.[id]?.[key])))) {
       throw new Error('Invalid control scores');
     }
-    function scoreRows(channels, scores, keys) {
+    function scoreRows(channels, scores, keys, showTrialCount = false) {
       return channels.map(({id, label, method}) => {
         const row = html('tr');
         const name = html('th');
@@ -403,13 +425,18 @@ export function createComparison(onChange) {
           const value = scores[id][key];
           return html('td', '', value === null ? 'Undefined' : value.toFixed(3));
         }));
+        if (showTrialCount) {
+          const reached = trialScores && [...trialScores.values()].filter(trial => trial.scores[id][0] >= 0.90).length;
+          row.append(html('td', '', reached === null ? 'Unavailable' : `${reached} / ${trialScores.size}`));
+        }
         return row;
       });
     }
-    document.getElementById('control-scores-caption').textContent = payload.reserved_trials + ' reserved paced trials';
+    trialScores = readTrialScores(payload.trial_scores, payload.reserved_trials);
+    document.getElementById('control-scores-caption').textContent = payload.reserved_trials + ' reserved paced trials · balanced means and individual trial counts';
     controlScale = [low, high];
-    controlRows.replaceChildren(...scoreRows(CONTROL_CHANNELS, payload.scores, CONTROL_SCORES),
-      ...scoreRows([CUE_CONTROL], {recorded_cue: payload.cue_scores}, CONTROL_SCORES));
+    controlRows.replaceChildren(...scoreRows(CONTROL_CHANNELS, payload.scores, CONTROL_SCORES, true),
+      ...scoreRows([CUE_CONTROL], {recorded_cue: payload.cue_scores}, CONTROL_SCORES, true));
     document.getElementById('control-scores').hidden = false;
     const repeats = payload.repeat_differences;
     if (!Number.isInteger(repeats?.pairs) || !Number.isInteger(repeats.scored_ticks)
@@ -477,7 +504,7 @@ export function createComparison(onChange) {
   }
   function loadControlScores() {
     if (scoreLoad) return;
-    scoreLoad = fetch(new URL(`pilot-control-scores.json?v=${CONTROL_VERSION}`, import.meta.url)).then(response => {
+    scoreLoad = fetch(new URL('pilot-control-scores.json?v=trial-scores', import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Control scores unavailable');
       return response.json();
     }).then(showControlScores).catch(() => {
@@ -526,6 +553,25 @@ export function createComparison(onChange) {
     return tracks ? Math.max(...tracks.map(track => track[0][0])) : 0;
   }
 
+  function trialScoreText(key, recordings, selected, series) {
+    if (!trialScores) return 'Individual-trial scores are unavailable.';
+    const [condition, repeat] = key.split(':');
+    if (Number(repeat) < 5) return `This is repeat ${repeat}. Individual-trial scores cover reserved repeats 5 and 6.`;
+    const methods = selected.filter(channel => channel.source === 'control');
+    if (recordings.length !== 1 || recordings[0] === 2 || methods.length !== 1) {
+      return 'For an individual-trial score, select one Polar waveform and either Pilot 1 or Pilot 2.';
+    }
+    const pilot = recordings[0] + 1;
+    const method = methods[0];
+    if (!series.some(trace => trace.id === method.id)) return '';
+    const trial = trialScores.get(`${pilot}:${key}`);
+    if (!trial) return 'Individual-trial scores are unavailable.';
+    const [, breathing, target] = CONDITIONS.find(([id]) => id === condition);
+    const [r, plv, rise, fall, rmse] = trial.scores[method.id].map(value => value === null ? 'unavailable' : value.toFixed(3));
+    return `Pilot ${pilot}, recorded trial ${trial.number} · ${breathing} · ${target} · repeat ${repeat}. `
+      + `${method.label} against Vernier · r ${r} · PLV ${plv} · rise gain ${rise} · fall gain ${fall} · level RMSE ${rmse} setup spans.`;
+  }
+
   function render(key, position, recordings, published, playing, targetTracks, gain) {
     const tracks = published && slots?.get(key);
     const useControl = controlToggle.checked;
@@ -553,6 +599,8 @@ export function createComparison(onChange) {
       }
       chart = series.length ? drawPanel(series, gain, useControl ? controlScale : null) : null;
       charts.replaceChildren(...(chart ? [chart.panel] : []));
+      trialScore.textContent = useControl && chart ? trialScoreText(key, recordings, selected, series) : '';
+      trialScore.hidden = !trialScore.textContent;
       controlKey.hidden = !useControl || !chart;
       if (!controlKey.hidden) {
         const ids = new Set(series.map(trace => trace.id));

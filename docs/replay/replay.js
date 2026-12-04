@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=packet-history';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=trial-scores';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -514,11 +514,18 @@ async function loadPublished() {
     const plot = params.get('plot');
     if (published) {
       const scoredTrial = plot === 'harmonic' || plot === 'control';
-      position = (scoredTrial ? trials.findIndex(trial => trial.repeat === 5) : firstTrackingTrial) * trialDuration;
+      const requested = plot === 'control'
+        ? trials.findIndex(trial => trial.key === `${params.get('condition')}:${params.get('repeat')}`) : -1;
+      const defaultTrial = scoredTrial ? trials.findIndex(trial => trial.repeat === 5) : firstTrackingTrial;
+      position = (requested < 0 ? defaultTrial : requested) * trialDuration;
     }
     showDataset(published ?? demo, status);
     if (published && plot === 'control') {
       setControlView(true, params.get('readout'));
+      const pilot = params.get('pilot');
+      if (pilot === '1' || pilot === '2') {
+        recordChecks.forEach((box, index) => { box.checked = index === Number(pilot) - 1; });
+      }
       render();
     } else if (shouldPlay) start();
   } else if (published) {

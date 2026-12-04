@@ -41,6 +41,46 @@ correlations were 0.576 and 0.585. SOBI tilt reached 0.665 and 0.428, and
 averaged roughly one span high in both people. The plotted traces retain
 these offsets. [View both complete baselines](../../?plot=control#axis-comparison)
 
+## Which trials reached 0.90 against Vernier?
+
+**Plain language.** Matched timing reached the correlation target on two
+of the 24 reserved trials. Both came from Pilot 1. In the shallow trial
+the Polar trace moved farther than the belt during each typical rise and
+fall. In the deep trial it moved about two-thirds as far. In both, the
+Polar trace also sat about one setup span higher than the belt. The
+recorded cue alone reached 0.90 on 19 trials, including these two.
+
+| Pilot 1 trial | Matched timing r | Phase locking | Rise gain | Fall gain | Level RMSE (setup spans) |
+|---|---:|---:|---:|---:|---:|
+| [Shallow, color, repeat 5](../../?plot=control&readout=control_projection_matched&pilot=1&condition=shallow&repeat=5#waveform-comparison) | 0.909 | 0.955 | 1.154 | 1.173 | 1.235 |
+| [Deep, color, repeat 6](../../?plot=control&readout=control_projection_matched&pilot=1&condition=deep&repeat=6#waveform-comparison) | 0.922 | 0.965 | 0.699 | 0.656 | 0.979 |
+
+**Technical calculation.** For each readout, count the individual trials
+where full-precision signed Pearson r with concurrent Vernier is at least
+0.90. Use the same scored intervals, timestamps and setup scale as the
+aggregate leaderboard. Each person contributes 12 trials. The two examples
+are all the qualifying matched-timing trials. Packet history reached
+0.90 on the same two trials. Across the 11 fixed Polar readouts in this
+view, no other trial qualified. Rise and fall gains measure the median
+ratio of the two signals’ changes between Vernier turns. Level RMSE
+includes any sustained difference in height. The mean signed Polar minus
+Vernier level was +1.218 setup spans in the shallow trial and +0.963 in
+the deep trial.
+
+We also asked how much agreement remained after removing the shared
+ten-second rhythm. Within each trial, fit an offset, sine and cosine at
+0.1 Hz separately to the belt and each candidate, then correlate what
+remains at the original times. Matched timing's residual correlation
+was **0.801** in the shallow trial and **0.471** in the deep trial.
+Across all 24 trials it was **0.240**. Packet history gave **0.247**
+overall and the recorded cue alone gave **0.013**. This retrospective
+check shows that some movement in the shallow trial was shared by both
+sensors beyond the simple paced rhythm. The residual also contains
+repeated breath shapes, posture changes and noise. The pilot recordings
+cannot identify which of those changes the wearer deliberately made.
+
+**Sources.** [Individual trial scores](../../replay/pilot-control-scores.json) · [Raw-to-replay calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/export_control_replay.py) · [Paced-rhythm analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_cue_control.py)
+
 ## Repeat-setup tilt
 
 **Plain language.** During setup, the wearer breathes through a comfortable
@@ -537,6 +577,14 @@ recordings. A separate public study did record 20 people with both the
 H10 and Vernier. Its released Polar files contain heart and breathing
 summaries; the raw XYZ needed to run the tracker is absent.
 [Cross-belt analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_reference_belts.py) · [20-person H10 and Vernier archive](https://doi.org/10.6084/m9.figshare.33286755.v2)
+
+Two other studies paired these devices. BreathePulse used the H10 for ECG
+and the Vernier for breathing. Its fan cued a slower pace based on the
+wearer's baseline. The Gong et al. archive includes Vernier force,
+respiratory rate and heart rate during daily movements. Neither source
+provides a paired H10 acceleration waveform with which to test this
+tracker during user-controlled holds.
+[BreathePulse measurements, section 4.3](https://lab.plopes.org/published/2024-IMWUT-BreathPulse.pdf#page=9) · [Gong et al. study](https://doi.org/10.1145/3463517) · [Gong et al. data](https://github.com/jamesdeep/VitalSign)
 
 ## What can the cue predict on its own?
 

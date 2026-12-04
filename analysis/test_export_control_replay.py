@@ -11,7 +11,7 @@ from benchmark_paired_deviations import evaluate, released_estimates
 from benchmark_polar_correlation import ROOT, balanced, load_trials
 from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
 from benchmark_volitional_feedback import OUTCOMES, pilot_inputs, vernier_scores
-from export_control_replay import COLUMNS, MOTION_COLUMNS
+from export_control_replay import COLUMNS, MOTION_COLUMNS, TRIAL_METRICS
 from polar_repeat_setup import MATCHED_TIMING, RepeatSetupTracker
 from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
@@ -137,10 +137,26 @@ class ControlReplayTest(unittest.TestCase):
                 )
         self.assertEqual(len(reserved), metadata["reserved_trials"])
         aggregates = balanced(np.asarray(scores), reserved, range(len(reserved)))
-        cue = balanced(np.asarray([
+        cue_rows = np.asarray([
             vernier_scores(t.references[t.score_span, 1], t.references[t.score_span, :1])
             for t in reserved
-        ]), reserved, range(len(reserved)))[0]
+        ])
+        cue = balanced(cue_rows, reserved, range(len(reserved)))[0]
+        detail = metadata["trial_scores"]
+        self.assertEqual(detail["columns"], list(TRIAL_METRICS))
+        trials_by_id = {(row["pilot"], row["number"]): row for row in detail["trials"]}
+        self.assertEqual(len(detail["trials"]), 24)
+        self.assertEqual(set(trials_by_id), {(t.pilot, t.number) for t in reserved})
+        indices = [OUTCOMES.index(key) for key in TRIAL_METRICS]
+        for t, polar, cue_row in zip(reserved, scores, cue_rows, strict=True):
+            entry = trials_by_id[t.pilot, t.number]
+            self.assertEqual((entry["condition"], entry["repeat"]), (t.condition, t.repeat))
+            self.assertEqual(list(entry["scores"]), [*COLUMNS, "recorded_cue"])
+            expected = np.vstack((polar, cue_row))[:, indices]
+            actual = np.asarray(list(entry["scores"].values()))
+            # Published waveform samples are rounded; cutoff classifications must still agree.
+            np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-5)
+            np.testing.assert_array_equal(actual[:, 0] >= 0.90, expected[:, 0] >= 0.90)
         np.testing.assert_allclose([metadata["cue_scores"][k] for k in OUTCOMES], cue)
         # The browser traces are rounded to six decimal places after scoring.
         score_keys = (

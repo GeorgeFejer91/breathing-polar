@@ -7,10 +7,29 @@ from benchmark_cue_control import (
     cycle_difference,
     timing_records,
     timing_summary,
+    trial_residual_scores,
 )
 
 
 class CueControlTest(unittest.TestCase):
+    def test_paced_residual_scores_separate_fundamental_from_signed_deviations(self):
+        seconds = np.arange(400) / 10 + 0.057
+        phase = seconds * (2 * np.pi / 10)
+        deviation = np.sin(2 * phase)
+        belt = 3 + 2 * np.sin(phase) + deviation
+        polar = 4 - 3 * np.cos(phase) - 2 * deviation
+        exact_pace = 6 + np.sin(phase + 0.4)
+        scores = trial_residual_scores(
+            seconds, np.column_stack((belt, polar, exact_pace, np.ones(len(seconds))))
+        )
+        np.testing.assert_allclose(scores[:2, 1], [1, -1])
+        np.testing.assert_allclose(scores[:2, 2], np.array([1, 2]) / np.sqrt(2))
+        np.testing.assert_allclose(scores[:2, 3], [1 / 5, 4 / 13])
+        self.assertTrue(np.isnan(scores[2:, 1]).all())
+        np.testing.assert_allclose(scores[2:, 2], 0, atol=1e-13)
+        self.assertAlmostEqual(scores[2, 3], 0)
+        self.assertTrue(np.isnan(scores[3, 3]))
+
     def test_equal_cue_phase_on_different_clocks_and_signed_belt_shifts(self):
         waves = {}
         trials = []

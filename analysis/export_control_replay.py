@@ -38,6 +38,9 @@ MOTION_COLUMNS = {
 COLUMNS = (*TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched", *MOTION_COLUMNS)
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
+TRIAL_METRICS = (
+    "r", "plv", "depth_ratio_at_vernier_turns", "return_ratio_at_vernier_turns", "level_rmse"
+)
 
 
 def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
@@ -126,6 +129,17 @@ def build(data, replay):
         for t in held_out
     ]
     cue = balanced(np.asarray(cue_rows), held_out, range(len(held_out)))[0]
+    metric_indices = [OUTCOMES.index(key) for key in TRIAL_METRICS]
+    trial_scores = []
+    for t, polar, cue_row in zip(held_out, score_rows, cue_rows, strict=True):
+        metrics = np.vstack((polar, cue_row))[:, metric_indices]
+        trial_scores.append({
+            "pilot": t.pilot,
+            "number": t.number,
+            "condition": t.condition,
+            "repeat": t.repeat,
+            "scores": dict(zip((*COLUMNS, "recorded_cue"), metrics.tolist(), strict=True)),
+        })
     projection = {
         "format": "respyra-winner-traces-v1",
         "columns": list(COLUMNS),
@@ -134,6 +148,7 @@ def build(data, replay):
             float(np.ceil((high + 0.1) * 2) / 2),
         ],
         "reserved_trials": len(held_out),
+        "trial_scores": {"columns": list(TRIAL_METRICS), "trials": trial_scores},
         "cue_scores": dict(zip(OUTCOMES, cue.tolist(), strict=True)),
         "scores": dict(
             zip(
@@ -175,7 +190,7 @@ if __name__ == "__main__":
         payload = build(args.data, args.replay)
         metadata = {
             key: payload.pop(key)
-            for key in ("scale", "reserved_trials", "scores", "cue_scores", "repeat_differences")
+            for key in ("scale", "reserved_trials", "scores", "cue_scores", "repeat_differences", "trial_scores")
         }
         write_json(args.replay / "pilot-control-scores.json", metadata)
         write_json(args.replay / "pilot-winners-control.json", payload)

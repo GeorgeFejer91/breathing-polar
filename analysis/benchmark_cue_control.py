@@ -16,7 +16,7 @@ from benchmark_paired_deviations import (
     repeat_pairs,
 )
 from benchmark_pilot_baselines import score_reserved
-from benchmark_polar_correlation import ROOT, load_trials
+from benchmark_polar_correlation import ROOT, balanced, load_trials
 
 METHODS = (
     "recorded_cue",
@@ -33,17 +33,93 @@ MIN_TICKS = 90
 REFERENCE_SHIFT_S = 0.30
 INFERENCE_TICK_S = 0.10
 ZERO_S = 1e-9
+RESIDUAL_CHANNELS = (
+    "vernier",
+    "recorded_cue",
+    "control_projection_matched",
+    "control_packet_history",
+)
+RESIDUAL_METRICS = (
+    "whole_r",
+    "residual_r",
+    "residual_rms",
+    "remaining_variance_fraction",
+)
+
+
+def pace_basis(seconds):
+    phase = seconds * (2 * np.pi / CYCLE_S)
+    return np.column_stack((np.ones(len(seconds)), np.sin(phase), np.cos(phase)))
+
+
+def trial_residual_scores(seconds, signals):
+    """Remove each column's own fixed-paced fundamental. Column zero is the measured belt."""
+    design = pace_basis(seconds)
+    residual = signals - design @ np.linalg.lstsq(design, signals, rcond=None)[0]
+    rms = np.sqrt(np.mean(residual**2, axis=0))
+    spread = np.std(signals, axis=0)
+    # An exactly harmonic or constant channel can leave floating-point fit noise.
+    tolerance = (
+        100 * np.finfo(float).eps * np.maximum(1, np.max(np.abs(signals), axis=0))
+    )
+    raw_r = [correlation(signals[:, 0], column) for column in signals.T]
+    residual_r = [
+        correlation(residual[:, 0], column)
+        if rms[0] > tolerance[0] and rms[i] > tolerance[i]
+        else None
+        for i, column in enumerate(residual.T)
+    ]
+    fraction = np.divide(
+        rms**2, spread**2, where=spread > tolerance, out=np.full_like(rms, np.nan)
+    )
+    return np.asarray([raw_r, residual_r, rms, fraction], dtype=float).T
+
+
+def residual_report(trials, estimates):
+    indices = [METHODS.index(name) for name in RESIDUAL_CHANNELS[1:]]
+    scores = []
+    per_trial = []
+
+    def named(rows):
+        return {
+            channel: {
+                metric: float(v) if np.isfinite(v) else None
+                for metric, v in zip(RESIDUAL_METRICS, row, strict=True)
+            }
+            for channel, row in zip(RESIDUAL_CHANNELS, rows, strict=True)
+        }
+
+    for trial in trials:
+        span = trial.score_span
+        waves = estimates[trial.pilot, trial.number][span][:, indices]
+        signals = np.column_stack((trial.references[span, 1], waves))
+        seconds = trial.elapsed_ms[span] / 1000
+        scores.append(trial_residual_scores(seconds, signals))
+        per_trial.append(
+            {
+                "pilot": trial.pilot,
+                "trial": trial.number,
+                "condition": trial.condition,
+                "repeat": trial.repeat,
+                "ticks": len(seconds),
+                "channels": named(scores[-1]),
+            }
+        )
+    return {
+        "measure": "Each channel has its own least-squares offset, sine and cosine at the ten-second pace on the entire original trial score window. Correlations use measured Vernier on the same ticks. Remaining variance is residual mean square divided by original centered variance. Fitting is for retrospective scoring only.",
+        "balanced": named(balanced(np.asarray(scores), trials, range(len(trials)))),
+        "trials": per_trial,
+    }
 
 
 def cycle_delays(seconds, signals):
     """Peak delay of each signal's 0.1 Hz fundamental on its native ticks, relative to the cue schedule."""
-    phase = seconds * (2 * np.pi / CYCLE_S)
     if len(seconds) < MIN_TICKS:
         return np.full(signals.shape[1], np.nan)
     valid = np.isfinite(signals).all(axis=0)
     delays = np.full(signals.shape[1], np.nan)
     if valid.any():
-        design = np.column_stack((np.ones(len(seconds)), np.sin(phase), np.cos(phase)))
+        design = pace_basis(seconds)
         _, sine, cosine = np.linalg.lstsq(design, signals[:, valid], rcond=None)[0]
         amplitude = np.hypot(sine, cosine)
         # A constant level has no phase, including roundoff from the least-squares fit.
@@ -181,6 +257,7 @@ def report(replay):
         "subtraction": "repetition 5 minus repetition 6; positive timing difference means the first attempt peaked later",
         "aggregation": "Whole waveform and between-attempt scores weight wearers and conditions equally. Timing statistics pool corresponding cycles within each group.",
         "timing_measure": "Delay of the fitted ten-second fundamental relative to the cue schedule. This scoring-only fit uses one complete eligible cycle at a time.",
+        "after_removing_paced_fundamental": residual_report(trials, estimates),
         "groups": outputs,
     }
 

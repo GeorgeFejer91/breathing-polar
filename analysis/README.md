@@ -2415,6 +2415,12 @@ guides at 0 and 1. The traces can pass beyond those levels. The
 replay’s participant gain and paced target are omitted in this view.
 The benchmark panel reports Vernier correlation, phase locking, rise
 and fall gains, and absolute level RMSE on the 24 reserved paced trials.
+It also counts how many individual trials reached signed Vernier r ≥ 0.90.
+The `trial_scores` rows in `pilot-control-scores.json` identify each wearer,
+original trial number, condition and repetition. They store the five
+metrics before display rounding. The [two qualifying matched-timing
+trials](../docs/polar-tracking/control/index.md#which-trials-reached-090-against-vernier)
+can be opened directly in the waveform comparison.
 At matched gain, magnitude correction raises r from 0.662 to 0.691.
 Increasing its gain raises rise and fall gains from 0.430 and 0.448
 to 0.752 and 0.784. Level RMSE increases from 0.492 to 0.764 setup
