@@ -198,6 +198,7 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 :is(#repeat-difference-plot,#axis-comparison) > summary { cursor:pointer; padding-block:.4rem; font-weight:bold; }
 @media (max-width:760px) {
   .control-scores-table tbody th { min-inline-size:7.5rem; max-inline-size:9rem; }
+  #axis-scores tbody th { min-inline-size:5rem; }
 }
 .tracker-panel { display:grid; gap:.55rem; min-inline-size:0; }
 .tracker-tabs { display:flex; flex-wrap:wrap; gap:.3rem; }

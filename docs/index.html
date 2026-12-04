@@ -6,7 +6,7 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=axis-comparison">
+  <link rel="stylesheet" href="replay/replay.css?v=axis-comparison-2">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
   <script type="module" src="replay/replay.js?v=axis-comparison"></script>
 </head>
@@ -234,7 +234,7 @@
         <div class="benchmark-scroll" id="axis-scores" role="region" aria-label="Three Polar readouts against Vernier" tabindex="0">
           <table class="benchmark-table control-scores-table">
             <caption class="benchmark-caption">Held-out paced trials and 12 pairs of attempts</caption>
-            <thead><tr><th scope="col">Readout</th><th scope="col">Paced r</th><th scope="col">Difference r</th></tr></thead>
+            <thead><tr><th scope="col">Readout</th><th scope="col">Paced r</th><th scope="col" aria-label="Correlation of repeat differences">Repeat r</th></tr></thead>
             <tbody>
               <tr><th scope="row"><a href="#control-gravity-fast">Fast Polar</a></th><td>0.700</td><td>0.182</td></tr>
               <tr><th scope="row"><a href="polar-tracking/control/#radial-correction">Radial correction</a></th><td>0.663</td><td>0.179</td></tr>
