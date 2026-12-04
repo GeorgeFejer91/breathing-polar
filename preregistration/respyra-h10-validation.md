@@ -73,6 +73,43 @@ Use five outer participant-group folds in Stage D (shuffle participant IDs with 
 - Control the three primary directional tests together at familywise α=.05 with Holm adjustment. Report raw and adjusted p-values, participant summaries, and two-sided 95% percentile intervals from 10,000 participant resamples (seed 9213), with stage V resampling only. Treat gain, additional waveform metrics, timing tolerances, different quality thresholds, and subgroup or motion analyses as secondary. Report model comparison with the frozen cue-only benchmark on the four paced trials and the Polar-only metrics in the spontaneous blocks. Analyze variance and bias by trial conditions without filling long gaps. Report error versus coverage and hardware latency distributions.
 - Keep artifacts, calibration failures, clipping and dropouts visible in quality tables. Primary per-trial exclusions are based on the reference-valid rules written above. Do not remove individual error outliers. If device sync is missing or a person inadvertently sees Polar-driven feedback, record the protocol deviation, omit the invalid comparison from primary analysis under the technical criteria, and report all recoverable observations descriptively. If a reference fails in Stage V, the blind reviewer determines technical usability before scores are computed.
 
+## Wearer-directed bio-responsiveness development block
+
+This draft block adds a separate development recording for testing whether
+the wearer can move and hold the feedback trace. Use concurrent Vernier and
+airflow under the equipment and timing procedures above. Register any
+later confirmation separately from the participants used to develop this
+block. Finalize the sequence, setup, acceptable settling delay, and
+control-gain tolerances before recording the confirmation cohort.
+
+1. Use Polar-only setup to establish sign and scale. Collect comfortable
+   low, middle, and high chest levels with marked sampling windows. Keep
+   Vernier and airflow hidden from the tracker. Use the same frozen mapping
+   across subsequent blocks. Record any retensioning or recalibration.
+2. Display the Polar feedback with a fixed, visible scale and headroom
+   above and below the setup levels. Ask the wearer to move between
+   comfortable levels, choosing when to move and when to settle. Include
+   upward and downward transitions of different sizes, low and high
+   four-second holds, a mid-level hold, and a freely chosen pace change.
+   Include a box-breathing block to make the two plateaus directly comparable.
+   Display requested levels or phase labels only as instructions.
+3. Record a repeated block after the planned refit or a controlled change
+   in torso position. Mark the change independently of breath phase. Record
+   the Polar level before rendering, the displayed level, the fixed gain
+   and range, and any clipping, dropouts, or recalibration. Timestamp
+   instruction changes on the shared recording clock. The measured belt
+   and airflow determine what happened and when.
+
+Evaluate signed Pearson correlation and phase locking against the original
+Vernier time base. Report gains and level errors separately for rises and
+falls, large and small movements, and both recorded and displayed levels.
+At each confirmed hold, report absolute level error, drift and false
+movement after settling, then measure response delay on release. Count
+missed or reversed movements and unavailable output in the control results.
+Compare each wearer’s outcomes across posture and refit conditions.
+Use airflow for claims about whether a physiological hold occurred.
+[Bio-responsiveness scoring](../analysis/README.md#bio-responsiveness)
+
 ## Documentation and release
 
 Archive the finalized form, this protocol version, scheduled tasks, marker and channel dictionaries, environment lock, release checklist, and model freeze receipt. Report departures with reasons and timing. Share code and a schema and consider an anonymized, approved paired export. Publication and data release depend on the study's existing consent and repository review. The [current inventory](../docs/pilot-data.csv) describes the publicly cataloged pilot data. The prospective protocol remains a draft until the team approves it and completes registration.

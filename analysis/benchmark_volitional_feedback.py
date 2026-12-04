@@ -163,6 +163,29 @@ def turn_gains(reference, estimates, starts, ends, minimum, sign):
     return (estimates[valid_ends[usable]] - estimates[valid_starts[usable]]) / delta[usable, None]
 
 
+def pilot_inputs(data, trials):
+    """Align the raw Polar grids to the common study windows."""
+    folders = sorted((data / "xdf-csv").glob("*/metadata.json"))
+    if len(folders) != 2:
+        raise ValueError("Expected the two pilot XDF expansions in data/xdf-csv")
+    for pilot, folder in enumerate(folders, 1):
+        streams = read_recording(folder.parent)
+        _, start, end, _, _, windows = parse_markers(*streams["markers"][:2])
+        packet, xyz = align_packets(*streams["Accelerometer"])
+        setup = {n: setup_window(packet, xyz, start, end, n) for n in (10, 15, 30)}
+        # Place trial-relative exports on the original inferred 10 Hz Polar clock.
+        by_number = {number: begin for number, _, _, begin, _ in windows}
+        grid = packet[0] + np.arange(round((windows[-1][-1] - packet[0]) * HZ) + 2) / HZ
+        aligned = []
+        for t in (trial for trial in trials if trial.pilot == pilot):
+            time = by_number[t.number] + t.elapsed_ms / 1000
+            indices = np.rint((time - grid[0]) * HZ).astype(int)
+            if not np.allclose(time, grid[indices], atol=0.00051, rtol=0):
+                raise ValueError("Rounded replay clock differs from the native grid")
+            aligned.append((t, indices[t.score_span]))
+        yield (packet, xyz, setup, windows, grid), aligned
+
+
 def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None):
     """Evaluate every candidate on both pilots and freeze selection before repeats 5–6."""
     trials = load_trials(replay)
@@ -172,35 +195,20 @@ def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None):
         for slot in json.loads((replay / "pilot-winners-harmonic.json").read_bytes())["trials"]
     }
     results = []
-    folders = sorted((data / "xdf-csv").glob("*/metadata.json"))
-    if len(folders) != 2:
-        raise ValueError("Expected the two pilot XDF expansions in data/xdf-csv")
-    for pilot, folder in enumerate(folders, 1):
-        streams = read_recording(folder.parent)
-        _, start, end, _, _, windows = parse_markers(*streams["markers"][:2])
-        packet, xyz = align_packets(*streams["Accelerometer"])
-        trials_for_pilot = [t for t in trials if t.pilot == pilot]
-        setup = {n: setup_window(packet, xyz, start, end, n) for n in (10, 15, 30)}
-        # Place trial-relative exports on the original inferred 10 Hz Polar clock.
-        by_number = {number: begin for number, _, _, begin, _ in windows}
-        grid = packet[0] + np.arange(round((windows[-1][-1] - packet[0]) * HZ) + 2) / HZ
-        bank = candidate_bank(packet, xyz, setup, windows, grid)
+    for inputs, scored in pilot_inputs(data, trials):
+        bank = candidate_bank(*inputs)
         labels = [str(key) for key in bank] + [e["label"] for e in catalog] + ["Harmonic guard"]
-        for t in trials_for_pilot:
-            time = by_number[t.number] + t.elapsed_ms / 1000
-            indices = np.rint((time - grid[0]) * HZ).astype(int)
-            if not np.allclose(time, grid[indices], atol=0.00051, rtol=0):
-                raise ValueError("Rounded replay clock differs from the native grid")
-            displayed = np.asarray(harmonic[t.condition, t.repeat][pilot - 1], dtype=float)
+        for t, indices in scored:
+            displayed = np.asarray(harmonic[t.condition, t.repeat][t.pilot - 1], dtype=float)
             if not np.array_equal(displayed[:, 0], t.elapsed_ms):
                 raise ValueError("Harmonic replay clock changed")
             attempts = np.column_stack(
                 (
                     *(wave[indices] for wave in bank.values()),
-                    *(t.replay[e["id"]] for e in catalog),
-                    displayed[:, 1],
+                    *(t.replay[e["id"]][t.score_span] for e in catalog),
+                    displayed[t.score_span, 1],
                 )
-            )[t.score_span]
+            )
             if not np.isfinite(attempts).all():
                 raise ValueError("Expected complete estimates on the study's common window")
             results.append(vernier_scores(t.references[t.score_span, 1], attempts))

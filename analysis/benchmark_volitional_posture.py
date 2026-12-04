@@ -30,10 +30,10 @@ def posture_weight(positions, shrink):
     return np.array([1.0, cross])
 
 
-def lag_deltas(samples):
+def lag_deltas(samples, delays=DELAYS):
     """Stable input has exactly zero contribution after the last lag."""
     idx = np.arange(len(samples))
-    return np.column_stack([samples[np.maximum(0, idx - lag)] - samples for lag in DELAYS])
+    return np.column_stack([samples[np.maximum(0, idx - lag)] - samples for lag in delays])
 
 
 def corrections(design, expected, raw, penalty):
@@ -46,6 +46,19 @@ def corrections(design, expected, raw, penalty):
     )
 
 
+def tilt_coordinates(grid, fresh, setup_xyz, cued, setup_phase, seconds):
+    orientations = np.full((len(grid), 3), np.nan)
+    for segment in spans(fresh):
+        orientations[segment] = unit(ema(grid[segment], seconds))
+    setup_samples = unit(ema(setup_xyz, seconds))
+    gravity = unit(setup_samples.mean(axis=0))
+    cued_axes = orientations[cued]
+    respiratory = (cued_axes - cued_axes.mean(axis=0)).T @ setup_phase
+    axis = unit(respiratory - gravity * (respiratory @ gravity))
+    tangent = np.column_stack((axis, np.cross(gravity, axis)))
+    return orientations @ tangent, setup_samples @ tangent
+
+
 def posture_bank(packet, xyz, setup, windows, time):
     grid, fresh, _ = packet_grid(packet, xyz, time)
     relative = time - windows[0][-2]
@@ -53,17 +66,7 @@ def posture_bank(packet, xyz, setup, windows, time):
     setup_phase = np.sin(2 * np.pi * 0.1 * relative[cued])
     output = {}
     for seconds in (0.12, 0.35, 0.65):
-        orientations = np.full((len(grid), 3), np.nan)
-        for segment in spans(fresh):
-            orientations[segment] = unit(ema(grid[segment], seconds))
-        setup_samples = unit(ema(setup[30], seconds))
-        gravity = unit(setup_samples.mean(axis=0))
-        cued_axes = orientations[cued]
-        respiratory = (cued_axes - cued_axes.mean(axis=0)).T @ setup_phase
-        axis = unit(respiratory - gravity * (respiratory @ gravity))
-        tangent = np.column_stack((axis, np.cross(gravity, axis)))
-        points = orientations @ tangent
-        calibration = setup_samples @ tangent
+        points, calibration = tilt_coordinates(grid, fresh, setup[30], cued, setup_phase, seconds)
         # Fixed across every trial. No normalization on the test data.
         lows, highs = np.quantile(calibration[:, 0], (0.05, 0.95))
         scale = max(0.002, SCALE_PADDING * (highs - lows))
@@ -95,6 +98,66 @@ def posture_bank(packet, xyz, setup, windows, time):
                 wave[test] = 0.5 + gain * ((points[test] - zero) @ w / scale + phase_models[penalty][test])
             output[seconds, shrink, penalty, gain, center] = wave
     return output
+
+
+def integrate_motion(points, weights, initial):
+    """Accumulate measured changes. Rotation of the readout axis alone has zero effect."""
+    increment = np.diff(points, axis=0, prepend=points[:1])
+    return initial + np.cumsum(np.sum(increment * weights, axis=1))
+
+
+def adaptive_axis_bank(packet, xyz, setup, windows, time):
+    """Estimate the motion direction recursively without filtering away held displacement."""
+    grid, fresh, _ = packet_grid(packet, xyz, time)
+    elapsed = time - windows[0][-2]
+    cued = (elapsed >= 0) & (elapsed < 20) & fresh
+    phase = np.sin(2 * np.pi * 0.1 * elapsed[cued])
+    out = {}
+    for seconds in (0.15, 0.45):
+        points, calibrated = tilt_coordinates(grid, fresh, setup[30], cued, phase, seconds)
+        lo, hi = np.quantile(calibrated[:, 0], (0.05, 0.95))
+        span = max(0.002, 1.4 * (hi - lo))
+        setup_zero = np.median(calibrated, axis=0)
+        history = np.full((len(time), 2 * len(DELAYS)), np.nan)
+        for segment in spans(fresh):
+            history[segment] = lag_deltas(points[segment], DELAYS) / span
+        setup_level = level(points[cued, 0], lo, hi)
+        correction = history @ corrections(history[cued], 0.5 + 0.25 * phase, setup_level, 0.10)
+        for memory, adaptive, with_history, gain, center in product(
+            (3.0, 9.0, 20.0),
+            (0.35, 0.7, 1.0),
+            (False, True),
+            (0.8, 1.25, 1.8),
+            ("fixed", "pretrial center"),
+        ):
+            wave = np.full(len(time), np.nan)
+            for number, _, _, start, stop in windows:
+                if number == 1:
+                    continue
+                context = (time < start) & (time >= start - 5) & fresh
+                zero = (
+                    np.median(points[context], axis=0)
+                    if center == "pretrial center" and context.sum() >= HZ
+                    else setup_zero
+                )
+                for segment in spans((time >= start) & (time < stop) & fresh):
+                    angles = (points[segment] - zero) / span
+                    delta = lag_deltas(angles, (6,))
+                    energy = delta[:, :, None] * delta[:, None, :]
+                    cov = ema(energy, memory)
+                    power, vectors = np.linalg.eigh(cov)
+                    axis = vectors[:, :, -1]
+                    axis = np.where(axis[:, :1] < 0, -axis, axis)
+                    usable = (power[:, 1] - power[:, 0]) / np.maximum(1e-8, power[:, 1])
+                    frac = (adaptive * usable)[:, None]
+                    weights = (1 - frac) * np.array([1.0, 0.0]) + frac * axis
+                    initial = angles[0, 0]
+                    direct = integrate_motion(angles, weights, initial)
+                    if with_history:
+                        direct += correction[segment]
+                    wave[segment] = 0.5 + gain * direct
+            out[seconds, memory, adaptive, with_history, gain, center] = wave
+    return out
 
 
 def posture_challenge():
@@ -152,6 +215,9 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument(
+        "--adaptive-axis", action="store_true", help="Screen change-integrated adaptive projection"
+    )
     args = cli.parse_args()
     comparisons = {
         "level-error winner without lateral posture subtraction": (0.12, None, 0.03, 0.8, "pretrial center"),
@@ -159,5 +225,11 @@ if __name__ == "__main__":
         "level-error winner with higher fixed gain": (0.12, 0.20, 0.03, 1.4, "pretrial center"),
     }
     with threadpool_limits(1):
-        result = pilot_screen(args.data, args.replay, posture_bank, comparisons)
-    print(json.dumps({"pilot": result, "engineering": posture_challenge()}, indent=2, allow_nan=False))
+        if args.adaptive_axis:
+            result = pilot_screen(args.data, args.replay, adaptive_axis_bank)
+        else:
+            result = pilot_screen(args.data, args.replay, posture_bank, comparisons)
+    report = {"pilot": result}
+    if not args.adaptive_axis:
+        report["engineering"] = posture_challenge()
+    print(json.dumps(report, indent=2, allow_nan=False))

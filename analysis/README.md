@@ -449,3 +449,57 @@ the larger movements reach farther and hold their levels after settling.
 
 **Sources.** [Bidirectional Vernier scoring](benchmark_volitional_feedback.py) ·
 [Controlled-movement regression test](test_benchmark_volitional_feedback.py)
+
+### Cross-wearer transfer and adaptive tilt
+
+Run `uv run analysis/benchmark_volitional_transfer.py` and
+`uv run analysis/benchmark_volitional_posture.py --adaptive-axis`.
+
+**Plain language.** The transfer test uses the belt to teach the algorithm on
+one person, then gives it to the other person. The second person's setup
+uses only Polar. The adaptive-tilt test adjusts the direction it listens to
+as motion changes. It adds measured movements to the current level, so
+changing the estimated direction alone leaves a steady level undisturbed.
+
+**Technical calculation.** Transfer uses a signed two-axis tangent plane
+from Polar-only setup and an independently determined scale. Each candidate
+combines an unclipped direct level at fixed gain 0.65–2.0 with a ridge fit to
+past-minus-current motion information. The differences use two lookback
+sets spanning 0.2–0.8 s or 0.2–2.0 s. The first axis preserves the direct
+response. Radial changes, lateral posture correction, and a donor-fitted
+constant offset are optional. The receiver uses its own Polar-derived
+plane, scale and pretrial center. The timing coefficients and gain come
+from the donor. For each receiver, fit 384 settings on the other pilot’s
+17 eligible trials from repetitions 1–3. Select on that donor’s six
+repetition-4 trials by signed correlation or equal ranks for correlation,
+phase locking and control. Refit on those 23 donor trials and assess only
+repetitions 5–6 from the receiving pilot.
+
+Adaptive tilt uses a trailing 0.6 s motion difference and an exponentially
+weighted covariance with 3, 9 or 20 s time constants. Constrain the
+principal axis to agree with the signed setup direction and blend it with
+that direction based on its eigenvalue separation. Integrate the projected
+increments at a fixed gain, adding an optional finite history correction
+fitted during Polar-only setup. Compare 216 settings on the earlier shared
+46-development and 24-reserved split. Start from the direct level at each
+trial or fresh span. Axis updates do not contribute a position change for
+constant input. The integrated estimate can drift when the readout axis
+changes during actual movements.
+
+| Selection and receiving data | Vernier r | PLV | Rise gain | Fall gain | Level RMSE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Donor joint selection → Pilot 1 | 0.369 | 0.822 | 0.576 | 0.566 | 0.446 |
+| Donor joint selection → Pilot 2 | 0.570 | 0.896 | 1.289 | 1.230 | 0.486 |
+| Adaptive tilt selected for level error → both pilots | 0.618 | 0.917 | 0.426 | 0.443 | 0.308 |
+| Fixed-axis correction selected for level error → both pilots | 0.669 | 0.906 | 0.402 | 0.420 | 0.291 |
+
+Donor correlation-only selection reached r = 0.352 and 0.596 on Pilots 1
+and 2. A controlled input to each transferred model held its value after
+the longest lag elapsed. The synthetic input exercises the fitted readout
+alone. In the actual pilot data, the first receiving pilot’s changes were
+too small and the second pilot’s too large. A new wearer-directed recording
+is needed to test scale and posture remedies. [Development recording block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+
+**Sources.** [Transfer benchmark](benchmark_volitional_transfer.py) ·
+[Adaptive tilt screen](benchmark_volitional_posture.py) ·
+[Causality and steady-input tests](test_benchmark_volitional_feedback.py)

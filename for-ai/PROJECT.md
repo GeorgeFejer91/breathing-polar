@@ -158,15 +158,21 @@ representation.
   Higher fixed gain increased them to 0.70 and 0.74 and increased level
   RMSE. The same setup allowed a larger upward and downward command
   and sustained both levels in simulation.
+- [x] Evaluate [cross-wearer transfer and adaptive tilt integration](../analysis/README.md#cross-wearer-transfer-and-adaptive-tilt).
+  Other-wearer transfer reached Vernier r = 0.369 and 0.570 for the
+  joint shape-and-control selections. Integrating motion along an
+  adaptive axis preserved a steady value in a controlled input test
+  and reached r = 0.618 on the reserved movements. The existing
+  fixed-axis timing correction reached r = 0.669.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture
   affect the same tilt axis.
 - [ ] Validate variable depth, high and low four-second holds, longer and
   mid-level holds, and voluntary pace changes on new paired recordings.
-  Include a live feedback task where wearers choose when to move the trace
-  between levels and hold it, with cue information isolated from signal
-  generation. Confirm breath-hold timing with airflow when
+  Use the [wearer-directed development block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+  to test choosing when to move the trace between levels and hold it,
+  with cue information isolated from signal generation. Confirm breath-hold timing with airflow when
   the claim concerns airflow cessation.
 
 ## Publication boundary

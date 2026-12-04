@@ -2,7 +2,13 @@ import unittest
 
 import numpy as np
 from benchmark_volitional_feedback import extrema_scores, frozen_bank, synthetic_screen
-from benchmark_volitional_posture import posture_bank, posture_challenge
+from benchmark_volitional_posture import (
+    adaptive_axis_bank,
+    integrate_motion,
+    posture_bank,
+    posture_challenge,
+)
+from benchmark_volitional_transfer import fit_transfer, held_level_check
 
 
 class VolitionalFeedbackTest(unittest.TestCase):
@@ -55,6 +61,11 @@ class VolitionalFeedbackTest(unittest.TestCase):
         for recipe in original:
             np.testing.assert_array_equal(original[recipe][:370], altered[recipe][:370])
 
+        original = adaptive_axis_bank(time, xyz, setup, trials, time)
+        altered = adaptive_axis_bank(time, replaced, setup, trials, time)
+        for recipe in original:
+            np.testing.assert_array_equal(original[recipe][:370], altered[recipe][:370])
+
     def test_same_setup_allows_larger_up_and_down_moves_and_holds(self):
         time = np.arange(600) / 10
         first = -0.02 * np.sin(0.2 * np.pi * (time - 8))
@@ -84,3 +95,22 @@ class VolitionalFeedbackTest(unittest.TestCase):
         self.assertGreater(oblique["high_level"], 1.0)
         self.assertLess(oblique["low_level"], 0.0)
         self.assertGreater(abs(same["high_hold_shift"]), 0.45)
+
+    def test_axis_rotation_alone_does_not_change_held_level(self):
+        x = np.array([0.0, 0.2, 1.2, 1.2, 1.2, 1.2])
+        points = np.column_stack((x, np.zeros_like(x)))
+        theta = np.array([0.0, 0.0, 0.0, 0.5, 0.8, 1.0])
+        weights = np.column_stack((np.cos(theta), np.sin(theta)))
+        values = integrate_motion(points, weights, 0.0)
+        np.testing.assert_allclose(values, x, atol=1e-12)
+
+    def test_transferred_dynamic_term_preserves_held_and_over_range_levels(self):
+        rng = np.random.default_rng(42)
+        base = rng.normal(0.0, 0.3, 400)
+        diffs = rng.normal(0.0, 0.3, (400, 4))
+        target = 0.5 + base + 0.4 * diffs[:, 1]
+        fitted = fit_transfer(base, diffs, target, 1.0, 0.03, True)
+        screen = held_level_check(fitted, (0.12, (2, 4), False, None))
+        self.assertGreater(screen["high"], 1.0)
+        self.assertLess(screen["low"], 0.0)
+        self.assertAlmostEqual(screen["largest_difference_after_settling"], 0.0)
