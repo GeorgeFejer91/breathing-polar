@@ -738,6 +738,13 @@ def arguments(argv=None):
         help="use the same 30 s range, 180 s rest and two paced breaths to compare timing fits with and without simulated setup pauses",
     )
     modes.add_argument(
+        "--normal-midpoint-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const="normal_midpoint",
+        help="use a designated normal-depth pair of paced breaths to set the pause-trained height offset",
+    )
+    modes.add_argument(
         "--projection-matched-timing",
         dest="comparison_mode",
         action="store_const",

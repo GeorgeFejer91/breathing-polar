@@ -30,6 +30,7 @@ from benchmark_uncued_breaths import event_scores, robust_span, segments, turns
 from scipy.stats import spearmanr
 
 FEATURES = ("depth", "peak_time_s", "trough_time_s")
+STAGE_COMPARISON = ("control_stage_cue", "control_stage_pause")
 
 
 @dataclass(frozen=True)
@@ -78,7 +79,7 @@ def measure_slot(time, signal, slot):
     )
 
 
-def paired_observations(times, belts, outputs):
+def paired_observations(times, belts, outputs, *, retain_depths=False):
     """Match slot numbers only. Never use a belt event to resolve ambiguous candidate events."""
     reference, independent, assisted = [], [], []
     for t, belt, output in zip(times, belts, outputs, strict=True):
@@ -112,6 +113,11 @@ def paired_observations(times, belts, outputs):
         )
         if np.isfinite([same5[0], same6[0]]).all():
             row["at_belt_turns"] = same5[0] - same6[0]
+        if retain_depths:
+            row["belt_depths"] = [float(ref5[0]), float(ref6[0])]
+            row["polar_depths_at_belt_turns"] = (
+                [float(same5[0]), float(same6[0])] if "at_belt_turns" in row else None
+            )
         # A separate retrospective comparison uses Vernier timing to resolve extra
         # Polar detections. Report its coverage explicitly; extra turns are allowed.
         mapped = []
@@ -134,6 +140,8 @@ def paired_observations(times, belts, outputs):
             measure_slot(t, y, s) for t, y, s in zip(times, outputs, own, strict=True)
         )
         row["at_own_turns"] = pred5 - pred6
+        if retain_depths:
+            row["polar_depths_at_own_turns"] = [float(pred5[0]), float(pred6[0])]
         # Audit the absolute matching of all four landmarks separately from their differences.
         row["near"] = (
             max(np.abs(pred5[1:] - ref5[1:]).max(), np.abs(pred6[1:] - ref6[1:]).max())
@@ -222,17 +230,70 @@ def summary(rows):
     }
 
 
+def representative_depth_pair(keys, records):
+    """Choose by measured belt depth alone, before considering either Polar turn detector."""
+    reference = records[STAGE_COMPARISON[0]]
+    material = [
+        i
+        for i, row in enumerate(reference)
+        if "reference" in row and abs(row["reference"][0]) + 1e-9 >= DEPTH_FLOOR
+    ]
+    if not material:
+        return None
+    sizes = np.array([abs(reference[i]["reference"][0]) for i in material])
+    distances = np.abs(sizes - np.median(sizes))
+    tied = [
+        material[j]
+        for j in np.flatnonzero(
+            np.isclose(distances, distances.min(), atol=1e-12, rtol=0)
+        )
+    ]
+    selected = min(tied, key=lambda i: (keys[i]["trial5"], keys[i]["slot"]))
+    r = reference[selected]
+    result = {
+        **keys[selected],
+        "belt_depths": r["belt_depths"],
+        "belt_delta": r["reference"][0],
+        "methods": {},
+    }
+    for method in STAGE_COMPARISON:
+        row = records[method][selected]
+        own = row.get("at_own_turns")
+        result["methods"][method] = {
+            "at_belt_depths": row["polar_depths_at_belt_turns"],
+            "at_belt_delta": row.get("at_belt_turns"),
+            "own_status": row["own_status"],
+            "at_own_depths": row.get("polar_depths_at_own_turns"),
+            "at_own_delta": own[0] if own is not None else None,
+        }
+    return result
+
+
 def report(replay):
     trials = [t for t in load_trials(replay) if t.repeat in (5, 6)]
     waves, labels = released_estimates(replay, trials)
     records = {name: {1: [], 2: []} for name in METHODS}
+    keys = {1: [], 2: []}
     for a, b in repeat_pairs(trials, (5, 6)):
+        keys[a.pilot].extend(
+            {
+                "condition": a.condition,
+                "trial5": a.number,
+                "trial6": b.number,
+                "slot": k + 1,
+            }
+            for k in range(4)
+        )
         times = [t.elapsed_ms[t.score_span] / 1000 for t in (a, b)]
         belts = [t.references[t.score_span, 1] for t in (a, b)]
         for name in METHODS:
             j = labels.index(name)
             estimates = [waves[t.pilot, t.number][t.score_span, j] for t in (a, b)]
-            records[name][a.pilot].extend(paired_observations(times, belts, estimates))
+            records[name][a.pilot].extend(
+                paired_observations(
+                    times, belts, estimates, retain_depths=name in STAGE_COMPARISON
+                )
+            )
     return {
         "subtraction": "Repeat 5 minus repeat 6 in the same wearer, condition and ten-second cue slot.",
         "depth": "Unsmoothed peak level minus following trough level in each signal's own frozen setup units.",
@@ -244,6 +305,13 @@ def report(replay):
             "output_time_s": INFERENCE_TICK_S,
         },
         "aggregation": "Pool available slot differences within each reported group. Direction denominators include all material reference pairs. Slots share trials and people.",
+        "example_rule": "Per wearer, take the material absolute Vernier depth difference nearest the wearer's median. Ties use the earliest repeat-5 trial, then earliest ten-second slot (numbered 1–4). Depth arrays follow repeats 5, 6.",
+        "examples": {
+            f"pilot{p}": representative_depth_pair(
+                keys[p], {m: records[m][p] for m in STAGE_COMPARISON}
+            )
+            for p in (1, 2)
+        },
         "groups": {
             label: {
                 m: summary([row for p in pilots for row in records[m][p]])

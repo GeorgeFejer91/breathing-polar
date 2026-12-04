@@ -31,6 +31,7 @@ METHODS = (
     "control_stage_range",
     "control_stage_cue",
     "control_stage_pause",
+    "control_stage_normal_center",
 )
 CYCLE_S = CYCLE_MS / 1000
 MIN_TICKS = 90
@@ -44,6 +45,7 @@ RESIDUAL_CHANNELS = (
     "control_packet_history",
     "control_stage_cue",
     "control_stage_pause",
+    "control_stage_normal_center",
 )
 RESIDUAL_METRICS = (
     "whole_r",

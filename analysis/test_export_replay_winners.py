@@ -18,6 +18,11 @@ class WinnerReplayTest(unittest.TestCase):
         control = read("winners-control")
         previous = read("winners-harmonic")
         scores = read("control-scores")
+        center = COLUMNS.index("control_stage_normal_center")
+        setup_trials = []
+        for recording in read("original-replay")["recordings"]:
+            keys = [(trial["condition"], trial["repeat"]) for trial in recording]
+            setup_trials.append(set(keys[: keys.index(("normal", 1)) + 1]))
         self.assertEqual(control["columns"], list(COLUMNS))
         self.assertEqual(scores["reserved_trials"], 24)
         expected = {(t["condition"], t["repeat"]): t["tracks"] for t in previous["trials"]}
@@ -29,15 +34,18 @@ class WinnerReplayTest(unittest.TestCase):
         emitted = []
         for trial in control["trials"]:
             previous_tracks = expected[trial["condition"], trial["repeat"]]
-            for new, old in zip(trial["tracks"], previous_tracks, strict=True):
+            for new, old, setup in zip(trial["tracks"], previous_tracks, setup_trials, strict=True):
                 self.assertEqual([row[0] for row in new], [row[0] for row in old])
                 values = np.asarray([row[1:] for row in new], dtype=float)
                 finite = np.isfinite(values)
-                np.testing.assert_array_equal(finite, np.broadcast_to(finite[:, :1], finite.shape))
+                expected_mask = np.broadcast_to(finite[:, :1], finite.shape).copy()
+                if (trial["condition"], trial["repeat"]) in setup:
+                    expected_mask[:, center] = False
+                np.testing.assert_array_equal(finite, expected_mask)
                 usable = values[np.isfinite(values[:, 0])]
                 for standard, high in pairs:
                     np.testing.assert_allclose(usable[:, high] - 0.5, (usable[:, standard] - 0.5) * 1.75, atol=2e-6)
-                emitted.extend(usable.ravel())
+                emitted.extend(values[finite])
         self.assertLess(scores["scale"][0], min(emitted))
         self.assertLess(min(emitted), 0)
         self.assertGreater(scores["scale"][1], max(emitted))

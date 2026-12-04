@@ -22,6 +22,7 @@ from reconstruct_pilot_feedback import correct_clock, read_clock_offsets
 
 STAGE_LEVELS = ("polar_stage_range", "polar_stage_cue")
 PAUSE_LEVELS = ("polar_stage_cue", "polar_stage_pause")
+NORMAL_LEVELS = ("polar_stage_pause", "polar_stage_normal_center")
 
 
 def pre_baseline_period(folder):
@@ -225,3 +226,17 @@ def pause_setup_readout(packet, xyz, range_setup, clock, rest_period, cue_start)
     points, history = components(tracker, packet, xyz, clock)
     raw = points @ tracker.direction + history @ tracker.pause_taps
     return np.where(clock >= cue_start + 20, 0.5 + tracker.pause_gain * (raw - tracker.pause_center), np.nan)
+
+
+class NormalCenterTracker(PauseSetupTracker):
+    """Keep the original pause-trained estimate and its fixed normal-breath height shift."""
+
+    LEVEL_KEYS = NORMAL_LEVELS
+    normal_shift = np.nan
+
+    def _selected_levels(self, point, motion, pause_motion=0.0):
+        _, parent = super()._selected_levels(point, motion, pause_motion)
+        return parent, parent + self.normal_shift
+
+    def parameters(self):
+        return {**super().parameters(), "normal_output_shift": float(self.normal_shift)}

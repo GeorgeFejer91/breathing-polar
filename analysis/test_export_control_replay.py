@@ -20,6 +20,7 @@ from export_control_replay import (
     MOTION_COLUMNS,
     TRIAL_METRICS,
     control_values,
+    normal_center_readout,
     quiet_plot,
     quiet_plot_asset,
     quiet_rest_scores,
@@ -32,7 +33,34 @@ from polar_stage_centers import pre_baseline_period, stage_center_readouts
 from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
 
+def expected_normal_center(pause, windows, clock):
+    normal = next(w for w in windows if w[1] == "normal")
+    offset = 0.0
+    if normal[0] != windows[0][0]:
+        onset = normal[-2]
+        indices = np.flatnonzero((clock >= onset) & (clock < onset + 20))
+        cue = 0.25 * np.sin(2 * np.pi * (clock[indices] - onset) / 10)
+        offsets = [
+            np.quantile(cue[s] + .5, (.1, .9)) - np.quantile(pause[indices[s]], (.1, .9))
+            for s in (slice(0, 100), slice(100, 200))
+        ]
+        offset = np.mean(offsets)
+    return np.where(clock >= normal[-1], pause + offset, np.nan)
+
+
 class ControlReplayTest(unittest.TestCase):
+    def test_normal_center_requires_completed_normal_color_trial_and_complete_capture(self):
+        windows = [(1, "deep", 1, 0, 40), (2, "normal_no_feedback", 1, 45, 85),
+                   (3, "normal", 1, 90, 130)]
+        clock = .037 + np.arange(1500) / 10
+        wave = .8 + .5 * np.sin(2 * np.pi * clock / 10)
+        self.assertTrue(np.isnan(normal_center_readout(wave, windows[:2], clock)).all())
+        actual = normal_center_readout(wave, windows, clock)
+        self.assertTrue(np.isnan(actual[clock < 130]).all())
+        np.testing.assert_allclose(actual, expected_normal_center(wave, windows, clock))
+        wave[920] = np.nan
+        self.assertTrue(np.isnan(normal_center_readout(wave, windows, clock)).all())
+
     def test_rest_change_uses_median_endpoints_signed_gain_and_independent_coverage(self):
         windows = []
         time = .062 + np.arange(TICKS) / 10
@@ -89,6 +117,7 @@ class ControlReplayTest(unittest.TestCase):
         published = {(w["pilot"], w["after"], w["start_s"]): w for w in asset["windows"]}
         matched = COLUMNS.index("control_projection_matched")
         pause = COLUMNS.index("control_stage_pause")
+        center = COLUMNS.index("control_stage_normal_center")
         for pilot, file in enumerate(sorted((ROOT / "data/xdf-csv").glob("*/metadata.json")), 1):
             streams = read_recording(file.parent)
             t, reference = prepare_baselines(streams)
@@ -96,6 +125,7 @@ class ControlReplayTest(unittest.TestCase):
                                            None, projection_matched=True)
             held = tempo_readouts(t.packet, t.xyz, t.range_setup, t.clock,
                                   t.periods["pre_baseline"], t.windows[0][-2])[HOLD]
+            centered = expected_normal_center(held, t.windows, t.clock)
             blocks = [(n, a, b) for n, a, b, _ in
                       rest_breaks(*streams["markers"][:2], t.windows, streams["stim"][0])]
             for block, first, last in [*blocks, ("final", *t.periods["post_baseline"])]:
@@ -116,6 +146,7 @@ class ControlReplayTest(unittest.TestCase):
                     np.testing.assert_array_equal(w["vernier"], y[select].round(4))
                     np.testing.assert_array_equal(w["polar"][matched], x[select].round(4))
                     np.testing.assert_array_equal(w["polar"][pause], held[use][select].round(4))
+                    np.testing.assert_array_equal(w["polar"][center], centered[use][select].round(4))
                     self.assertAlmostEqual(w["spread"][matched], r.polar_motion)
                     self.assertAlmostEqual(w["mae"][matched], r.mae)
                     polar = np.asarray(w["polar"])
@@ -178,9 +209,10 @@ class ControlReplayTest(unittest.TestCase):
         columns = [labels.index(key) for key in (
             "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched",
             *MOTION_COLUMNS, "control_repeated_axis", "control_stage_range", "control_stage_cue", "control_stage_pause",
+            "control_stage_normal_center",
         )]
         recipes = (PRIMARY, "repeat setup 0.03 cue anchors", MATCHED_TIMING,
-                   *MOTION_COLUMNS.values(), "repeated axis", "stage range", "stage cue", HOLD)
+                   *MOTION_COLUMNS.values(), "repeated axis", "stage range", "stage cue", HOLD, "normal center")
 
         def altered_references(folder):
             streams = read_recording(folder)
@@ -217,8 +249,9 @@ class ControlReplayTest(unittest.TestCase):
                         times, points, setup[30], ticks, rest, paced_start,
                     )
                     bank[HOLD] = tempo_readouts(times, points, setup[30], ticks, rest, paced_start)[HOLD]
+                    bank["normal center"] = expected_normal_center(bank[HOLD], windows, ticks)
                 for recipe in recipes:
-                    if recipe in (*MOTION_COLUMNS.values(), "stage range", "stage cue", HOLD):
+                    if recipe in (*MOTION_COLUMNS.values(), "stage range", "stage cue", HOLD, "normal center"):
                         # Matrix reductions for the last, shorter block can change the last bit.
                         np.testing.assert_allclose(prefix[recipe], all_waves[recipe][prior], rtol=0, atol=1e-10)
                     else:

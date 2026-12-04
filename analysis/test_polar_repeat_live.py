@@ -12,6 +12,7 @@ from polar_packet_readout import Packet
 from polar_repeat_live import (
     CUES,
     MATCHED_LEVELS,
+    NORMAL_LEVELS,
     PAUSE_LEVELS,
     STAGE_LEVELS,
     PacketInput,
@@ -49,6 +50,9 @@ class SimulatedMini:
                 if stamp < cue
                 else 0.07 * np.sin(2 * np.pi * (stamp - cue) / 10)
             )
+            if "normal_paced_setup" in self.windows:
+                normal_start = self.windows["normal_paced_setup"][0]
+                angle = 0.035 + 0.07 * np.sin(2 * np.pi * (stamp - normal_start) / 10)
             xyz = np.array([np.sin(angle), 0.002 * np.cos(stamp), np.cos(angle)])
             out.append(
                 Packet(int(self.count * 360000000), stamp, np.tile(xyz * 1000, (36, 1)))
@@ -66,6 +70,8 @@ class RepeatLiveTests(unittest.TestCase):
             ("--rest-adjusted-setup", "stage_centers", STAGE_LEVELS, 1, STAGE_LEVELS[1]),
             ("--pause-augmented-setup", "pause_augmented", PAUSE_LEVELS, 1, "setup-choice"),
             ("--pause-augmented-setup", "pause_augmented", PAUSE_LEVELS, 0, PAUSE_LEVELS[0]),
+            ("--normal-midpoint-setup", "normal_midpoint", NORMAL_LEVELS, 1, "setup-choice"),
+            ("--normal-midpoint-setup", "normal_midpoint", NORMAL_LEVELS, 0, NORMAL_LEVELS[0]),
         )
         for flag, mode, labels, chosen, request in cases:
             with self.subTest(mode=mode, mapping=request), tempfile.TemporaryDirectory() as folder:
@@ -100,7 +106,7 @@ class RepeatLiveTests(unittest.TestCase):
                     )
 
                 with (
-                    patch("builtins.input", return_value=""),
+                    patch("builtins.input", side_effect=lambda prompt: "same" if labels == NORMAL_LEVELS and chosen == 0 and prompt.startswith("If the original") else ""),
                     redirect_stdout(io.StringIO()),
                     patch("polar_repeat_live.capture_setup", side_effect=setup),
                     patch("polar_repeat_live.track", side_effect=drive),
@@ -135,11 +141,21 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertGreater(details["parameters"]["pause_gain"], 0)
                     self.assertEqual(len(details["parameters"]["pause_coefficients"]), 10)
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
+                new_pair = labels == NORMAL_LEVELS and chosen == 1
+                if labels == NORMAL_LEVELS:
+                    self.assertEqual(w["normal_paced_setup"] == w["paced_setup"], not new_pair)
+                    self.assertEqual(details["normal_uses_original_breaths"], not new_pair)
+                    self.assertAlmostEqual(np.ptp(w["normal_paced_setup"]), 20)
+                    shift = details["parameters"]["normal_output_shift"]
+                    if new_pair:
+                        self.assertGreater(abs(shift), 0.01)
+                    else:
+                        self.assertEqual(shift, 0)
                 for transition in details["cue_transitions"]:
                     self.assertAlmostEqual(
                         transition["scheduled_lsl_s"], transition["announced_lsl_s"]
                     )
-                self.assertEqual(len(details["cue_transitions"]), len(CUES) + 2)
+                self.assertEqual(len(details["cue_transitions"]), len(CUES) + 2 + (len(CUES) + 1 if new_pair else 0))
                 self.assertGreater(len(peer.push_sample.call_args_list), 0)
                 for active, paired in zip(
                     primary.push_sample.call_args_list,
@@ -151,6 +167,8 @@ class RepeatLiveTests(unittest.TestCase):
                     )
                     self.assertEqual(active.args[0][0], paired.args[0][chosen])
                     self.assertTrue(np.isfinite(paired.args[0]).all())
+                    if labels == NORMAL_LEVELS:
+                        self.assertAlmostEqual(paired.args[0][1] - paired.args[0][0], shift)
 
     def test_lost_packets_during_rest_abort_before_paced_setup(self):
         windows, transitions = {}, []
@@ -259,9 +277,10 @@ class RepeatLiveTests(unittest.TestCase):
                 projection_matched,
                 rest_adjusted=False,
                 pause_augmented=False,
+                normal_midpoint=False,
             ):
                 self.assertTrue(projection_matched)
-                self.assertFalse(rest_adjusted or pause_augmented)
+                self.assertFalse(rest_adjusted or pause_augmented or normal_midpoint)
                 # First tracking tick is missing; the second notification confirms cadence.
                 for packet in inlet.pull_packets(timeout=0.36):
                     source.observe(packet)

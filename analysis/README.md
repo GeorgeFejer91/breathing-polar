@@ -1071,6 +1071,15 @@ uv run analysis/polar_control_display.py --source-id pause-polar --csv .for-ai-l
 
 Run `uv run analysis/benchmark_setup_tempo.py` to reproduce the reserved trial table and known-angle four-second holds at three simulated rates. In a separate wall-clock test, synthetic OSC packets drove the participant display to 1.255 during the high hold and −0.280 during the low hold. The display blanked during packet loss and recovered at the middle level (0.488). Both live readouts matched their archived calculations within 10⁻¹⁴ across 62,421 post-setup ticks from the two pilots. Signed r against Vernier reached 0.757 with a PLV of 0.925. The wearer recordings still showed movement during all 18 low, quiet belt intervals. [Setup comparison and plotted readout](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#does-adding-pauses-to-the-setup-help)
 
+To set the height offset from two designated normal-depth breaths, use the normal-midpoint option. If the original two paced breaths were at normal depth, enter `same` at the prompt. Otherwise, settle into the tracking posture, press Enter, then follow the two normal-depth cues after six seconds of sensor warm-up. This fixes one additive adjustment to the original estimate. The two LSL comparison channels are `polar_stage_pause` and `polar_stage_normal_center`. Selecting either one preserves the other's recording, and the setup sidecar stores the designated interval and the actual shift.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --normal-midpoint-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --csv .for-ai-local/normal-polar.csv
+uv run analysis/polar_control_display.py --source-id normal-polar --csv .for-ai-local/normal-display.csv
+```
+
+On the 24 archived reserved trials the offset adjustment reduced overall level RMSE from 0.785 to 0.618 setup spans. One wearer supplied the entire improvement. Run `uv run analysis/benchmark_normal_setup.py` for the common post-setup comparisons, `uv run analysis/benchmark_turn_levels.py` for the original peak and trough error breakdown and `uv run analysis/benchmark_setup_tempo.py --compare-level-scale` for the strictly increasing three-anchor scales. [Normal-breath setup, amplitude and quiet-window results](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#can-a-second-normal-breath-setup-correct-the-height)
+
 The packet log records device endpoints, host receipts and input quality.
 The host receipt serves as the latest-sample availability proxy. The
 display records its own redraws and clipping. For a wearer run, record the
@@ -1522,6 +1531,8 @@ and gain. The timing cap here applies to the final display units. Across the
 24 reserved trials direct r moved from 0.511 to 0.519. With the timing
 adjustment it moved from 0.508 to 0.500. A faster delivery schedule alone
 did little at the original pilot placement.
+
+**Standing breath depth.** Extract each participant archive into its own `SpiroN` folder, preserving the `Full Marker Set` and `Spirometer Files` subfolders. Run `uv run analysis/benchmark_standing_chest_depth.py --data PATH_TO_PARENT`. This compares changes in local skin angle and full chest shape on the same spirometer-defined expirations after a marker-only orientation setup. The output includes coverage, within-person correlations and sensitivity to offline clock alignment. [Versioned source recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Results and scoring](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#how-much-breath-depth-does-local-chest-tilt-capture-in-standing-people)
 
 **Irregular breathing and holds.** Run
 `uv run analysis/benchmark_optical_packet_lead.py "Breath Hold.zip" "Irregular Breathing.zip"`.
@@ -2506,7 +2517,7 @@ direction within each pilot and to examine differences in Vernier height
 and movement afterward. `uv run analysis/plot_tilt_neighbors.py` regenerates
 both closest-pair plots from the native pilot recordings. The control replay
 export also scores the direction and gain of small and larger Vernier changes
-across the later breaks and final rests for all 15 plotted methods.
+across the later breaks and final rests for all 16 plotted methods.
 [Recorded examples](../docs/polar-tracking/control/index.md#when-two-h10-tilt-histories-look-alike)
 
 For the three additional rest-adjusted comparisons, run

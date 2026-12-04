@@ -86,11 +86,16 @@ def report(replay):
                 ),
             }
         )
-    differences = np.array([[r["deep_minus_shallow"][k] for k in names] for r in rows])
-    summaries = {
-        key: difference_scores(differences[:, 0], col, DEPTH_FLOOR, DEPTH_FLOOR)
-        for key, col in zip(METHODS, differences.T[1:], strict=True)
-    }
+
+    def summary(group):
+        differences = np.array(
+            [[r["deep_minus_shallow"][k] for k in names] for r in group]
+        )
+        return {
+            key: difference_scores(differences[:, 0], col, DEPTH_FLOOR, DEPTH_FLOOR)
+            for key, col in zip(METHODS, differences.T[1:], strict=True)
+        }
+
     checks = []
     for pilot in (1, 2):
         early = {t.condition: t for t in probes if t.pilot == pilot}
@@ -125,7 +130,10 @@ def report(replay):
     return {
         "minimum_change": DEPTH_FLOOR,
         "groups": rows,
-        "methods": summaries,
+        "methods": summary(rows),
+        "by_pilot": {
+            f"pilot{p}": summary([r for r in rows if r["pilot"] == p]) for p in (1, 2)
+        },
         "earlier_gray_check": checks,
     }
 

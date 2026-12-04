@@ -25,6 +25,7 @@ from benchmark_volitional_posture import posture_bank
 from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from export_replay_winners import REPEATS, trial_rows, write_json
 from polar_repeat_setup import MATCHED_TIMING
+from polar_setup_tempo import normal_center_shift
 from polar_stage_centers import (
     pause_setup_readout,
     pre_baseline_period,
@@ -48,7 +49,7 @@ MOTION_COLUMNS = {
 COLUMNS = (
     *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
-    "control_stage_range", "control_stage_cue", "control_stage_pause",
+    "control_stage_range", "control_stage_cue", "control_stage_pause", "control_stage_normal_center",
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -57,6 +58,22 @@ TRIAL_METRICS = (
 )
 ENDPOINT_TICKS = 5
 SMALL_CHANGE, LARGE_CHANGE = 0.05, 0.20
+
+
+def normal_center_readout(pause, windows, clock):
+    """Expose the frozen offset only after the entire first normal/color trial."""
+    normal = next((w for w in windows if w[1] == "normal"), None)
+    if normal is None or not np.any(clock >= normal[-1]):
+        return np.full_like(pause, np.nan)
+    shift = 0.0
+    if normal[0] != windows[0][0]:
+        elapsed = clock - normal[-2]
+        setup = (elapsed >= 0) & (elapsed < 20)
+        try:
+            shift = normal_center_shift(pause[setup], 0.25 * np.sin(0.2 * np.pi * elapsed[setup]))
+        except ValueError:
+            return np.full_like(pause, np.nan)
+    return np.where(clock >= normal[-1], pause + shift, np.nan)
 
 
 def control_values(packet, xyz, setup, windows, clock, folder, acceleration, *, rest_end=None):
@@ -95,7 +112,8 @@ def control_values(packet, xyz, setup, windows, clock, folder, acceleration, *, 
         projection_matched=True, cycle_axis=True,
     )
     stage_inputs = (packet, xyz, setup[30], clock, pre_baseline_period(folder), windows[0][-2])
-    stage_levels = (*stage_center_readouts(*stage_inputs), pause_setup_readout(*stage_inputs))
+    pause = pause_setup_readout(*stage_inputs)
+    stage_levels = (*stage_center_readouts(*stage_inputs), pause, normal_center_readout(pause, windows, clock))
     # Reserve the entire first paced trial for setup, as for the other replayed readouts.
     after_setup_trial = clock >= windows[0][-1]
     return np.column_stack(

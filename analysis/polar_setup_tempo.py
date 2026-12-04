@@ -10,6 +10,27 @@ BOTH = "additional speeds and pauses"
 METHODS = (PARENT, SPEED, HOLD, BOTH)
 
 
+def normal_center_shift(levels, cue):
+    """Return one additive display offset from two normal breaths and their zero-centered cue."""
+
+    def endpoints(values):
+        samples = np.asarray(values, dtype=float)
+        if samples.shape != (20 * HZ,) or not np.isfinite(samples).all():
+            raise ValueError("Both normal setup breaths require 200 finite 10 Hz ticks")
+        # Weight both cycles equally, averaging each one's P10 and P90 in display units.
+        return np.quantile(samples.reshape(2, 10 * HZ), (0.10, 0.90), axis=1)
+
+    low, high = endpoints(levels)
+    if np.any(high <= low):
+        raise ValueError(
+            "Both normal setup breaths require a positive measured P90-P10 span"
+        )
+    shift = float(0.5 + endpoints(cue).mean() - (low.mean() + high.mean()) / 2)
+    if not np.isfinite(shift):
+        raise ValueError("Normal setup did not give a finite midpoint offset")
+    return 0.0 if abs(shift) <= 1e-12 else shift
+
+
 def training_view(samples, cue, direction):
     """Drop the common history warm-up, then give one whole setup view one unit of weight."""
     skip = max(DELAYS)

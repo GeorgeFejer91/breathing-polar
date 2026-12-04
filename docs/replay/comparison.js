@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=pause-timing';
+import {createQuietReplay} from './quiet-windows.js?v=normal-midpoint';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -60,9 +60,12 @@ export const CONTROL_CHANNELS = [
     color: '#684485', shape: 'M1 1H11V4H7.5V11H4.5V4H1Z'},
   {id: 'control_stage_pause', label: 'Rest-adjusted tilt · pause-trained timing', method: 'control-stage-pause',
     color: '#92374b', shape: 'M1 1H4.5V11H1Z M7.5 1H11V11H7.5Z'},
+  {id: 'control_stage_normal_center', label: 'Pause-trained tilt · normal-breath midpoint', method: 'control-stage-normal-center',
+    color: '#27667b', shape: 'M1 1H4V5H8V1H11V11H8V7H4V11H1Z'},
 ];
-const CONTROL_VERSION = 'pause-timing';
+const CONTROL_VERSION = 'normal-midpoint';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
+const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];
 const CUE_CONTROL = {id: 'recorded_cue', label: 'Recorded cue alone', method: 'control-cue-only'};
 const REPEAT_CHANNELS = [...CONTROL_CHANNELS,
@@ -499,6 +502,10 @@ export function createComparison(onChange) {
           return html('td', '', value === null ? 'Undefined' : value.toFixed(3));
         }));
         if (showTrialCount) {
+          for (const key of TURN_HEIGHT_ERRORS) {
+            const error = scores[id][key];
+            row.append(html('td', '', Number.isFinite(error) && error >= 0 ? error.toFixed(3) : 'Unavailable'));
+          }
           const reached = trialScores && [...trialScores.values()].filter(trial => trial.scores[id][0] >= 0.90).length;
           row.append(...quietCells(id), html('td', '', reached === null ? 'Unavailable' : `${reached} / ${trialScores.size}`));
         }
@@ -580,7 +587,7 @@ export function createComparison(onChange) {
   }
   function loadControlScores() {
     if (scoreLoad) return;
-    scoreLoad = fetch(new URL('pilot-control-scores.json?v=pause-timing', import.meta.url)).then(response => {
+    scoreLoad = fetch(new URL('pilot-control-scores.json?v=' + CONTROL_VERSION, import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Control scores unavailable');
       return response.json();
     }).then(showControlScores).catch(() => {
@@ -693,6 +700,9 @@ export function createComparison(onChange) {
       else if (useControl && !controlScale) status = scoreLoad
         ? 'Loading the fixed level scale.' : 'The fixed level scale could not load. Reopen this view to retry.';
       else if (!chart) status = 'Select a waveform and a recording in Display settings to compare.';
+      else if (series.some(trace => trace.id === 'control_stage_normal_center' && trace.points.every(([, value]) => value === null))) {
+        status = 'The normal-breath midpoint starts after recorded trial 7 for Pilot 1 and trial 1 for Pilot 2. The average requires a trace from both pilots.';
+      }
       message.textContent = status;
     }
     if (!chart) return null;

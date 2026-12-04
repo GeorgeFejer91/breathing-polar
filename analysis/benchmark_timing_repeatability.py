@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from benchmark_curved_setup import block_changes, summarize
-from benchmark_motion_agreement import paced_scores
+from benchmark_motion_agreement import METRICS, paced_scores
 from benchmark_paired_deviations import evaluate
 from benchmark_pilot_baselines import measure, prepare_baselines
 from benchmark_polar_correlation import load_trials
@@ -100,7 +100,9 @@ def timing_readouts(packet, xyz, range_setup, clock, rest_period, cue_start):
     return waves
 
 
-def benchmark(data, replay, readouts=timing_readouts, methods=METHODS):
+def benchmark(
+    data, replay, readouts=timing_readouts, methods=METHODS, *, metrics=METRICS
+):
     """Score frozen readouts on the original paced repetitions, uncued breaks and final rest."""
     trials = load_trials(replay)
     splits = {"development": (3, 4), "reserved": (5, 6)}
@@ -187,7 +189,7 @@ def benchmark(data, replay, readouts=timing_readouts, methods=METHODS):
         report[split] = {
             "repeats": splits[split],
             "ticks": sum(len(t.elapsed_ms[t.score_span]) for t in subset),
-            "paced": paced_scores(subset, attempts, methods),
+            "paced": paced_scores(subset, attempts, methods, metrics=metrics),
             "uncued_changes": summarize(changes[split], methods)["changes"],
             "same_cue": {k: pairs[k] for k in ("balanced", "pilots")},
             "low_quiet": quiet,

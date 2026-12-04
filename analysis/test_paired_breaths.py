@@ -1,7 +1,12 @@
 import unittest
 
 import numpy as np
-from benchmark_paired_breaths import paired_observations, summary
+from benchmark_paired_breaths import (
+    STAGE_COMPARISON,
+    paired_observations,
+    representative_depth_pair,
+    summary,
+)
 
 
 class PairedBreathsTests(unittest.TestCase):
@@ -44,6 +49,33 @@ class PairedBreathsTests(unittest.TestCase):
         counts = summary(rows)
         self.assertEqual(counts["at_own_turns"]["depth"]["available_pairs"], 3)
         self.assertEqual(counts["matched_using_belt"]["depth"]["available_pairs"], 4)
+
+    def test_representative_tie_uses_belt_and_trial_order_even_when_polar_is_missing(
+        self,
+    ):
+        complete = paired_observations(
+            self.times, self.belts, self.belts, retain_depths=True
+        )
+        missing = [self.belts[0], np.full(400, np.nan)]
+        absent = paired_observations(
+            self.times, self.belts, missing, retain_depths=True
+        )
+        for i, d in enumerate((0.1, 0.2, 0.4, 0.9)):
+            for rows in (complete, absent):
+                rows[i]["reference"][0] = d
+                rows[i]["belt_depths"] = [0.5 + d, 0.5]
+        # .2 and .4 lie equally close to the median .3. Trial 12 comes first.
+        keys = [
+            {"trial5": trial, "slot": i + 1} for i, trial in enumerate((31, 32, 12, 14))
+        ]
+        parent, pause = STAGE_COMPARISON
+        chosen = representative_depth_pair(keys, {parent: complete, pause: absent})
+        self.assertEqual(
+            (chosen["trial5"], chosen["slot"], chosen["belt_delta"]), (12, 3, 0.4)
+        )
+        self.assertEqual(chosen["belt_depths"], [0.9, 0.5])
+        self.assertIsNone(chosen["methods"][pause]["at_own_delta"])
+        self.assertIsNone(chosen["methods"][pause]["at_belt_delta"])
 
 
 if __name__ == "__main__":

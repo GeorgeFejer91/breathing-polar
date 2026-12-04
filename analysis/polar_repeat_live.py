@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 from polar_packet_readout import AVERAGE_S, MAX_AGE_S, PacketCadence
-from polar_stage_centers import PAUSE_LEVELS, STAGE_LEVELS
+from polar_stage_centers import NORMAL_LEVELS, PAUSE_LEVELS, STAGE_LEVELS
 
 TWO_BREATH_LEVELS = ("polar_repeat_setup", "polar_repeat_setup_gain")
 MATCHED_LEVELS = ("polar_repeat_setup_gain", "polar_projection_matched")
@@ -15,12 +15,14 @@ TWO_BREATH_MODES = {
     "projection_matched": MATCHED_LEVELS,
     "stage_centers": STAGE_LEVELS,
     "pause_augmented": PAUSE_LEVELS,
+    "normal_midpoint": NORMAL_LEVELS,
 }
 HZ = 10
 PERIOD_S = 1 / HZ
 RANGE_S = 30
 REST_S = 180
 CUE_S = 20
+NORMAL_WARMUP_S = 6
 CUES = (
     (0, "Paced setup started: inhale from middle."),
     (2.5, "Exhale from high."),
@@ -70,56 +72,28 @@ class PacketInput:
         return self.xyz
 
 
-def capture_setup(
-    inlet,
-    source,
-    clock,
-    windows,
-    announcements,
-    *,
-    projection_matched=False,
-    rest_adjusted=False,
-    pause_augmented=False,
-):
-    """Run cues on the acquisition clock and reconstruct setup ticks from actual arrivals."""
-    from polar_repeat_setup import STRONG, RepeatSetupTracker
-
-    rest_adjusted = rest_adjusted or pause_augmented
-    input(
-        "Press Enter to begin 30 seconds of unpaced Polar range setup. "
-        "Breathe through your comfortable range at your own pace. "
-        + (
-            "Next, breathe comfortably for three minutes without a cue. "
-            if rest_adjusted
-            else ""
-        )
-        + "Then follow two paced breaths, starting at middle level. "
-    )
+def begin_capture(inlet, source, clock):
     inlet.flush()
     waiting = clock()
-    while source.current(clock()) is None:
+    while (
+        source.received is None
+        or source.received <= waiting
+        or source.current(clock()) is None
+    ):
         for packet in inlet.pull_packets(timeout=0.05):
             source.observe(packet)
         if clock() - waiting > 5:
             raise ValueError(
-                "No fresh cadence-confirmed OSC packets to begin the range capture"
+                "No fresh cadence-confirmed OSC packets to begin the setup capture"
             )
-    start = clock()
-    range_end = start + RANGE_S
-    cue_start = range_end + (REST_S if rest_adjusted else 0)
+    return clock()
+
+
+def collect_setup_ticks(
+    inlet, source, clock, start, cue_start, transitions, announcements, tick_count
+):
+    """Mark cues as they happen, then sample only packets that had arrived at each scheduled tick."""
     stop = cue_start + CUE_S
-    windows.update(uncued_range=(start, range_end), paced_setup=(cue_start, stop))
-    transitions = [*CUES, (CUE_S, "Paced setup complete.")]
-    if rest_adjusted:
-        windows["uncued_rest"] = (range_end, cue_start)
-        transitions.insert(
-            0,
-            (
-                -REST_S,
-                "Rest setup started. Breathe comfortably without a cue for 180 seconds.",
-            ),
-        )
-    print("Range setup started.", flush=True)
     receipts, xyz, delays = (
         [source.received],
         [source.xyz.copy()],
@@ -148,7 +122,6 @@ def capture_setup(
         announcements.append(
             {"cue": message, "scheduled_lsl_s": deadline, "announced_lsl_s": now}
         )
-    tick_count = (RANGE_S + (REST_S if rest_adjusted else 0) + CUE_S) * HZ
     ticks = start + np.arange(tick_count) / HZ
     receipts, xyz = np.asarray(receipts), np.asarray(xyz)
     idx = np.searchsorted(receipts, ticks, side="right") - 1
@@ -158,10 +131,66 @@ def capture_setup(
         raise ValueError(
             "A setup inference tick lacked a fresh, completed Polar packet"
         )
+    return ticks, receipts, xyz, idx
+
+
+def capture_setup(
+    inlet,
+    source,
+    clock,
+    windows,
+    announcements,
+    *,
+    projection_matched=False,
+    rest_adjusted=False,
+    pause_augmented=False,
+    normal_midpoint=False,
+):
+    """Run cues on the acquisition clock and reconstruct setup ticks from actual arrivals."""
+    from polar_repeat_setup import STRONG, RepeatSetupTracker
+
+    pause_augmented = pause_augmented or normal_midpoint
+    rest_adjusted = rest_adjusted or pause_augmented
+    input(
+        "Press Enter to begin 30 seconds of unpaced Polar range setup. "
+        "Breathe through your comfortable range at your own pace. "
+        + (
+            "Next, breathe comfortably for three minutes without a cue. "
+            if rest_adjusted
+            else ""
+        )
+        + "Then follow two paced breaths, starting at middle level. "
+    )
+    start = begin_capture(inlet, source, clock)
+    range_end = start + RANGE_S
+    cue_start = range_end + (REST_S if rest_adjusted else 0)
+    stop = cue_start + CUE_S
+    windows.update(uncued_range=(start, range_end), paced_setup=(cue_start, stop))
+    transitions = [*CUES, (CUE_S, "Paced setup complete.")]
     if rest_adjusted:
-        from polar_stage_centers import PauseSetupTracker, StageCenterTracker
+        windows["uncued_rest"] = (range_end, cue_start)
+        transitions.insert(
+            0,
+            (
+                -REST_S,
+                "Rest setup started. Breathe comfortably without a cue for 180 seconds.",
+            ),
+        )
+    print("Range setup started.", flush=True)
+    tick_count = (RANGE_S + (REST_S if rest_adjusted else 0) + CUE_S) * HZ
+    ticks, receipts, xyz, idx = collect_setup_ticks(
+        inlet, source, clock, start, cue_start, transitions, announcements, tick_count
+    )
+    if rest_adjusted:
+        from polar_stage_centers import (
+            NormalCenterTracker,
+            PauseSetupTracker,
+            StageCenterTracker,
+        )
 
         tracker_class = PauseSetupTracker if pause_augmented else StageCenterTracker
+        if normal_midpoint:
+            tracker_class = NormalCenterTracker
         tracker = tracker_class.fit(
             receipts,
             xyz,
@@ -193,6 +222,53 @@ def capture_setup(
                 "The paced setup did not resolve a positive projection-matched gain"
             )
     return tracker, ticks[-1]
+
+
+def capture_normal_midpoint(
+    inlet, source, tracker, clock, previous, windows, announcements
+):
+    """Freeze a single height shift either from the original breaths or a designated normal-depth pair."""
+    choice = (
+        input(
+            "If the original paced breaths were at normal depth, type same. "
+            "Otherwise settle into the tracking posture and press Enter for two normal-depth breaths. "
+        )
+        .strip()
+        .lower()
+    )
+    if choice == "same":
+        windows["normal_paced_setup"] = windows["paced_setup"]
+        tracker.normal_shift = 0.0
+        return previous
+    if choice:
+        raise ValueError(
+            "Expected Enter for a second setup or 'same' for the original breaths"
+        )
+    from polar_setup_tempo import normal_center_shift
+
+    start = begin_capture(inlet, source, clock)
+    cue_start = start + NORMAL_WARMUP_S
+    windows["normal_paced_setup"] = (cue_start, cue_start + CUE_S)
+    print("Normal setup starting. Breathe comfortably until the cue.", flush=True)
+    transitions = [*CUES, (CUE_S, "Normal-depth setup complete.")]
+    ticks, _, xyz, idx = collect_setup_ticks(
+        inlet,
+        source,
+        clock,
+        start,
+        cue_start,
+        transitions,
+        announcements,
+        (NORMAL_WARMUP_S + CUE_S) * HZ,
+    )
+    # Operator-controlled waiting is outside the continuous capture. Rebuild the
+    # short history before the first normal breath using its actual preceding packets.
+    tracker.step(None)
+    parent = np.array([tracker.step(row)[0] for row in xyz[idx]])
+    normal_ticks = ticks[NORMAL_WARMUP_S * HZ :]
+    cue = 0.25 * np.sin(0.2 * np.pi * (normal_ticks - cue_start))
+    tracker.normal_shift = normal_center_shift(parent[NORMAL_WARMUP_S * HZ :], cue)
+    return ticks[-1]
 
 
 def emit(levels, chosen, receipt, inference, outlet, peer, clock, writer):
@@ -256,7 +332,8 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
     mode = args.comparison_mode
     labels = TWO_BREATH_MODES[mode]
     matched = mode == "projection_matched"
-    pause_augmented = mode == "pause_augmented"
+    normal_midpoint = mode == "normal_midpoint"
+    pause_augmented = mode == "pause_augmented" or normal_midpoint
     rest_adjusted = mode == "stage_centers" or pause_augmented
     active = (
         labels[1 if matched or pause_augmented else 0]
@@ -307,9 +384,16 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             summary["midpoint_rules"] = dict(
                 zip(
                     labels,
-                    (paced_midpoint if pause_augmented else "range P05/P95 midpoint", paced_midpoint),
+                    (
+                        paced_midpoint if pause_augmented else "range P05/P95 midpoint",
+                        paced_midpoint,
+                    ),
                     strict=True,
                 )
+            )
+        if normal_midpoint:
+            summary["midpoint_rules"][labels[1]] = (
+                "mean of the two designated normal-depth cycle P10/P90 midpoints"
             )
         meta = {
             "axis_stream": args.osc_acc_address,
@@ -335,8 +419,17 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                 projection_matched=matched,
                 rest_adjusted=rest_adjusted,
                 pause_augmented=pause_augmented,
+                normal_midpoint=normal_midpoint,
             )
-        except (ValueError, SystemExit, OSError) as exc:
+            if normal_midpoint:
+                previous = capture_normal_midpoint(
+                    inlet, source, tracker, clock, previous, windows, announcements
+                )
+                summary["normal_uses_original_breaths"] = (
+                    windows["normal_paced_setup"] == windows["paced_setup"]
+                )
+                summary["setup_duration_s"]["normal_paced_setup"] = CUE_S
+        except (ValueError, SystemExit, OSError, EOFError) as exc:
             emit(None, chosen, None, clock(), outlet, peer, clock, writer)
             meta.update(status="setup_failed", reason=str(exc))
             with setup_path.open("x", encoding="utf-8") as file:

@@ -126,6 +126,8 @@ class WearerExportTest(unittest.TestCase):
                 if corrected_available
                 else np.full(len(polar), np.nan)
             )
+            if mode == "normal_midpoint":
+                corrected = baseline - 0.125
             estimates = np.column_stack((baseline, corrected))
             polar = estimates[:, labels.index(feedback)].copy()
             comparison = xdf_stream(
@@ -141,8 +143,10 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
-            if mode in ("projection_matched", "stage_centers", "pause_augmented"):
+            if mode in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint"):
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
+            if mode == "normal_midpoint":
+                setup[f"{mode}_check"]["parameters"] = {"normal_output_shift": -0.125}
             if mode not in OSC_MODES:
                 setup[f"{mode}_check"]["corrected_calibration"] = (
                     {} if corrected_available else None
@@ -304,6 +308,19 @@ class WearerExportTest(unittest.TestCase):
 
     def test_pause_adjusted_levels_score_holds_as_the_selected_timing_output(self):
         self.assert_comparison_scores_holds("pause_augmented")
+
+    def test_normal_midpoint_export_checks_each_pair_and_its_frozen_offset(self):
+        mode = "normal_midpoint"
+        labels = COMPARISON_MODES[mode]
+        self.make_recording(feedback=labels[1], mode=mode)
+        self.assertEqual(self.export()[f"{mode}_comparison"]["feedback_mapping"], labels[1])
+        samples = load_samples(self.samples)
+        np.testing.assert_array_equal(samples[labels[0]][:, 1] - .125, samples[labels[1]][:, 1])
+        setup = json.loads(self.setup.read_bytes())
+        setup[f"{mode}_check"]["parameters"]["normal_output_shift"] = .125
+        self.setup.write_text(json.dumps(setup))
+        with self.assertRaisesRegex(ValueError, "fixed setup offset"):
+            self.export()
 
     def test_rest_adjusted_export_requires_the_recorded_midpoint_order(self):
         self.check_required_channel_order("stage_centers")

@@ -66,7 +66,7 @@ def readouts(packet, xyz, setup, clock, start):
     return out
 
 
-def paced_scores(trials, attempts, methods):
+def paced_scores(trials, attempts, methods, *, metrics=METRICS):
     values = []
     for trial in trials:
         estimates = attempts[trial.pilot, trial.number]
@@ -83,7 +83,7 @@ def paced_scores(trials, attempts, methods):
         out[key] = {
             "trials": len(indices),
             "methods": {
-                name: {k: row[OUTCOMES.index(k)] for k in METRICS}
+                name: {k: row[OUTCOMES.index(k)] for k in metrics}
                 for name, row in zip(methods, scores, strict=True)
             },
         }
@@ -151,12 +151,14 @@ def excursions(time, belt, polar):
     """All covered complete belt cycles; require three independently matched turns for own depth."""
     fb, fp = np.isfinite(belt), np.isfinite(polar)
     common = segments(time, fb & fp)
-    h, l, ref = turns(belt, segments(time, fb), 0.10 * robust_span(belt, fb), 0.15, 1.5)
+    highs, lows, ref = turns(
+        belt, segments(time, fb), 0.10 * robust_span(belt, fb), 0.15, 1.5
+    )
     ph, pl, out = turns(
         polar, segments(time, fp), 0.10 * robust_span(polar, fp), 0.15, 1.5
     )
-    peaks, hp = event_scores(h, ph, time, common, 1.0)
-    troughs, lp = event_scores(l, pl, time, common, 1.0)
+    peaks, hp = event_scores(highs, ph, time, common, 1.0)
+    troughs, lp = event_scores(lows, pl, time, common, 1.0)
     complete = set(map(tuple, out))
     rows = []
     for a, b, c in ref:

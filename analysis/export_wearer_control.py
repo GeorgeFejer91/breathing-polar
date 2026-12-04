@@ -132,7 +132,11 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     ):
         raise ValueError("Polar comparison must share every original emission tick")
     labels = COMPARISON_MODES[mode]
-    check_labels = mode in ("projection_matched", "stage_centers", "pause_augmented") or "comparison_channels" in setup
+    check_labels = (
+        mode
+        in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint")
+        or "comparison_channels" in setup
+    )
     if check_labels and setup.get("comparison_channels") != list(labels):
         raise ValueError(
             "The sidecar comparison channels disagree with the recorded mode"
@@ -152,6 +156,14 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
+    if mode == "normal_midpoint":
+        shift = setup.get("parameters", {}).get("normal_output_shift")
+        if (
+            not isinstance(shift, (int, float))
+            or not np.isfinite(shift)
+            or not np.array_equal(peer[expected, 0] + shift, peer[expected, 1])
+        ):
+            raise ValueError("Normal midpoint comparison disagrees with its fixed setup offset")
     return {
         "feedback_mapping": chosen,
         f"{mode}_corrected_available": corrected,
