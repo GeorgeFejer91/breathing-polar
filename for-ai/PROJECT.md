@@ -201,8 +201,12 @@ representation.
   Local loopback verified out-of-range levels, explicit absence on
   dropout, recovery at the fixed middle, and output timestamps. The
   two paced pilot setup proxies failed the three-level separation
-  checks. The bridge still needs the actual participant display and
-  synchronized wearer-directed recordings for validation.
+  checks.
+- [x] Add a [live wearer-control display](../analysis/README.md#live-wearer-control-display).
+  The local Windows loopback drew levels beyond setup, logged viewport
+  clipping separately from the Polar output, and removed the dot during
+  dropout. The running display logged 344 Qt swaps. Physical screen
+  timing and wearer-directed Polar/Vernier recordings remain pending.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

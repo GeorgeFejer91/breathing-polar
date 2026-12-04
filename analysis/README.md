@@ -811,9 +811,7 @@ The CSV already uses the Polar rows of the
 [wearer-control scorer format](#score-a-wearer-directed-recording).
 Combine it with independently scaled Vernier and measured display rows
 after clock qualification. Use the Polar stream as the input for the
-participant-facing renderer when it is integrated into the wearer-directed
-experiment. The bridge emits measurements and timing. Display feedback
-and logging belong to the renderer.
+participant-facing renderer for the wearer-directed experiment.
 
 A local LSL loopback exercised the same executable with synthetic XYZ.
 It emitted 60 records in six seconds, reached −0.560 and 1.648 on the
@@ -826,6 +824,45 @@ of using clock-defined segments from the existing setup failed the
 anchor-separation checks on those recordings. They yield no eligible
 three-level Vernier comparison. Intended human setup and feedback remain
 to be tested in the [wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
+
+### Live wearer-control display
+
+The [development display](polar_control_display.py) follows the live
+Polar level. It gives the wearer a stationary set of setup guides,
+room above and below them, and a dot they can move at their own pace.
+Choose the display bounds before a recording and keep them fixed for
+the whole session. The defaults are −1 and 2. At either viewport edge
+the dot stops, the text still shows the full Polar value, and the
+display marks the frame as clipped. The Polar outlet remains unclipped.
+
+After the tracker advertises its stream, start the display in another
+terminal on the acquisition computer. Match `--source-id` to the stem
+of the tracker CSV filename. Press Escape to stop the display.
+
+```powershell
+uv run analysis/polar_control_display.py --source-id session-polar --csv ".for-ai-local/session-display.csv"
+```
+
+In LabRecorder select both `respyra_polar_control` and
+`respyra_polar_display` alongside the independent Vernier and
+airflow sources. The display writes its own CSV rows with displayed
+level and clipping, ready for the [wearer-control scorer](#score-a-wearer-directed-recording).
+Its sidecar records the fixed bounds and input stream ID. On each
+Qt buffer swap the outlet stamps the displayed level, the clipping
+flag, and the Polar emission time used for that frame. Stale or missing
+levels remove the dot and produce blank display observations. The
+display follows the Polar signal. The buffer swap timestamp measures
+software presentation. Use the protocol's physical timing check for
+claims about when pixels appeared.
+[Qt buffer swap timing](https://doc.qt.io/qtforpython-6.11/PySide6/QtOpenGL/QOpenGLWindow.html)
+
+In a Windows loopback from synthetic XYZ through both executables,
+the display logged 344 swaps with a 16 ms median frame interval. It
+plotted levels on both sides of the setup range, flagged a deliberately
+oversized signal, removed the dot on data loss, and returned to the
+fixed middle when input resumed. Both display and Polar CSVs were
+recorded. Physical screen timing and wearer-directed comparison with
+Vernier still need to be verified in the lab.
 
 ### Bio-responsiveness view in the replay
 

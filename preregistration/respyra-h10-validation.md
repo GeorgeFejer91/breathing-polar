@@ -95,7 +95,10 @@ control-gain tolerances before recording the confirmation cohort.
    upward and downward transitions of different sizes, low and high
    four-second holds, a mid-level hold, and a freely chosen pace change.
    Include a box-breathing block to make the two plateaus directly comparable.
-   Display requested levels or phase labels only as instructions.
+   Display requested levels or phase labels only as instructions. The
+   [development display](../analysis/README.md#live-wearer-control-display)
+   records presentation timestamps, movement beyond setup and viewport
+   clipping on the same LSL clock. Qualify its physical display timing.
 3. Record a repeated block after the planned refit or a controlled change
    in torso position. Mark the change independently of breath phase. Record
    the Polar level before rendering, the displayed level, the fixed gain
