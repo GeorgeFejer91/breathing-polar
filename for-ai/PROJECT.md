@@ -300,12 +300,12 @@ representation.
   Synthetic XDF and live LSL verified gain, drift, hysteresis, dropout and
   setup-gap rejection. A physical recording with a gauge is outstanding.
 - [x] [Stress-test small movements through the linkage](../analysis/README.md#test-how-mount-play-and-relaxation-affect-wearer-control).
-  Modeled 0.5 mm play erased 0.5 mm reversals while optical hold r
-  stayed at 0.976. An exact causal inverse recovered modeled relaxation.
-- [ ] Improve contemporaneous peaks and troughs with an independently
-  set Polar scale. Test whether alternate strap placement or calibration
-  positions supply a distinguishable signal when breathing and posture
-  affect the same tilt axis.
+  Modeled 0.5 mm play erased 0.5 mm reversals despite optical hold r = 0.976.
+- [x] [Test fixed tilt against radar across postures](../analysis/README.md#test-frozen-chest-tilt-against-radar-across-postures).
+  Seated-to-lying reuse shifted the median center by 34 setup spans.
+  Per-posture setup reached median absolute r = 0.514 lying and 0.246 seated.
+- [ ] Improve peaks and troughs with a fixed Polar scale by comparing
+  strap placement, posture and calibration in new paired recordings.
 - [ ] Validate variable depth, high and low four-second holds, longer and
   mid-level holds, and voluntary pace changes on new paired recordings.
   Use the [wearer-directed development block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)

@@ -1273,6 +1273,64 @@ This static check qualifies mechanical travel and level retention. Use
 concurrent Vernier and airflow in the wearer block to verify waveform
 agreement, voluntary movement and breath timing. [Bench scorer](check_polar_linkage.py)
 
+### Test frozen chest tilt against radar across postures
+
+The public Movesense study recorded 110 people lying and sitting, at
+rest and after exercise. It contains chest-mounted three-axis
+acceleration, 10 Hz radar range spectra and one marked hold in each
+rest recording. Its authors sometimes adjusted the hold boundaries
+using the acceleration signal. The radar phase supplies an independent
+motion comparison, while the hold marks support a descriptive test.
+The source used different radar hardware for the two postures and
+reported residual timing uncertainty. [Study](https://doi.org/10.1038/s41597-026-07172-9)
+
+```powershell
+uv run analysis/benchmark_movesense_radar.py path/to/db_records.zip
+```
+
+Use the [version 1.1 archive](https://doi.org/10.5281/zenodo.18599983)
+with MD5 `408c5b347c751c553abe6d0f640a6f98`. At each radar timestamp,
+average the preceding 120 ms of acceleration and use a 0.25 s
+exponential smoother. Take the unwrapped radar phase from the mean
+over virtual channels at the first stored range bin, following the
+source example. Define the acceleration axis, center and 10th-to-90th
+percentile scale using the first 12 s of rest in that posture. The
+estimate uses no radar input. Compare a fixed sensor Y axis, an axis
+selected by respiratory-band motion during setup and a version
+penalizing out-of-band setup motion. Freeze all mappings after setup.
+Post-exercise estimates reuse the rest calibration. For one transfer test,
+use the seated calibration while the participant is lying down.
+
+The movement comparison uses post-setup breathing samples outside the
+marked holds. Center each continuous breathing region separately for
+correlation. Report absolute correlation because anatomical polarity
+was unavailable. The fixed scale still applies to the reported excursion
+ratio and baseline displacement. The timing diagnostic retrospectively
+selects the best shift within ±0.5 s per recording. It uses identical
+trimmed samples at every shift to isolate the effect of shifting.
+
+| Evaluation with the respiratory-band axis | Recordings | Median absolute r | Trimmed r with no shift / best shift |
+| --- | ---: | ---: | ---: |
+| Lying at rest | 108 | 0.514 | 0.526 / 0.660 |
+| Sitting at rest | 105 | 0.246 | 0.241 / 0.327 |
+| Lying after exercise | 109 | 0.228 | 0.225 / 0.374 |
+| Sitting after exercise | 106 | 0.174 | 0.168 / 0.230 |
+
+Across 105 matched lying-at-rest recordings, reusing the seated
+calibration changed median absolute correlation from 0.511 to 0.507.
+The median excursion ratio dropped from 0.693 to 0.141, and the median
+absolute center shift relative to setup rose from 0.25 to 34.02 setup
+spans. Shape correlation alone hid the loss of usable display range.
+
+In the first four seconds after a 0.75 s settling interval, 65 lying
+and 56 sitting rest recordings met the radar flatness criterion of a
+5th-to-95th percentile motion range of at most 0.25 setup spans. Their
+median radar ranges were 0.089 and 0.073 spans, and the corresponding
+acceleration output ranges were 0.203 and 0.259 spans on their own
+scales. The two sensors measure different aspects of chest motion.
+These results support testing posture, holds and usable range with
+independently marked Polar–Vernier recordings. [Benchmark](benchmark_movesense_radar.py)
+
 ### Minimize the worst effect of posture in both directions
 
 The calibration fits a fixed set of acceleration weights. It minimizes
