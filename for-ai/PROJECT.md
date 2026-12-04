@@ -291,16 +291,18 @@ representation.
   leans showed small benefits and regressions by site. Keep this
   candidate in the benchmark until physical paired validation.
 - [x] [Compare separate timing offsets for rising and falling tilt](../analysis/README.md#compare-separate-timing-offsets-for-rising-and-falling-tilt).
-  The balanced variant reached Vernier r = 0.661 and PLV = 0.919
-  against r = 0.662 and PLV = 0.913 at the same unmodified gain.
-  Separate offsets helped a simulation with imposed delays and amplified
-  noise around held levels.
+  At matched gain, Vernier r stayed at 0.66 and PLV rose from 0.913 to 0.919.
+  Separate offsets corrected simulated delays and amplified hold noise.
 - [x] [Model a passive expansion-to-tilt mount](../analysis/README.md#convert-chest-expansion-into-polar-tilt).
-  An outer longitudinal strip drove a virtual H10 to optical r = 0.952
-  with entry and release gains of 0.95 and 0.97 across 22 later holds.
-  Near-flat calibration caused severe errors in some recordings. The
-  best median strain-belt r in five irregular recordings was 0.681.
-  A physical displacement and hold check is needed before wearer trials.
+  On 22 optical holds, r = 0.952 and entry/release gains were 0.95/0.97.
+  Near-flat setup caused severe errors. Across five irregular recordings,
+  the best median strain-belt r was 0.681.
+- [x] [Prepare a displacement and hold check for the physical mount](../analysis/README.md#check-a-physical-expansion-to-tilt-mount).
+  The scored XDF fixture recovered unit gain and out-of-setup holds,
+  and identified imposed lost travel, hold drift, hysteresis and dropout.
+  The synthetic LSL check received 60 emitted ticks after adequate setup
+  and rejected a 0.57° upper gap when both gaps had to reach 2.5°.
+  The bench still needs a physical H10 and independent displacement gauge.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

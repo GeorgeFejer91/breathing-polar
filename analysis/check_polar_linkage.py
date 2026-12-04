@@ -1,0 +1,235 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy==2.4.2", "pyxdf==1.17.5"]
+# ///
+"""Check a Polar expansion-to-tilt mount against independently measured fixture positions."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from export_wearer_control import recorded_stream
+from polar_voluntary_tracker import OUTLET_LABELS, ThreeLevelCalibration
+from pyxdf import load_xdf
+from reconstruct_pilot_feedback import correct_clock
+from score_wearer_control import hold
+
+EDGE_S = 0.5
+HOLD_S = 4.0
+
+
+def bench_scores(time, level, protocol, calibration, settle, max_gap, repeat_mm):
+    """Use one frozen scale through the entire recording, including refits and leans."""
+    low, middle, high = anchors = np.asarray(protocol["setup_mm"], dtype=float)
+    low_angle, high_angle = calibration.low_angle, calibration.high_angle
+    radius = float(protocol["drum_radius_mm"])
+    records = protocol["plateaus"]
+    windows = np.asarray(
+        [[row["start_s"], row["end_s"], row["position_mm"]] for row in records],
+        dtype=float,
+    )
+    conditions = [row["condition"] for row in records]
+    if (
+        not np.isfinite(anchors).all()
+        or not low < middle < high
+        or not -np.pi / 2 < low_angle < 0 < high_angle < np.pi / 2
+        or not np.isfinite([radius, settle, max_gap, repeat_mm]).all()
+        or radius <= 0
+        or settle < 0
+        or max_gap <= 0
+        or not 0 < repeat_mm < min(middle - low, high - middle)
+    ):
+        raise ValueError(
+            "Invalid fixture scale, recorded calibration or scoring tolerance"
+        )
+    if (
+        len(windows) < 3
+        or not np.isfinite(windows).all()
+        or np.any(windows[:, 1] - windows[:, 0] < settle + HOLD_S - 1e-9)
+        or np.any(windows[1:, 0] < windows[:-1, 1])
+        or any(not isinstance(label, str) or not label.strip() for label in conditions)
+    ):
+        raise ValueError(
+            "Expected ordered fixture plateaus with condition labels and four settled seconds"
+        )
+
+    results = []
+    for (start, stop, position), condition in zip(windows, conditions, strict=True):
+        start += settle
+        mask = (time >= start) & (time < stop)
+        clock, output = time[mask], level[mask]
+        finite = np.isfinite(output)
+        longest_gap = float(np.max(np.diff(np.r_[start, clock[finite], stop])))
+        early = output[finite & (clock < start + EDGE_S)]
+        late = output[finite & (clock >= stop - EDGE_S)]
+        valid = len(early) >= 3 and len(late) >= 3 and longest_gap <= max_gap
+        span_mm = (high - middle) if position >= middle else (middle - low)
+        expected = 0.5 + 0.5 * (position - middle) / span_mm
+        row = {
+            "condition": condition,
+            "start_s": float(start - settle),
+            "end_s": float(stop),
+            "known_mm": float(position),
+            "reference_level": float(expected),
+            "finite_emissions": int(finite.sum()),
+            "missing_emissions": int((~finite).sum()),
+            "max_gap_s": longest_gap,
+            "usable": valid,
+            "late_level": None,
+            "late_angle_degrees": None,
+            "equivalent_displacement_error_mm": None,
+            "angle_error_degrees": None,
+            "level_drift": None,
+            "hold_motion_range": None,
+            "control_gain": None,
+            "angle_gain_rad_per_mm": None,
+            "step_direction": None,
+        }
+        prior = (
+            results[-1] if results and results[-1]["condition"] == condition else None
+        )
+        change_mm = position - prior["known_mm"] if prior is not None else 0
+        if abs(change_mm) > repeat_mm:
+            row["step_direction"] = "rise" if change_mm > 0 else "fall"
+        if valid:
+            ending = float(np.median(late))
+            angle_scale = high_angle if ending >= 0.5 else -low_angle
+            late_angle = 2 * angle_scale * (ending - 0.5)
+            scale_mm = (high - middle) if ending >= 0.5 else (middle - low)
+            details = hold(clock, np.full(len(clock), expected), output)
+            row.update(
+                late_level=ending,
+                late_angle_degrees=float(np.rad2deg(late_angle)),
+                equivalent_displacement_error_mm=float(
+                    middle + 2 * scale_mm * (ending - 0.5) - position
+                ),
+                angle_error_degrees=float(
+                    np.rad2deg(late_angle - (position - middle) / radius)
+                ),
+                level_drift=ending - float(np.median(early)),
+                hold_motion_range=details["output_motion_range"],
+            )
+            if row["step_direction"] and prior["usable"]:
+                row["control_gain"] = float(
+                    (ending - prior["late_level"])
+                    / (expected - prior["reference_level"])
+                )
+                row["angle_gain_rad_per_mm"] = float(
+                    (late_angle - np.deg2rad(prior["late_angle_degrees"])) / change_mm
+                )
+        results.append(row)
+
+    hysteresis = []
+    for i, current in enumerate(results):
+        for earlier in results[:i]:
+            if (
+                current["usable"]
+                and earlier["usable"]
+                and current["condition"] == earlier["condition"]
+                and current["step_direction"] is not None
+                and earlier["step_direction"] is not None
+                and current["step_direction"] != earlier["step_direction"]
+                and abs(current["known_mm"] - earlier["known_mm"]) <= repeat_mm
+            ):
+                rising, falling = (
+                    (current, earlier)
+                    if current["step_direction"] == "rise"
+                    else (earlier, current)
+                )
+                hysteresis.append(
+                    {
+                        "condition": current["condition"],
+                        "rise_start_s": rising["start_s"],
+                        "fall_start_s": falling["start_s"],
+                        "rise_mm": rising["known_mm"],
+                        "fall_mm": falling["known_mm"],
+                        "rise_minus_fall_error_mm": rising[
+                            "equivalent_displacement_error_mm"
+                        ]
+                        - falling["equivalent_displacement_error_mm"],
+                    }
+                )
+    return {
+        "setup_mm": anchors.tolist(),
+        "adjacent_angular_setup_gaps_degrees": calibration.anchor_gaps_degrees.tolist(),
+        "drum_radius_mm": radius,
+        "settle_s": settle,
+        "max_gap_s": max_gap,
+        "repeat_tolerance_mm": repeat_mm,
+        "usable_plateaus": sum(row["usable"] for row in results),
+        "plateaus": results,
+        "directional_hysteresis": hysteresis,
+    }
+
+
+def score_xdf(xdf, setup_path, protocol_path, settle, max_gap, repeat_mm, tolerance):
+    setup = json.loads(setup_path.read_bytes())
+    protocol = json.loads(protocol_path.read_bytes())
+    streams, _ = load_xdf(
+        str(xdf),
+        synchronize_clocks=False,
+        dejitter_timestamps=False,
+        select_streams=[{"type": "PolarControl"}],
+    )
+    time, readings, polar_clock, clock_error = recorded_stream(
+        streams,
+        "PolarControl",
+        OUTLET_LABELS,
+        tolerance,
+        setup_path.name.removesuffix(".setup.json"),
+    )
+    setup_windows = np.array(
+        [setup["windows_lsl_s"][name] for name in ("low", "middle", "high")],
+        dtype=float,
+    )
+    if (
+        setup_windows.shape != (3, 2)
+        or not np.isfinite(setup_windows).all()
+        or np.any(np.diff(setup_windows.ravel()) <= 0)
+    ):
+        raise ValueError("Expected one ordered low, middle and high Polar calibration")
+    setup_end = correct_clock(setup_windows[-1], polar_clock)[-1]
+    if any(row["start_s"] < setup_end for row in protocol["plateaus"]):
+        raise ValueError("Score fixture plateaus after the independent Polar setup")
+    return {
+        "polar_clock_fit_max_residual_s": clock_error,
+        "min_anchor_gap_deg": setup.get("min_anchor_gap_deg"),
+        **bench_scores(
+            time,
+            readings[:, 0],
+            protocol,
+            ThreeLevelCalibration(**setup["calibration"]),
+            settle,
+            max_gap,
+            repeat_mm,
+        ),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("xdf", type=Path)
+    parser.add_argument("setup", type=Path)
+    parser.add_argument("positions", type=Path)
+    parser.add_argument("--settle-s", type=float, required=True)
+    parser.add_argument("--clock-tolerance-s", type=float, required=True)
+    parser.add_argument("--repeat-tolerance-mm", type=float, required=True)
+    parser.add_argument("--max-gap-s", type=float, default=0.25)
+    args = parser.parse_args()
+    if not np.isfinite(args.clock_tolerance_s) or args.clock_tolerance_s <= 0:
+        parser.error("--clock-tolerance-s must be positive and finite")
+    report = score_xdf(
+        args.xdf,
+        args.setup,
+        args.positions,
+        args.settle_s,
+        args.max_gap_s,
+        args.repeat_tolerance_mm,
+        args.clock_tolerance_s,
+    )
+    print(json.dumps(report, indent=2, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

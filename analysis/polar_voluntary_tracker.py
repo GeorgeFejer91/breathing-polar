@@ -106,6 +106,10 @@ class ThreeLevelCalibration:
         span = np.where(angle >= 0, self.high_angle, -self.low_angle)
         return 0.5 + angle / (2 * span)
 
+    @property
+    def anchor_gaps_degrees(self):
+        return np.rad2deg([-self.low_angle, self.high_angle])
+
 
 def upright_level_variation(calibration, levels):
     """Half the interquartile output width at each upright level."""
@@ -464,11 +468,18 @@ def main(args):
             )
         else:
             calibration = ThreeLevelCalibration.fit(*levels)
+        gaps = calibration.anchor_gaps_degrees
+        if np.any(gaps < args.min_anchor_gap_deg):
+            raise SystemExit(
+                f"Measured adjacent setup gaps {gaps[0]:.2f}° and {gaps[1]:.2f}°. "
+                f"Both must reach {args.min_anchor_gap_deg:g}°. Refit and repeat setup."
+            )
         setup = {
             "axis_stream": spec.name(),
             "sample_rate_hz": spec.nominal_srate(),
             "windows_lsl_s": windows,
             "calibration": asdict(calibration),
+            "min_anchor_gap_deg": args.min_anchor_gap_deg,
         }
         if posture_summary is not None:
             setup["posture_check"] = posture_summary
@@ -502,6 +513,12 @@ if __name__ == "__main__":
     cli.add_argument("--csv", required=True, type=Path, help="new Polar emission CSV")
     cli.add_argument("--anchor-s", type=float, default=1.5)
     cli.add_argument(
+        "--min-anchor-gap-deg",
+        type=float,
+        default=0.0,
+        help="optional minimum angle between each adjacent pair of setup levels",
+    )
+    cli.add_argument(
         "--posture-setup",
         action="store_true",
         help="sample four marked leans during setup",
@@ -525,6 +542,8 @@ if __name__ == "__main__":
         cli.error("--posture-depth-check requires --posture-setup")
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:
         cli.error("--anchor-s must be positive")
+    if not np.isfinite(args.min_anchor_gap_deg) or not 0 <= args.min_anchor_gap_deg < 90:
+        cli.error("--min-anchor-gap-deg must be at least zero and below 90")
     if args.duration_s is not None and (
         not np.isfinite(args.duration_s) or args.duration_s <= 0
     ):

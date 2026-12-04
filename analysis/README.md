@@ -1177,6 +1177,47 @@ The optical hold results justify testing this geometry with an actual H10.
 Agreement across irregular breaths and physical Polar–Vernier validation
 are still outstanding. [Recording and marker layout](https://doi.org/10.1038/sdata.2017.52)
 
+### Check a physical expansion-to-tilt mount
+
+Clamp the mount to a fixture so a linear slide can pull its strip. Use
+an independent displacement gauge to set and record strip position.
+Run the existing [live three-level setup](#live-three-level-polar-calibration)
+at three known positions, from short to long. The tracker sees only the
+Polar axes. For a first bench run, `--min-anchor-gap-deg 2.5` requires
+each adjacent Polar setup gap to reach 2.5°. This is an exploratory minimum
+based on the virtual mount's 5° total-span screen. It affects setup only.
+Record setup rejections separately from successful trials.
+
+Record raw `Accelerometer` and the generated `PolarControl` stream in
+LabRecorder, then preserve the tracker CSV's `.setup.json` beside the
+recording. Measure smaller and larger steps in both directions, including
+positions below the setup low and above the setup high. Approach the same
+mid-position from each direction without overshooting. Allow the chosen
+settling time plus at least four seconds at each position. Repeat the
+sequence after rotating or refitting the fixture, using the same running
+tracker and a new condition label. Choose tolerances using the gauge
+resolution and clock qualification before measuring outcomes.
+
+Provide JSON with `drum_radius_mm`, `setup_mm` in low/middle/high order,
+and `plateaus`. Each plateau has `start_s` and `end_s` on the corrected
+LabRecorder clock, its independently read `position_mm`, and a `condition`
+such as `upright`, `side_lean`, or `refit_1`. Keep all test plateaus after
+setup. The numerical settings below illustrate the command.
+
+```powershell
+uv run analysis/check_polar_linkage.py bench.xdf bench-polar.setup.json positions.json --settle-s 0.75 --clock-tolerance-s 0.005 --repeat-tolerance-mm 0.05
+```
+
+The report compares the recorded, unclipped Polar level with the frozen
+gauge scale. It gives step gains, final angle versus the ideal drum angle,
+level error in millimeters, drift during settled holds, and error on
+repeat visits from opposite directions. A gap longer than the configured
+`--max-gap-s` prevents scoring that plateau. Compare same-position levels
+across conditions to measure sensitivity to mounting and orientation.
+This static check qualifies mechanical travel and level retention. Use
+concurrent Vernier and airflow in the wearer block to verify waveform
+agreement, voluntary movement and breath timing. [Bench scorer](check_polar_linkage.py)
+
 ### Minimize the worst effect of posture in both directions
 
 The calibration fits a fixed set of acceleration weights. It minimizes

@@ -133,7 +133,7 @@ movement, hysteresis, hold drift, and usable travel. Set a minimum angular
 setup span and report its rejection rate. The gauge verifies the mechanics
 of the mount. Use the same Polar-only wearer setup and concurrent Vernier
 and airflow to assess wearable feedback in a separate recording.
-[Virtual linkage screen](../analysis/README.md#convert-chest-expansion-into-polar-tilt)
+[Physical Polar mount check](../analysis/README.md#check-a-physical-expansion-to-tilt-mount)
 
 For the development comparison, the optional posture setup records four
 lean captures at the instructed middle level. Review the parallel Vernier
