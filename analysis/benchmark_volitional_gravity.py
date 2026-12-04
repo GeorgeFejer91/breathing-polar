@@ -15,31 +15,12 @@ from benchmark_polar_only import PACKET_SAMPLES, unit
 from benchmark_volitional_asymmetric import FIXED_CENTER_RECIPES
 from benchmark_volitional_feedback import ROOT, pilot_screen
 from benchmark_volitional_posture import posture_bank
+from polar_gravity_correction import nuisance_direction, remove_direction
 from threadpoolctl import threadpool_limits
 
 STRENGTHS = (0.25, 0.60, 1.0)
 GAINS = (0.8, 1.0, 1.3, 1.4)
 FITS = ("within packet", "between packets")
-
-
-def nuisance_direction(residual, gravity):
-    """Estimate the direction of the movement associated with signed radial changes."""
-    centered = residual - np.mean(residual, axis=0)
-    radial = centered @ gravity
-    axis = unit(centered.T @ radial)
-    if axis @ gravity < 0:
-        return -axis
-    return axis
-
-
-def remove_direction(xyz, axis, radius, strength):
-    """Recover the gravity branch consistent with setup, with less correction near ambiguity."""
-    plane = xyz - (xyz @ axis)[:, None] * axis
-    remaining = np.sqrt(np.maximum(0.0, radius**2 - (plane * plane).sum(axis=1)))
-    reconstructed = plane + remaining[:, None] * axis
-    # Near tangent contact, tiny transverse errors make the recovered angle unstable.
-    reliability = np.clip((remaining / radius - 0.25) / 0.25, 0, 1)
-    return xyz + (strength * reliability)[:, None] * (reconstructed - xyz)
 
 
 def calibrate(packet, xyz, raw_mg, start):

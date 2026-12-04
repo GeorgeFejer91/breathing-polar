@@ -9,9 +9,11 @@ import csv
 import json
 import time
 from dataclasses import asdict, dataclass
+from functools import partial
 from pathlib import Path
 
 import numpy as np
+from polar_gravity_correction import nuisance_direction, remove_direction
 
 OUTPUT_HZ = 10
 MAX_INPUT_AGE_S = 0.75
@@ -21,6 +23,15 @@ OUTLET_LABELS = ("polar_level", "sample_time_s", "receipt_time_s", "inference_ti
 COMPARISON_NAME = "respyra_polar_comparison"
 COMPARISON_TYPE = "PolarControlComparison"
 COMPARISON_LEVELS = ("polar_direct", "polar_posture_corrected")
+MAGNITUDE_LEVELS = ("polar_direct", "polar_magnitude_corrected")
+COMPARISON_MODES = {
+    "posture": COMPARISON_LEVELS,
+    "magnitude": MAGNITUDE_LEVELS,
+}
+MAGNITUDE_CAPTURE_S = 20
+MAGNITUDE_GROUP_S = 0.36
+MAGNITUDE_SMOOTHING_S = 0.65
+AVERAGE_S = 0.12
 POSTURE_PROMPTS = {
     "lean_forward": "slightly forward",
     "lean_backward": "slightly back",
@@ -234,10 +245,51 @@ def fit_posture_calibration(levels, posture, *, outer_postures=None):
     }
 
 
+def fit_magnitude_calibration(rows, levels, sample_rate):
+    rows = anchor_rows(rows)
+    group = max(1, round(MAGNITUDE_GROUP_S * sample_rate))
+    count = len(rows) // group
+    if count < 12:
+        raise ValueError("Magnitude setup needs at least 12 complete XYZ groups")
+    means = rows[: count * group].reshape(count, group, 3).mean(axis=1)
+    gravity = direction(np.median(means, axis=0))
+    radius = float(np.median(np.linalg.norm(means, axis=1)))
+    axis = direction(nuisance_direction(np.diff(means, axis=0), gravity))
+    correction = partial(remove_direction, axis=axis, radius=radius, strength=1.0)
+    # Fit the anchors to the same trailing-average inputs the live correction sees.
+    window = max(1, round(AVERAGE_S * sample_rate))
+    captures = [anchor_rows(rows) for rows in levels]
+    if any(len(rows) < window + 11 for rows in captures):
+        raise ValueError(
+            "Magnitude setup needs 12 full trailing averages at each level"
+        )
+    averaged = [
+        np.lib.stride_tricks.sliding_window_view(rows, window, axis=0).mean(axis=-1)
+        for rows in captures
+    ]
+    direct = ThreeLevelCalibration.fit(*averaged)
+    corrected = ThreeLevelCalibration.fit(*(correction(rows) for rows in averaged))
+    return (
+        direct,
+        corrected,
+        correction,
+        {
+            "baseline_calibration": asdict(direct),
+            "corrected_calibration": asdict(corrected),
+            "acceleration_radius": radius,
+            "nuisance_axis_xyz": axis.tolist(),
+            "fit_group_samples": group,
+            "fit_groups": count,
+            "input_average_s": AVERAGE_S,
+            "smoothing_s": MAGNITUDE_SMOOTHING_S,
+        },
+    )
+
+
 class CausalReadout:
     """Input rows arrive in acquisition order. Each output uses only received rows."""
 
-    def __init__(self, calibration, sample_rate, *, smoothing_s=0.12):
+    def __init__(self, calibration, sample_rate, *, smoothing_s=0.12, correction=None):
         if (
             not np.isfinite([sample_rate, smoothing_s]).all()
             or sample_rate <= 0
@@ -245,8 +297,9 @@ class CausalReadout:
         ):
             raise ValueError("Sampling rate and smoothing time must be positive")
         self.calibration = calibration
-        self.window = max(1, round(0.12 * sample_rate))
+        self.window = max(1, round(AVERAGE_S * sample_rate))
         self.smoothing_s = smoothing_s
+        self.correction = correction
         self.recent = np.empty((0, 3))
         self.sample_time = None
         self.received = None
@@ -300,6 +353,8 @@ class CausalReadout:
             self.smoothed = None
             return None
         average = self.recent.mean(axis=0)
+        if self.correction is not None:
+            average = self.correction(average)
         if self.smoothed is None:
             self.smoothed = average
         else:
@@ -310,40 +365,50 @@ class CausalReadout:
         return self.calibration.level(self.smoothed)
 
 
-def capture_anchor(inlet, clock, duration):
+def capture_anchor(inlet, clock, duration, *, contiguous=False):
     # Discard data from before the wearer requested this capture.
     inlet.flush()
     start = clock()
     stop = start + duration
     rows = []
+    seen = []
     while clock() < stop:
         batch, stamps = inlet.pull_chunk(timeout=0.05, max_samples=512)
-        rows.extend(
-            row
-            for row, stamp in zip(batch, stamps, strict=True)
-            if start <= stamp <= stop
-        )
+        for row, stamp in zip(batch, stamps, strict=True):
+            if start <= stamp <= stop:
+                rows.append(row)
+                seen.append(stamp)
+    if contiguous and (
+        not seen or np.any(np.diff([start, *seen, stop]) > MAX_INPUT_AGE_S)
+    ):
+        raise SystemExit("Polar setup lost its input stream. Repeat the setup.")
     return rows, (start, stop)
 
 
 def live(inlet, outlet, clock, writer, readout, duration, *, comparison=None):
     started = clock()
+    readouts = (readout,) if comparison is None else comparison[1]
+    active = readouts.index(readout)
+    missing = float("nan")
     while duration is None or clock() - started < duration:
         scheduled = clock()
         samples, stamps = inlet.pull_chunk(timeout=0, max_samples=512)
         if stamps:
-            readout.observe(clock(), stamps, samples)
+            received = clock()
+            for branch in readouts:
+                if branch is not None:
+                    branch.observe(received, stamps, samples)
         inference = clock()
-        level = readout.step(inference)
-        missing = float("nan")
-        if comparison is not None:
-            comparison_outlet, mappings = comparison
-            comparison_levels = [
-                missing
-                if level is None or mapping is None
-                else mapping.level(readout.smoothed)
-                for mapping in mappings
-            ]
+        levels = [
+            branch.step(inference) if branch is not None else None
+            for branch in readouts
+        ]
+        if any(
+            branch is not None and value is None
+            for branch, value in zip(readouts, levels, strict=True)
+        ):
+            levels = [None] * len(readouts)
+        level = levels[active]
         emitted = clock()
         outlet.push_sample(
             [
@@ -355,7 +420,10 @@ def live(inlet, outlet, clock, writer, readout, duration, *, comparison=None):
             timestamp=emitted,
         )
         if comparison is not None:
-            comparison_outlet.push_sample(comparison_levels, timestamp=emitted)
+            comparison[0].push_sample(
+                [missing if value is None else value for value in levels],
+                timestamp=emitted,
+            )
         writer.writerow((emitted, "polar", "" if level is None else level, ""))
         time.sleep(max(0.0, scheduled + 1 / OUTPUT_HZ - clock()))
 
@@ -396,9 +464,12 @@ def main(args):
 
     outlet = make_outlet(OUTLET_NAME, "PolarControl", OUTLET_LABELS, args.csv.stem)
     comparison_id = f"{args.csv.stem}-comparison"
+    mode = args.comparison_mode
     comparison_outlet = (
-        make_outlet(COMPARISON_NAME, COMPARISON_TYPE, COMPARISON_LEVELS, comparison_id)
-        if args.posture_setup
+        make_outlet(
+            COMPARISON_NAME, COMPARISON_TYPE, COMPARISON_MODES[mode], comparison_id
+        )
+        if mode is not None
         else None
     )
     levels, windows = [], {}
@@ -406,14 +477,23 @@ def main(args):
         print(f"LSL output ready: {OUTLET_NAME}.")
         if comparison_outlet is not None:
             print(f"LSL comparison ready: {COMPARISON_NAME}.")
+        if mode == "magnitude":
+            input(
+                "Press Enter to begin 20 seconds of Polar-only setup. "
+                "Breathe comfortably at a pace you choose."
+            )
+            magnitude_rows, windows["magnitude"] = capture_anchor(
+                inlet, pylsl.local_clock, MAGNITUDE_CAPTURE_S, contiguous=True
+            )
         for label in ("low", "middle", "high"):
             input(f"At the comfortable {label} chest level, press Enter to sample.")
             readings, windows[label] = capture_anchor(
-                inlet, pylsl.local_clock, args.anchor_s
+                inlet, pylsl.local_clock, args.anchor_s, contiguous=mode == "magnitude"
             )
             levels.append(readings)
-        posture_summary = comparison = None
-        if args.posture_setup:
+        comparison = summary = None
+        sample_rate = spec.nominal_srate()
+        if mode == "posture":
             posture = {}
             for label, cue in POSTURE_PROMPTS.items():
                 input(
@@ -438,36 +518,57 @@ def main(args):
                         outer_postures[target][name], windows[name] = capture_anchor(
                             inlet, pylsl.local_clock, args.anchor_s
                         )
-            _, posture_summary = fit_posture_calibration(
+            _, summary = fit_posture_calibration(
                 levels, posture, outer_postures=outer_postures
             )
-            direct = ThreeLevelCalibration(**posture_summary["baseline_calibration"])
-            corrected_meta = posture_summary["corrected_calibration"]
+            direct = ThreeLevelCalibration(**summary["baseline_calibration"])
+            corrected_meta = summary["corrected_calibration"]
             corrected = (
                 ThreeLevelCalibration(**corrected_meta)
                 if corrected_meta is not None
                 else None
             )
-            mappings = dict(zip(COMPARISON_LEVELS, (direct, corrected), strict=True))
+            default_mapping = COMPARISON_LEVELS[int(summary["correction_selected"])]
+            paired_readouts = (
+                CausalReadout(direct, sample_rate),
+                CausalReadout(corrected, sample_rate)
+                if corrected is not None
+                else None,
+            )
+        elif mode == "magnitude":
+            try:
+                direct, corrected, correction, summary = fit_magnitude_calibration(
+                    magnitude_rows, levels, sample_rate
+                )
+            except ValueError as exc:
+                raise SystemExit(f"Magnitude setup failed. {exc}") from exc
+            default_mapping = MAGNITUDE_LEVELS[1]
+            paired_readouts = (
+                CausalReadout(direct, sample_rate, smoothing_s=MAGNITUDE_SMOOTHING_S),
+                CausalReadout(
+                    corrected,
+                    sample_rate,
+                    smoothing_s=MAGNITUDE_SMOOTHING_S,
+                    correction=correction,
+                ),
+            )
+        else:
+            readout = CausalReadout(ThreeLevelCalibration.fit(*levels), sample_rate)
+        if mode is not None:
             chosen = (
-                COMPARISON_LEVELS[int(posture_summary["correction_selected"])]
+                default_mapping
                 if args.feedback_mapping == "setup-choice"
                 else args.feedback_mapping
             )
-            calibration = mappings[chosen]
-            if calibration is None:
+            readout = paired_readouts[COMPARISON_MODES[mode].index(chosen)]
+            if readout is None:
                 raise SystemExit(
                     "The marked setup did not produce a valid corrected mapping"
                 )
-            posture_summary["feedback_mapping"] = chosen
-            comparison = comparison_outlet, tuple(mappings.values())
-            print(
-                "Selected the posture-corrected mapping."
-                if chosen == "polar_posture_corrected"
-                else "Selected the direct mapping after checking the marked postures."
-            )
-        else:
-            calibration = ThreeLevelCalibration.fit(*levels)
+            summary["feedback_mapping"] = chosen
+            comparison = comparison_outlet, paired_readouts
+            print(f"Selected feedback mapping {chosen}.")
+        calibration = readout.calibration
         gaps = calibration.anchor_gaps_degrees
         if np.any(gaps < args.min_anchor_gap_deg):
             raise SystemExit(
@@ -481,8 +582,8 @@ def main(args):
             "calibration": asdict(calibration),
             "min_anchor_gap_deg": args.min_anchor_gap_deg,
         }
-        if posture_summary is not None:
-            setup["posture_check"] = posture_summary
+        if summary is not None:
+            setup[f"{mode}_check"] = summary
             setup["comparison_source_id"] = comparison_id
         with setup_path.open("x", encoding="utf-8") as file:
             json.dump(setup, file, indent=2)
@@ -495,7 +596,7 @@ def main(args):
                 outlet,
                 pylsl.local_clock,
                 writer,
-                CausalReadout(calibration, spec.nominal_srate()),
+                readout,
                 args.duration_s,
                 comparison=comparison,
             )
@@ -518,10 +619,20 @@ if __name__ == "__main__":
         default=0.0,
         help="optional minimum angle between each adjacent pair of setup levels",
     )
-    cli.add_argument(
+    modes = cli.add_mutually_exclusive_group()
+    modes.add_argument(
         "--posture-setup",
-        action="store_true",
+        dest="comparison_mode",
+        action="store_const",
+        const="posture",
         help="sample four marked leans during setup",
+    )
+    modes.add_argument(
+        "--magnitude-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const="magnitude",
+        help="fit Polar-only acceleration magnitude correction before the three level anchors",
     )
     cli.add_argument(
         "--posture-depth-check",
@@ -531,18 +642,23 @@ if __name__ == "__main__":
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
-        choices=("setup-choice", *COMPARISON_LEVELS),
+        choices=("setup-choice", *COMPARISON_LEVELS, MAGNITUDE_LEVELS[1]),
         default="setup-choice",
-        help="choose the displayed mapping before a posture comparison block",
+        help="choose which of the paired readouts appears in the live display",
     )
     args = cli.parse_args()
-    if args.feedback_mapping != "setup-choice" and not args.posture_setup:
-        cli.error("--feedback-mapping requires --posture-setup")
-    if args.posture_depth_check and not args.posture_setup:
+    requested = args.feedback_mapping
+    allowed = COMPARISON_MODES.get(args.comparison_mode, ())
+    if requested != "setup-choice" and requested not in allowed:
+        cli.error("--feedback-mapping must match the selected comparison setup")
+    if args.posture_depth_check and args.comparison_mode != "posture":
         cli.error("--posture-depth-check requires --posture-setup")
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:
         cli.error("--anchor-s must be positive")
-    if not np.isfinite(args.min_anchor_gap_deg) or not 0 <= args.min_anchor_gap_deg < 90:
+    if (
+        not np.isfinite(args.min_anchor_gap_deg)
+        or not 0 <= args.min_anchor_gap_deg < 90
+    ):
         cli.error("--min-anchor-gap-deg must be at least zero and below 90")
     if args.duration_s is not None and (
         not np.isfinite(args.duration_s) or args.duration_s <= 0

@@ -12,17 +12,20 @@ from itertools import combinations, pairwise
 from pathlib import Path
 
 import numpy as np
-from polar_voluntary_tracker import COMPARISON_LEVELS
+from polar_voluntary_tracker import COMPARISON_MODES
 from scipy.signal import find_peaks
 
 SOURCES = ("vernier", "polar", "display")
+COMPARISON_SOURCES = tuple(
+    dict.fromkeys(source for labels in COMPARISON_MODES.values() for source in labels)
+)
 REFERENCE_GAP_S = 0.25
 FLOAT_TOLERANCE = 1e-9
 ARRIVAL_FRACTION = 0.25
 
 
 def load_samples(path):
-    rows = {name: [] for name in (*SOURCES, *COMPARISON_LEVELS)}
+    rows = {name: [] for name in (*SOURCES, *COMPARISON_SOURCES)}
     with path.open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         if reader.fieldnames != ["time_s", "source", "level", "clipped"]:
@@ -43,7 +46,7 @@ def load_samples(path):
             rows[source].append((time, level, clipped == "1"))
     result = {}
     for source, data in rows.items():
-        if source in COMPARISON_LEVELS and not data:
+        if source in COMPARISON_SOURCES and not data:
             continue
         array = np.asarray(data, dtype=float).reshape(-1, 3)
         if np.any(np.diff(array[:, 0]) <= 0):
@@ -270,16 +273,20 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
         raise ValueError(
             "Expected Vernier observations and at least one annotated block"
         )
-    comparisons = tuple(source for source in COMPARISON_LEVELS if source in samples)
+    comparisons = tuple(source for source in COMPARISON_SOURCES if source in samples)
+    mode = next(
+        (name for name, labels in COMPARISON_MODES.items() if comparisons == labels),
+        None,
+    )
     if comparisons and (
-        len(comparisons) != len(COMPARISON_LEVELS)
+        mode is None
         or any(
             not np.array_equal(samples[source][:, 0], samples["polar"][:, 0])
             for source in comparisons
         )
     ):
         raise ValueError(
-            "Both posture estimates need the same emission times as the displayed Polar mapping"
+            "The two comparison estimates need the same emission times as the displayed Polar mapping"
         )
     output = {
         source: observed_at(samples[source], time, max_age)
@@ -348,7 +355,7 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 )
                 if np.count_nonzero(common) >= 3:
                     target = reference[common]
-                    detail["posture_corrected_minus_direct_mae"] = float(
+                    detail[f"{mode}_corrected_minus_direct_mae"] = float(
                         np.mean(
                             np.abs(corrected[common] - target)
                             - np.abs(direct[common] - target)

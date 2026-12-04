@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from convert_xdf_to_csv import channel_labels
 from polar_control_display import DISPLAY_CHANNELS, DisplayScale
-from polar_voluntary_tracker import COMPARISON_LEVELS, COMPARISON_TYPE, OUTLET_LABELS
+from polar_voluntary_tracker import COMPARISON_MODES, COMPARISON_TYPE, OUTLET_LABELS
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
 
@@ -119,31 +119,29 @@ def check_display(
     return age
 
 
-def check_comparison(polar_time, polar, peer_time, peer, setup, tolerance):
+def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance):
     if len(peer_time) != len(polar_time) or np.any(
         np.abs(peer_time - polar_time) > tolerance
     ):
         raise ValueError("Polar comparison must share every original emission tick")
-    posture = setup["posture_check"]
-    chosen = posture["feedback_mapping"]
-    corrected = posture["corrected_calibration"] is not None
+    labels = COMPARISON_MODES[mode]
+    chosen = setup["feedback_mapping"]
+    corrected = setup["corrected_calibration"] is not None
     expected = np.isfinite(polar)
     if (
-        chosen not in COMPARISON_LEVELS
+        chosen not in labels
         or np.isinf(peer).any()
         or not np.array_equal(np.isfinite(peer[:, 0]), expected)
         or not np.array_equal(np.isfinite(peer[:, 1]), expected & corrected)
-        or (chosen == COMPARISON_LEVELS[1] and not corrected)
-        or not np.array_equal(
-            peer[:, COMPARISON_LEVELS.index(chosen)], polar, equal_nan=True
-        )
+        or (not corrected and (mode == "magnitude" or chosen == labels[1]))
+        or not np.array_equal(peer[:, labels.index(chosen)], polar, equal_nan=True)
     ):
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
     return {
         "feedback_mapping": chosen,
-        "posture_corrected_available": corrected,
+        f"{mode}_corrected_available": corrected,
         "max_clock_mismatch_s": float(np.max(np.abs(peer_time - polar_time))),
     }
 
@@ -163,8 +161,15 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
         *display_meta["display_range"], display_meta["max_polar_age_s"]
     )
     compare_id = setup.get("comparison_source_id")
-    if "feedback_mapping" in setup.get("posture_check", {}) and not compare_id:
+    modes = [
+        mode
+        for mode in COMPARISON_MODES
+        if "feedback_mapping" in setup.get(f"{mode}_check", {})
+    ]
+    if modes and not compare_id:
         raise ValueError("The paired setup is missing its comparison stream ID")
+    if compare_id is not None and len(modes) != 1:
+        raise ValueError("The comparison stream needs one matching paired setup")
     selectors = [
         {"type": "Respiration"},
         {"type": "PolarControl", "source_id": polar_id},
@@ -207,17 +212,25 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     }
     comparison = None
     if compare_id is not None:
+        mode = modes[0]
+        labels = COMPARISON_MODES[mode]
         peer_time, peer, _, peer_error = recorded_stream(
-            streams, COMPARISON_TYPE, COMPARISON_LEVELS, tolerance, compare_id
+            streams, COMPARISON_TYPE, labels, tolerance, compare_id
         )
         comparison = check_comparison(
-            polar_time, polar[:, 0], peer_time, peer, setup, tolerance
+            polar_time,
+            polar[:, 0],
+            peer_time,
+            peer,
+            setup[f"{mode}_check"],
+            mode,
+            tolerance,
         )
-        clock_residuals["posture_comparison"] = peer_error
+        clock_residuals[f"{mode}_comparison"] = peer_error
         # Both outlet samples were emitted on the same host clock at one tick.
         records.extend(
             (source, polar_time, levels)
-            for source, levels in zip(COMPARISON_LEVELS, peer.T, strict=True)
+            for source, levels in zip(labels, peer.T, strict=True)
         )
     with destination.open("x", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
@@ -239,7 +252,7 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
         "clock_tolerance_s": tolerance,
     }
     if comparison is not None:
-        report["posture_comparison"] = comparison
+        report[f"{mode}_comparison"] = comparison
     return report
 
 

@@ -3,8 +3,10 @@ import unittest
 import numpy as np
 from benchmark_voluntary_anchors import synthetic_posture_report
 from polar_voluntary_tracker import (
+    MAGNITUDE_SMOOTHING_S,
     CausalReadout,
     ThreeLevelCalibration,
+    fit_magnitude_calibration,
     fit_posture_calibration,
 )
 
@@ -130,6 +132,40 @@ class VoluntaryPolarTrackerTest(unittest.TestCase):
         reader.observe(3.0, np.linspace(2.01, 2.20, 20), anchor(0.035))
         self.assertIsNone(reader.step(3.0))
         self.assertIs(reader.calibration, self.calibration)
+
+    def test_magnitude_pair_tracks_high_mid_and_low_through_directional_motion(self):
+        nuisance = np.array([0.6, 0.0, 0.8])
+        fit_motion = np.repeat(np.tile([-45, 0, 45, 0], 14), 36)
+        low, middle, high = map(anchor, (-0.025, 0, 0.025))
+        low, middle, high = (np.tile(rows, (2, 1)) for rows in (low, middle, high))
+        direct, corrected, correction, report = fit_magnitude_calibration(
+            axes(np.zeros(len(fit_motion))) + fit_motion[:, None] * nuisance,
+            (low, middle, high),
+            100,
+        )
+        np.testing.assert_allclose(report["nuisance_axis_xyz"], nuisance, atol=1e-12)
+        readers = (
+            CausalReadout(direct, 100, smoothing_s=MAGNITUDE_SMOOTHING_S),
+            CausalReadout(
+                corrected, 100, smoothing_s=MAGNITUDE_SMOOTHING_S, correction=correction
+            ),
+        )
+        for index, (angle, expected) in enumerate(
+            ((0.06, 1.7), (0, 0.5), (-0.045, -0.4))
+        ):
+            start = 10 + index * 6
+            for tick in range(40):
+                time = start + tick / 10
+                stamps = time + np.arange(-19, 1) / 100
+                rows = anchor(angle) + (100 + 50 * np.sin(time * 9)) * nuisance
+                values = []
+                for reader in readers:
+                    reader.observe(time, stamps, rows)
+                    values.append(reader.step(time))
+                self.assertAlmostEqual(values[1], expected, places=10)
+            self.assertGreater(abs(values[0] - expected), 0.3)
+            for reader in readers:
+                self.assertIsNone(reader.step(time + 0.8))
 
     def test_real_time_uses_received_rows_and_tracks_varied_holds(self):
         reader = CausalReadout(self.calibration, 100)

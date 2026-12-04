@@ -1723,6 +1723,43 @@ The marked low/high lean setup remains unavailable in the paced Polar
 pilots, so there is no new Polar-to-Vernier correlation estimate.
 [Optical recording protocol](https://www.nature.com/articles/sdata201752)
 
+### Compare magnitude correction during live tracking
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --stream "Polar H10 Accelerometer" --csv session-polar.csv --magnitude-setup --feedback-mapping polar_magnitude_corrected
+```
+
+Use the exact name of the H10's three-axis LSL stream. The tracker captures
+20 seconds of freely paced Polar acceleration before the marked low, middle
+and high chest levels. It fits one interference direction from successive
+0.36 s sample groups and freezes it. The two readouts map the same three
+setup levels to 0, 0.5 and 1. Both use a trailing 0.12 s mean and 0.65 s
+exponential smoothing. The corrected readout uses acceleration magnitude
+to remove estimated interference along the fitted direction before smoothing.
+The tracker keeps either estimate beyond the setup anchors and uses the
+latest measured tilt during a steady hold. The live setup uses the wearer's
+marked levels. The archived replay uses the pilot setup cue and a different
+mapping, so its pilot scores describe the replay configuration.
+
+Select `respyra_polar_comparison` in LabRecorder to keep `polar_direct` and
+`polar_magnitude_corrected` on the same ticks as `respyra_polar_control`.
+Use `--feedback-mapping polar_direct` for sessions assigned to see the
+uncorrected readout. The setup sidecar records the display assignment,
+acceleration radius, fitted direction, and both calibrations.
+Vernier enters during synchronized export and scoring. The scorer reports
+both waveforms and the magnitude-corrected minus direct absolute error
+over shared hold samples. Score changes in breathing depth, separate
+rise and fall gains, and held levels before judging bio-responsiveness.
+[XDF export](#prepare-a-wearer-control-xdf-for-scoring)
+· [Wearer-control scoring](#score-a-wearer-directed-recording)
+
+The correction assumes one dominant direction of interference. A software
+loopback logged 146 shared emissions, including eight missing values during
+a dropout. With motion along the fitted direction, the final second of each
+four-second hold had corrected medians of 1.699, 0.506 and −0.396 for
+imposed levels of 1.7, 0.5 and −0.4. Independent wearer-directed recordings
+are needed to measure voluntary control.
+
 ### Live wearer-control display
 
 The [development display](polar_control_display.py) follows the live

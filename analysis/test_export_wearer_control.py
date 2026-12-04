@@ -8,7 +8,12 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
-from polar_voluntary_tracker import COMPARISON_LEVELS, COMPARISON_TYPE, OUTLET_LABELS
+from polar_voluntary_tracker import (
+    COMPARISON_LEVELS,
+    COMPARISON_MODES,
+    COMPARISON_TYPE,
+    OUTLET_LABELS,
+)
 from score_wearer_control import load_samples, score
 from wearer_control_markers import (
     CHANNEL,
@@ -98,6 +103,7 @@ class WearerExportTest(unittest.TestCase):
         feedback=None,
         corrected_available=True,
         comparison_shift=0,
+        mode="posture",
     ):
         time = np.arange(221) / 10
         effort = np.interp(
@@ -111,6 +117,7 @@ class WearerExportTest(unittest.TestCase):
         polar[-1] = np.nan
         comparison = b""
         if feedback is not None:
+            labels = COMPARISON_MODES[mode]
             baseline = polar + 0.2 * ((polar_time >= 8) & (polar_time <= 12))
             corrected = (
                 polar + 0.3 * ((polar_time >= 16) & (polar_time <= 20))
@@ -118,23 +125,21 @@ class WearerExportTest(unittest.TestCase):
                 else np.full(len(polar), np.nan)
             )
             estimates = np.column_stack((baseline, corrected))
-            polar = estimates[:, COMPARISON_LEVELS.index(feedback)].copy()
+            polar = estimates[:, labels.index(feedback)].copy()
             comparison = xdf_stream(
                 4,
                 COMPARISON_TYPE,
                 "session-polar-comparison",
-                COMPARISON_LEVELS,
+                labels,
                 polar_time + comparison_shift,
                 estimates,
             )
             setup = json.loads(self.setup.read_bytes())
-            setup.update(
-                comparison_source_id="session-polar-comparison",
-                posture_check={
-                    "feedback_mapping": feedback,
-                    "corrected_calibration": {} if corrected_available else None,
-                },
-            )
+            setup["comparison_source_id"] = "session-polar-comparison"
+            setup[f"{mode}_check"] = {
+                "feedback_mapping": feedback,
+                "corrected_calibration": {} if corrected_available else None,
+            }
             self.setup.write_text(json.dumps(setup), encoding="utf-8")
         shown = np.clip(polar, -1, 2)
         display_flags = (shown != polar).astype(float)
@@ -231,14 +236,20 @@ class WearerExportTest(unittest.TestCase):
                 self.assertFalse(self.samples.exists())
 
     def test_comparison_scores_the_same_high_and_low_holds_for_both_mappings(self):
-        self.make_recording(feedback=COMPARISON_LEVELS[1])
+        self.assert_comparison_scores_holds("posture")
+
+    def test_magnitude_comparison_scores_the_same_holds_as_the_displayed_mapping(self):
+        self.assert_comparison_scores_holds("magnitude")
+
+    def assert_comparison_scores_holds(self, mode):
+        labels = COMPARISON_MODES[mode]
+        self.make_recording(feedback=labels[1], mode=mode)
         report = self.export()
-        self.assertEqual(
-            report["posture_comparison"]["feedback_mapping"], COMPARISON_LEVELS[1]
-        )
-        self.assertLess(report["posture_comparison"]["max_clock_mismatch_s"], 1e-10)
+        comparison = report[f"{mode}_comparison"]
+        self.assertEqual(comparison["feedback_mapping"], labels[1])
+        self.assertLess(comparison["max_clock_mismatch_s"], 1e-10)
         samples = load_samples(self.samples)
-        for variant in COMPARISON_LEVELS:
+        for variant in labels:
             np.testing.assert_array_equal(
                 samples[variant][:, 0], samples["polar"][:, 0]
             )
@@ -269,9 +280,9 @@ class WearerExportTest(unittest.TestCase):
             min_excursion=0.1,
         )
         high, low = result["blocks"][0]["events"]
-        self.assertAlmostEqual(high["posture_corrected_minus_direct_mae"], -0.2)
-        self.assertAlmostEqual(low["posture_corrected_minus_direct_mae"], 0.3)
-        self.assertEqual(low["outputs"][COMPARISON_LEVELS[1]], low["outputs"]["polar"])
+        self.assertAlmostEqual(high[f"{mode}_corrected_minus_direct_mae"], -0.2)
+        self.assertAlmostEqual(low[f"{mode}_corrected_minus_direct_mae"], 0.3)
+        self.assertEqual(low["outputs"][labels[1]], low["outputs"]["polar"])
 
     def test_comparison_rejects_an_active_mapping_that_disagrees_with_the_recording(
         self,

@@ -306,12 +306,12 @@ representation.
   Seated-to-lying reuse shifted the median center by 34 setup spans.
 - [x] [Test Polar-only directional interference correction](../analysis/README.md#use-acceleration-magnitude-to-correct-directional-interference).
   The [replay](../analysis/README.md#bio-responsiveness-view-in-the-replay) compares r = 0.691 with matched r = 0.662 and shows the higher-gain option.
-- [ ] Improve peaks and troughs with a fixed Polar scale by comparing
-  strap placement, posture and calibration in new paired recordings.
-- [ ] Validate variable depth, high and low four-second holds, longer and
-  mid-level holds, and voluntary pace changes on new paired recordings.
-  Use the [wearer-directed development block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
-  with cues isolated from tracking and independent airflow for hold labels.
+- [x] [Compare magnitude correction on live Polar ticks](../analysis/README.md#compare-magnitude-correction-during-live-tracking).
+  Synthetic LSL and XDF checks cover paired emissions, four-second holds and dropouts.
+- [ ] Compare placement, posture and calibration for peak and trough fidelity.
+- [ ] Validate variable depth, four-second and longer holds at multiple levels,
+  and self-chosen pace in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+  with isolated cues and independent airflow for hold labels.
 
 ## Publication boundary
 
