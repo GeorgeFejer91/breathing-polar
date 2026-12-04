@@ -262,6 +262,12 @@ representation.
   The gated acceleration estimate recovered gains of 2.01, 0.58 and 1.84
   and reached median r = 0.080 during spontaneous breathing. The archive
   used one chest acceleration axis and an abdominal belt.
+- [x] [Test fixed axis calibration across recorded postures](../analysis/README.md#transfer-a-frozen-breathing-axis-across-postures).
+  Penalizing out-of-band setup motion halved simulated lean error but
+  reached Vernier r = 0.458 on reserved Polar trials. Standing transfer
+  with seated calibration displaced the external patch baseline by
+  about two to three display units. Test known-motion calibration and
+  physical placement on newly paired recordings.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

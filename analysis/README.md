@@ -1121,6 +1121,66 @@ to the breath then also means exact unit response to that posture
 change. A physical comparison can reveal which strap placements or
 seating conditions provide a sufficiently distinct motion.
 
+### Transfer a frozen breathing axis across postures
+
+Run `uv run analysis/benchmark_tilt_axis.py`. Add
+`--wow path/to/DataSet_RR.zip` for the public three-axis patch recordings.
+The WoW dataset includes separate seated, standing, reclining and
+movement recordings with simultaneous strain signals. Patch orientation
+between recordings is undocumented. [Source dataset](https://doi.org/10.17632/9h2y3z8x5r.1)
+
+Use the completed setup to find the direction of greatest motion in the
+0.06–0.55 Hz band in the plane perpendicular to gravity. The
+motion-penalized variant favors directions with high in-band variance
+relative to motion outside that band. Freeze the direction, center and
+scale. During tracking, project causally smoothed gravity estimates in
+that direction. The band selects the axis during setup. Tracking follows
+measured tilt at the wearer's pace and keeps the fixed baseline. The Polar pilot cue supplies
+polarity during setup. It supplies no waveform during tracking.
+
+| Polar setting selected for level error | Vernier r | PLV | Level RMSE | Rise gain | Fall gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Existing fixed-center posture and timing correction | 0.662 | 0.913 | 0.468 | 0.39 | 0.40 |
+| Cue direction without timing correction | 0.476 | 0.916 | 0.696 | 0.34 | 0.35 |
+| Breathing-band direction | 0.468 | 0.915 | 0.741 | 0.35 | 0.36 |
+| Motion-penalized direction | 0.458 | 0.913 | 0.761 | 0.35 | 0.36 |
+
+Select on 46 development trials and score 24 reserved trials. In the
+simulated high hold, the motion penalty reduced the displacement from
+an oblique lean from 0.320 to 0.136 fixed display units. Both methods
+preserved stable levels past the original setup range. Polar waveform
+agreement declined with motion penalization in the paced pilots.
+
+For WoW, use the longest continuous acceleration segment in each first
+minute for setup and score later samples on the recorded clock within
+0.75 s of both sensors. The first minute independently scales the
+reference in each recording. Of 30 recordings, 29 provide the primary
+strain channel. For standing, the table uses the same 11 recordings with
+matching seated setups in both columns. The archive has no known signed
+setup cue, so the table reports median absolute r against the primary
+gauge as a shape diagnostic.
+
+| Context | Recordings | Breathing-band own setup / seated setup | Motion-penalized own setup / seated setup |
+| --- | ---: | ---: | ---: |
+| Sitting | 11 | 0.211 / — | 0.239 / — |
+| Standing | 11 | 0.245 / 0.111 | 0.163 / 0.157 |
+| Reclining | 4 | 0.534 / 0.244 | 0.315 / 0.414 |
+| Movement | 2 | 0.803 / 0.801 | 0.725 / 0.764 |
+
+Transferring the seated axis into standing displaced the typical output
+center by 1.95 units for the breathing-band direction and 3.15 for the
+motion-penalized direction. The movement recordings' 0.801 absolute r
+fell to 0.216 after an offline diagnostic removed offset differences
+between successive 30 s windows from both signals. Assigning polarity
+from each seated strain channel independently gave correlations of
+−0.786 and +0.710 in one movement recording for the same breathing-band
+estimate. The gauges themselves agreed at r = 0.691 during that
+recording, and their relationships to the estimate in seated setup
+had opposite signs. The high absolute correlation therefore does not
+establish consistent control direction or breath-by-breath agreement.
+This is an external posture test with a different patch and reference.
+It supplies no Polar/Vernier hold or wearer-directed validation.
+
 ### Live three-level Polar calibration
 
 The [live Polar tracker](polar_voluntary_tracker.py) accepts the H10's
