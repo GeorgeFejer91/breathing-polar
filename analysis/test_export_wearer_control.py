@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
+from polar_rest_adjustment import REST_GAIN_EPOCH
 from polar_voluntary_tracker import (
     COMPARISON_LEVELS,
     COMPARISON_MODES,
@@ -106,6 +107,8 @@ class WearerExportTest(unittest.TestCase):
         comparison_shift=0,
         mode="posture",
         compressed=False,
+        source_fault=None,
+        record_from=0,
     ):
         time = np.arange(221) / 10
         effort = np.interp(
@@ -128,6 +131,50 @@ class WearerExportTest(unittest.TestCase):
             )
             if mode == "normal_midpoint":
                 corrected = baseline - 0.125
+            if mode == "rest_gain":
+                inference = native_clock(polar_time - 0.01, 2)
+                gain_end = inference[0] - 0.1
+                first = {
+                    "start_s": gain_end - 30,
+                    "stop_s": gain_end - 20,
+                    "median": 0.42,
+                    "ticks": 100,
+                }
+                start = inference[25]
+                end = np.searchsorted(inference, start + 10)
+                ticks = inference[25:end]
+                during = baseline[25:end]
+                recent = {
+                    "start_s": start,
+                    "stop_s": start + 10,
+                    "median": float(np.median(during)),
+                    "observed_at_s": inference[end],
+                    "ticks": len(ticks),
+                    "first_tick_s": ticks[0],
+                    "last_tick_s": ticks[-1],
+                    "max_tick_gap_s": max(np.diff(ticks)),
+                }
+                actions = [
+                    {
+                        "event": "started",
+                        "start_s": start,
+                        "inference_lsl_s": start,
+                        "requested_lsl_s": start - 0.01,
+                    },
+                    {
+                        "event": "applied",
+                        "start_s": start,
+                        "inference_lsl_s": inference[end],
+                        "rest": recent,
+                    },
+                ]
+                log = self.setup.with_name("session-polar.rests.jsonl")
+                log.write_text(
+                    "".join(json.dumps(a) + "\n" for a in actions), encoding="utf-8"
+                )
+                corrected = first["median"] + 1.3 * (baseline - first["median"])
+                corrected[25:end] = np.nan
+                corrected[end:] = first["median"] + 1.3 * (baseline[end:] - recent["median"])
             estimates = np.column_stack((baseline, corrected))
             polar = estimates[:, labels.index(feedback)].copy()
             comparison = xdf_stream(
@@ -135,14 +182,28 @@ class WearerExportTest(unittest.TestCase):
                 COMPARISON_TYPE,
                 "session-polar-comparison",
                 labels,
-                polar_time + comparison_shift,
-                estimates,
+                polar_time[record_from:] + comparison_shift,
+                estimates[record_from:],
             )
             setup = json.loads(self.setup.read_bytes())
             setup["comparison_source_id"] = "session-polar-comparison"
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
+            if mode == "rest_gain":
+                setup[f"{mode}_check"].update(
+                    comparison_channels=list(labels),
+                    max_age_s=0.75,
+                    rest_actions=log.name,
+                    adjustment={
+                        "gain": 1.3,
+                        "gain_fit": {"tail_slope": 1.3},
+                        "gain_setup": [gain_end - 20, gain_end],
+                        "first_rest": first,
+                        "recent_rest": first,
+                        "pending_start_s": None,
+                    },
+                )
             if mode in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint", "hold_stable"):
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
             if mode == "normal_midpoint":
@@ -163,12 +224,30 @@ class WearerExportTest(unittest.TestCase):
             distance = polar[above] - 2
             shown[above] = 2 + distance / (1 + distance / 1.5)
             display_flags[:] = 0
-        display_flags[-1] = np.nan
+        display_flags[~np.isfinite(polar)] = np.nan
         linked = native_clock(polar_time, 3)
-        linked[-1] = np.nan
+        linked[~np.isfinite(polar)] = np.nan
         if mismatch:
             linked[30] += 0.02
         missing = np.full(len(polar), np.nan)
+        inference = native_clock(polar_time - 0.01, 2)
+        sample, receipt = missing, missing
+        if mode == "rest_gain":
+            receipt = native_clock(polar_time - 0.05, 2)
+            receipt[-1] = np.nan  # Fresh output stops when the packet source is lost.
+            sample = receipt.copy()
+            # Tick 30 is inside the explicit rest: the parent is finite, the
+            # chosen adjusted output is blank. Its parent must still be fresh.
+            if source_fault == "missing":
+                sample[30] = receipt[30] = np.nan
+            elif source_fault == "stale":
+                sample[:31] = receipt[:31] = inference[:31] - 0.8
+            elif source_fault == "future":
+                sample[30] = receipt[30] = inference[30] + 0.01
+            elif source_fault == "proxy":
+                sample[30] += 0.01
+            elif source_fault == "inference":
+                inference[30] = native_clock(polar_time[30] + 0.05, 2)
         self.xdf.write_bytes(
             b"XDF:"
             + xdf_chunk(1, b"<info><version>1.0</version></info>")
@@ -186,18 +265,16 @@ class WearerExportTest(unittest.TestCase):
                 "PolarControl",
                 "session-polar",
                 OUTLET_LABELS,
-                polar_time,
-                np.column_stack(
-                    (polar, missing, missing, native_clock(polar_time - 0.01, 2))
-                ),
+                polar_time[record_from:],
+                np.column_stack((polar, sample, receipt, inference))[record_from:],
             )
             + xdf_stream(
                 3,
                 "PolarDisplay",
                 "session-display",
                 DISPLAY_CHANNELS,
-                polar_time + 0.017,
-                np.column_stack((shown, display_flags, linked)),
+                polar_time[record_from:] + 0.017,
+                np.column_stack((shown, display_flags, linked))[record_from:],
             )
             + comparison
         )
@@ -325,6 +402,88 @@ class WearerExportTest(unittest.TestCase):
         self.setup.write_text(json.dumps(setup))
         with self.assertRaisesRegex(ValueError, "fixed radius"):
             self.export()
+
+    def test_rest_gain_export_verifies_emissions_and_separates_operator_moves(self):
+        labels = COMPARISON_MODES["rest_gain"]
+        for selected in labels:
+            with self.subTest(selected=selected):
+                self.make_recording(feedback=selected, mode="rest_gain")
+                report = self.export()["rest_gain_comparison"]
+                self.assertEqual(report["feedback_mapping"], selected)
+                self.assertEqual(
+                    [a["event"] for a in report["actions"]], ["started", "applied"]
+                )
+                self.assertEqual(
+                    report["parent_samples"], report["adjusted_samples"] + 100
+                )
+                samples = load_samples(self.samples)
+                np.testing.assert_array_equal(
+                    samples["polar_rest_gain_epoch"][:, 1], [1, 0, 2]
+                )
+                self.assertEqual(
+                    np.isfinite(samples["polar"][25, 1]), selected == labels[0]
+                )
+                blocks = [
+                    {
+                        "name": "window",
+                        "condition": "synthetic",
+                        "start_s": a,
+                        "end_s": b,
+                    }
+                    for a, b in [(7, 8), (8, 21), (11, 12), (20, 21)]
+                ]
+                results = score(
+                    samples, blocks, settle=0, max_age=0.25, min_excursion=0.1
+                )["blocks"]
+                self.assertEqual(
+                    [r.get("rest_gain_calibration_revision") for r in results],
+                    [1, None, None, 2],
+                )
+                self.assertTrue(all("unscored_reason" in r for r in results[1:3]))
+                self.samples.unlink()
+
+    def test_rest_gain_export_rejects_unlogged_or_changed_adjustments(self):
+        self.make_recording(feedback="polar_stage_normal_center", mode="rest_gain")
+        log = self.setup.with_name("session-polar.rests.jsonl")
+        rows = [json.loads(line) for line in log.read_text().splitlines()]
+        log.write_text("", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "levels disagree"):
+            self.export()
+        rows[1]["rest"]["median"] += 0.1
+        log.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "recorded Polar samples"):
+            self.export()
+        log.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.export()
+        self.assertFalse(self.samples.exists())
+
+    def test_rest_gain_export_requires_causal_receipts_even_while_adjusted_is_blank(self):
+        for defect in ("missing", "stale", "future", "proxy", "inference"):
+            with self.subTest(defect=defect):
+                self.make_recording(feedback="polar_rest_gain", mode="rest_gain", source_fault=defect)
+                with self.assertRaisesRegex(ValueError, "OSC receipt"):
+                    self.export()
+                self.assertFalse(self.samples.exists())
+
+    def test_partial_rest_gain_xdf_and_missing_revision_rows(self):
+        for first_tick, expected in ((0, [1, 0, 2]), (70, [0, 2]), (130, [2])):
+            with self.subTest(first_tick=first_tick):
+                self.make_recording(feedback="polar_rest_gain", mode="rest_gain", record_from=first_tick)
+                self.export()
+                samples = load_samples(self.samples)
+                epochs = samples[REST_GAIN_EPOCH]
+                np.testing.assert_array_equal(epochs[:, 1], expected)
+                block = {"name": "last armed", "condition": "synthetic", "start_s": 20, "end_s": 21}
+                def check():
+                    return score(samples, [block], settle=0, max_age=0.25, min_excursion=0.1)
+                self.assertEqual(check()["blocks"][0]["rest_gain_calibration_revision"], 2)
+                if first_tick == 0:
+                    for missing in ([1], [1, 2], [2]):
+                        samples[REST_GAIN_EPOCH] = np.delete(epochs, missing, axis=0)
+                        with self.assertRaisesRegex(ValueError, "calibration revisions"):
+                            check()
+                self.samples.unlink()
 
     def test_normal_midpoint_export_checks_each_pair_and_its_frozen_offset(self):
         mode = "normal_midpoint"

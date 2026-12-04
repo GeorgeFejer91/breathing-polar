@@ -1,10 +1,12 @@
 import csv
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from queue import SimpleQueue
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -15,12 +17,16 @@ from polar_repeat_live import (
     MATCHED_LEVELS,
     NORMAL_LEVELS,
     PAUSE_LEVELS,
+    REST_GAIN_LEVELS,
     STAGE_LEVELS,
     PacketInput,
     capture_setup,
+    emit,
     run_two_breath,
     track,
 )
+from polar_rest_adjustment import RestGainAdjustment
+from polar_rest_operator import OperatorRests, listen_for_rests
 from polar_voluntary_tracker import arguments
 
 
@@ -54,6 +60,9 @@ class SimulatedMini:
             if "normal_paced_setup" in self.windows:
                 normal_start = self.windows["normal_paced_setup"][0]
                 angle = 0.035 + 0.07 * np.sin(2 * np.pi * (stamp - normal_start) / 10)
+            if "gain_setup" in self.windows:
+                gain_start = self.windows["gain_setup"][0]
+                angle = 0.07 + 0.06 * np.sin(2 * np.pi * (stamp - gain_start) / 10)
             xyz = np.array([np.sin(angle), 0.002 * np.cos(stamp), np.cos(angle)])
             out.append(
                 Packet(int(self.count * 360000000), stamp, np.tile(xyz * 1000, (36, 1)))
@@ -63,6 +72,17 @@ class SimulatedMini:
 
 
 class RepeatLiveTests(unittest.TestCase):
+    def test_operator_stream_only_accepts_a_complete_rest_command(self):
+        read_fd, write_fd = os.pipe()
+        with os.fdopen(read_fd, "rb") as reader, os.fdopen(write_fd, "wb", buffering=0) as writer:
+            with patch("polar_rest_operator.sys.stdin", reader):
+                commands = listen_for_rests(lambda: 42.5)
+            writer.write(b"ignore\nres")
+            self.assertTrue(commands.empty())
+            writer.write(b"t\n")
+            self.assertEqual(commands.get(timeout=2), 42.5)
+            self.assertTrue(commands.empty())
+
     def test_rest_adjusted_acquisition_records_windows_origins_and_emits_chosen_peer(
         self,
     ):
@@ -75,6 +95,8 @@ class RepeatLiveTests(unittest.TestCase):
             ("--normal-midpoint-setup", "normal_midpoint", NORMAL_LEVELS, 0, NORMAL_LEVELS[0]),
             ("--hold-stable-setup", "hold_stable", HOLD_STABLE_LEVELS, 0, "setup-choice"),
             ("--hold-stable-setup", "hold_stable", HOLD_STABLE_LEVELS, 1, HOLD_STABLE_LEVELS[1]),
+            ("--rest-gain-setup", "rest_gain", REST_GAIN_LEVELS, 0, "setup-choice"),
+            ("--rest-gain-setup", "rest_gain", REST_GAIN_LEVELS, 1, REST_GAIN_LEVELS[1]),
         )
         for flag, mode, labels, chosen, request in cases:
             with self.subTest(mode=mode, mapping=request), tempfile.TemporaryDirectory() as folder:
@@ -109,7 +131,8 @@ class RepeatLiveTests(unittest.TestCase):
                     )
 
                 with (
-                    patch("builtins.input", side_effect=lambda prompt: "same" if labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS) and chosen == 0 and prompt.startswith("If the original") else ""),
+                    patch("builtins.input", side_effect=lambda prompt: "same" if labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS) and chosen == 0 and prompt.startswith("If the original") else ""),
+                    patch("polar_repeat_live.listen_for_rests", return_value=SimpleQueue()),
                     redirect_stdout(io.StringIO()),
                     patch("polar_repeat_live.capture_setup", side_effect=setup),
                     patch("polar_repeat_live.track", side_effect=drive),
@@ -144,8 +167,8 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertGreater(details["parameters"]["pause_gain"], 0)
                     self.assertEqual(len(details["parameters"]["pause_coefficients"]), 10)
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
-                new_pair = labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS) and chosen == 1
-                if labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS):
+                new_pair = labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS) and chosen == 1
+                if labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS):
                     self.assertEqual(w["normal_paced_setup"] == w["paced_setup"], not new_pair)
                     self.assertEqual(details["normal_uses_original_breaths"], not new_pair)
                     self.assertAlmostEqual(np.ptp(w["normal_paced_setup"]), 20)
@@ -158,11 +181,25 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertEqual(details["static_level_radius_setup_spans"], 0.05)
                     self.assertEqual(details["marked_level_check"][labels[0]], details["marked_level_check"][labels[1]])
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
+                if labels == REST_GAIN_LEVELS:
+                    adjust = details["adjustment"]
+                    self.assertLess(w["normal_paced_setup"][1], w["first_rest"][0])
+                    self.assertLess(w["first_rest"][1], w["gain_setup"][0])
+                    self.assertAlmostEqual(np.ptp(w["gain_setup"]), 20)
+                    self.assertEqual(adjust["first_rest"], adjust["recent_rest"])
+                    self.assertEqual(adjust["gain_setup"], w["gain_setup"])
+                    self.assertGreater(adjust["gain"], 0)
+                    self.assertEqual((args.csv.parent / details["rest_actions"]).read_bytes(), b"")
+                    anchored = details["marked_level_check"][labels[0]]["levels"]
+                    for mark, value in details["marked_level_check"][labels[1]]["levels"].items():
+                        first = adjust["first_rest"]["median"]
+                        self.assertAlmostEqual(value, first + adjust["gain"] * (anchored[mark] - first))
                 for transition in details["cue_transitions"]:
                     self.assertAlmostEqual(
                         transition["scheduled_lsl_s"], transition["announced_lsl_s"]
                     )
-                self.assertEqual(len(details["cue_transitions"]), len(CUES) + 2 + (len(CUES) + 1 if new_pair else 0))
+                extra = len(CUES) + 3 if labels == REST_GAIN_LEVELS else 0
+                self.assertEqual(len(details["cue_transitions"]), len(CUES) + 2 + (len(CUES) + 1 if new_pair else 0) + extra)
                 self.assertGreater(len(peer.push_sample.call_args_list), 0)
                 for active, paired in zip(
                     primary.push_sample.call_args_list,
@@ -176,6 +213,48 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertTrue(np.isfinite(paired.args[0]).all())
                     if labels == NORMAL_LEVELS:
                         self.assertAlmostEqual(paired.args[0][1] - paired.args[0][0], shift)
+                    if labels == REST_GAIN_LEVELS:
+                        raw, corrected = paired.args[0]
+                        self.assertAlmostEqual(corrected, first + adjust["gain"] * (raw - first))
+
+    def test_operator_rest_blanks_only_adjustment_and_rearms_after_a_rejected_mark(self):
+        state = RestGainAdjustment()
+        state.begin_rest(0)
+        state.finish_rest(np.arange(100) / 10, np.full(100, 0.3), 10)
+        phase = np.arange(200) / 10
+        state.fit_gain(phase + 20, 0.6 + 0.15 * np.sin(2 * np.pi * phase / 10), 20)
+        commands, log = SimpleQueue(), io.StringIO()
+        rests = OperatorRests(state, commands, log)
+        commands.put(50.001)
+        with redirect_stdout(io.StringIO()):
+            self.assertTrue(np.isfinite(rests.step(0.7, 50)).all())
+            for i in range(100):
+                if i == 30:
+                    commands.put(53)  # a second Enter during the open mark
+                pair = rests.step(np.nan if i == 60 else 0.7, 50.1 + i * 0.1)
+                self.assertTrue(np.isnan(pair[1]))
+            self.assertTrue(np.isnan(rests.step(0.7, 60.1)[1]))
+            self.assertTrue(np.isnan(rests.step(0.7, 62)[1]))
+            commands.put(63)
+            for i in range(100):
+                pair = rests.step(0.8, 63 + i * 0.1)
+                self.assertEqual(pair[0], 0.8)
+                self.assertTrue(np.isnan(pair[1]))
+            # The first eligible readout uses only the preceding 100 captured levels.
+            raw, corrected = rests.step(0.9, 73)
+            self.assertAlmostEqual(corrected, 0.3 + state.parameters()["gain"] * (raw - .8))
+            self.assertEqual(rests.step(0.8, 93), (0.8, 0.3))
+        events = [json.loads(row) for row in log.getvalue().splitlines()]
+        self.assertEqual([r["event"] for r in events], ["started", "rejected", "started", "applied"])
+        self.assertEqual([r["inference_lsl_s"] for r in events], [50.1, 60.1, 63, 73])
+        self.assertEqual(events[-1]["rest"]["ticks"], 100)
+        self.assertEqual(events[-1]["rest"]["median"], 0.8)
+        for selected in (0, 1):
+            output, peer = Mock(), Mock()
+            emit(pair, selected, 73, 73, output, peer, lambda: 73.01, Mock(), partial=True)
+            np.testing.assert_equal(output.push_sample.call_args.args[0][0], pair[selected])
+            np.testing.assert_equal(peer.push_sample.call_args.args[0], [0.8, np.nan])
+            self.assertEqual(output.push_sample.call_args.kwargs, peer.push_sample.call_args.kwargs)
 
     def test_lost_packets_during_rest_abort_before_paced_setup(self):
         windows, transitions = {}, []

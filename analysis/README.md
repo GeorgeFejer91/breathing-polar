@@ -1089,6 +1089,44 @@ Both `polar_stage_normal_center` and `polar_hold_stable` are recorded together o
 
 On the 24 archived reserved trials the offset adjustment reduced overall level RMSE from 0.785 to 0.618 setup spans. One wearer supplied the entire improvement. Run `uv run analysis/benchmark_normal_setup.py` for the common post-setup comparisons, `uv run analysis/benchmark_turn_levels.py` for the original peak and trough error breakdown and `uv run analysis/benchmark_setup_tempo.py --compare-level-scale` for the strictly increasing three-anchor scales. [Normal-breath setup, amplitude and quiet-window results](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#can-a-second-normal-breath-setup-correct-the-height)
 
+### Try the live gain and marked-rest adjustment
+
+For a development session, start the tracker and the participant display in
+separate terminals. Use the actual OSC address and sample rate configured in
+Polar Stream Mini. The example uses a fresh session name and selects the
+adjusted Polar readout for the participant.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --rest-gain-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --feedback-mapping polar_rest_gain --csv .for-ai-local/rest-gain-polar.csv
+uv run analysis/polar_control_display.py --source-id rest-gain-polar --mapping compressed --csv .for-ai-local/rest-gain-display.csv
+```
+
+1. Follow the normal-midpoint setup above, including the low, middle and high reference marks, 30 s range, 180 s quiet rest, paced setup and normal-depth designation. The three reference marks let the offline scorer put Vernier on its own scale. The tracker needs only Polar.
+2. At the prompt, mark ten seconds of comfortable rest. The median Polar height becomes the fixed reference. Then follow two further ten-second normal breaths. The ratio of the setup cue's height range to the measured Polar range sets one positive gain for the session. These two captures each have six seconds of warm-up.
+3. During tracking, the adjustment multiplies the change from the most recent marked rest by that gain and adds the first rest height. A fresh session starts with the same height for both rests. An operator can type `rest` and press Enter **between scored blocks** to mark a new ten-second reference. During the mark the adjusted channel goes blank. A complete capture restores it. A rejected capture requires another explicit mark. Ordinary tracking never initiates a mark.
+
+The comparison stream contains `polar_stage_normal_center` and
+`polar_rest_gain` in that order. Omitting `--feedback-mapping` shows the
+original normal-midpoint readout. Both outputs continue to use a fixed
+scale between marks. The adjusted number can pass either setup guide. The
+participant display shows exact linear displacement in its central range
+and compresses further movement into the outer margins. It records the
+displayed displacement separately from the emitted number.
+
+Keep the `.rests.jsonl` file with the Polar `.setup.json` sidecar, including
+when the operator makes no further marks. The [XDF exporter](#prepare-a-wearer-control-xdf-for-scoring)
+checks each adjusted emission against the parent channel, frozen gain and
+rest log. It checks the median against the original observations when the
+whole capture is in the XDF. Its CSV includes `polar_rest_gain_epoch` at each
+change of calibration. Zero means the adjusted channel is disarmed. The
+wearer-control scorer reports a block crossing a mark as unscored. Review
+the recorded block boundaries to compare rises, falls and holds within one
+armed calibration.
+
+Run `uv run analysis/verify_rest_gain_live.py` to reproduce the **9,579**
+reserved paced and **8,203** uncued pilot samples using the incremental
+tracker. Add `--box-check` to simulate four-second rises, high holds, falls and low holds at half, once and twice each wearer's measured normal tilt range, keeping the original calibration and packet cadence. Run `uv run analysis/plot_rest_gain_box.py` to regenerate the two replay figures at normal range. Use `uv run analysis/benchmark_marked_rest_offset.py --write-replay` to regenerate the trial anchors, frozen gains and belt scores for the selectable live readout. The browser applies each wearer's adjustment to their published normal-midpoint samples before averaging. [Play measured Polar and Vernier](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison) · [Simulated box breath](https://georgefejer91.github.io/breathing-polar/?plot=control#rest-gain-box) · [Method and pilot results](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#can-i-try-the-rest-adjustment-as-live-polar-feedback)
+
 Rebuild the direct-tilt overlay for the same 18 low, steady Vernier intervals with `uv run analysis/benchmark_quiet_components.py --write-direct`. It rechecks the published interval clocks and full feedback levels before exporting direct tilt at the original 40 samples per interval. Run `uv run analysis/benchmark_pause_memory.py` to compare shorter lag histories, `uv run analysis/benchmark_normal_setup.py --two-normal-pairs` for repeated normal-depth setup, `uv run analysis/benchmark_setup_arc.py` for closest-path projection and `uv run analysis/benchmark_paired_angular_depth.py` for measured 3D angular excursion at paired breaths. [View tilt with and without timing correction](https://georgefejer91.github.io/breathing-polar/?plot=control&quiet=control_stage_normal_center&direct=1&quietZoom=1&quietWindow=2-final-108#quiet-window-replay)
 
 To reproduce the correlation and control comparisons, run these scripts from the repository root.
@@ -1098,6 +1136,7 @@ To reproduce the correlation and control comparisons, run these scripts from the
 | `uv run analysis/benchmark_feedback_span.py` | Compare the best per-trial linear fits to Vernier using the original 16 Polar traces (mean r = 0.899266) and the 17th readout with limited timing adjustment added (0.90154). With the 17 waveforms, using repeat-5 weights on repeat 6 gave 0.73290. Includes the original bank’s checks on rounding, shared rhythm and same-cue differences. |
 | `uv run analysis/benchmark_turn_stops.py` | Simulate four seconds of fresh, identical H10 readings after 142 measured peaks and troughs. Compare the normal midpoint, direct tilt and limited timing adjustment on maximum departure from entry, settling time and quiet-window counts. |
 | `uv run analysis/benchmark_stop_training.py` | Refit the ten timing coefficients using the first two Polar setup breaths. Give equal weight to preserving the setup waveform and limiting four-second drift, with a ridge penalty of 0.03 times the trace of the setup history’s second-moment matrix on the change in coefficients. Compare 24 paced trials, 142 simulated stops, measured quiet intervals and uncued movements. |
+| `uv run analysis/benchmark_stop_training.py --hard-entry-limit` | Fit the same ten timing coefficients with a 0.10-span limit at all 40 updates after each of 180 setup stops per wearer. Reports the smallest achievable bound in setup and tests how the fitted coefficients perform at later stops and on the recorded Vernier waveform. |
 | `uv run analysis/export_control_replay.py` | Rebuild the selectable `control_hold_stable` waveform and leaderboard alongside the other Polar readouts. Its ±0.05-span limit follows the settled height of the latest fresh packet. [Methods and measured results](../docs/polar-tracking/control/index.md#can-polar-limit-movement-after-a-stop) |
 | `uv run analysis/plot_turn_stops.py` | Rebuild [the simulated-stop figure](https://georgefejer91.github.io/breathing-polar/?plot=control#turn-stop-simulation) from the two original recordings. |
 | `uv run analysis/benchmark_timing_strength.py` | Compare the strength learned from normal/color setup breaths with the best retrospective timing weight on each reserved trial. |

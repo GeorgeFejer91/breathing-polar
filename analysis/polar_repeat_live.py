@@ -3,9 +3,12 @@
 import csv
 import json
 import time
+from contextlib import nullcontext
 
 import numpy as np
 from polar_packet_readout import AVERAGE_S, MAX_AGE_S, PacketCadence
+from polar_rest_adjustment import REST_GAIN_LEVELS, REST_SECONDS, RestGainAdjustment
+from polar_rest_operator import OperatorRests, listen_for_rests
 from polar_stage_centers import (
     HOLD_RADIUS,
     HOLD_STABLE_LEVELS,
@@ -25,6 +28,7 @@ TWO_BREATH_MODES = {
     "pause_augmented": PAUSE_LEVELS,
     "normal_midpoint": NORMAL_LEVELS,
     "hold_stable": HOLD_STABLE_LEVELS,
+    "rest_gain": REST_GAIN_LEVELS,
 }
 HZ = 10
 PERIOD_S = 1 / HZ
@@ -102,7 +106,7 @@ def collect_setup_ticks(
     inlet, source, clock, start, cue_start, transitions, announcements, tick_count
 ):
     """Mark cues as they happen, then sample only packets that had arrived at each scheduled tick."""
-    stop = cue_start + CUE_S
+    stop = cue_start + transitions[-1][0]
     receipts, xyz, delays = (
         [source.received],
         [source.xyz.copy()],
@@ -280,9 +284,42 @@ def capture_normal_midpoint(
     return ticks[-1]
 
 
-def emit(levels, chosen, receipt, inference, outlet, peer, clock, writer):
+def capture_rest_gain(inlet, source, tracker, clock, windows, announcements):
+    """Freeze first the resting reference, then the gain of two additional normal breaths."""
+    adjustment = RestGainAdjustment()
+    captures = (
+        ("first_rest", REST_SECONDS, "Press Enter to mark the first 10-second resting level. ",
+         [(0, "Reference rest started."), (REST_SECONDS, "Reference rest complete.")]),
+        ("gain_setup", CUE_S, "Press Enter to start two more normal-depth breaths for gain setup. ",
+         [(0, "Gain setup started: inhale from middle."), *CUES[1:], (CUE_S, "Gain setup complete.")]),
+    )
+    for label, duration, prompt, transitions in captures:
+        input(prompt)
+        start = begin_capture(inlet, source, clock)
+        begin = start + NORMAL_WARMUP_S
+        windows[label] = (begin, begin + duration)
+        print("Breathe comfortably during six seconds of sensor warm-up.", flush=True)
+        ticks, _, xyz, idx = collect_setup_ticks(
+            inlet, source, clock, start, begin, transitions, announcements, (NORMAL_WARMUP_S + duration) * HZ
+        )
+        tracker.step(None)
+        parent = np.array([tracker.step(row)[1] for row in xyz[idx]])
+        ticks, parent = ticks[-duration * HZ:], parent[-duration * HZ:]
+        if label == "first_rest":
+            adjustment.begin_rest(begin)
+            adjustment.finish_rest(ticks, parent, clock())
+        else:
+            adjustment.fit_gain(ticks, parent, begin)
+    return adjustment, ticks[-1]
+
+
+def emit(levels, chosen, receipt, inference, outlet, peer, clock, writer, *, partial=False):
     missing = float("nan")
-    if levels is None or any(v is None or not np.isfinite(v) for v in levels):
+    if levels is None:
+        levels = (missing, missing)
+    elif partial:
+        levels = tuple(v if v is not None and np.isfinite(v) else missing for v in levels)
+    elif any(v is None or not np.isfinite(v) for v in levels):
         levels = (missing, missing)
     value = levels[chosen]
     timestamp = clock()
@@ -309,6 +346,7 @@ def track(
     sleep=time.sleep,
     projection_matched=False,
     hold_stable=False,
+    operator_rests=None,
 ):
     """Emit once per scheduled tick. A missed tick breaks the estimator's finite history."""
     start = clock()
@@ -331,7 +369,9 @@ def track(
         elif hold_stable:
             normal = levels[1]
             levels = (normal, limit_timing_to_packet(normal, packet_static_level(tracker, reading)))
-        emit(levels, chosen, source.received, inference, outlet, peer, clock, writer)
+        elif operator_rests is not None:
+            levels = operator_rests.step(levels[1], inference)
+        emit(levels, chosen, source.received, inference, outlet, peer, clock, writer, partial=operator_rests is not None)
         previous = inference
         # Never backdate a sample or emit bursts to catch up with the old schedule.
         deadline = inference + PERIOD_S
@@ -346,7 +386,8 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
     labels = TWO_BREATH_MODES[mode]
     matched = mode == "projection_matched"
     hold_stable = mode == "hold_stable"
-    normal_midpoint = mode == "normal_midpoint" or hold_stable
+    rest_gain = mode == "rest_gain"
+    normal_midpoint = mode == "normal_midpoint" or hold_stable or rest_gain
     pause_augmented = mode == "pause_augmented" or normal_midpoint
     rest_adjusted = mode == "stage_centers" or pause_augmented
     active = (
@@ -357,9 +398,11 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
     chosen = labels.index(active)
     packet_path = path.with_suffix(".packets.csv")
     setup_path = path.with_suffix(".setup.json")
+    rests_path = path.with_suffix(".rests.jsonl")
     with (
         path.open("x", newline="", encoding="utf-8", buffering=1) as values,
         packet_path.open("x", newline="", encoding="utf-8", buffering=1) as packets,
+        (rests_path.open("x", encoding="utf-8", buffering=1) if rest_gain else nullcontext()) as rest_log,
     ):
         writer, packet_log = csv.writer(values), csv.writer(packets)
         writer.writerow(("time_s", "source", "level", "clipped"))
@@ -412,6 +455,10 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
         if hold_stable:
             summary["midpoint_rules"][labels[0]] = summary["midpoint_rules"][labels[1]]
             summary["static_level_radius_setup_spans"] = HOLD_RADIUS
+        if rest_gain:
+            summary["rest_actions"] = rests_path.name
+            summary["midpoint_rules"][labels[0]] = summary["midpoint_rules"][labels[1]]
+            summary["midpoint_rules"][labels[1]] = "first marked resting level, with explicit ten-second recentering"
         meta = {
             "axis_stream": args.osc_acc_address,
             "sample_rate_hz": args.osc_acc_rate,
@@ -446,6 +493,10 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                     windows["normal_paced_setup"] == windows["paced_setup"]
                 )
                 summary["setup_duration_s"]["normal_paced_setup"] = CUE_S
+            if rest_gain:
+                adjustment, previous = capture_rest_gain(inlet, source, tracker, clock, windows, announcements)
+                summary["adjustment"] = adjustment.parameters()
+                summary["setup_duration_s"].update(first_rest=REST_SECONDS, gain_setup=CUE_S)
         except (ValueError, SystemExit, OSError, EOFError) as exc:
             emit(None, chosen, None, clock(), outlet, peer, clock, writer)
             meta.update(status="setup_failed", reason=str(exc))
@@ -461,6 +512,15 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
         if hold_stable:
             # At a steady marked posture both outputs have the parent's static value.
             ordering[labels[1]] = ordering[labels[0]]
+        if rest_gain:
+            normal_marks = ordering[labels[0]]
+            gain = summary["adjustment"]["gain"]
+            ordering[labels[1]] = {
+                "levels": {k: adjustment.levels(v, clock())[1] if v is not None else None
+                           for k, v in normal_marks["levels"].items()},
+                "steps": {k: gain * v if v is not None else None for k, v in normal_marks["steps"].items()},
+                "ordering": normal_marks["ordering"],
+            }
         anchor_keys = (
             labels
             if rest_adjusted
@@ -482,6 +542,10 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             f"{summary['marked_level_check'][active]['ordering']}.",
             flush=True,
         )
+        operator = None
+        if rest_gain:
+            operator = OperatorRests(adjustment, listen_for_rests(clock), rest_log)
+            print("Type rest and press Enter to mark the next ten seconds. The adjusted reading is blank during the mark.", flush=True)
         print("Tracking. Press Ctrl+C to finish.", flush=True)
         track(
             inlet,
@@ -496,4 +560,5 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             args.duration_s,
             projection_matched=matched,
             hold_stable=hold_stable,
+            operator_rests=operator,
         )

@@ -18,7 +18,11 @@ from reconstruct_pilot_feedback import ROOT
 from replay_figures import figure_style, save_svg
 from threadpoolctl import threadpool_limits
 
-ADJUSTMENTS = (("gain", "Setup gain + midpoint"), ("rest", "Rest recenter"))
+ADJUSTMENTS = (
+    ("gain", "Setup gain + midpoint"),
+    ("rest", "Rest recenter"),
+    ("combined", "Live rest + gain"),
+)
 
 
 def examples(data, replay):
@@ -48,6 +52,8 @@ def examples(data, replay):
             "original": original,
             "gain": apply_curve(original, fit),
             "rest": original + trial_rest["shift"],
+            "combined": rest["anchor"]["polar"]
+            + rest["gain"] * (original - trial_rest["anchor"]["polar"]),
         }
         if (
             not np.all(np.diff(t.elapsed_ms[use]) == 100)
@@ -55,25 +61,34 @@ def examples(data, replay):
             or trial_rest["ticks"] != len(time)
         ):
             raise ValueError("Expected the complete registered scored window")
+        # Replay coordinates round the parent heights to six decimals before scaling.
+        rmse = np.sqrt(np.mean((traces["combined"] - traces["vernier"]) ** 2))
+        if (
+            abs(rmse - trial_rest["methods"]["rest_offset_and_gain"]["level_rmse"])
+            > rest["gain"] * 5.1e-7
+        ):
+            raise ValueError(
+                "Combined height disagrees with the full-precision benchmark"
+            )
         rows.append((t.pilot, t.number, time, traces))
     return rows
 
 
 def draw(rows, output, mobile):
-    fig = Figure(figsize=(3.15, 8.15) if mobile else (8.5, 5.3), facecolor="white")
+    fig = Figure(figsize=(3.15, 11.6) if mobile else (8.5, 7.3), facecolor="white")
     if mobile:
-        axes = fig.subplots(4, 1).reshape(2, 2)
+        axes = fig.subplots(6, 1)
         fig.subplots_adjust(
-            left=0.16, right=0.965, bottom=0.075, top=0.815, hspace=0.81
+            left=0.16, right=0.965, bottom=0.053, top=0.870, hspace=0.81
         )
     else:
-        axes = fig.subplots(2, 2)
+        axes = fig.subplots(3, 2)
         fig.subplots_adjust(
-            left=0.075, right=0.98, bottom=0.13, top=0.775, hspace=0.69, wspace=0.21
+            left=0.075, right=0.98, bottom=0.095, top=0.829, hspace=0.69, wspace=0.21
         )
     fig.text(
         0.024,
-        0.979,
+        0.985,
         "Height in setup spans",
         weight="bold",
         fontsize=16 if mobile else 19,
@@ -81,7 +96,7 @@ def draw(rows, output, mobile):
     )
     fig.text(
         0.024,
-        0.942 if mobile else 0.911,
+        0.959 if mobile else 0.936,
         "Normal depth, color feedback · repeat 5",
         fontsize=11.2 if mobile else 14,
         va="top",
@@ -93,7 +108,11 @@ def draw(rows, output, mobile):
         np.floor(min(0, values.min()) * 2) / 2,
         np.ceil(max(1, values.max()) * 2) / 2,
     )
-    for (pilot, number, time, traces), panels in zip(rows, axes, strict=True):
+    # Keep the four individual comparisons in reading order, then compare the
+    # live combination for both wearers on the last row (last two phone panels).
+    ordered = axes.reshape(-1)
+    for i, (pilot, number, time, traces) in enumerate(rows):
+        panels = (ordered[2 * i], ordered[2 * i + 1], ordered[4 + i])
         for ax, (key, name) in zip(panels, ADJUSTMENTS, strict=True):
             prefix = f"pilot-{pilot}-trial-{number}-{key}"
             title = (
@@ -145,9 +164,9 @@ def draw(rows, output, mobile):
             )
             ax.tick_params(labelsize=10.6 if mobile else 12, length=3, pad=2)
     fig.legend(
-        *axes[0, 0].get_legend_handles_labels(),
+        *ordered[0].get_legend_handles_labels(),
         loc="upper left",
-        bbox_to_anchor=(0.015, 0.914 if mobile else 0.846),
+        bbox_to_anchor=(0.015, 0.940 if mobile else 0.888),
         frameon=False,
         ncols=2 if mobile else 3,
         borderpad=0,
@@ -160,7 +179,7 @@ def draw(rows, output, mobile):
     )
     fig.text(
         0.53,
-        0.023 if mobile else 0.046,
+        0.016 if mobile else 0.033,
         "Seconds from trial start",
         ha="center",
         fontsize=12,
@@ -169,11 +188,16 @@ def draw(rows, output, mobile):
         "Each wearer's first reserved normal-depth trial with color feedback. "
         "Solid blue is measured Vernier, dashed green is the normal-midpoint Polar estimate, "
         "and dash-dot brown is the alternative named above each panel. One adjusts gain and midpoint "
-        "from earlier normal setup breaths. The other shifts the level once using the preceding marked rest. "
+        "from earlier normal setup breaths. The rest recenter shifts the level once. "
+        "The two final panels apply the live rest-and-gain calculation to the recorded Polar trace. "
+        "It scales each movement from the preceding rest and adds the first rest's fixed height. "
         "All panels use the same height and time scales and retain the original registered sample times."
     )
     save_svg(
-        fig, output, "Recorded breathing with two Polar height adjustments", description
+        fig,
+        output,
+        "Recorded breathing with three Polar height adjustments",
+        description,
     )
 
 

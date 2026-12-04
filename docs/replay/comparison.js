@@ -68,6 +68,10 @@ export const CONTROL_CHANNELS = [
 const CONTROL_VERSION = 'turn-stops';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
+const REST_GAIN_PARENT = 'control_stage_normal_center';
+const REST_GAIN = {id: 'polar_rest_gain', label: 'Live rest + gain', method: 'control-rest-gain',
+  color: '#943c19', shape: 'M1 1H4V8H7V5H10V11H1Z'};
+const CONTROL_READOUTS = [...CONTROL_CHANNELS, REST_GAIN];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];
 const CUE_CONTROL = {id: 'recorded_cue', label: 'Recorded cue alone', method: 'control-cue-only'};
 const REPEAT_CHANNELS = [...CONTROL_CHANNELS,
@@ -123,6 +127,48 @@ function readTrialScores(data, total) {
     rows.set(key, trial);
   }
   return rows;
+}
+
+function readRestGain(data) {
+  const keys = [...CONTROL_SCORES, ...TURN_HEIGHT_ERRORS];
+  const validScores = scores => keys.every(key => Number.isFinite(scores?.[key]));
+  const {pilots, quiet_rest: quiet} = data ?? {};
+  if (data?.format !== 'respyra-rest-gain-v1' || data.method !== REST_GAIN.id || data.parent !== REST_GAIN_PARENT
+      || !validScores(data.scores) || !Array.isArray(data.trials) || data.trials.length !== 72
+      || ![1, 2].every(p => Number.isFinite(pilots?.[p]?.first_rest) && Number.isFinite(pilots[p].gain)
+        && pilots[p].gain > 0 && Number.isInteger(pilots[p].gain_setup_trial)
+        && pilots[p].gain_setup_trial >= 1 && pilots[p].gain_setup_trial < 36)
+      || !Number.isInteger(quiet?.reference_windows) || quiet.reference_windows < 1
+      || !Number.isInteger(quiet.covered) || quiet.covered < 0 || quiet.covered > quiet.reference_windows
+      || !Number.isInteger(quiet.steady) || quiet.steady < 0 || quiet.steady > quiet.covered
+      || (quiet.covered ? !Number.isFinite(quiet.median_level_mae) || quiet.median_level_mae < 0 : quiet.median_level_mae !== null)) {
+    throw new Error('Invalid live rest and gain data');
+  }
+  const trials = new Map(), numbers = new Set();
+  for (const trial of data.trials) {
+    const {pilot, number, condition, repeat, recent_rest: recent, scores} = trial;
+    const key = `${pilot}:${condition}:${repeat}`;
+    const order = `${pilot}:${number}`;
+    if (![1, 2].includes(pilot) || !Number.isInteger(number) || number < 1 || number > 36
+        || !CONDITIONS.some(([id]) => id === condition) || !Number.isInteger(repeat) || repeat < 1 || repeat > 6
+        || trials.has(key) || numbers.has(order) || (recent !== null && !Number.isFinite(recent))
+        || (number <= pilots[pilot].gain_setup_trial && recent !== null)
+        || (repeat >= 5 ? !validScores(scores) || recent === null : scores !== null)) {
+      throw new Error('Invalid live rest and gain trial');
+    }
+    trials.set(key, trial); numbers.add(order);
+  }
+  return {...data, trials};
+}
+
+function adjustedTracks(tracks, key, restGain) {
+  const parent = 1 + CONTROL_CHANNELS.findIndex(channel => channel.id === REST_GAIN_PARENT);
+  return tracks.map((track, i) => {
+    const recent = restGain.trials.get(`${i + 1}:${key}`).recent_rest;
+    const {first_rest: fixed, gain} = restGain.pilots[i + 1];
+    return track.map(frame => [frame[0], recent === null || frame[parent] === null
+      ? null : fixed + gain * (frame[parent] - recent)]);
+  });
 }
 
 function readProjection(payload, format, columns) {
@@ -305,7 +351,7 @@ export function createComparison(onChange) {
   const charts = document.getElementById('comparison-charts');
   const controlKey = document.getElementById('control-chart-key');
   const recordingKey = document.getElementById('control-chart-recordings');
-  const keyItems = [CHANNELS[0], ...CONTROL_CHANNELS].map(channel => {
+  const keyItems = [CHANNELS[0], ...CONTROL_READOUTS].map(channel => {
     const item = html('li');
     item.append(signalSymbol(channel.shape, channel.color), html('span', 'comparison-label', channel.label));
     controlKey.querySelector('ul').append(item);
@@ -327,6 +373,8 @@ export function createComparison(onChange) {
   let controlScale = null;
   let trialScores = null;
   let scoreLoad = null;
+  let restGain = null, restGainLoad = null, restGainFailed = false;
+  let updateRestGainRow = null;
   details.addEventListener('toggle', onChange);
   const fields = [];
   const winnerColumns = new Map();
@@ -370,7 +418,7 @@ export function createComparison(onChange) {
     label: `Paced harmonic · ${channel.controlLabel}`,
   }));
   winnerColumns.set('control', CONTROL_CHANNELS.map(channel => channel.id));
-  CONTROL_CHANNELS.forEach((channel, index) => addField({
+  CONTROL_READOUTS.forEach((channel, index) => addField({
     ...channel, group: 'control-waveforms', source: 'control', column: index + 1, dashOffset: index * 2,
   }));
   const inView = channel => channel.id === 'vernier_calibrated' || (channel.source === 'control') === controlToggle.checked;
@@ -489,15 +537,18 @@ export function createComparison(onChange) {
     }
     function quietCells(id) {
       if (id === CUE_CONTROL.id) return [html('td', '', 'No cue'), html('td', '', 'No cue')];
-      const total = payload.quiet_rest?.reference_windows;
-      const result = payload.quiet_rest?.methods?.[id];
+      const isRestGain = id === REST_GAIN.id;
+      const total = isRestGain ? restGain.quiet_rest.reference_windows : payload.quiet_rest?.reference_windows;
+      const result = isRestGain ? restGain.quiet_rest : payload.quiet_rest?.methods?.[id];
       if (!Number.isInteger(total) || total < 1 || !Number.isInteger(result?.covered)
           || result.covered < 0 || result.covered > total || !Number.isInteger(result.steady)
           || result.steady < 0 || result.steady > result.covered) {
         return [html('td', '', 'Unavailable'), html('td', '', 'Unavailable')];
       }
       const count = html('td');
-      count.append(quietReplay.countLink(id, `${result.steady} / ${total}`));
+      const tally = `${result.steady} / ${total}`;
+      if (isRestGain) count.textContent = tally;
+      else count.append(quietReplay.countLink(id, tally));
       if (result.covered < total) count.append(` (${result.covered} measured)`);
       const error = result.median_level_mae;
       return [count, html('td', '', Number.isFinite(error) ? error.toFixed(3) : 'Unavailable')];
@@ -515,8 +566,11 @@ export function createComparison(onChange) {
             const error = scores[id][key];
             row.append(html('td', '', Number.isFinite(error) && error >= 0 ? error.toFixed(3) : 'Unavailable'));
           }
-          const reached = trialScores && [...trialScores.values()].filter(trial => trial.scores[id][0] >= 0.90).length;
-          row.append(...quietCells(id), html('td', '', reached === null ? 'Unavailable' : `${reached} / ${trialScores.size}`));
+          const correlations = id === REST_GAIN.id
+            ? [...restGain.trials.values()].filter(trial => trial.scores).map(trial => trial.scores.r)
+            : trialScores && [...trialScores.values()].map(trial => trial.scores[id][0]);
+          const reached = correlations?.filter(r => r >= 0.90).length;
+          row.append(...quietCells(id), html('td', '', correlations ? `${reached} / ${correlations.length}` : 'Unavailable'));
         }
         return row;
       });
@@ -528,6 +582,20 @@ export function createComparison(onChange) {
     controlScale = [low, high];
     controlRows.replaceChildren(...scoreRows(CONTROL_CHANNELS, payload.scores, CONTROL_SCORES, true),
       ...scoreRows([CUE_CONTROL], {recorded_cue: payload.cue_scores}, CONTROL_SCORES, true));
+    const restRow = waveformRow(REST_GAIN);
+    controlRows.lastElementChild.before(restRow);
+    updateRestGainRow = () => {
+      if (restGain) {
+        restRow.replaceWith(...scoreRows([REST_GAIN], {[REST_GAIN.id]: restGain.scores}, CONTROL_SCORES, true));
+        updateRestGainRow = null;
+      } else {
+        if (restRow.cells.length === 1) restRow.append(html('td'));
+        const status = restRow.cells[1];
+        status.colSpan = 10;
+        status.textContent = restGainFailed ? 'Live rest and gain scores could not load.' : 'Loading live rest and gain scores…';
+      }
+    };
+    updateRestGainRow();
     document.getElementById('control-scores').hidden = false;
     showRestChanges(payload.rest_changes);
     const repeats = payload.repeat_differences;
@@ -585,7 +653,7 @@ export function createComparison(onChange) {
     loadSelectedWinners();
   }
   function loadControl(readout = null) {
-    if (CONTROL_CHANNELS.some(channel => channel.id === readout)) {
+    if (CONTROL_READOUTS.some(channel => channel.id === readout)) {
       for (const {channel, box} of fields) {
         if (channel.source === 'control') box.checked = channel.id === readout;
       }
@@ -595,6 +663,16 @@ export function createComparison(onChange) {
     if (!winnerTracks.has('control') && !pending.has('control')) loadWinners('control', winnerColumns.get('control'));
   }
   function loadControlScores() {
+    if (!restGainLoad) {
+      restGainFailed = false;
+      restGainLoad = fetch(new URL('pilot-rest-gain.json?v=rest-gain', import.meta.url)).then(response => {
+        if (!response.ok) throw new Error('Live rest and gain data unavailable');
+        return response.json();
+      }).then(payload => { restGain = readRestGain(payload); }).catch(() => {
+        restGainFailed = true;
+        restGainLoad = null;
+      }).finally(() => { updateRestGainRow?.(); onChange(); });
+    }
     if (scoreLoad) return;
     scoreLoad = fetch(new URL('pilot-control-scores.json?v=' + CONTROL_VERSION, import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Control scores unavailable');
@@ -660,7 +738,10 @@ export function createComparison(onChange) {
     const trial = trialScores.get(`${pilot}:${key}`);
     if (!trial) return 'Individual-trial scores are unavailable.';
     const [, breathing, target] = CONDITIONS.find(([id]) => id === condition);
-    const [r, plv, rise, fall, rmse] = trial.scores[method.id].map(value => value === null ? 'unavailable' : value.toFixed(3));
+    if (method.id === REST_GAIN.id && !restGain) return 'Live rest and gain scores are unavailable.';
+    const values = method.id === REST_GAIN.id
+      ? CONTROL_SCORES.map(score => restGain.trials.get(`${pilot}:${key}`).scores[score]) : trial.scores[method.id];
+    const [r, plv, rise, fall, rmse] = values.map(value => value === null ? 'unavailable' : value.toFixed(3));
     return `Pilot ${pilot}, recorded trial ${trial.number} · ${breathing} · ${target} · repeat ${repeat}. `
       + `${method.label} against Vernier · r ${r} · PLV ${plv} · rise gain ${rise} · fall gain ${fall} · level RMSE ${rmse} setup spans.`;
   }
@@ -670,15 +751,21 @@ export function createComparison(onChange) {
     const useControl = controlToggle.checked;
     const selected = fields.filter(({box, channel}) => box.checked && inView(channel)).map(({channel}) => channel);
     const next = [key, recordings.join(','), selected.map(channel => channel.id).join(','),
-      Boolean(tracks), published, failed, Boolean(targetTracks), gain, useControl, Boolean(controlScale), ...winnerTracks.keys()].join('|');
+      Boolean(tracks), published, failed, Boolean(targetTracks), gain, useControl, Boolean(controlScale),
+      Boolean(restGain), restGainFailed, ...winnerTracks.keys()].join('|');
     if (next !== signature) {
       signature = next;
       lastReadout = -1;
       controls.hidden = !tracks;
       const series = tracks && (!useControl || controlScale) ? selected.flatMap(channel => {
-        const source = channel.source ? winnerTracks.get(channel.source)?.get(key) : tracks;
+        let source = channel.source ? winnerTracks.get(channel.source)?.get(key) : tracks;
         if (!source) return [];
-        const column = channel.column ?? COLUMNS.indexOf(channel.id) + 1;
+        let column = channel.column ?? COLUMNS.indexOf(channel.id) + 1;
+        if (channel.id === REST_GAIN.id) {
+          if (!restGain) return [];
+          source = adjustedTracks(source, key, restGain);
+          column = 1;
+        }
         const symbol = new Path2D(channel.shape);
         return recordings.map(recording => ({
           ...channel, symbol, recording, points: seriesFor(source, recording, column, MAX_AGE_MS, gain),
@@ -708,7 +795,13 @@ export function createComparison(onChange) {
       else if (!tracks) status = 'Loading waveform comparisons.';
       else if (useControl && !controlScale) status = scoreLoad
         ? 'Loading the fixed level scale.' : 'The fixed level scale could not load. Reopen this view to retry.';
+      else if (selected.some(channel => channel.id === REST_GAIN.id) && !restGain) {
+        status = restGainFailed ? 'Live rest and gain data could not load. Reopen this view to retry.' : 'Loading live rest and gain data.';
+      }
       else if (!chart) status = 'Select a waveform and a recording in Display settings to compare.';
+      else if (series.some(trace => trace.id === REST_GAIN.id && trace.points.every(([, value]) => value === null))) {
+        status = `Live rest + gain starts after recorded trial ${restGain.pilots[1].gain_setup_trial} for Pilot 1 and trial ${restGain.pilots[2].gain_setup_trial} for Pilot 2. The average requires a calibrated trace from both pilots.`;
+      }
       else if (series.some(trace => trace.id === 'control_stage_normal_center' && trace.points.every(([, value]) => value === null))) {
         status = 'The normal-breath midpoint starts after recorded trial 7 for Pilot 1 and trial 1 for Pilot 2. The average requires a trace from both pilots.';
       }

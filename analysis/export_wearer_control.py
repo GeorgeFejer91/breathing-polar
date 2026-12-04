@@ -10,8 +10,10 @@ import json
 from pathlib import Path
 
 import numpy as np
+from check_rest_gain_recording import verify_rest_gain
 from convert_xdf_to_csv import channel_labels
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
+from polar_rest_adjustment import REST_GAIN_EPOCH
 from polar_stage_centers import HOLD_RADIUS
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
@@ -135,7 +137,14 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     labels = COMPARISON_MODES[mode]
     check_labels = (
         mode
-        in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint", "hold_stable")
+        in (
+            "projection_matched",
+            "stage_centers",
+            "pause_augmented",
+            "normal_midpoint",
+            "hold_stable",
+            "rest_gain",
+        )
         or "comparison_channels" in setup
     )
     if check_labels and setup.get("comparison_channels") != list(labels):
@@ -149,8 +158,13 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     if (
         chosen not in labels
         or np.isinf(peer).any()
-        or not np.array_equal(np.isfinite(peer[:, 0]), expected)
-        or not np.array_equal(np.isfinite(peer[:, 1]), expected & corrected)
+        or (
+            mode != "rest_gain"
+            and (
+                not np.array_equal(np.isfinite(peer[:, 0]), expected)
+                or not np.array_equal(np.isfinite(peer[:, 1]), expected & corrected)
+            )
+        )
         or (not corrected and (mode == "magnitude" or chosen == labels[1]))
         or not np.array_equal(peer[:, labels.index(chosen)], polar, equal_nan=True)
     ):
@@ -271,6 +285,20 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
             mode,
             tolerance,
         )
+        if mode == "rest_gain":
+            rest_report, (epochs_time, epochs) = verify_rest_gain(
+                setup["rest_gain_check"],
+                setup_path,
+                polar,
+                peer,
+                polar_clock,
+                polar_time,
+                tolerance,
+            )
+            comparison.update(rest_report)
+            # Zero marks a disarmed interval; each later successful recenter
+            # assigns a new positive revision, even if its median is unchanged.
+            records.append((REST_GAIN_EPOCH, epochs_time, epochs))
         clock_residuals[f"{mode}_comparison"] = peer_error
         # Both outlet samples were emitted on the same host clock at one tick.
         records.extend(

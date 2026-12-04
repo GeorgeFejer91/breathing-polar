@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=packet-band">
+  <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=packet-band"></script>
+  <script type="module" src="replay/replay.js?v=live-rest-gain"></script>
 </head>
 <body>
   <main>
@@ -142,7 +142,7 @@
         <p class="note">Turn on <strong>Gain</strong> to see how each selected Polar method would have displayed the recorded breathing at the original trial gain. Select <strong>Original Vernier feedback</strong> to show the original trace alongside it in the five-second preview. This plot shows the full 40-second trial.</p>
         <p class="note">The gray curve shows the target. The target dot’s color reflects the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
       </div>
-      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="#control-benchmark-title">Bio-responsiveness scores</a> · <a href="#live-display-range">Live meter range</a> · <a href="#uncued-pace">Uncued pace changes</a> · <a href="#repeat-difference-plot">Changes between attempts</a> · <a href="#axis-comparison">Compare four Polar readouts</a></p>
+      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="?plot=control&amp;readout=polar_rest_gain&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot live rest + gain for Pilot 1</a> · <a href="#control-benchmark-title">Bio-responsiveness scores</a> · <a href="#live-display-range">Live meter range</a> · <a href="#uncued-pace">Uncued pace changes</a> · <a href="#repeat-difference-plot">Changes between attempts</a> · <a href="#axis-comparison">Compare four Polar readouts</a></p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
       <p class="note" id="control-trial-score" role="status" hidden></p>
@@ -215,10 +215,10 @@
         <summary><span id="height-adjustment-label">Plot gain and resting height</span></summary>
         <figure class="breathing-figure axis-traces">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-height-adjustments-mobile.svg">
-            <img src="replay/pilot-feedback-height-adjustments.svg" loading="lazy" alt="Measured Vernier and Polar on the first reserved normal-depth trial in each wearer. Shifting the resting height reduced error in both examples. Changing the setup gain and midpoint increased error in Pilot 2.">
+            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-height-adjustments-mobile.svg?v=rest-gain">
+            <img src="replay/pilot-feedback-height-adjustments.svg?v=rest-gain" loading="lazy" alt="Measured Vernier belt and original Polar feedback on each wearer’s first reserved normal-depth trial. The six panels overlay the effect of adjusting the setup gain and midpoint, shifting the resting height, or applying the live rest and gain adjustment together.">
           </picture>
-          <figcaption class="note">Each panel shows measured Vernier, the original normal-midpoint Polar estimate and one adjustment alone. The setup-breath adjustment changes gain and midpoint. The adjustment from the preceding marked rest shifts the entire trace vertically. All four panels share the same height and time scales. <a href="polar-tracking/control/#does-changing-the-display-gain-recover-breath-depth">How the heights were adjusted</a> · <a href="replay/pilot-feedback-height-adjustments.svg">Open full-size height comparison</a></figcaption>
+          <figcaption class="note">Both wearers saw Vernier feedback. Each panel shows their measured belt, the original Polar estimate and one adjusted trace on the same scales. The first comparisons change the gain and midpoint using setup breaths, or shift the height using the preceding marked rest. The last two panels apply the live rest and gain adjustment together. Across all 24 scored trials, it reproduced 93% of the belt’s rise and fall, with a height error of 0.398 setup spans (RMSE). <a href="polar-tracking/control/#does-changing-the-display-gain-recover-breath-depth">How the heights were adjusted</a> · <a href="replay/pilot-feedback-height-adjustments.svg?v=rest-gain">Open full-size height comparison</a></figcaption>
         </figure>
         <p class="note benchmark-scroll-hint" id="height-adjustment-scroll-hint">Scroll across the table to compare gain and height errors.</p>
         <div class="benchmark-scroll" id="height-adjustment-scores" role="region" aria-labelledby="height-adjustment-caption" aria-describedby="height-adjustment-scroll-hint" tabindex="0">
@@ -233,6 +233,16 @@
             </tbody>
           </table>
         </div>
+      </details>
+      <details id="rest-gain-box">
+        <summary><span id="rest-gain-box-label">Plot a simulated box breath</span></summary>
+        <figure class="breathing-figure">
+          <picture>
+            <source media="(max-width: 40rem)" srcset="replay/polar-rest-gain-box-mobile.svg">
+            <img src="replay/polar-rest-gain-box.svg" loading="lazy" alt="Simulated box breathing using two saved Polar setups. Each panel compares the settled height at the current strap angle with the feedback the live tracker emits as the angle rises, holds, falls and holds.">
+          </picture>
+          <figcaption class="note">Each simulation uses one wearer’s saved Polar setup. The strap tilt rises, holds, falls and holds for four seconds each. The dashed line shows the height each angle would reach if held steady. The solid line shows the emitted feedback. During the high and low holds, the feedback moved up to <strong>0.127 and 0.113 setup spans</strong> from its entry height for Pilot 1, and <strong>0.044 and 0.034</strong> for Pilot 2. In the last second of every hold it varied by less than 0.00001 span. Testing a wearer’s ability to hold the feedback steady requires a live comparison with Vernier. <a href="polar-tracking/control/#can-i-try-the-rest-adjustment-as-live-polar-feedback">How the live rest adjustment works</a> · <a href="replay/polar-rest-gain-box.svg">Open full-size box breath plot</a></figcaption>
+        </figure>
       </details>
       <p class="note"><a id="feedback-span-link" href="#feedback-span">See which trials reached r ≥ 0.90 for the Polar readout and the hindsight fit.</a></p>
       <details id="feedback-span">
@@ -485,6 +495,11 @@
       <p><strong>Plain language.</strong> The Polar H10 uses two breaths at the wearer’s normal depth to set the middle of the feedback scale. This moved Pilot 1’s whole trace down by 0.343 setup spans. Pilot 2 already used normal breaths for the first setup, so that trace stays at its original height. The size of a rise or fall stays the same. When the measured tilt settles in both directions, the feedback holds its height.</p>
       <p><strong>Technical calculation.</strong> Use the first two ten-second breaths from the normal-depth, color-cued trial. For each breath, take the midpoint of the pause-trained Polar levels at its 10th and 90th percentiles. Add a constant to every later reading so the average of these midpoints equals the corresponding setup-cue midpoint. The positive gain and timing weights stay fixed. Replay starts after the setup trial ends, trial 7 for Pilot 1 and trial 1 for Pilot 2. Vernier supplies the scoring reference.</p>
       <p><strong>Sources.</strong> <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_normal_setup.py">Normal-breath midpoint calculation</a> · <a href="polar-tracking/control/#can-a-second-normal-breath-setup-correct-the-height">Measured changes in height</a> · <a href="?plot=control&amp;readout=control_stage_normal_center&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot Pilot 1 after setup</a> · <a href="#control-benchmark-title">Compare leaderboard scores</a></p>
+
+      <h4 id="control-rest-gain">Live rest + gain</h4>
+      <p><strong>Plain language.</strong> Two normal setup breaths establish how far the feedback moves when the chest strap tilts. A marked ten-second rest establishes its resting height. Between marks the wearer can move the signal above or below the setup guides. The historical replay uses the recorded rest before each trial as a stand-in for an operator’s mark.</p>
+      <p><strong>Technical calculation.</strong> Subtract the most recent marked rest’s median Polar level from the normal-breath midpoint readout, multiply by the wearer’s fixed positive gain, then add the first marked rest’s median. The gain setup ended at trial 8 for Pilot 1 and trial 2 for Pilot 2. Each wearer’s adjustment is applied before calculating their paired average. Vernier supplies the comparison measurements.</p>
+      <p><strong>Sources.</strong> The Polar trace stayed steady in 0 of 18 recorded windows with low, steady Vernier readings. Median quiet height error was 0.477 setup spans. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/verify_rest_gain_live.py">Incremental tracker check</a> · <a href="polar-tracking/control/#can-i-try-the-rest-adjustment-as-live-polar-feedback">Live method and measured results</a> · <a href="?plot=control&amp;readout=polar_rest_gain&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot Pilot 1’s normal-depth trial with Vernier</a> · <a href="#rest-gain-box">Simulated four-second holds</a></p>
 
       <h4 id="control-packet-history">Completed-packet history</h4>
       <p><strong>Plain language.</strong> The H10 sends several chest-strap readings together. When a packet arrives, this method looks inside it to see which way the strap tipped and how it got there. Two ten-second setup breaths teach it which movements go with breathing in and out. After setup, the three Polar accelerometer axes drive the trace. Vernier measures how closely it follows the belt.</p>

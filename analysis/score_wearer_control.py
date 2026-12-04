@@ -13,6 +13,7 @@ from itertools import combinations, pairwise
 from pathlib import Path
 
 import numpy as np
+from polar_rest_adjustment import REST_GAIN_EPOCH
 from polar_voluntary_tracker import COMPARISON_MODES
 from scipy.signal import find_peaks
 
@@ -27,7 +28,7 @@ SIGNED_HOLD_S = 4.0
 
 
 def load_samples(path):
-    rows = {name: [] for name in (*SOURCES, *COMPARISON_SOURCES)}
+    rows = {name: [] for name in (*SOURCES, *COMPARISON_SOURCES, REST_GAIN_EPOCH)}
     with path.open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         if reader.fieldnames != ["time_s", "source", "level", "clipped"]:
@@ -48,7 +49,7 @@ def load_samples(path):
             rows[source].append((time, level, clipped == "1"))
     result = {}
     for source, data in rows.items():
-        if source in COMPARISON_SOURCES and not data:
+        if source not in SOURCES and not data:
             continue
         array = np.asarray(data, dtype=float).reshape(-1, 3)
         if np.any(np.diff(array[:, 0]) <= 0):
@@ -427,6 +428,38 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
         raise ValueError(
             "The two comparison estimates need the same emission times as the displayed Polar mapping"
         )
+    epochs = samples.get(REST_GAIN_EPOCH)
+    if mode == "rest_gain":
+        if epochs is None or not len(epochs) or not len(samples["polar"]):
+            raise ValueError(
+                "Rest-gain scoring needs the recorded calibration revisions"
+            )
+        t, revision, _ = epochs.T
+        emitted = samples["polar"][:, 0]
+        if (
+            t[0] != emitted[0]
+            or not np.isin(t, emitted).all()
+            or not (np.diff(t) > 0).all()
+            or not np.isfinite(revision).all()
+            or not (revision >= 0).all()
+            or not np.equal(revision, np.floor(revision)).all()
+        ):
+            raise ValueError("Invalid recorded rest-gain calibration revisions")
+        # A partial recording may start while disarmed or at any positive
+        # revision. Within the recording every recenter must pass through zero.
+        armed = revision > 0
+        if np.any(armed[1:] == armed[:-1]) or np.any(np.diff(revision[armed]) != 1):
+            raise ValueError("Invalid sequence of recorded rest-gain calibration revisions")
+        epoch_at_tick = np.searchsorted(t, emitted, side="right") - 1
+        parent, adjusted = (samples[name][:, 1] for name in comparisons)
+        if not np.array_equal(
+            np.isfinite(adjusted), armed[epoch_at_tick] & np.isfinite(parent)
+        ):
+            raise ValueError("Rest-gain calibration revisions disagree with paired output coverage")
+    elif epochs is not None:
+        raise ValueError(
+            "Unexpected rest-gain calibration revisions without the paired readouts"
+        )
     output = {
         source: observed_at(samples[source], time, max_age)
         for source in (*SOURCES[1:], *comparisons)
@@ -440,6 +473,18 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             "waveforms": {},
             "events": [],
         }
+        if mode == "rest_gain":
+            # Keep a recalibration jump, or a gap while the operator marks rest,
+            # from being counted as movement chosen by the wearer.
+            indexes = np.searchsorted(t, bounds, side="right") - 1
+            first, last = indexes
+            if last < 0 or first != last or revision[max(first, 0)] == 0:
+                result["unscored_reason"] = (
+                    "block_outside_one_armed_rest_gain_calibration"
+                )
+                results.append(result)
+                continue
+            result["rest_gain_calibration_revision"] = int(revision[first])
         for source, estimate in output.items():
             values = estimate[within]
             summary = waveform(reference[within], values)

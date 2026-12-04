@@ -12,6 +12,7 @@ import numpy as np
 from benchmark_polar_correlation import balanced
 from benchmark_quiet_components import DIRECT, NORMAL, score_direct_variants
 from export_control_replay import static_packet_readout
+from polar_rest_adjustment import gain_curve
 from polar_stage_centers import limit_timing_to_packet, pause_setup_readout
 from reconstruct_pilot_feedback import ROOT
 from scipy.optimize import isotonic_regression
@@ -23,28 +24,7 @@ AFFINE = "single slope"
 GAIN_ONLY = "single slope with original setup midpoint"
 STATIC = "latest packet static"
 LIMITED = "limited timing"
-QUANTILES = (0.1, 0.3, 0.5, 0.7, 0.9)
 METHODS = (NORMAL, DIRECT, STATIC, LIMITED, FIVE, RETEST, AFFINE, GAIN_ONLY)
-
-
-def gain_curve(level, cue, *, affine=False):
-    """Anchor a monotone curve on two complete setup cycles. Continue both tails with unit slope."""
-    data = np.asarray([level, cue], dtype=float)
-    if data.shape != (2, 200) or not np.isfinite(data).all():
-        raise ValueError("Expected two complete normal setup breaths at 10 Hz")
-    x, y = np.quantile(data.reshape(2, 2, 100), QUANTILES, axis=2).mean(axis=2).T
-    gap = np.diff(x)
-    if min(gap) <= 1e-10:
-        raise ValueError("Setup breaths did not separate the five measured heights")
-    if affine:
-        slope = float(np.clip(np.ptp(y) / np.ptp(x), 0.5, 2))
-        return {"x": [float(x[2])], "y": [float(y[2])], "tail_slope": slope}
-    heights = np.r_[0, np.cumsum(gap * np.clip(np.diff(y) / gap, 0.5, 2))]
-    return {
-        "x": x.tolist(),
-        "y": (y[2] + heights - heights[2]).tolist(),
-        "tail_slope": 1.0,
-    }
 
 
 def apply_curve(level, fit):

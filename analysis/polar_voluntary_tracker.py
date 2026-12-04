@@ -455,6 +455,7 @@ def main(args):
         args.csv.exists()
         or setup_path.exists()
         or (mode in OSC_MODES and packet_path.exists())
+        or (mode == "rest_gain" and args.csv.with_suffix(".rests.jsonl").exists())
     ):
         raise SystemExit(
             "Use a new session filename. Existing recordings are preserved."
@@ -750,6 +751,13 @@ def arguments(argv=None):
         action="store_const",
         const="hold_stable",
         help="compare normal-midpoint feedback with a readout kept within 0.05 setup spans of the current H10 packet's steady level",
+    )
+    modes.add_argument(
+        "--rest-gain-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const="rest_gain",
+        help="compare normal-midpoint feedback and a positive setup gain aligned to explicitly marked ten-second rests",
     )
     modes.add_argument(
         "--projection-matched-timing",

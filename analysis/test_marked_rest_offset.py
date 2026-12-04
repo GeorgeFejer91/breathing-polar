@@ -1,10 +1,55 @@
+import json
 import unittest
 
 import numpy as np
-from benchmark_marked_rest_offset import anchor_level, compare, error_power
+from benchmark_marked_rest_offset import METRICS, anchor_level, compare, error_power
+from benchmark_paired_deviations import released_estimates
+from benchmark_polar_correlation import load_trials
+from benchmark_volitional_feedback import OUTCOMES, vernier_scores
+from reconstruct_pilot_feedback import ROOT
 
 
 class MarkedRestOffsetTest(unittest.TestCase):
+    def test_selectable_replay_reproduces_the_scored_belt_comparison(self):
+        replay = ROOT / "docs/replay"
+        release = json.loads((replay / "pilot-rest-gain.json").read_bytes())
+        trials = load_trials(replay, include_setup=True)
+        bank, columns = released_estimates(replay, trials)
+        rows = {(row["pilot"], row["number"]): row for row in release["trials"]}
+        self.assertEqual(len(rows), len(trials))
+        measures = [OUTCOMES.index(key) for key in METRICS]
+        verified = []
+        for t in trials:
+            row = rows[t.pilot, t.number]
+            setup = release["pilots"][str(t.pilot)]
+            self.assertEqual((row["condition"], row["repeat"]), (t.condition, t.repeat))
+            self.assertEqual(
+                row["recent_rest"] is None, t.number <= setup["gain_setup_trial"]
+            )
+            self.assertEqual(row["scores"] is not None, t.repeat in (5, 6))
+            if row["scores"] is None:
+                continue
+            parent = bank[t.pilot, t.number][
+                t.score_span, columns.index(release["parent"])
+            ]
+            adjusted = setup["first_rest"] + setup["gain"] * (
+                parent - row["recent_rest"]
+            )
+            belt = t.references[t.score_span, 1]
+            measured = vernier_scores(belt, adjusted[:, None])[0, measures]
+            # The public parent trace is rounded to six decimal places.
+            np.testing.assert_allclose(
+                measured, [row["scores"][k] for k in METRICS], rtol=0, atol=8e-6
+            )
+            verified.append(measured)
+        self.assertEqual(len(verified), 24)
+        np.testing.assert_allclose(
+            np.mean(verified, axis=0),
+            [release["scores"][k] for k in METRICS],
+            rtol=0,
+            atol=8e-6,
+        )
+
     def test_only_preceding_half_open_rest_determines_anchor(self):
         clock = np.arange(400) / 10
         x = clock.copy()

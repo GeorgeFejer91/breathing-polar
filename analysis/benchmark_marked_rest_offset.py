@@ -13,9 +13,11 @@ from benchmark_feedback_gain_curve import fit_normal_breaths
 from benchmark_paired_deviations import released_estimates
 from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import load_trials
+from benchmark_quiet_levels import LOW, PRIMARY, TICKS, group_quiet, level_windows
 from benchmark_rest_breaks import rest_breaks
 from benchmark_volitional_feedback import OUTCOMES, vernier_scores
 from export_control_replay import normal_center_readout
+from export_replay_winners import write_json
 from polar_repeat_setup import HZ
 from polar_stage_centers import pause_setup_readout
 from reconstruct_pilot_feedback import ROOT, read_recording
@@ -112,7 +114,7 @@ def compare(vernier, polar, offset, *, rest_level=None, gain=None):
     }
 
 
-def pilot_rows(streams, trials, released, column):
+def pilot_rows(streams, trials, released, column, *, replay_trials=None):
     timeline, belt = prepare_baselines(streams)
     clock, windows = timeline.clock, timeline.windows
     pause = pause_setup_readout(
@@ -187,12 +189,31 @@ def pilot_rows(streams, trials, released, column):
     rests = [
         (str(n), a, b) for n, a, b, _ in rest_breaks(stamps, labels, windows, cue_times)
     ]
+    quiet = []
     for name, start, stop in [*rests, ("final", *timeline.periods["post_baseline"])]:
         split = start + 10
         if start <= max(windows[first - 1][-2], normal[1][-1]):
             raise ValueError("Uncued test precedes the fixed anchor or gain setup")
         recent = anchor_level(polar, clock, start, split, split)
         full, test = interval(clock, start, stop), interval(clock, split, stop)
+        if replay_trials is not None:
+            # Keep the published four-second grid and retain Vernier-defined
+            # opportunities even if they overlap the ten-second Polar rest mark.
+            adjusted = np.where(
+                clock[full] >= split, fixed + gain * (polar[full] - recent), np.nan
+            )
+            quiet.extend(
+                level_windows(
+                    name,
+                    stop - start,
+                    clock[full] - start,
+                    belt[full],
+                    adjusted,
+                    streams["Respiration"][0] - start,
+                    timeline.packet - start,
+                    TICKS,
+                )
+            )
         # A marker a few milliseconds past the nominal stop may include one extra tick.
         slots = np.minimum((clock[full] - start) // 10, round((stop - start) / 10) - 1)
         uncued.append(
@@ -215,7 +236,7 @@ def pilot_rows(streams, trials, released, column):
                 ),
             }
         )
-    return {
+    result = {
         "anchor_before_trial": first,
         "anchor": anchors[first],
         "gain": gain,
@@ -223,6 +244,23 @@ def pilot_rows(streams, trials, released, column):
         "paced": paced,
         "uncued": uncued,
     }
+    if replay_trials is not None:
+        scored = {row["trial"]: row["methods"]["rest_offset_and_gain"] for row in paced}
+        result["replay_trials"] = [
+            {
+                "pilot": t.pilot,
+                "number": t.number,
+                "condition": t.condition,
+                "repeat": t.repeat,
+                "recent_rest": anchors[t.number]["polar"]
+                if t.number > normal[1][0]
+                else None,
+                "scores": scored.get(t.number),
+            }
+            for t in replay_trials
+        ]
+        result["quiet_windows"] = quiet
+    return result
 
 
 def summarize(rows):
@@ -257,9 +295,10 @@ def summarize(rows):
     }
 
 
-def report(data, replay):
+def report(data, replay, *, write_replay=False):
     files = sorted(data.glob("*/metadata.json"))
-    trials = [t for t in load_trials(replay) if t.repeat in (5, 6)]
+    recordings = load_trials(replay, include_setup=write_replay)
+    trials = [t for t in recordings if t.repeat in (5, 6)]
     if len(files) != 2 or any(sum(t.pilot == p for t in trials) != 12 for p in (1, 2)):
         raise ValueError("Expected 12 reserved trials from each original pilot")
     released, columns = released_estimates(replay, trials)
@@ -269,9 +308,59 @@ def report(data, replay):
             [t for t in trials if t.pilot == p],
             released,
             columns.index("control_stage_normal_center"),
+            replay_trials=[t for t in recordings if t.pilot == p]
+            if write_replay
+            else None,
         )
         for p, f in enumerate(files, 1)
     }
+    if write_replay:
+        windows = {int(p): v.pop("quiet_windows") for p, v in pilots.items()}
+        quiet = group_quiet(
+            [w for sample in windows.values() for w in sample], PRIMARY
+        )["low"]
+        rows = [row for p in pilots.values() for row in p.pop("replay_trials")]
+        # The same reference opportunities must be counted by both replay views.
+        original = json.loads((replay / "pilot-quiet-windows.json").read_bytes())[
+            "windows"
+        ]
+        expected = [(w["pilot"], str(w["after"]), w["start_s"]) for w in original]
+        observed = [
+            (p, w.block, w.start_s)
+            for p, sample in windows.items()
+            for w in sample
+            if w.belt_level <= LOW and w.belt_motion <= PRIMARY
+        ]
+        if observed != expected:
+            raise ValueError(
+                "Quiet intervals no longer match the reference windows in replay"
+            )
+        write_json(
+            replay / "pilot-rest-gain.json",
+            {
+                "format": "respyra-rest-gain-v1",
+                "method": "polar_rest_gain",
+                "parent": "control_stage_normal_center",
+                "pilots": {
+                    p: {
+                        "first_rest": v["anchor"]["polar"],
+                        "gain": v["gain"],
+                        "gain_setup_trial": v["gain_setup_trial"],
+                    }
+                    for p, v in pilots.items()
+                },
+                "trials": rows,
+                "scores": summarize([r for p in pilots.values() for r in p["paced"]])[
+                    "methods"
+                ]["rest_offset_and_gain"],
+                "quiet_rest": {
+                    "reference_windows": quiet["belt_quiet"],
+                    "covered": quiet["polar_covered"],
+                    "steady": quiet["polar_also_quiet"],
+                    "median_level_mae": quiet["median_window_mae"],
+                },
+            },
+        )
     return {
         "method": "Use the median emitted normal-midpoint Polar level in the first marked pretrial rest after setup as the fixed anchor. Add fixed minus recent Polar median once per interval. No Vernier sample enters the shift. Scheduled rests are proxies; wearer-initiated resets and a common respiratory level were not recorded.",
         "combined_method": "Keep the same fixed rest anchor. Multiply subsequent movement away from each recent rest by the positive gain estimated from the first two breaths of the second normal/color trial. Apply the frozen gain only after that setup.",
@@ -298,6 +387,17 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data/xdf-csv")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument(
+        "--write-replay",
+        action="store_true",
+        help="Export the Polar gains, rest anchors and Vernier scores for the interactive replay",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
-        print(json.dumps(report(args.data, args.replay), indent=2, allow_nan=False))
+        print(
+            json.dumps(
+                report(args.data, args.replay, write_replay=args.write_replay),
+                indent=2,
+                allow_nan=False,
+            )
+        )
