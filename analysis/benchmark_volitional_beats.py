@@ -43,7 +43,7 @@ def beat_candidates(energy, rate):
     return np.asarray(accepted, dtype=int)
 
 
-def beat_windows(stamps, raw, rate, markers=None):
+def beat_windows(stamps, raw, rate, markers=None, *, signed=False):
     packet = stamps[PACKET_SAMPLES - 1 :: PACKET_SAMPLES]
     boundaries = np.r_[
         0, (np.flatnonzero(np.diff(packet) > MAX_AGE) + 1) * PACKET_SAMPLES, len(raw)
@@ -51,6 +51,7 @@ def beat_windows(stamps, raw, rate, markers=None):
     bp = butter(2, (7, 30), btype="bandpass", fs=rate, output="sos")
     edges = np.rint(np.array([-0.16, -0.06, 0.04, 0.14]) * rate).astype(int)
     window_start, window_stop = edges[0], edges[-1]
+    feature_count = 3 * (window_stop - window_start) if signed else 9
     ready, descriptors, observations = [], [], []
     for start, stop in pairwise(boundaries):
         x = raw[start:stop]
@@ -67,22 +68,26 @@ def beat_windows(stamps, raw, rate, markers=None):
         observations.extend(stamps[start + peaks])
         available = (start + peaks + window_stop) // PACKET_SAMPLES
         ready.extend(packet[available])
-        descriptors.extend(
-            np.column_stack(
-                [
-                    np.log1p(
-                        np.mean(
-                            motion[peaks[:, None] + np.arange(left, right)] ** 2, axis=1
+        if signed:
+            samples = motion[peaks[:, None] + np.arange(window_start, window_stop)]
+            descriptors.extend(samples.reshape(len(peaks), feature_count))
+        else:
+            descriptors.extend(
+                np.column_stack(
+                    [
+                        np.log1p(
+                            np.mean(
+                                motion[peaks[:, None] + np.arange(left, right)] ** 2, axis=1
+                            )
                         )
-                    )
-                    for left, right in pairwise(edges)
-                ]
+                        for left, right in pairwise(edges)
+                    ]
+                )
             )
-        )
     return (
         np.asarray(observations),
         np.asarray(ready),
-        np.asarray(descriptors).reshape(-1, 9),
+        np.asarray(descriptors).reshape(-1, feature_count),
     )
 
 

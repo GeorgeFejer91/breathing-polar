@@ -251,6 +251,12 @@ representation.
   the turn sizes produced up to threefold overshoot in one paced pilot.
   A motion gate removed the added timing correction within 0.4 seconds
   of a simulated hold and reduced held-out waveform agreement.
+- [x] [Compare signed heartbeat shape with matched tilt gain](../analysis/README.md#does-heartbeat-shape-add-independent-level-information).
+  In the correlation-selected configuration the beat feature improved
+  rise/fall gains from 0.59/0.61 to 0.64/0.66 and reduced Vernier r from
+  0.662 to 0.654. The stronger beat weight selected for level error lost
+  more waveform agreement. A simulated independent change in beat shape
+  displaced a stable hold.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

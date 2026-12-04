@@ -585,6 +585,58 @@ false movement during the synthetic burst from 0.111 and 0.180 to
 0.010 and 0.005 of the setup scale. This is sensitivity to the specified
 synthetic vibration and supplies no direct evidence about human holds.
 
+### Does heartbeat shape add independent level information?
+
+Run `uv run analysis/benchmark_volitional_morphology.py`. Heartbeat
+vibrations can change with lung volume even during a hold. Published
+multisensor work compared heartbeat shapes to respiratory timing.
+This screen tests whether signed vibration shape from a single Polar adds
+information about contemporaneous Vernier level.
+[Lung volume and heartbeat shape](https://www.nature.com/articles/s41598-024-68590-6)
+· [Multisensor heartbeat similarity](https://doi.org/10.1007/s13246-025-01657-4)
+
+Use the same Polar-only beat detector as the power comparison. Keep the
+signed acceleration on all three axes for 160 ms before and 140 ms after
+the estimated beat, then divide the combined vector by its length. The
+20-second setup uses observed tilt to identify high and low beats and
+fit a fixed contrast between their mean shapes. It yielded 17 completed
+beats in Pilot 1 and 24 in Pilot 2. At runtime, project the latest fully
+received beat onto that contrast and average the past second. The fusion
+uses fixed heartbeat weights of 0.15, 0.30 or 0.45. When the latest beat
+is over 1.8 s old or missing after a packet dropout, use tilt alone.
+Both pilots had a recent beat feature for over 99.8% of the post-setup
+tracking time. The morphology-only diagnostic uses 0.5 when unavailable.
+
+The two pilots provide 46 development and 24 reserved trials. The table
+shows results for settings chosen on the development trials. The fusion
+uses no cue, ECG or Vernier during tracking. Its direct tilt keeps a
+positive weight and can move the combined output past the setup range.
+
+| Fixed-center estimate | Vernier r | PLV | Level RMSE | Rise gain | Fall gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tilt alone, selected for level RMSE | 0.662 | 0.913 | 0.468 | 0.39 | 0.40 |
+| Heartbeat shape alone | 0.232 | 0.527 | 0.475 | 0.43 | 0.44 |
+| Tilt and heartbeat shape, selected for correlation | 0.654 | 0.871 | 0.659 | 0.64 | 0.66 |
+| Tilt and heartbeat shape, selected for level RMSE | 0.488 | 0.754 | 0.351 | 0.41 | 0.40 |
+
+To isolate the contribution of the beat feature, keep the same tilt
+settings and replace beat shape with the setup midpoint. For the
+level-error selection this gave RMSE 0.346, r = 0.671, PLV = 0.898 and
+rise/fall gains of 0.21/0.22. Including morphology recovered more
+excursion (0.41/0.40) and increased the error slightly while reducing
+correlation to 0.488. For the correlation selection, adding shape
+changed r from 0.662 to 0.654 and moved rise/fall gains from 0.59/0.61 to
+0.64/0.66. The two comparisons show the trade-off at the same direct
+tilt weight.
+
+In the controlled hold simulation, a 0.45 heartbeat weight reduced a
+posture bias of 0.50 normalized units to 0.275 when beat shape represented
+the true held level. A separate disturbance that changed only heartbeat
+shape by 0.50 produced 0.225 of false display movement during a steady
+hold. The simulation tests this trade-off given ideal beat labels and
+a specified disturbance. The recorded pilots do not establish that
+cardiac vibration can distinguish voluntary holding from posture change.
+
 ### Native packet timing and four-second level holds
 
 Run `uv run analysis/benchmark_volitional_packet_trend.py`. Add

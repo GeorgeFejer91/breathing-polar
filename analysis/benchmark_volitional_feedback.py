@@ -199,7 +199,7 @@ def pilot_inputs(data, trials, *, with_raw=False):
         yield inputs, aligned
 
 
-def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None):
+def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None, *, with_raw=False):
     """Evaluate every candidate on both pilots and freeze selection before repeats 5–6."""
     trials = load_trials(replay)
     catalog = json.loads((replay / "pilot-winners.json").read_bytes())["entries"]
@@ -208,7 +208,7 @@ def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None):
         for slot in json.loads((replay / "pilot-winners-harmonic.json").read_bytes())["trials"]
     }
     results = []
-    for inputs, scored in pilot_inputs(data, trials):
+    for inputs, scored in pilot_inputs(data, trials, with_raw=with_raw):
         bank = candidate_bank(*inputs)
         labels = [str(key) for key in bank] + [e["label"] for e in catalog] + ["Harmonic guard"]
         for t, indices in scored:

@@ -64,7 +64,7 @@ def tilt_coordinates(grid, fresh, setup_xyz, cued, setup_phase, seconds):
     return orientations @ tangent, setup_samples @ tangent
 
 
-def posture_bank(packet, xyz, setup, windows, time, *, minimax=False):
+def posture_bank(packet, xyz, setup, windows, time, *, minimax=False, fixed_only=False):
     grid, fresh, _ = packet_grid(packet, xyz, time)
     relative = time - windows[0][-2]
     cued = (relative >= 0) & (relative < 20) & fresh
@@ -85,7 +85,7 @@ def posture_bank(packet, xyz, setup, windows, time, *, minimax=False):
         }
         phase_models[None] = np.zeros(len(time))
         postures = (1.5, 3.0) if minimax else (None, 0.03, 0.20)
-        centers = ("fixed",) if minimax else ("fixed", "pretrial center")
+        centers = ("fixed",) if minimax or fixed_only else ("fixed", "pretrial center")
         zero = np.median(calibration, axis=0)
         if minimax:
             setup_positions = np.median(calibration.reshape(-1, 5 * HZ, 2), axis=1)
