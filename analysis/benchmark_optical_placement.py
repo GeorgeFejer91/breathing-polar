@@ -11,6 +11,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
+from polar_lean_projection import minimax_weights
 from polar_signal_processing import HZ, ema
 from scipy.io import loadmat
 from scipy.signal import butter, sosfiltfilt
@@ -77,10 +78,9 @@ def axes_for_gravity(grid_calibration, posture):
         lean_axes = unit(np.median(frame[:, [0, 2]], axis=0))
     change = np.deg2rad(LEAN_DEGREES) * lean_axes
     directions = Rotation.from_rotvec(np.r_[change, -change]).apply(gravity)
-    setup_lean = Rotation.from_rotvec(
-        np.deg2rad(5) * np.array([lean_axes[0], -lean_axes[0]])
-    ).apply(gravity)
-    return gravity, directions, setup_lean[0] - setup_lean[1]
+    setup_angles = np.deg2rad(5) * lean_axes
+    setup_lean = Rotation.from_rotvec(np.r_[setup_angles, -setup_angles]).apply(gravity)
+    return gravity, directions, setup_lean
 
 
 def window(time, start, stop):
@@ -95,6 +95,9 @@ def held_readout(
     anchored,
     lean_contrast=None,
     subtraction=1.0,
+    *,
+    setup_lean=None,
+    max_noise_gain=None,
 ):
     local_gravity = frames @ gravity
     center = np.median(local_gravity[neutral], axis=0)
@@ -103,6 +106,9 @@ def held_readout(
     if lean_contrast is not None:
         nuisance = unit(np.median(frames[neutral] @ lean_contrast, axis=0))
         weighted -= subtraction * (change @ nuisance) * nuisance
+    if setup_lean is not None and np.linalg.norm(change) >= MIN_TILT_SPAN:
+        lean_changes = np.median(frames[neutral] @ (setup_lean - gravity).T, axis=0).T
+        weighted = minimax_weights(change, lean_changes, max_noise_gain)
     width = np.linalg.norm(weighted)
     if width < 1e-10:
         return None
@@ -189,13 +195,16 @@ def screen_trial(trial, data):
     outer = grid[neutral][:, [0, 3]][:, :, [0, 3]]
     for posture in ("recorded_supine", "virtual_upright"):
         gravity, leaned_gravity, setup_lean = axes_for_gravity(outer, posture)
+        contrast = setup_lean[0] - setup_lean[2]
         for row, row_name in enumerate(SITE_ROWS):
             for col, col_name in enumerate(SITE_COLUMNS):
                 frame = shape_frame(grid[:, row : row + 2, col : col + 2])
-                for calibration, contrast, reduction in (
-                    ("direct", None, 0.0),
-                    ("half_forward_lean_subtraction", setup_lean, 0.5),
-                    ("subtract_forward_lean", setup_lean, 1.0),
+                for calibration, reduction, noise_gain in (
+                    ("direct", 0.0, None),
+                    ("half_forward_lean_subtraction", 0.5, None),
+                    ("subtract_forward_lean", 1.0, None),
+                    ("minimax_1p5", 0.0, 1.5),
+                    ("minimax_3", 0.0, 3.0),
                 ):
                     estimate = held_readout(
                         frame,
@@ -203,8 +212,10 @@ def screen_trial(trial, data):
                         leaned_gravity,
                         neutral,
                         anchored,
-                        contrast,
+                        contrast if reduction else None,
                         reduction,
+                        setup_lean=setup_lean if noise_gain is not None else None,
+                        max_noise_gain=noise_gain,
                     )
                     name = f"{posture}/{calibration}/{row_name}_{col_name}"
                     report["sites"][name] = (
@@ -251,19 +262,14 @@ def aggregate(records):
     return result
 
 
-def matched_variants(records):
+def matched_variants(records, calibrations):
     results = {}
     for posture in ("recorded_supine", "virtual_upright"):
         for row in SITE_ROWS:
             for col in SITE_COLUMNS:
                 place = f"{row}_{col}"
                 names = [
-                    f"{posture}/{calibration}/{place}"
-                    for calibration in (
-                        "direct",
-                        "half_forward_lean_subtraction",
-                        "subtract_forward_lean",
-                    )
+                    f"{posture}/{calibration}/{place}" for calibration in calibrations
                 ]
                 common = [
                     {**record, "sites": {name: record["sites"][name] for name in names}}
@@ -287,7 +293,12 @@ def report(archive):
     return {
         "trials": sorted(trials, key=lambda row: row["trial"]),
         "median_with_each_wearer_weighted_equally": aggregate(trials),
-        "matched_calibration_comparisons": matched_variants(trials),
+        "matched_calibration_comparisons": matched_variants(
+            trials, ("direct", "half_forward_lean_subtraction", "subtract_forward_lean")
+        ),
+        "matched_minimax_comparisons": matched_variants(
+            trials, ("direct", "minimax_1p5", "minimax_3")
+        ),
     }
 
 

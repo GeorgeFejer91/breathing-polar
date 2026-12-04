@@ -6,12 +6,14 @@
 
 import argparse
 import json
+from functools import partial
 from itertools import product
 from pathlib import Path
 
 import numpy as np
 from benchmark_polar_only import HZ, packet_grid, spans, unit
 from benchmark_volitional_feedback import ROOT, level, pilot_screen
+from polar_lean_projection import minimax_weights
 from polar_signal_processing import ema
 from threadpoolctl import threadpool_limits
 
@@ -62,7 +64,7 @@ def tilt_coordinates(grid, fresh, setup_xyz, cued, setup_phase, seconds):
     return orientations @ tangent, setup_samples @ tangent
 
 
-def posture_bank(packet, xyz, setup, windows, time):
+def posture_bank(packet, xyz, setup, windows, time, *, minimax=False):
     grid, fresh, _ = packet_grid(packet, xyz, time)
     relative = time - windows[0][-2]
     cued = (relative >= 0) & (relative < 20) & fresh
@@ -82,9 +84,24 @@ def posture_bank(packet, xyz, setup, windows, time):
             for penalty in (0.03, 0.15)
         }
         phase_models[None] = np.zeros(len(time))
+        postures = (1.5, 3.0) if minimax else (None, 0.03, 0.20)
+        centers = ("fixed",) if minimax else ("fixed", "pretrial center")
+        zero = np.median(calibration, axis=0)
+        if minimax:
+            setup_positions = np.median(calibration.reshape(-1, 5 * HZ, 2), axis=1)
+            moves = (setup_positions - zero) / scale
+            frozen_weights = {
+                bound: minimax_weights(np.array([1.0, 0.0]), moves, bound)
+                for bound in postures
+            }
         for shrink, penalty, center, gain in product(
-            (None, 0.03, 0.20), (None, 0.03, 0.15), ("fixed", "pretrial center"), (0.8, 1.0, 1.4)
+            postures, (None, 0.03, 0.15), centers, (0.8, 1.0, 1.4)
         ):
+            if minimax:
+                weights = frozen_weights[shrink]
+                combined = (points - zero) @ weights / scale + phase_models[penalty]
+                output[seconds, shrink, penalty, gain, center] = 0.5 + gain * combined
+                continue
             wave = np.full(len(time), np.nan)
             sampled_positions = []
             for number, _, _, start, stop in windows:
@@ -95,10 +112,10 @@ def posture_bank(packet, xyz, setup, windows, time):
                     continue
                 test = (time >= start) & (time < stop)
                 w = posture_weight(np.asarray(sampled_positions), shrink)
-                zero = np.median(calibration, axis=0)
+                baseline = zero
                 if center == "pretrial center" and resting.sum() >= HZ:
-                    zero = sampled_positions[-1]
-                wave[test] = 0.5 + gain * ((points[test] - zero) @ w / scale + phase_models[penalty][test])
+                    baseline = sampled_positions[-1]
+                wave[test] = 0.5 + gain * ((points[test] - baseline) @ w / scale + phase_models[penalty][test])
             output[seconds, shrink, penalty, gain, center] = wave
     return output
 
@@ -218,8 +235,12 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
-    cli.add_argument(
+    variants = cli.add_mutually_exclusive_group()
+    variants.add_argument(
         "--adaptive-axis", action="store_true", help="Screen change-integrated adaptive projection"
+    )
+    variants.add_argument(
+        "--minimax", action="store_true", help="Minimize the largest projection of setup position changes"
     )
     args = cli.parse_args()
     comparisons = {
@@ -230,9 +251,11 @@ if __name__ == "__main__":
     with threadpool_limits(1):
         if args.adaptive_axis:
             result = pilot_screen(args.data, args.replay, adaptive_axis_bank)
+        elif args.minimax:
+            result = pilot_screen(args.data, args.replay, partial(posture_bank, minimax=True))
         else:
             result = pilot_screen(args.data, args.replay, posture_bank, comparisons)
     report = {"pilot": result}
-    if not args.adaptive_axis:
+    if not args.adaptive_axis and not args.minimax:
         report["engineering"] = posture_challenge()
     print(json.dumps(report, indent=2, allow_nan=False))

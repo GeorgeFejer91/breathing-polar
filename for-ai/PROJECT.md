@@ -228,6 +228,11 @@ representation.
   reached optical r = 0.892 across 18 matched holds, while sideways lean
   produced an error over ten times the setup span. Test forward and
   sideways changes separately in a physical placement comparison.
+- [x] [Test a projection constrained against both posture directions](../analysis/README.md#minimize-the-worst-effect-of-posture-in-both-directions).
+  The best-supported lower lateral placement still showed a modeled
+  posture error near one setup breath span. The fixed-scale Polar
+  pilot screen reached at most r = 0.591 among the development-selected
+  variants. Equal tilt from breathing and lean remains ambiguous.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

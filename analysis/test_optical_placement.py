@@ -7,10 +7,28 @@ from benchmark_optical_placement import (
     quiet_holds,
     shape_frame,
 )
+from polar_lean_projection import minimax_weights
 from scipy.spatial.transform import Rotation
 
 
 class OpticalPlacementTest(unittest.TestCase):
+    def test_minimax_balances_lean_errors_at_unit_breath_gain(self):
+        breath = np.array([1.0, 0.0])
+        leans = np.array([[0.8, 1.0], [0.2, -1.0]])
+        weights = minimax_weights(breath, leans, 1.5)
+        self.assertAlmostEqual(weights @ breath, 1)
+        np.testing.assert_allclose(leans @ weights, [0.5, 0.5], atol=1e-9)
+
+    def test_minimax_respects_gain_bound_and_leaves_same_axis_ambiguity(self):
+        breath = np.array([1.0, 0.0])
+        aligned = np.array([[1.0, 0.0], [0.0, 0.8]])
+        answer = minimax_weights(breath, aligned, 1.5)
+        self.assertAlmostEqual(max(abs(aligned @ answer)), 1)
+        oblique = np.array([[1.0, 0.2], [-1.0, -0.2]])
+        limited = minimax_weights(breath, oblique, 1.5)
+        self.assertAlmostEqual(np.linalg.norm(limited), 1.5)
+        self.assertAlmostEqual(limited @ breath, 1)
+
     def test_patch_frame_is_proper_rotation_and_ignores_rigid_translation(self):
         patch = np.array([[[0.0, 0, 0], [1, 0, 0]], [[0, 1, 0], [1, 1, 0]]])
         first = shape_frame(patch[None, ...])[0]

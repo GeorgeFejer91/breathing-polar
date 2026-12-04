@@ -920,6 +920,54 @@ placement and calibration screen using measured surface motion from
 supine participants. It supplies neither a Polar H10–Vernier score nor
 seated wearer-directed feedback evidence.
 
+### Minimize the worst effect of posture in both directions
+
+The calibration fits a fixed set of acceleration weights. It minimizes
+the largest absolute response to the setup posture changes, while making
+the response to the setup breath equal to one. The Euclidean weight norm
+is limited to 1.5 or 3 times the direct projection's norm to limit noise
+amplification. The constraint applies to the calibration weights. The
+signal itself retains its fixed scale through a hold and can extend
+beyond the setup levels. [Projection implementation](polar_lean_projection.py)
+
+Run `uv run analysis/benchmark_optical_placement.py "Breath Hold.zip"`
+to reproduce the virtual placement test. Estimate weights at each site
+from forward/backward and sideways ±5° setup rotations. Challenge the
+weights on the later candidate holds with ±2° rotations, and score the
+waveforms without added lean on the same holds. Each row below uses 22
+later holds from eight wearers and the virtual upright gravity direction.
+
+| Site | Optical r, direct / minimax | Worst two-direction lean error, direct / minimax |
+| --- | ---: | ---: |
+| Upper right | 0.768 / 0.775 | 4.662 / 4.092 |
+| Middle right | 0.359 / 0.562 | 1.720 / 1.570 |
+| Lower left | 0.541 / 0.454 | 1.080 / 0.963 |
+
+Error is in units of the change measured in setup. Compute the maximum
+error over both tested orientations within each hold, then take medians
+within wearer and across wearers. The table uses the 1.5 weight bound.
+The best virtual upright result by the worst lean criterion still
+showed almost a full setup span of error during a 2° modeled lean.
+
+Run `uv run analysis/benchmark_volitional_posture.py --minimax` for the
+existing Polar and Vernier recordings. Those recordings lack isolated
+forward and sideways maneuvers. Use the six five-second median positions
+in the existing 30-second Polar setup as a proxy for position variation
+and freeze the weights after setup. This compares 54 fixed-scale
+configurations with the established finite-history timing variants.
+Select on 46 development trials and measure 24 reserved trials. The
+best reserved agreement among the development-selected variants was
+r = 0.591 and PLV = 0.908, with rise and fall gains of 0.43 and 0.46.
+The preceding fixed-center level-error leader reached r = 0.662.
+The setup blocks may contain respiratory movement and do not establish
+what would happen with independently marked posture calibration.
+
+When a posture change and the setup breath produce identical input
+vectors, the projection gives them the same level. Exact unit response
+to the breath then also means exact unit response to that posture
+change. A physical comparison can reveal which strap placements or
+seating conditions provide a sufficiently distinct motion.
+
 ### Live three-level Polar calibration
 
 The [live Polar tracker](polar_voluntary_tracker.py) accepts the H10's
