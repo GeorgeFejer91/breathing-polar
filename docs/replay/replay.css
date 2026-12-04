@@ -217,10 +217,10 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 .tilt-pair-plots { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1rem; }
 .tilt-pair-plots a { display:block; min-inline-size:0; }
 .tilt-pair-plots img { inline-size:100%; }
-:is(#feedback-span,#repeat-difference-plot,#axis-comparison,#quiet-window-replay) > summary { cursor:pointer; padding-block:.4rem; font-weight:bold; }
-#feedback-span-label { display:inline-block; overflow-wrap:anywhere; max-inline-size:calc(100% - 1.5em); vertical-align:top; }
-#feedback-span-label[data-fit="wrap"] { text-wrap:balance; }
-#quiet-window-replay { max-inline-size:51rem; }
+:is(#feedback-span,#repeat-difference-plot,#axis-comparison,#quiet-window-replay,#turn-stop-simulation) > summary { cursor:pointer; padding-block:.4rem; font-weight:bold; }
+:is(#feedback-span-label,#turn-stop-label) { display:inline-block; overflow-wrap:anywhere; max-inline-size:calc(100% - 1.5em); vertical-align:top; }
+:is(#feedback-span-label,#turn-stop-label)[data-fit="wrap"] { text-wrap:balance; }
+:is(#quiet-window-replay,#turn-stop-simulation) { max-inline-size:51rem; }
 #quiet-window-controls .bench-all span { min-inline-size:0; overflow-wrap:anywhere; }
 #quiet-window-controls .bench-all span[data-fit="wrap"] { text-wrap:balance; }
 #uncued-change-scores { max-inline-size:55rem; }

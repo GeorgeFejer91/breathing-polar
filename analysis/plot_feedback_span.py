@@ -19,7 +19,7 @@ GREEN = "#166057"
 PURPLE = "#773b76"
 SERIES = (
     ("Normal midpoint · live-compatible", "o", GREEN, GREEN),
-    ("Hindsight fit to this trial’s Vernier · 16 traces", "D", PURPLE, "white"),
+    ("Hindsight fit to this trial’s Vernier · 17 traces", "D", PURPLE, "white"),
 )
 
 
@@ -41,7 +41,7 @@ def trial_groups(rows):
                 f"Expected both reserved repetitions of every condition in Pilot {pilot}"
             )
         for row in group:
-            actual, hindsight = row["normal_midpoint_r"], row["native"]["r"]
+            actual, hindsight = row["normal_midpoint_r"], row["extended"]["r"]
             if not (
                 0 <= actual <= hindsight + 1e-10 and actual <= 1 and 0 <= hindsight <= 1
             ):
@@ -149,7 +149,7 @@ def draw(groups, path, *, mobile):
         )
         ax.set_xlabel("Signed correlation (r)", fontsize=label_size + 1, labelpad=4)
         for y, row in enumerate(rows):
-            xs = (row["normal_midpoint_r"], row["native"]["r"])
+            xs = (row["normal_midpoint_r"], row["extended"]["r"])
             ys = (y + 0.13, y - 0.13)
             prefix = f"pilot-{pilot}-trial-{row['number']}"
             ax.plot(xs, ys, color="#81908f", lw=1.1, zorder=1, gid=f"{prefix}-pair")
@@ -171,12 +171,12 @@ def draw(groups, path, *, mobile):
     current_count = sum(
         r["normal_midpoint_r"] >= 0.9 for group in groups for r in group
     )
-    hindsight_count = sum(r["native"]["r"] >= 0.9 for group in groups for r in group)
+    hindsight_count = sum(r["extended"]["r"] >= 0.9 for group in groups for r in group)
     description = (
         f"Each row is one reserved paced trial. The left labels give trial number, instructed depth, "
         f"and original display color condition. Within each depth and color pair, the first row is repeat 5 "
         f"and the second is repeat 6. Filled green circles show the normal-midpoint Polar estimate; "
-        f"open purple diamonds show a separate retrospective fit of the 16 Polar traces to that trial’s Vernier. "
+        f"open purple diamonds show a separate retrospective fit of all 17 Polar traces to that trial’s Vernier. "
         f"The dashed line marks 0.90: {current_count} of 24 trials reached it with the live-compatible estimate "
         f"and {hindsight_count} with the retrospective fit."
     )

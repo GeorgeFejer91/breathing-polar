@@ -11,6 +11,7 @@ import numpy as np
 from polar_packet_readout import Packet
 from polar_repeat_live import (
     CUES,
+    HOLD_STABLE_LEVELS,
     MATCHED_LEVELS,
     NORMAL_LEVELS,
     PAUSE_LEVELS,
@@ -72,6 +73,8 @@ class RepeatLiveTests(unittest.TestCase):
             ("--pause-augmented-setup", "pause_augmented", PAUSE_LEVELS, 0, PAUSE_LEVELS[0]),
             ("--normal-midpoint-setup", "normal_midpoint", NORMAL_LEVELS, 1, "setup-choice"),
             ("--normal-midpoint-setup", "normal_midpoint", NORMAL_LEVELS, 0, NORMAL_LEVELS[0]),
+            ("--hold-stable-setup", "hold_stable", HOLD_STABLE_LEVELS, 0, "setup-choice"),
+            ("--hold-stable-setup", "hold_stable", HOLD_STABLE_LEVELS, 1, HOLD_STABLE_LEVELS[1]),
         )
         for flag, mode, labels, chosen, request in cases:
             with self.subTest(mode=mode, mapping=request), tempfile.TemporaryDirectory() as folder:
@@ -106,7 +109,7 @@ class RepeatLiveTests(unittest.TestCase):
                     )
 
                 with (
-                    patch("builtins.input", side_effect=lambda prompt: "same" if labels == NORMAL_LEVELS and chosen == 0 and prompt.startswith("If the original") else ""),
+                    patch("builtins.input", side_effect=lambda prompt: "same" if labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS) and chosen == 0 and prompt.startswith("If the original") else ""),
                     redirect_stdout(io.StringIO()),
                     patch("polar_repeat_live.capture_setup", side_effect=setup),
                     patch("polar_repeat_live.track", side_effect=drive),
@@ -141,8 +144,8 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertGreater(details["parameters"]["pause_gain"], 0)
                     self.assertEqual(len(details["parameters"]["pause_coefficients"]), 10)
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
-                new_pair = labels == NORMAL_LEVELS and chosen == 1
-                if labels == NORMAL_LEVELS:
+                new_pair = labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS) and chosen == 1
+                if labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS):
                     self.assertEqual(w["normal_paced_setup"] == w["paced_setup"], not new_pair)
                     self.assertEqual(details["normal_uses_original_breaths"], not new_pair)
                     self.assertAlmostEqual(np.ptp(w["normal_paced_setup"]), 20)
@@ -151,6 +154,10 @@ class RepeatLiveTests(unittest.TestCase):
                         self.assertGreater(abs(shift), 0.01)
                     else:
                         self.assertEqual(shift, 0)
+                if labels == HOLD_STABLE_LEVELS:
+                    self.assertEqual(details["static_level_radius_setup_spans"], 0.05)
+                    self.assertEqual(details["marked_level_check"][labels[0]], details["marked_level_check"][labels[1]])
+                    self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
                 for transition in details["cue_transitions"]:
                     self.assertAlmostEqual(
                         transition["scheduled_lsl_s"], transition["announced_lsl_s"]

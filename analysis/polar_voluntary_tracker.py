@@ -745,6 +745,13 @@ def arguments(argv=None):
         help="use a designated normal-depth pair of paced breaths to set the pause-trained height offset",
     )
     modes.add_argument(
+        "--hold-stable-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const="hold_stable",
+        help="compare normal-midpoint feedback with a readout kept within 0.05 setup spans of the current H10 packet's steady level",
+    )
+    modes.add_argument(
         "--projection-matched-timing",
         dest="comparison_mode",
         action="store_const",

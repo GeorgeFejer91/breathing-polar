@@ -20,6 +20,7 @@ from export_control_replay import (
     MOTION_COLUMNS,
     TRIAL_METRICS,
     control_values,
+    hold_stable_readout,
     normal_center_readout,
     quiet_plot,
     quiet_plot_asset,
@@ -209,10 +210,10 @@ class ControlReplayTest(unittest.TestCase):
         columns = [labels.index(key) for key in (
             "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched",
             *MOTION_COLUMNS, "control_repeated_axis", "control_stage_range", "control_stage_cue", "control_stage_pause",
-            "control_stage_normal_center",
+            "control_stage_normal_center", "control_hold_stable",
         )]
         recipes = (PRIMARY, "repeat setup 0.03 cue anchors", MATCHED_TIMING,
-                   *MOTION_COLUMNS.values(), "repeated axis", "stage range", "stage cue", HOLD, "normal center")
+                   *MOTION_COLUMNS.values(), "repeated axis", "stage range", "stage cue", HOLD, "normal center", "limited timing")
 
         def altered_references(folder):
             streams = read_recording(folder)
@@ -250,8 +251,11 @@ class ControlReplayTest(unittest.TestCase):
                     )
                     bank[HOLD] = tempo_readouts(times, points, setup[30], ticks, rest, paced_start)[HOLD]
                     bank["normal center"] = expected_normal_center(bank[HOLD], windows, ticks)
+                    bank["limited timing"] = hold_stable_readout(
+                        (times, points, setup[30], ticks, rest, paced_start), bank[HOLD], bank["normal center"],
+                    )
                 for recipe in recipes:
-                    if recipe in (*MOTION_COLUMNS.values(), "stage range", "stage cue", HOLD, "normal center"):
+                    if recipe in (*MOTION_COLUMNS.values(), "stage range", "stage cue", HOLD, "normal center", "limited timing"):
                         # Matrix reductions for the last, shorter block can change the last bit.
                         np.testing.assert_allclose(prefix[recipe], all_waves[recipe][prior], rtol=0, atol=1e-10)
                     else:

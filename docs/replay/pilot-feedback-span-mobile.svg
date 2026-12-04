@@ -8,7 +8,7 @@
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
     <dc:title>Signed correlation with Vernier in 24 reserved trials</dc:title>
-    <dc:description>Each row is one reserved paced trial. The left labels give trial number, instructed depth, and original display color condition. Within each depth and color pair, the first row is repeat 5 and the second is repeat 6. Filled green circles show the normal-midpoint Polar estimate; open purple diamonds show a separate retrospective fit of the 16 Polar traces to that trial’s Vernier. The dashed line marks 0.90: 3 of 24 trials reached it with the live-compatible estimate and 13 with the retrospective fit.</dc:description>
+    <dc:description>Each row is one reserved paced trial. The left labels give trial number, instructed depth, and original display color condition. Within each depth and color pair, the first row is repeat 5 and the second is repeat 6. Filled green circles show the normal-midpoint Polar estimate; open purple diamonds show a separate retrospective fit of all 17 Polar traces to that trial’s Vernier. The dashed line marks 0.90: 3 of 24 trials reached it with the live-compatible estimate and 13 with the retrospective fit.</dc:description>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -86,62 +86,62 @@ L 247.932 248.3958
    </g>
    <g id="pilot-1-trial-20-pair">
     <path d="M 234.126689 91.134405
-L 240.640061 86.770695
+L 240.787285 86.770695
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-21-pair">
     <path d="M 221.494105 107.917905
-L 233.612857 103.554195
+L 233.736249 103.554195
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-23-pair">
     <path d="M 214.380569 124.701405
-L 234.505068 120.337695
+L 234.506934 120.337695
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-24-pair">
     <path d="M 214.330364 141.484905
-L 227.365481 137.121195
+L 227.600197 137.121195
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-26-pair">
     <path d="M 220.471104 158.268405
-L 230.295779 153.904695
+L 230.324244 153.904695
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-27-pair">
     <path d="M 236.900528 175.051905
-L 243.168534 170.688195
+L 243.227936 170.688195
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-29-pair">
     <path d="M 194.129134 191.835405
-L 227.078759 187.471695
+L 227.244688 187.471695
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-30-pair">
     <path d="M 207.341906 208.618905
-L 230.868899 204.255195
+L 231.082845 204.255195
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-32-pair">
     <path d="M 225.030003 225.402405
-L 240.544954 221.038695
+L 240.568045 221.038695
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-33-pair">
     <path d="M 233.041594 242.185905
-L 236.222767 237.822195
+L 236.222781 237.822195
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-35-pair">
     <path d="M 229.107863 258.969405
-L 235.991086 254.605695
+L 236.133022 254.605695
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-1-trial-36-pair">
     <path d="M 155.731052 275.752905
-L 229.090891 271.389195
+L 229.233855 271.389195
 " clip-path="url(#p96f7658ca0)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="matplotlib.axis_1">
@@ -286,7 +286,7 @@ z
 " style="stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </defs>
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="240.640061" y="86.770695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="240.787285" y="86.770695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-21-live">
@@ -296,7 +296,7 @@ z
    </g>
    <g id="pilot-1-trial-21-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="233.612857" y="103.554195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="233.736249" y="103.554195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-23-live">
@@ -306,7 +306,7 @@ z
    </g>
    <g id="pilot-1-trial-23-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="234.505068" y="120.337695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="234.506934" y="120.337695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-24-live">
@@ -316,7 +316,7 @@ z
    </g>
    <g id="pilot-1-trial-24-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="227.365481" y="137.121195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="227.600197" y="137.121195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-26-live">
@@ -326,7 +326,7 @@ z
    </g>
    <g id="pilot-1-trial-26-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="230.295779" y="153.904695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="230.324244" y="153.904695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-27-live">
@@ -336,7 +336,7 @@ z
    </g>
    <g id="pilot-1-trial-27-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="243.168534" y="170.688195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="243.227936" y="170.688195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-29-live">
@@ -346,7 +346,7 @@ z
    </g>
    <g id="pilot-1-trial-29-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="227.078759" y="187.471695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="227.244688" y="187.471695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-30-live">
@@ -356,7 +356,7 @@ z
    </g>
    <g id="pilot-1-trial-30-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="230.868899" y="204.255195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="231.082845" y="204.255195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-32-live">
@@ -366,7 +366,7 @@ z
    </g>
    <g id="pilot-1-trial-32-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="240.544954" y="221.038695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="240.568045" y="221.038695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-33-live">
@@ -376,7 +376,7 @@ z
    </g>
    <g id="pilot-1-trial-33-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="236.222767" y="237.822195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="236.222781" y="237.822195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-35-live">
@@ -386,7 +386,7 @@ z
    </g>
    <g id="pilot-1-trial-35-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="235.991086" y="254.605695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="236.133022" y="254.605695" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-1-trial-36-live">
@@ -396,7 +396,7 @@ z
    </g>
    <g id="pilot-1-trial-36-hindsight">
     <g clip-path="url(#p96f7658ca0)">
-     <use xlink:href="#m63089120d0" x="229.090891" y="271.389195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="229.233855" y="271.389195" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="patch_3">
@@ -464,62 +464,62 @@ L 247.932 520.7394
    </g>
    <g id="pilot-2-trial-20-pair">
     <path d="M 185.839902 363.478005
-L 223.272288 359.114295
+L 223.312482 359.114295
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-21-pair">
     <path d="M 162.67125 380.261505
-L 215.56555 375.897795
+L 217.565005 375.897795
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-23-pair">
     <path d="M 225.177768 397.045005
-L 242.939983 392.681295
+L 243.024526 392.681295
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-24-pair">
     <path d="M 218.4793 413.828505
-L 237.797812 409.464795
+L 238.839407 409.464795
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-26-pair">
     <path d="M 218.008333 430.612005
-L 235.369642 426.248295
+L 235.942315 426.248295
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-27-pair">
     <path d="M 226.325803 447.395505
-L 241.401526 443.031795
+L 241.40698 443.031795
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-29-pair">
     <path d="M 213.869778 464.179005
-L 226.318757 459.815295
+L 226.785957 459.815295
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-30-pair">
     <path d="M 224.668886 480.962505
-L 239.977921 476.598795
+L 240.730075 476.598795
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-32-pair">
     <path d="M 212.123627 497.746005
-L 231.635623 493.382295
+L 232.061922 493.382295
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-33-pair">
     <path d="M 164.912727 514.529505
-L 219.03609 510.165795
+L 219.509835 510.165795
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-35-pair">
     <path d="M 226.991293 531.313005
-L 232.275511 526.949295
+L 232.844824 526.949295
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="pilot-2-trial-36-pair">
     <path d="M 234.117657 548.096505
-L 243.165076 543.732795
+L 243.412807 543.732795
 " clip-path="url(#p803388bbe2)" style="fill: none; stroke: #81908f; stroke-width: 1.1; stroke-linecap: square"/>
    </g>
    <g id="matplotlib.axis_3">
@@ -638,7 +638,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-20-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="223.272288" y="359.114295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="223.312482" y="359.114295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-21-live">
@@ -648,7 +648,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-21-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="215.56555" y="375.897795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="217.565005" y="375.897795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-23-live">
@@ -658,7 +658,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-23-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="242.939983" y="392.681295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="243.024526" y="392.681295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-24-live">
@@ -668,7 +668,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-24-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="237.797812" y="409.464795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="238.839407" y="409.464795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-26-live">
@@ -678,7 +678,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-26-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="235.369642" y="426.248295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="235.942315" y="426.248295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-27-live">
@@ -688,7 +688,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-27-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="241.401526" y="443.031795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="241.40698" y="443.031795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-29-live">
@@ -698,7 +698,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-29-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="226.318757" y="459.815295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="226.785957" y="459.815295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-30-live">
@@ -708,7 +708,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-30-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="239.977921" y="476.598795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="240.730075" y="476.598795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-32-live">
@@ -718,7 +718,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-32-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="231.635623" y="493.382295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="232.061922" y="493.382295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-33-live">
@@ -728,7 +728,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-33-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="219.03609" y="510.165795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="219.509835" y="510.165795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-35-live">
@@ -738,7 +738,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-35-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="232.275511" y="526.949295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="232.844824" y="526.949295" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="pilot-2-trial-36-live">
@@ -748,7 +748,7 @@ L 243.165076 543.732795
    </g>
    <g id="pilot-2-trial-36-hindsight">
     <g clip-path="url(#p803388bbe2)">
-     <use xlink:href="#m63089120d0" x="243.165076" y="543.732795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
+     <use xlink:href="#m63089120d0" x="243.412807" y="543.732795" style="fill: #ffffff; stroke: #773b76; stroke-width: 1.3; stroke-linejoin: miter"/>
     </g>
    </g>
    <g id="patch_5">
@@ -805,7 +805,7 @@ z
     </g>
    </g>
    <g id="text_39">
-    <text style="font-size: 10.2px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #192d36" x="20.154" y="50.2923" transform="rotate(-0 20.154 50.2923)">Hindsight fit to this trial’s Vernier · 16 traces</text>
+    <text style="font-size: 10.2px; font-family: 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start; fill: #192d36" x="20.154" y="50.2923" transform="rotate(-0 20.154 50.2923)">Hindsight fit to this trial’s Vernier · 17 traces</text>
    </g>
   </g>
  </g>

@@ -9,10 +9,14 @@ from benchmark_pilot_baselines import prepare_baselines, score_reserved
 from benchmark_polar_correlation import load_trials
 from export_replay_winners import trial_rows
 from polar_stage_centers import (
+    NORMAL_LEVELS,
     PAUSE_LEVELS,
     STAGE_LEVELS,
+    NormalCenterTracker,
     PauseSetupTracker,
     StageCenterTracker,
+    limit_timing_to_packet,
+    packet_static_level,
     pause_setup_readout,
     pre_baseline_period,
     stage_center_readouts,
@@ -42,6 +46,40 @@ def fixture():
 
 
 class StageCentersTests(unittest.TestCase):
+    def test_packet_bound_keeps_static_pose_and_small_voluntary_steps(self):
+        tracker = NormalCenterTracker.fit(*fixture())
+        tracker.normal_shift = -0.07
+        angles = np.array((-0.15, 0, 0.007, 0.15))
+        xyz = np.column_stack((np.sin(angles), np.zeros_like(angles), np.cos(angles)))
+        static = packet_static_level(tracker, xyz)
+        marked = tracker.check_marked_levels(xyz[[0, 1, 3]])[NORMAL_LEVELS[1]]["levels"]
+        np.testing.assert_allclose(static[[0, 1, 3]], list(marked.values()), atol=1e-12)
+        self.assertLess(static[0], 0)
+        self.assertGreater(static[-1], 1)
+        self.assertTrue(0.04 < static[2] - static[1] < 0.06)
+        limited_at_least_once = False
+        for i in (0, 3, 1, 2, 1, 0):
+            parent = np.array([tracker.step(xyz[i])[1] for _ in range(60)])
+            stable = limit_timing_to_packet(parent, packet_static_level(tracker, xyz[i]))
+            self.assertLessEqual(np.max(abs(stable - stable[0])), 0.1 + 1e-12)
+            self.assertAlmostEqual(stable[-1], static[i], places=9)
+            limited_at_least_once |= not np.allclose(stable, parent)
+        self.assertTrue(limited_at_least_once)
+        self.assertTrue(np.isnan(limit_timing_to_packet(tracker.step(None)[1], packet_static_level(tracker, None))))
+        recovered = tracker.step(xyz[2])[1]
+        self.assertAlmostEqual(limit_timing_to_packet(recovered, static[2]), static[2])
+
+    def test_bound_broadcasts_and_propagates_missing_levels(self):
+        actual = limit_timing_to_packet([[0, 0.48, 1], [1, np.nan, np.inf]], [0.2, 0.5, 0.8])
+        np.testing.assert_allclose(actual, [[0.15, 0.48, 0.85], [0.25, np.nan, np.nan]])
+        self.assertTrue(np.isnan(limit_timing_to_packet(0.4, np.nan)))
+        tracker = NormalCenterTracker.fit(*fixture())
+        tracker.normal_shift = 0
+        rows = np.array([[[0.0, 0, 1], [np.inf, 0, 1]]])
+        static = packet_static_level(tracker, rows)
+        self.assertEqual(static.shape, (1, 2))
+        self.assertTrue(np.isfinite(static[0, 0]) and np.isnan(static[0, 1]))
+
     def test_live_steps_preserve_small_commands_and_reset_on_missing_input(self):
         self.check_levels(StageCenterTracker.fit(*fixture()), STAGE_LEVELS)
 

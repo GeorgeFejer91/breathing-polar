@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=quiet-direct';
+import {createQuietReplay} from './quiet-windows.js?v=turn-stops';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -62,8 +62,10 @@ export const CONTROL_CHANNELS = [
     color: '#92374b', shape: 'M1 1H4.5V11H1Z M7.5 1H11V11H7.5Z'},
   {id: 'control_stage_normal_center', label: 'Pause-trained tilt · normal-breath midpoint', method: 'control-stage-normal-center',
     color: '#27667b', shape: 'M1 1H4V5H8V1H11V11H8V7H4V11H1Z'},
+  {id: 'control_hold_stable', label: 'Tilt with limited timing adjustment', method: 'control-hold-stable',
+    color: '#863e21', shape: 'M1 3H4V5H8V3H11V9H8V7H4V9H1Z'},
 ];
-const CONTROL_VERSION = 'normal-midpoint';
+const CONTROL_VERSION = 'turn-stops';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];

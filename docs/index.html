@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=feedback-span">
+  <link rel="stylesheet" href="replay/replay.css?v=turn-stops">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=feedback-span"></script>
+  <script type="module" src="replay/replay.js?v=turn-stops"></script>
 </head>
 <body>
   <main>
@@ -215,10 +215,10 @@
         <summary><span id="feedback-span-label">Did Polar reach the 0.90 goal?</span></summary>
         <figure class="breathing-figure axis-traces">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-span-mobile.svg">
-            <img src="replay/pilot-feedback-span.svg" loading="lazy" alt="The live-compatible normal-midpoint readout reached r ≥ 0.90 in 2 of 12 trials for Pilot 1 and 1 of 12 for Pilot 2. A hindsight fit reached it in 7 of 12 and 6 of 12, respectively.">
+            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-span-mobile.svg?v=17-traces">
+            <img src="replay/pilot-feedback-span.svg?v=17-traces" loading="lazy" alt="The live-compatible normal-midpoint readout reached r ≥ 0.90 in 2 of 12 trials for Pilot 1 and 1 of 12 for Pilot 2. A hindsight fit using 17 Polar traces and each trial’s Vernier reached it in 7 of 12 and 6 of 12, respectively.">
           </picture>
-          <figcaption class="note">The Polar normal-midpoint readout averaged <strong>r = 0.757</strong> against Vernier and reached 0.90 in <strong>3 of 24 trials</strong>. Fitting a separate combination of the 16 Polar traces to each trial’s complete Vernier recording averaged <strong>r = 0.89927</strong> and reached 0.90 in <strong>13 of 24 trials</strong>. The hindsight fit needs the entire belt recording. Reusing a trial’s weights on its next same-cue repeat gave r = 0.735 across 12 trials. <a href="?plot=control&amp;readout=control_stage_normal_center&amp;pilot=1&amp;condition=deep&amp;repeat=6#waveform-comparison">Plot Pilot 1’s deep trial 27 (r = 0.924)</a> · <a href="polar-tracking/control/#can-combining-the-polar-waveforms-reach-090">How the hindsight fit was calculated</a> · <a href="replay/pilot-feedback-span.svg">Open full-size chart</a></figcaption>
+          <figcaption class="note">The Polar normal-midpoint readout averaged <strong>r = 0.757</strong> against Vernier and reached 0.90 in <strong>3 of 24 trials</strong>. The hindsight fit combined all 17 Polar traces using each trial’s complete Vernier recording. It averaged <strong>r = 0.90154</strong> and reached 0.90 in <strong>13 of 24 trials</strong>. The original 16-trace fit averaged r = 0.89927. Applying the 17-trace weights from repeat 5 to repeat 6 in the same wearer and condition gave <strong>r = 0.733</strong> across 12 trials, with 4 reaching 0.90. <a href="?plot=control&amp;readout=control_stage_normal_center&amp;pilot=1&amp;condition=deep&amp;repeat=6#waveform-comparison">Plot Pilot 1’s deep trial 27 (r = 0.924)</a> · <a href="polar-tracking/control/#can-combining-the-polar-waveforms-reach-090">How the hindsight fit was calculated</a> · <a href="replay/pilot-feedback-span.svg?v=17-traces">Open full-size chart</a></figcaption>
         </figure>
       </details>
       <p class="note">Quiet windows count how often Polar also stayed steady during four seconds of low, steady Vernier force in uncued rest. Select a count to plot that method against Vernier. Quiet level error is the median of the windows’ mean absolute differences in height, in setup spans. <a href="?plot=control&amp;quiet=control_stage_normal_center&amp;direct=1&amp;quietZoom=1&amp;quietWindow=2-final-108#quiet-window-replay">Compare tilt with and without timing correction in Pilot 2</a> · <a href="#quiet-vernier-levels">View two recorded windows</a> · <a href="polar-tracking/control/#when-vernier-was-steady-for-four-seconds">Scoring criteria</a></p>
@@ -232,6 +232,16 @@
         </div>
         <p class="note" role="status" id="quiet-window-status"></p>
         <div id="quiet-window-chart"></div>
+      </details>
+      <details id="turn-stop-simulation">
+        <summary><span id="turn-stop-label">What if the Polar strap stopped moving for four seconds?</span></summary>
+        <figure class="breathing-figure">
+          <picture>
+            <source media="(max-width: 40rem)" srcset="replay/pilot-turn-stops-mobile.svg">
+            <img src="replay/pilot-turn-stops.svg" loading="lazy" alt="Simulated fixed Polar input after a belt peak or trough. With full timing correction, Pilot 2’s median moved down 0.15 or up 0.18 setup spans, respectively. Limited timing moved about 0.05 spans in the same directions. Direct tilt stayed near its entry height. Pilot 1’s median timing responses moved in the opposite directions.">
+          </picture>
+          <figcaption class="note">At each selected Vernier peak or trough, we kept the last Polar acceleration reading fixed for four simulated seconds. The curves show median changes from each readout’s starting height. The normal-midpoint readout with full timing correction stayed within the shaded band (±0.10 setup spans) for all four seconds in <strong>63 of 142 stops</strong>. Limited timing adjustment stayed inside in <strong>142 of 142</strong> and direct tilt in <strong>141 of 142</strong>. Testing whether a wearer can hold the feedback at a chosen height requires a live recording. <a href="?plot=control&amp;quiet=control_stage_normal_center&amp;direct=1&amp;quietZoom=1&amp;quietWindow=2-final-108#quiet-window-replay">Compare a recorded quiet window</a> · <a href="?plot=control&amp;readout=control_hold_stable&amp;pilot=2&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot Pilot 2 with limited timing adjustment</a> · <a href="polar-tracking/control/#what-happens-when-the-measured-tilt-stops">How the stops were simulated</a> · <a href="replay/pilot-turn-stops.svg">Open full-size plot</a></figcaption>
+        </figure>
       </details>
       <details id="uncued-change-scores">
         <summary id="uncued-change-title">Does Polar follow small rises and falls?</summary>
@@ -489,6 +499,10 @@
       <p><strong>Plain language.</strong> Uses negative-X tilt and the main direction of chest motion across all three H10 axes. Thirty seconds of uncued Polar data sets scale and 20 s following a clock-generated cue teaches polarity and phase. A wearer needs only the Polar H10 for setup and tracking. The pacer and Vernier serve as scoring references during tracking.</p>
       <p><strong>Technical calculation.</strong> The setup cue is 0.5 + 0.25 sin(2π × 0.1 × elapsed seconds). At 10 Hz, soft-limit each tilt level at 0.2, fit a 0.1 Hz sinusoid with 20 s exponential memory, and combine four phase coefficients using setup-fitted ridge weights (penalty 0.003 times the Gram trace). Compress displacement by its quadrature amplitude with a floor of 0.10. Reset the harmonic state at trial starts and stale packets.</p>
       <p><strong>Sources.</strong> Study-developed readout with a recursive tilt PCA input. <a href="polar-tracking/correlation/">Settings, signed correlation benchmark and search families</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_paced_tracker.py">Streaming implementation</a> · <a href="https://doi.org/10.1088/1361-6579/abf01f">Schipper et al.</a></p>
+      <h4 id="control-hold-stable">Tilt with limited timing adjustment</h4>
+      <p><strong>Plain language.</strong> The Polar H10 estimates where the display would settle if the strap stayed at its current tilt. Recent movement can shift the display by up to 0.05 setup spans above or below that height. The height itself can pass either setup guide. The wearer uses Polar for setup and tracking. Vernier supplies the comparison measurements.</p>
+      <p><strong>Technical calculation.</strong> At each 10 Hz tick, use the latest fresh three-axis packet mean to calculate its settled level S with the normal-breath midpoint and fixed gain. Apply the existing pause-trained timing estimate P as S + clip(P − S, −0.05, 0.05). While fresh packets have identical XYZ, every level lies within the same 0.10-span interval. A gap longer than 0.75 seconds makes the reading unavailable. In the 24 reserved trials, signed correlation with Vernier was 0.676 and rise/fall gains were 0.612/0.603.</p>
+      <p><strong>Sources.</strong> <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_stage_centers.py">Polar tracking calculation</a> · <a href="polar-tracking/control/#can-polar-limit-movement-after-a-stop">Measured and simulated hold results</a> · <a href="?plot=control&amp;readout=control_hold_stable&amp;pilot=2&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot a measured trial</a></p>
       <h4 id="control-harmonic-guard">Paced waveform with a motion guard</h4>
       <p><strong>Plain language.</strong> Reduces the displayed movement when both Polar tilt signals become quiet. It uses the same setup and frozen harmonic fit.</p>
       <p><strong>Technical calculation.</strong> Smooth the limited levels over 0.35 s. Divide the norm of their trailing 2 s peak-to-peak ranges by a quarter of its setup median (threshold floor 0.0001). Cap the multiplier at one and apply it to the displacement around the display midpoint.</p>

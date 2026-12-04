@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy==2.4.2", "scipy==1.17.1", "scikit-learn==1.8.0", "matplotlib==3.10.8"]
 # ///
-"""Best retrospective linear agreement with Vernier within the 16 released Polar waveforms.
+"""Best retrospective linear agreement with Vernier within two fixed banks of Polar waveforms.
 
 Each fit may use the entire measured reference from the very trial it scores. The result
 bounds signed Pearson correlation for unconstrained, constant weights on this bank in that
@@ -31,6 +31,7 @@ from threadpoolctl import threadpool_limits
 
 # Preserve the named 16-column comparison if more readouts are appended later.
 BANK = COLUMNS[: COLUMNS.index("control_stage_normal_center") + 1]
+EXTENDED = (*BANK, "control_hold_stable")
 ROUNDING = "six_decimal_error_bound"
 RTOLS = (1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-12)
 HALF_UNIT = 0.5e-6
@@ -153,14 +154,14 @@ def report(data, replay):
     released, names = released_estimates(replay, trials)
     if len(BANK) != 16 or len(trials) != 24:
         raise ValueError("Expected the original 16 readouts and 24 reserved trials")
-    cols = [names.index(name) for name in BANK]
-    original, public, fits = {}, {}, {}
+    cols = [names.index(name) for name in EXTENDED]
+    original, extended, public, fits, extended_fits = {}, {}, {}, {}, {}
     records, spectra = [], []
     max_clock_ms = max_rounding = 0.0
     kept = [i for i, name in enumerate(BANK) if name not in AFFINE_SUBSTITUTES]
     reduced_r_error = 0.0
     for inputs, scored in pilot_inputs(data, trials, with_raw=True):
-        waves = control_values(*inputs)[:, : len(BANK)]
+        waves = control_values(*inputs)[:, [COLUMNS.index(name) for name in EXTENDED]]
         windows, clock, folder = inputs[3:6]
         timeline, native_belt = prepare_baselines(read_recording(folder))
         np.testing.assert_array_equal(clock, timeline.clock[: len(clock)])
@@ -173,8 +174,14 @@ def report(data, replay):
             max_clock_ms = max(
                 max_clock_ms, float(np.max(np.abs(aligned_ms - t.elapsed_ms)))
             )
-            original[key], public[key] = waves[ix], released[key][:, cols]
-            np.testing.assert_array_equal(original[key].round(6), public[key])
+            extended[key] = waves[ix]
+            np.testing.assert_array_equal(
+                extended[key].round(6), released[key][:, cols]
+            )
+            original[key], public[key] = (
+                extended[key][:, : len(BANK)],
+                released[key][:, cols[: len(BANK)]],
+            )
             max_rounding = max(
                 max_rounding, float(np.max(np.abs(original[key] - public[key])))
             )
@@ -189,6 +196,10 @@ def report(data, replay):
                     original[key][span, BANK.index("control_stage_normal_center")], y
                 ),
             }
+            row["extended"], _, extended_fits[key] = spectrum(extended[key][span], y)
+            row["extended_pace_residual"], _, _ = spectrum(
+                extended[key][span], y, seconds=t.elapsed_ms[span] / 1000
+            )
             for label, bank in (("native", original), ("released", public)):
                 x = bank[key][span]
                 row[label], s, weights = spectrum(x, y)
@@ -227,8 +238,16 @@ def report(data, replay):
             "ticks": len(ia),
             "elapsed_offset_ms": int(diff_ms[0]),
             "repeat5_weights_on_repeat6_r": transfer_r,
+            "extended_repeat5_weights_on_repeat6_r": correlation(
+                extended[right][b.score_span] @ extended_fits[left],
+                b.references[b.score_span, 1],
+            ),
         }
-        for label, bank in (("native", original), ("released", public)):
+        for label, bank in (
+            ("native", original),
+            ("released", public),
+            ("extended", extended),
+        ):
             row[label], _, _ = spectrum(
                 bank[left][ia] - bank[right][ib], y, rounding=2 * HALF_UNIT
             )
@@ -249,7 +268,6 @@ def report(data, replay):
     for label, pilots in (("both", (1, 2)), ("pilot1", (1,)), ("pilot2", (2,))):
         group = [r for r in records if r["pilot"] in pilots]
         changes = [r for r in pairs if r["pilot"] in pilots]
-        transfer = [p["repeat5_weights_on_repeat6_r"] for p in changes]
         grouped[label] = {
             key: summarize(group, key)
             for key in (
@@ -258,21 +276,30 @@ def report(data, replay):
                 "native_vernier",
                 "native_pace_residual",
                 "released_pace_residual",
+                "extended",
+                "extended_pace_residual",
             )
         }
         grouped[label].update(
             {
                 "same_cue_difference": summarize(changes, "native"),
                 "released_same_cue_difference": summarize(changes, "released"),
-                "repeat5_weights_on_repeat6": {
-                    "r": float(np.mean(transfer)),
-                    "records": len(transfer),
-                    "at_090": int(np.sum(np.asarray(transfer) >= 0.9)),
-                },
+                "extended_same_cue_difference": summarize(changes, "extended"),
             }
         )
+        for test in (
+            "repeat5_weights_on_repeat6",
+            "extended_repeat5_weights_on_repeat6",
+        ):
+            transfer = np.asarray([p[test + "_r"] for p in changes])
+            grouped[label][test] = {
+                "r": float(transfer.mean()),
+                "records": len(transfer),
+                "at_090": int(sum(transfer >= 0.9)),
+            }
     return {
         "columns": list(BANK),
+        "extended_columns": list(EXTENDED),
         "affine_redundancy": {
             "substitutes": AFFINE_SUBSTITUTES,
             "max_abs_error_by_pilot": affine_errors,
@@ -318,13 +345,18 @@ def report(data, replay):
                         "released",
                         "native_pace_residual",
                         "native_vernier",
+                        "extended",
+                        "extended_pace_residual",
                     )
                 },
             }
             for r in records
         ],
         "pairs": [
-            {**r, "native": r["native"][ROUNDING], "released": r["released"][ROUNDING]}
+            {
+                **r,
+                **{key: r[key][ROUNDING] for key in ("native", "released", "extended")},
+            }
             for r in pairs
         ],
     }

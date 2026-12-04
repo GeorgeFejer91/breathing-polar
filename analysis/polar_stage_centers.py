@@ -23,6 +23,8 @@ from reconstruct_pilot_feedback import correct_clock, read_clock_offsets
 STAGE_LEVELS = ("polar_stage_range", "polar_stage_cue")
 PAUSE_LEVELS = ("polar_stage_cue", "polar_stage_pause")
 NORMAL_LEVELS = ("polar_stage_pause", "polar_stage_normal_center")
+HOLD_STABLE_LEVELS = (NORMAL_LEVELS[1], "polar_hold_stable")
+HOLD_RADIUS = 0.05  # setup spans either side of the current packet's static position
 
 
 def pre_baseline_period(folder):
@@ -240,3 +242,27 @@ class NormalCenterTracker(PauseSetupTracker):
 
     def parameters(self):
         return {**super().parameters(), "normal_output_shift": float(self.normal_shift)}
+
+
+def packet_static_level(tracker, xyz):
+    """Settled normal-midpoint level if fresh packet means keep this XYZ, in g."""
+    if xyz is None:
+        return np.nan
+    xyz = np.asarray(xyz, dtype=float)
+    if xyz.shape[-1:] != (3,):
+        raise ValueError("Expected three acceleration coordinates per packet")
+    xyz = np.where(np.isfinite(xyz), xyz, np.nan)
+    corrected = remove_direction(xyz, tracker.axis, tracker.radius, 1)
+    point = (unit(corrected) @ tracker.tangent - tracker.center) / tracker.scale
+    direct = point @ tracker.direction
+    return 0.5 + tracker.pause_gain * (direct - tracker.pause_center) + tracker.normal_shift
+
+
+def limit_timing_to_packet(level, static):
+    """Limit departure from the current packet's static level, in fixed setup spans."""
+    level, static = np.broadcast_arrays(
+        np.asarray(level, dtype=float), np.asarray(static, dtype=float)
+    )
+    valid = np.isfinite(level) & np.isfinite(static)
+    residual = np.subtract(level, static, where=valid, out=np.full(level.shape, np.nan))
+    return static + np.clip(residual, -HOLD_RADIUS, HOLD_RADIUS)

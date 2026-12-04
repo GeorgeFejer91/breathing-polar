@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from convert_xdf_to_csv import channel_labels
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
+from polar_stage_centers import HOLD_RADIUS
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
     COMPARISON_TYPE,
@@ -134,7 +135,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     labels = COMPARISON_MODES[mode]
     check_labels = (
         mode
-        in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint")
+        in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint", "hold_stable")
         or "comparison_channels" in setup
     )
     if check_labels and setup.get("comparison_channels") != list(labels):
@@ -164,6 +165,14 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             or not np.array_equal(peer[expected, 0] + shift, peer[expected, 1])
         ):
             raise ValueError("Normal midpoint comparison disagrees with its fixed setup offset")
+    if mode == "hold_stable":
+        shift = setup.get("parameters", {}).get("normal_output_shift")
+        if (
+            setup.get("static_level_radius_setup_spans") != HOLD_RADIUS
+            or not isinstance(shift, (int, float))
+            or not np.isfinite(shift)
+        ):
+            raise ValueError("Hold-stable comparison needs its fixed radius and normal midpoint offset")
     return {
         "feedback_mapping": chosen,
         f"{mode}_corrected_available": corrected,

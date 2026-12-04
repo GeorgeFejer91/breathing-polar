@@ -88,11 +88,11 @@ def combine(bank, weights):
 
 def quiet_results(replay, columns, models):
     payload = json.loads((replay / "pilot-quiet-windows.json").read_bytes())
-    if payload["columns"] != columns:
+    if payload["columns"][: len(columns)] != columns:
         raise ValueError("Quiet and paced readouts are ordered differently")
     rows = {m: [] for m in METHODS}
     for window in payload["windows"]:
-        bank = np.asarray(window["polar"], dtype=float).T
+        bank = np.asarray(window["polar"][: len(columns)], dtype=float).T
         belt = np.asarray(window["vernier"], dtype=float)
         for m, w in models[window["pilot"]].items():
             values = combine(bank, w)
@@ -115,7 +115,10 @@ def quiet_results(replay, columns, models):
 def report(replay):
     trials = load_trials(replay, include_setup=True)
     release = json.loads((replay / "pilot-winners-control.json").read_bytes())
-    columns = release["columns"]
+    # Reproduce the original 16-readout fit as new feedback modes enter the replay.
+    columns = release["columns"][
+        : release["columns"].index("control_stage_normal_center") + 1
+    ]
     if (
         len(columns) != 16
         or len(set(columns)) != 16

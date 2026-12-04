@@ -18,7 +18,7 @@ class WinnerReplayTest(unittest.TestCase):
         control = read("winners-control")
         previous = read("winners-harmonic")
         scores = read("control-scores")
-        center = COLUMNS.index("control_stage_normal_center")
+        normal_setup = [COLUMNS.index(name) for name in ("control_stage_normal_center", "control_hold_stable")]
         setup_trials = []
         for recording in read("original-replay")["recordings"]:
             keys = [(trial["condition"], trial["repeat"]) for trial in recording]
@@ -40,7 +40,7 @@ class WinnerReplayTest(unittest.TestCase):
                 finite = np.isfinite(values)
                 expected_mask = np.broadcast_to(finite[:, :1], finite.shape).copy()
                 if (trial["condition"], trial["repeat"]) in setup:
-                    expected_mask[:, center] = False
+                    expected_mask[:, normal_setup] = False
                 np.testing.assert_array_equal(finite, expected_mask)
                 usable = values[np.isfinite(values[:, 0])]
                 for standard, high in pairs:

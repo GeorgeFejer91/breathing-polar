@@ -143,10 +143,14 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
-            if mode in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint"):
+            if mode in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint", "hold_stable"):
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
             if mode == "normal_midpoint":
                 setup[f"{mode}_check"]["parameters"] = {"normal_output_shift": -0.125}
+            if mode == "hold_stable":
+                setup[f"{mode}_check"].update(
+                    parameters={"normal_output_shift": -0.125}, static_level_radius_setup_spans=0.05
+                )
             if mode not in OSC_MODES:
                 setup[f"{mode}_check"]["corrected_calibration"] = (
                     {} if corrected_available else None
@@ -308,6 +312,19 @@ class WearerExportTest(unittest.TestCase):
 
     def test_pause_adjusted_levels_score_holds_as_the_selected_timing_output(self):
         self.assert_comparison_scores_holds("pause_augmented")
+
+    def test_hold_stable_scores_both_readouts_and_requires_channel_order(self):
+        self.assert_comparison_scores_holds("hold_stable")
+        self.check_required_channel_order("hold_stable")
+
+    def test_hold_stable_exports_parent_selection_and_checks_radius(self):
+        self.make_recording(feedback="polar_stage_normal_center", mode="hold_stable")
+        self.assertEqual(self.export()["hold_stable_comparison"]["feedback_mapping"], "polar_stage_normal_center")
+        setup = json.loads(self.setup.read_bytes())
+        setup["hold_stable_check"]["static_level_radius_setup_spans"] = 0.1
+        self.setup.write_text(json.dumps(setup))
+        with self.assertRaisesRegex(ValueError, "fixed radius"):
+            self.export()
 
     def test_normal_midpoint_export_checks_each_pair_and_its_frozen_offset(self):
         mode = "normal_midpoint"

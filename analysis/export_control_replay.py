@@ -27,6 +27,9 @@ from export_replay_winners import REPEATS, trial_rows, write_json
 from polar_repeat_setup import MATCHED_TIMING
 from polar_setup_tempo import normal_center_shift
 from polar_stage_centers import (
+    NormalCenterTracker,
+    limit_timing_to_packet,
+    packet_static_level,
     pause_setup_readout,
     pre_baseline_period,
     stage_center_readouts,
@@ -50,6 +53,7 @@ COLUMNS = (
     *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
     "control_stage_range", "control_stage_cue", "control_stage_pause", "control_stage_normal_center",
+    "control_hold_stable",
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -74,6 +78,25 @@ def normal_center_readout(pause, windows, clock):
         except ValueError:
             return np.full_like(pause, np.nan)
     return np.where(clock >= normal[-1], pause + shift, np.nan)
+
+
+def hold_stable_readout(stage_inputs, pause, parent):
+    """Keep the live timing estimate within 0.05 of the latest packet's settled level."""
+    ready = np.flatnonzero(np.isfinite(parent))
+    if not len(ready):
+        return np.full_like(parent, np.nan)
+    packet, xyz, _, clock, _, _ = stage_inputs
+    tracker = NormalCenterTracker.fit(*stage_inputs)
+    # Both estimates were built from the same paused readout and only differ by
+    # the fixed offset. The first available normal estimate follows its setup.
+    tracker.normal_shift = parent[ready[0]] - pause[ready[0]]
+    static = packet_static_level(tracker, xyz)
+    indices = np.searchsorted(packet, clock[ready], side="right") - 1
+    if np.any(indices < 0):
+        raise ValueError("A published level precedes its first H10 packet")
+    values = np.full_like(parent, np.nan)
+    values[ready] = limit_timing_to_packet(parent[ready], static[indices])
+    return values
 
 
 def control_values(packet, xyz, setup, windows, clock, folder, acceleration, *, rest_end=None):
@@ -113,7 +136,9 @@ def control_values(packet, xyz, setup, windows, clock, folder, acceleration, *, 
     )
     stage_inputs = (packet, xyz, setup[30], clock, pre_baseline_period(folder), windows[0][-2])
     pause = pause_setup_readout(*stage_inputs)
-    stage_levels = (*stage_center_readouts(*stage_inputs), pause, normal_center_readout(pause, windows, clock))
+    parent = normal_center_readout(pause, windows, clock)
+    stage_levels = (*stage_center_readouts(*stage_inputs), pause, parent,
+                    hold_stable_readout(stage_inputs, pause, parent))
     # Reserve the entire first paced trial for setup, as for the other replayed readouts.
     after_setup_trial = clock >= windows[0][-1]
     return np.column_stack(

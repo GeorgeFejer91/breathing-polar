@@ -6,7 +6,15 @@ import time
 
 import numpy as np
 from polar_packet_readout import AVERAGE_S, MAX_AGE_S, PacketCadence
-from polar_stage_centers import NORMAL_LEVELS, PAUSE_LEVELS, STAGE_LEVELS
+from polar_stage_centers import (
+    HOLD_RADIUS,
+    HOLD_STABLE_LEVELS,
+    NORMAL_LEVELS,
+    PAUSE_LEVELS,
+    STAGE_LEVELS,
+    limit_timing_to_packet,
+    packet_static_level,
+)
 
 TWO_BREATH_LEVELS = ("polar_repeat_setup", "polar_repeat_setup_gain")
 MATCHED_LEVELS = ("polar_repeat_setup_gain", "polar_projection_matched")
@@ -16,6 +24,7 @@ TWO_BREATH_MODES = {
     "stage_centers": STAGE_LEVELS,
     "pause_augmented": PAUSE_LEVELS,
     "normal_midpoint": NORMAL_LEVELS,
+    "hold_stable": HOLD_STABLE_LEVELS,
 }
 HZ = 10
 PERIOD_S = 1 / HZ
@@ -299,6 +308,7 @@ def track(
     *,
     sleep=time.sleep,
     projection_matched=False,
+    hold_stable=False,
 ):
     """Emit once per scheduled tick. A missed tick breaks the estimator's finite history."""
     start = clock()
@@ -318,6 +328,9 @@ def track(
         levels = tracker.step(reading)
         if projection_matched:
             levels = (levels[1], tracker.projection_matched_level())
+        elif hold_stable:
+            normal = levels[1]
+            levels = (normal, limit_timing_to_packet(normal, packet_static_level(tracker, reading)))
         emit(levels, chosen, source.received, inference, outlet, peer, clock, writer)
         previous = inference
         # Never backdate a sample or emit bursts to catch up with the old schedule.
@@ -332,11 +345,12 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
     mode = args.comparison_mode
     labels = TWO_BREATH_MODES[mode]
     matched = mode == "projection_matched"
-    normal_midpoint = mode == "normal_midpoint"
+    hold_stable = mode == "hold_stable"
+    normal_midpoint = mode == "normal_midpoint" or hold_stable
     pause_augmented = mode == "pause_augmented" or normal_midpoint
     rest_adjusted = mode == "stage_centers" or pause_augmented
     active = (
-        labels[1 if matched or pause_augmented else 0]
+        labels[1 if mode in ("projection_matched", "pause_augmented", "normal_midpoint") else 0]
         if args.feedback_mapping == "setup-choice"
         else args.feedback_mapping
     )
@@ -395,6 +409,9 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             summary["midpoint_rules"][labels[1]] = (
                 "mean of the two designated normal-depth cycle P10/P90 midpoints"
             )
+        if hold_stable:
+            summary["midpoint_rules"][labels[0]] = summary["midpoint_rules"][labels[1]]
+            summary["static_level_radius_setup_spans"] = HOLD_RADIUS
         meta = {
             "axis_stream": args.osc_acc_address,
             "sample_rate_hz": args.osc_acc_rate,
@@ -441,6 +458,9 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                 tracker.projection_matched_parameters()
             )
         ordering = tracker.check_marked_levels(marked_levels)
+        if hold_stable:
+            # At a steady marked posture both outputs have the parent's static value.
+            ordering[labels[1]] = ordering[labels[0]]
         anchor_keys = (
             labels
             if rest_adjusted
@@ -475,4 +495,5 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             writer,
             args.duration_s,
             projection_matched=matched,
+            hold_stable=hold_stable,
         )
