@@ -735,6 +735,59 @@ recorded trials show that the small gains in phase locking or level
 error trade off against shape or amplitude. This remains a benchmark
 option pending evidence from independently paced and held movements.
 
+### Use acceleration magnitude to correct directional interference
+
+Run `uv run analysis/benchmark_volitional_gravity.py`. When motion is
+mainly rotation, the accelerometer's direction changes and its magnitude
+stays close to gravity. The new estimate tests whether deviations in
+magnitude identify an added acceleration along an approximately fixed
+direction in the sensor frame. [Accelerometer inclination model](https://www.analog.com/en/resources/app-notes/2020/07/22/16/49/an-1057.html)
+
+Use the first 20 s of Polar setup to estimate the typical gravity
+magnitude and learn an interference direction. The two fits use either
+changes within each received packet, after subtracting its mean, or
+differences between successive packet means. Each fits the direction
+that covaries with signed changes along the setup gravity vector.
+For each later packet, remove its component along that direction.
+Restore the component that puts the remaining vector on the learned
+gravity sphere, on the same side as the setup orientation. Reduce
+the correction near the tangent to the sphere, where a small error
+can imply a large change in angle. Blend 25%, 60% or 100% of the
+correction into the existing fixed-center tilt estimator. The estimate
+uses the current completed packet and prior setup, with no tracking
+input from Vernier or the target. [Benchmark](benchmark_volitional_gravity.py)
+
+Select on 46 development trials and compare on the same 24 reserved
+trials from the two pilots. Each row for the correction has a matched
+control with the same gain, timing filter and smoothing. The two
+directions learned from the same setup differed by 45° and 35° across
+the two wearers.
+
+| Selection and matched control | Vernier r | PLV | Level RMSE | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Between-packet direction, balanced shape/phase/extrema | 0.691 | 0.883 | 0.492 | 0.430 / 0.448 |
+| Same filter and gain without correction | 0.662 | 0.855 | 0.499 | 0.396 / 0.412 |
+| Within-packet direction, lowest development level RMSE | 0.662 | 0.913 | 0.463 | 0.381 / 0.390 |
+| Same filter and gain without correction | 0.662 | 0.913 | 0.468 | 0.388 / 0.397 |
+
+The between-packet correction raised Pilot 1's correlation from 0.706
+to 0.709 and Pilot 2's from 0.619 to 0.674. It improved directional
+agreement on falls from 98.1% to 99.2%. The gain of the feedback
+remained below half the Vernier movement between measured turns at the
+selected setting. Increasing its fixed display gain from 0.8 to 1.4
+raised rise/fall gains to 0.752/0.784 and increased level RMSE from
+0.492 to 0.764.
+
+In the simulation, supplying the correct interference direction
+reduced mean absolute level error from 0.350 to numerical zero and
+preserved the prolonged levels of 1.6 and −0.6. Supplying an oblique
+direction caused residual error of 0.163. For acceleration tangential
+to the gravity vector, the correction increased error from 0.587
+to 0.597. The method retains steady, over-range tilt when the input
+matches the calibrated gravity magnitude. Separating linear
+acceleration from tilt still depends on the assumed direction, and the
+two paced pilots do not establish its validity during voluntary holds.
+
 ### Score a wearer-directed recording
 
 Run the [wearer-control scorer](score_wearer_control.py) on one recording at

@@ -304,14 +304,14 @@ representation.
   Modeled 0.5 mm play erased 0.5 mm reversals despite optical hold r = 0.976.
 - [x] [Test fixed tilt against radar across postures](../analysis/README.md#test-frozen-chest-tilt-against-radar-across-postures).
   Seated-to-lying reuse shifted the median center by 34 setup spans.
+- [x] [Test Polar-only directional interference correction](../analysis/README.md#use-acceleration-magnitude-to-correct-directional-interference).
+  Matched-gain Vernier r rose from 0.662 to 0.691. Rise/fall gains were 0.43/0.45.
 - [ ] Improve peaks and troughs with a fixed Polar scale by comparing
   strap placement, posture and calibration in new paired recordings.
 - [ ] Validate variable depth, high and low four-second holds, longer and
   mid-level holds, and voluntary pace changes on new paired recordings.
   Use the [wearer-directed development block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
-  to test choosing when to move the trace between levels and hold it,
-  with cue information isolated from signal generation. Confirm breath-hold timing with airflow when
-  the claim concerns airflow cessation.
+  with cues isolated from tracking and independent airflow for hold labels.
 
 ## Publication boundary
 
