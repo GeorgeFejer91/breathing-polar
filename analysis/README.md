@@ -771,6 +771,62 @@ exact stationary levels once their finite memory settled in simulation.
 Actual high, middle and low holds and voluntary pace changes still need
 the [wearer-directed recordings](#score-a-wearer-directed-recording).
 
+### Live three-level Polar calibration
+
+The [live Polar tracker](polar_voluntary_tracker.py) accepts the H10's
+three acceleration channels. Capture quiet low, middle, and high chest
+levels in order. The middle sample defines the neutral direction, and
+the difference between the other two supplies the signed tilt direction.
+Map the three angles to 0, 0.5, and 1, using two positive straight-line
+slopes. The same slopes continue past the anchors. Setup rejects
+overlapping tilt distributions and keeps the accepted mapping fixed
+until an explicit new session. During tracking, a short average of the
+most recently received XYZ rows and 0.12 s exponential smoothing reduce
+sample noise. The estimator can settle to any measured level. A stale
+input produces a missing value and clears the smoothing state while
+keeping the calibration.
+
+On the Respyra acquisition computer, start the existing Polar
+Lab Streaming Layer (LSL) source. Use its exact acceleration stream
+name and a new filename in the private session folder. For example:
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --stream "Polar H10 example Acceleration" --csv ".for-ai-local/session-polar.csv"
+```
+
+The bridge advertises `respyra_polar_control` before calibration so
+LabRecorder can select it alongside the independent Vernier and
+airflow sources. At each prompt, pressing Enter starts a 1.5 s sample
+window. A successful setup saves the sampling windows and frozen mapping
+to a `.setup.json` sidecar. From then on the bridge publishes the level,
+last source-sample time, local inlet receipt time and inference time.
+The LSL sample timestamp and the CSV's `time_s` record local emission.
+A blank CSV level corresponds to NaN on LSL. The receipt time is when
+the bridge drained the inlet, which is later than any upstream
+Bluetooth transfer. Qualify the common clock and record actual
+display timing under the study protocol.
+[LSL timestamp and clock correction documentation](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
+
+The CSV already uses the Polar rows of the
+[wearer-control scorer format](#score-a-wearer-directed-recording).
+Combine it with independently scaled Vernier and measured display rows
+after clock qualification. Use the Polar stream as the input for the
+participant-facing renderer when it is integrated into the wearer-directed
+experiment. The bridge emits measurements and timing. Display feedback
+and logging belong to the renderer.
+
+A local LSL loopback exercised the same executable with synthetic XYZ.
+It emitted 60 records in six seconds, reached −0.560 and 1.648 on the
+setup scale, made a simulated dropout explicit, and returned to 0.5
+when the input resumed at the middle anchor. Unit checks also include
+four-second plateaus at different levels. The real paced pilots have
+no independently captured setup holds. In the
+[paced proxy screen](benchmark_voluntary_anchors.py), all six variants
+of using clock-defined segments from the existing setup failed the
+anchor-separation checks on those recordings. They yield no eligible
+three-level Vernier comparison. Intended human setup and feedback remain
+to be tested in the [wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
+
 ### Bio-responsiveness view in the replay
 
 The [replay’s bio-responsiveness view](https://georgefejer91.github.io/breathing-polar/?plot=control#screen-box)

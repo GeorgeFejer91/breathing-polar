@@ -85,7 +85,10 @@ control-gain tolerances before recording the confirmation cohort.
 1. Use Polar-only setup to establish sign and scale. Collect comfortable
    low, middle, and high chest levels with marked sampling windows. Keep
    Vernier and airflow hidden from the tracker. Use the same frozen mapping
-   across subsequent blocks. Record any retensioning or recalibration.
+   across subsequent blocks. Record any retensioning or recalibration. The
+   [development LSL bridge](../analysis/README.md#live-three-level-polar-calibration)
+   emits the Polar level and timing for this setup. Qualify the participant
+   display and its timing alongside the bridge before collecting evidence.
 2. Display the Polar feedback with a fixed, visible scale and headroom
    above and below the setup levels. Ask the wearer to move between
    comfortable levels, choosing when to move and when to settle. Include

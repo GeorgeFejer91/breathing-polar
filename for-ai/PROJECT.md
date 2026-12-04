@@ -197,6 +197,12 @@ representation.
   Preserve levels beyond the setup range on one fixed axis and show
   Vernier correlation, phase locking, separate rise/fall gains and
   absolute level error for the two fixed-gain Polar traces.
+- [x] Add a [real-time Polar-only three-level setup and LSL bridge](../analysis/README.md#live-three-level-polar-calibration).
+  Local loopback verified out-of-range levels, explicit absence on
+  dropout, recovery at the fixed middle, and output timestamps. The
+  two paced pilot setup proxies failed the three-level separation
+  checks. The bridge still needs the actual participant display and
+  synchronized wearer-directed recordings for validation.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture
