@@ -13,6 +13,7 @@ from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
 from benchmark_volitional_feedback import OUTCOMES, pilot_inputs, vernier_scores
 from export_control_replay import COLUMNS, MOTION_COLUMNS, TRIAL_METRICS
 from polar_repeat_setup import MATCHED_TIMING, RepeatSetupTracker
+from polar_stage_centers import pre_baseline_period, stage_center_readouts
 from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
 
@@ -21,8 +22,12 @@ class ControlReplayTest(unittest.TestCase):
         replay = ROOT / "docs/replay"
         trials = load_trials(replay, include_setup=True)
         published, labels = released_estimates(replay, trials)
-        columns = [labels.index(key) for key in ("control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched", *MOTION_COLUMNS)]
-        recipes = (PRIMARY, "repeat setup 0.03 cue anchors", MATCHED_TIMING, *MOTION_COLUMNS.values())
+        columns = [labels.index(key) for key in (
+            "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched",
+            *MOTION_COLUMNS, "control_repeated_axis", "control_stage_range", "control_stage_cue",
+        )]
+        recipes = (PRIMARY, "repeat setup 0.03 cue anchors", MATCHED_TIMING,
+                   *MOTION_COLUMNS.values(), "repeated axis", "stage range", "stage cue")
 
         def altered_references(folder):
             streams = read_recording(folder)
@@ -33,8 +38,9 @@ class ControlReplayTest(unittest.TestCase):
 
         with patch("benchmark_volitional_feedback.read_recording", side_effect=altered_references):
             for inputs, scored in pilot_inputs(ROOT / "data", trials, with_raw=True):
-                packet, xyz, setup, windows, clock, _, (_, raw, rate) = inputs
+                packet, xyz, setup, windows, clock, folder, (_, raw, rate) = inputs
                 paced_start = windows[0][-2]
+                rest = pre_baseline_period(folder)
                 with patch.object(RepeatSetupTracker, "fit", wraps=RepeatSetupTracker.fit) as fit:
                     all_waves, _ = repeat_setup_inputs(packet, xyz, setup[30], clock, paced_start, raw, motion_rate=rate)
                 self.assertEqual(fit.call_count, 1)
@@ -45,8 +51,20 @@ class ControlReplayTest(unittest.TestCase):
                     packet[:cut_packets], xyz[:cut_packets], setup[30], clock[prior],
                     paced_start, raw[:cut_packets * PACKET_SAMPLES], motion_rate=rate,
                 )
+                for bank, times, points, ticks in (
+                    (all_waves, packet, xyz, clock),
+                    (prefix, packet[:cut_packets], xyz[:cut_packets], clock[prior]),
+                ):
+                    alternative, _ = repeat_setup_inputs(
+                        times, points, setup[30], ticks, paced_start, None,
+                        projection_matched=True, cycle_axis=True,
+                    )
+                    bank["repeated axis"] = alternative[MATCHED_TIMING]
+                    bank["stage range"], bank["stage cue"] = stage_center_readouts(
+                        times, points, setup[30], ticks, rest, paced_start,
+                    )
                 for recipe in recipes:
-                    if recipe in MOTION_COLUMNS.values():
+                    if recipe in (*MOTION_COLUMNS.values(), "stage range", "stage cue"):
                         # Matrix reductions for the last, shorter block can change the last bit.
                         np.testing.assert_allclose(prefix[recipe], all_waves[recipe][prior], rtol=0, atol=1e-10)
                     else:

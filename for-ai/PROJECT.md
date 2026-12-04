@@ -311,6 +311,7 @@ representation.
 - [x] [Compare finer packet history and peak marking](../docs/polar-tracking/control/index.md#can-finer-motion-history-improve-feedback). Completed packets reached paced r = 0.745 with lower rise/fall gains and lower uncued r in both wearers. A 1 s offline peak marker reduced Pilot 2’s extra peaks from 15 to one at the same waveform r. A separate 104-person three-belt archive provides reference context. Neither archive supplies H10-driven wearer-directed holds.
 - [x] [Compare disjoint setup breaths](../docs/polar-tracking/control/index.md#does-it-matter-which-breaths-polar-learns-from), independently detected repeat depths and six inter-block rests. Changing setup halves reduced paced r from 0.743 to 0.450. Packet history recovered 6/21 depth changes from its own turns. During breaks matched-timing r ranged from 0.009 to 0.649. Polar-only motion warnings failed to identify accurate levels consistently.
 - [x] [Compare deep and shallow trials on both sensors](../docs/polar-tracking/control/index.md#did-the-strap-move-farther-on-deep-trials). Belt force excursion increased in all eight comparisons. Raw H10 angular excursion decreased throughout Pilot 1. No tested fixed axis ordered all four Pilot 1 contrasts correctly. Within-packet motion intensity agreed in 2/4. Depth-label calibration preserved the reversal and reduced paced r to 0.604. [Individual reserved trials](../docs/polar-tracking/control/index.md#which-trials-reached-090-against-vernier) show matched timing reached r ≥ 0.90 in 2/24, both in Pilot 1.
+- [x] [Compare repeated tilt direction and rest-adjusted setup](../docs/polar-tracking/control/index.md#does-resting-posture-help-during-setup) in the replay. Rest-adjusted tilt reached reserved r = 0.752, PLV = 0.923 and rise/fall gains of 0.778/0.781 with greater level error. In 18 disjoint four-second windows with low quiet Vernier force during uncued rest, matched timing exceeded the 0.10-span movement threshold throughout the set. [Measured examples and window criteria](../docs/polar-tracking/control/index.md#when-vernier-was-steady-for-four-seconds)
 - [ ] Compare H10 placement, posture, peak and trough fidelity in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block). Validate depth changes, four-second and longer holds at multiple levels, and self-chosen pace with isolated cues and independent airflow for hold labels.
 
 ## Publication boundary
@@ -494,6 +495,5 @@ representation.
   from the two recorded pilots in the [dataset index](../data/README.md).
 - [ ] Prepare a manuscript when requested.
 
-The overall publication goal remains open. The next scientific step is
-prospective qualification of the frozen candidates. The inventory is
+The overall publication goal remains open pending prospective qualification. The inventory is
 available on [GitHub Pages](https://georgefejer91.github.io/breathing-polar/data/).

@@ -6,7 +6,7 @@
 
 import argparse
 import json
-from itertools import product
+from itertools import pairwise, product
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +21,7 @@ from benchmark_volitional_posture import posture_bank
 from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from export_replay_winners import REPEATS, trial_rows, write_json
 from polar_repeat_setup import MATCHED_TIMING
+from polar_stage_centers import pre_baseline_period, stage_center_readouts
 from threadpoolctl import threadpool_limits
 
 TILT_COLUMNS = (
@@ -35,7 +36,11 @@ MOTION_COLUMNS = {
     "control_packet_history": "completed-packet history",
     "control_local_motion": "localized motion 1/0.03",
 }
-COLUMNS = (*TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched", *MOTION_COLUMNS)
+COLUMNS = (
+    *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
+    "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
+    "control_stage_range", "control_stage_cue",
+)
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
 TRIAL_METRICS = (
@@ -43,7 +48,7 @@ TRIAL_METRICS = (
 )
 
 
-def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
+def control_values(packet, xyz, setup, windows, clock, folder, acceleration):
     baseline = posture_bank(packet, xyz, setup, windows, clock, fixed_only=True)
     _, raw_mg, rate = acceleration
     radius, _, axes = calibrate(packet, xyz, raw_mg, windows[0][-2])
@@ -66,6 +71,13 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
     repeat, _ = repeat_setup_inputs(
         packet, xyz, setup[30], clock, windows[0][-2], raw_mg, motion_rate=rate
     )
+    cycle, _ = repeat_setup_inputs(
+        packet, xyz, setup[30], clock, windows[0][-2], None,
+        projection_matched=True, cycle_axis=True,
+    )
+    stage_levels = stage_center_readouts(
+        packet, xyz, setup[30], clock, pre_baseline_period(folder), windows[0][-2]
+    )
     # Reserve the entire first paced trial for setup, as for the other replayed readouts.
     after_setup_trial = clock >= windows[0][-1]
     return np.column_stack(
@@ -79,6 +91,8 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
             np.where(after_setup_trial, repeat["repeat setup 0.03 cue anchors"], np.nan),
             np.where(after_setup_trial, repeat[MATCHED_TIMING], np.nan),
             *(np.where(after_setup_trial, repeat[name], np.nan) for name in MOTION_COLUMNS.values()),
+            np.where(after_setup_trial, cycle[MATCHED_TIMING], np.nan),
+            *(np.where(after_setup_trial, wave, np.nan) for wave in stage_levels),
         )
     )
 
@@ -97,6 +111,12 @@ def build(data, replay):
     ]
     low, high = min(0.0, min(belt)), max(1.0, max(belt))
     matched_index = COLUMNS.index("control_projection_matched")
+    # Preserve the older banks' floating-point reduction order. New readouts
+    # have their own one-column scores.
+    score_edges = (
+        0, len(TILT_COLUMNS), matched_index, matched_index + 1,
+        *range(COLUMNS.index("control_repeated_axis"), len(COLUMNS) + 1),
+    )
     for inputs, scored in pilot_inputs(data, observed, with_raw=True):
         windows, clock = inputs[3:5]
         by_number = {number: (start, end) for number, _, _, start, end in windows}
@@ -116,13 +136,10 @@ def build(data, replay):
                 held_out.append(trial)
                 reference = trial.references[trial.score_span, 1]
                 waves = values[indices]
-                # Preserve the original bank's floating-point reduction order.
-                score_rows.append(np.vstack((
-                    vernier_scores(reference, waves[:, :len(TILT_COLUMNS)]),
-                    vernier_scores(reference, waves[:, len(TILT_COLUMNS):matched_index]),
-                    vernier_scores(reference, waves[:, matched_index:matched_index + 1]),
-                    vernier_scores(reference, waves[:, matched_index + 1:]),
-                )))
+                score_rows.append(np.vstack([
+                    vernier_scores(reference, waves[:, start:stop])
+                    for start, stop in pairwise(score_edges)
+                ]))
     levels = balanced(np.asarray(score_rows), held_out, range(len(held_out)))
     cue_rows = [
         vernier_scores(t.references[t.score_span, 1], t.references[t.score_span, :1])

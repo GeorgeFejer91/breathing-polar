@@ -1,0 +1,138 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from benchmark_pilot_baselines import prepare_baselines, score_reserved
+from benchmark_polar_correlation import load_trials
+from polar_stage_centers import pre_baseline_period, stage_center_readouts
+from reconstruct_pilot_feedback import ROOT, read_recording
+
+
+def fixture():
+    clock = np.arange(-2200, 620) / 10
+    packet = np.arange(-1101, 311) / 5
+    phase = packet * (2 * np.pi / 10)
+    pitch = 0.035 * np.sin(phase)
+    roll = np.zeros_like(pitch)
+    rest = (-183.0, -3.0)
+    relaxed = (packet >= rest[0]) & (packet < rest[1])
+    roll[relaxed] = 0.008
+    pitch[relaxed] += 0.010
+    for start, stop, angle in ((20, 32, 0.12), (32, 44, -0.12), (44, 58, 0)):
+        pitch[(packet >= start) & (packet < stop)] = angle
+    xyz = np.column_stack(
+        (np.sin(pitch) * np.cos(roll), np.sin(roll), np.cos(pitch) * np.cos(roll))
+    )
+    anchors = xyz[
+        np.searchsorted(packet, np.arange(-2190, -1890) / 10, side="right") - 1
+    ]
+    return packet, xyz, anchors, clock, rest, 0.0
+
+
+class StageCentersTests(unittest.TestCase):
+    def test_marker_pair_clock_correction_and_ambiguous_marker_rejection(self):
+        with TemporaryDirectory() as work:
+            path = Path(work)
+            stream = {
+                "csv": "marker.csv",
+                "header": {"stream_id": 6, "type": ["markers"]},
+            }
+            (path / "metadata.json").write_text(json.dumps({"streams": [stream]}))
+            (path / "clock-offsets.csv").write_text(
+                "stream_id,clock_time_s,offset_s\n6,1,1.1\n6,3,1.3\n"
+            )
+            rows = "lsl_timestamp_s,channel_1\n10,pre_baseline_start\n12,irrelevant\n190,pre_baseline_end\n"
+            (path / "marker.csv").write_text(rows)
+            np.testing.assert_allclose(pre_baseline_period(path), [12, 210], atol=1e-10)
+            (path / "marker.csv").write_text(rows + "191,pre_baseline_end\n")
+            with self.assertRaisesRegex(ValueError, "ordered"):
+                pre_baseline_period(path)
+
+    def test_setup_gaps_and_incomplete_relaxation_fail_closed(self):
+        packet, xyz, anchors, clock, rest, cue = fixture()
+        for start in (-70, 5):
+            keep = (packet < start) | (packet >= start + 2)
+            with self.assertRaisesRegex(ValueError, "continuous"):
+                stage_center_readouts(
+                    packet[keep], xyz[keep], anchors, clock, rest, cue
+                )
+        with self.assertRaisesRegex(ValueError, "180 continuous seconds"):
+            stage_center_readouts(packet, xyz, anchors, clock, (-100, -3), cue)
+        with self.assertRaisesRegex(ValueError, "thirty seconds"):
+            stage_center_readouts(packet, xyz, anchors[1:], clock, rest, cue)
+
+    def test_prefix_stale_packets_and_three_sustained_levels(self):
+        packet, xyz, anchors, clock, rest, cue = fixture()
+        full = np.column_stack(
+            stage_center_readouts(packet, xyz, anchors, clock, rest, cue)
+        )
+        self.assertTrue(np.isnan(full[clock < 20]).all())
+        held = [full[(clock >= at) & (clock < at + 4)] for at in (26, 38, 50)]
+        for interval in held:
+            self.assertLess(float(np.max(np.ptp(interval, axis=0))), 1e-8)
+        self.assertTrue((held[0] > 1).all() and (held[1] < 0).all())
+        self.assertTrue((held[1] < held[2]).all() and (held[2] < held[0]).all())
+        changed = xyz.copy()
+        changed[packet >= 38] = (0, 1, 0)
+        other = np.column_stack(
+            stage_center_readouts(packet, changed, anchors, clock, rest, cue)
+        )
+        np.testing.assert_allclose(
+            other[clock < 38], full[clock < 38], atol=1e-12, rtol=0
+        )
+        shortened = np.column_stack(
+            stage_center_readouts(
+                packet[packet < 38],
+                xyz[packet < 38],
+                anchors,
+                clock[clock < 38],
+                rest,
+                cue,
+            )
+        )
+        np.testing.assert_allclose(shortened, full[clock < 38], atol=1e-12, rtol=0)
+        keep = (packet < 34) | (packet >= 37)
+        out = np.column_stack(
+            stage_center_readouts(packet[keep], xyz[keep], anchors, clock, rest, cue)
+        )
+        self.assertTrue(np.isnan(out[(clock >= 35) & (clock < 37)]).all())
+        np.testing.assert_allclose(
+            out[(clock >= 38) & (clock < 43)],
+            full[(clock >= 38) & (clock < 43)],
+            atol=1e-8,
+            rtol=0,
+        )
+
+    def test_original_pilots_reproduce_reserved_trial_results(self):
+        files = sorted((ROOT / "data/xdf-csv").glob("*/metadata.json"))
+        if not files:
+            self.skipTest("Original Polar pilot recordings unavailable")
+        self.assertEqual(len(files), 2)
+        trials = [t for t in load_trials(ROOT / "docs/replay") if t.repeat in (5, 6)]
+        attempts = {}
+        for pilot, file in enumerate(files, 1):
+            timeline, _ = prepare_baselines(read_recording(file.parent))
+            rest = pre_baseline_period(file.parent)
+            self.assertEqual(rest, timeline.periods["pre_baseline"])
+            waves = np.column_stack(
+                stage_center_readouts(
+                    timeline.packet,
+                    timeline.xyz,
+                    timeline.range_setup,
+                    timeline.clock,
+                    rest,
+                    timeline.windows[0][-2],
+                )
+            )
+            indices = timeline.trial_indices(t for t in trials if t.pilot == pilot)
+            attempts.update({(pilot, n): waves[ix] for n, ix in indices.items()})
+        absolute, paired = score_reserved(trials, attempts, ("range", "cue"))
+        for name, rmse in (("range", 1.1030855275), ("cue", 0.7891368355)):
+            scores = absolute["balanced"]["methods"][name]
+            self.assertAlmostEqual(scores["r"], 0.752390433, places=8)
+            self.assertAlmostEqual(scores["level_rmse"], rmse, places=8)
+            self.assertAlmostEqual(
+                paired["balanced"]["methods"][name]["delta_r"], 0.249175649, places=8
+            )

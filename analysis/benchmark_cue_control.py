@@ -27,6 +27,9 @@ METHODS = (
     "control_projection_matched",
     "control_packet_history",
     "control_local_motion",
+    "control_repeated_axis",
+    "control_stage_range",
+    "control_stage_cue",
 )
 CYCLE_S = CYCLE_MS / 1000
 MIN_TICKS = 90

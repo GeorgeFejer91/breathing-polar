@@ -64,6 +64,30 @@ def setup_tangent(setup_samples, cued_axes, setup_phase):
     return np.column_stack((axis, np.cross(gravity, axis)))
 
 
+def repeated_cycle_tangent(setup_samples, cued_axes, sine, cosine):
+    """Find the tilt direction with most shared ten-second motion across both breaths."""
+    ordinary = setup_tangent(setup_samples, cued_axes, sine)
+    if np.linalg.norm(ordinary[:, 0]) < 0.99:
+        return ordinary
+    # Express both fitted harmonics in the tilt plane. A phase shift common to
+    # both breaths rotates the quadratures without changing their cross-product.
+    points = (cued_axes @ ordinary).reshape(2, 10 * HZ, 2)
+    points = points - points.mean(axis=1, keepdims=True)
+    basis = np.column_stack((sine, cosine)).reshape(2, 10 * HZ, 2)
+    first, second = points.transpose(0, 2, 1) @ basis
+    common = first @ second.T
+    values, vectors = np.linalg.eigh((common + common.T) / 2)
+    direction = vectors[:, -1]
+    if (
+        values[-1] <= 0
+        or values[-1] - values[0] <= 1e-10 * values[-1]
+        or abs(direction[0]) < 1e-6
+    ):
+        return ordinary
+    forward, sideways = direction * np.sign(direction[0])
+    return ordinary @ np.array([[forward, -sideways], [sideways, forward]])
+
+
 def two_cycle_scale(values, cue):
     """Freeze the average of each cycle's low and high anchors in setup units."""
 
@@ -116,6 +140,7 @@ class RepeatSetupTracker:
         cue_start,
         *,
         projection_matched=False,
+        cycle_axis=False,
     ):
         """Fit once from completed packets and two 10 s cycles of the six-breath/min setup cue.
 
@@ -184,8 +209,12 @@ class RepeatSetupTracker:
         smooth = smooth_rows(corrected[previous[begin:]])
         angles = unit(smooth)
         cued = cued[begin:]
-        cue = np.sin(2 * np.pi * 0.1 * (clock[begin:][cued] - cue_start))
-        tangent = setup_tangent(range_angles, angles[cued], cue)
+        phase = 2 * np.pi * 0.1 * (clock[begin:][cued] - cue_start)
+        cue = np.sin(phase)
+        if cycle_axis:
+            tangent = repeated_cycle_tangent(range_angles, angles[cued], cue, np.cos(phase))
+        else:
+            tangent = setup_tangent(range_angles, angles[cued], cue)
         if np.linalg.norm(tangent[:, 0]) < 0.99:
             raise ValueError("No direction resolved in the Polar setup")
         anchor_points = range_angles @ tangent

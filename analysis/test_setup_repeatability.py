@@ -2,9 +2,22 @@ import unittest
 
 import numpy as np
 from benchmark_setup_repeatability import paired_fits, setup_agreement
+from polar_repeat_setup import repeated_cycle_tangent, setup_tangent
 
 
 class RepeatedSetupTests(unittest.TestCase):
+    def test_shared_cycle_axis_survives_a_phase_shift_of_the_setup_cue(self):
+        phase = np.arange(200) * (2 * np.pi / 100)
+        tilt = np.column_stack((2 * np.cos(phase) + 0.2 * np.sin(phase), np.sin(phase), np.ones(200)))
+        gravity = np.array([[0, 0, 1]])
+        ordinary = setup_tangent(gravity, tilt, np.sin(phase))
+        axes = [repeated_cycle_tangent(gravity, tilt, np.sin(phase + lead),
+                                       np.cos(phase + lead)) for lead in (0, 0.4)]
+        np.testing.assert_allclose(axes[0], axes[1], atol=1e-12)
+        self.assertGreater(axes[0][0, 0], 0.98)
+        self.assertLess(ordinary[0, 0], 0.25)
+        np.testing.assert_allclose(axes[0].T @ axes[0], np.eye(2), atol=1e-12)
+
     def test_two_independent_fits_freeze_and_hold_separate_box_levels(self):
         samples = np.arange(-3024, 6228) / 100
         angle = 0.035 * np.sin(2 * np.pi * 0.1 * samples)
@@ -30,6 +43,10 @@ class RepeatedSetupTests(unittest.TestCase):
         keep = arrivals < 48
         prefix = paired_fits(arrivals[keep], xyz[keep], anchors, clock[clock < 48], 0)
         np.testing.assert_allclose(prefix, output[clock < 48], rtol=0, atol=1e-12)
+        # On this one-axis fixture both setup rules must give the same four-second
+        # high and low levels, even outside the range of the two setup breaths.
+        alternative = paired_fits(arrivals, xyz, anchors, clock, 0, cycle_axis=True)
+        np.testing.assert_allclose(alternative, output, rtol=0, atol=1e-12)
 
     def test_setup_audit_separates_emitted_cue_from_measured_motion(self):
         clock = np.arange(400) / 10

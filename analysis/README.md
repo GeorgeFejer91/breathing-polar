@@ -2440,13 +2440,25 @@ on entering the control view. [Aggregate scores](../docs/replay/pilot-control-sc
 
 To check dependence on the choice of setup breaths, run
 `uv run analysis/benchmark_setup_repeatability.py`. It fits the first
-and last two breaths of the first trial separately. To compare depth
+and last two breaths of the first trial separately. Add `--cycle-axis` to fit
+the direction of tilt shared by the sine and cosine components of both
+breaths. The replay shows its first-two-breath output alongside two
+[rest-adjusted readouts](../docs/polar-tracking/control/index.md#does-resting-posture-help-during-setup)
+that use the range or paced midpoint and also require the preceding
+180 seconds of quiet rest. To compare depth
 and timing changes identified from each sensor's own peaks and troughs,
 run `uv run analysis/benchmark_paired_breaths.py` against the released
 replay. `uv run analysis/benchmark_rest_breaks.py` scores the six
 marked inter-block rests from the original CSV exports, and
 `uv run analysis/plot_rest_breaks.py` rebuilds the published traces.
 [Setup and rest results](../docs/polar-tracking/control/index.md#does-it-matter-which-breaths-polar-learns-from)
+
+Run `uv run analysis/benchmark_quiet_levels.py` for the four-second
+low and high Vernier windows, coverage and sensitivity to the quietness
+threshold. `uv run analysis/plot_quiet_levels.py` regenerates one
+Vernier-selected example per wearer. `uv run analysis/benchmark_cue_transitions.py`
+compares changes in level at the original cue stream boundaries.
+[Steady belt levels](../docs/polar-tracking/control/index.md#when-vernier-was-steady-for-four-seconds)
 
 For the deep, normal and shallow trials, run
 `uv run analysis/benchmark_depth_conditions.py` on the released replay.

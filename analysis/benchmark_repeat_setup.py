@@ -31,7 +31,8 @@ from threadpoolctl import threadpool_limits
 
 
 def repeat_setup_inputs(
-    packet, xyz, range_setup, clock, start, raw_mg, *, projection_matched=False, motion_rate=None
+    packet, xyz, range_setup, clock, start, raw_mg, *, projection_matched=False, motion_rate=None,
+    cycle_axis=False,
 ):
     """Run each offline comparison on the same fitted state and ticks as the live pair.
 
@@ -40,7 +41,8 @@ def repeat_setup_inputs(
     """
     projection_matched = projection_matched or motion_rate is not None
     tracker = RepeatSetupTracker.fit(
-        packet, xyz, range_setup, clock, start, projection_matched=projection_matched
+        packet, xyz, range_setup, clock, start, projection_matched=projection_matched,
+        cycle_axis=cycle_axis,
     )
     grid, fresh, _ = packet_grid(packet, xyz, clock)
     points = np.full((len(clock), 2), np.nan)

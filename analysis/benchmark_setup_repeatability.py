@@ -20,7 +20,7 @@ from threadpoolctl import threadpool_limits
 METHODS = ("first two breaths", "last two breaths", "equal mean of both fits")
 
 
-def paired_fits(packet, xyz, range_setup, clock, start):
+def paired_fits(packet, xyz, range_setup, clock, start, *, cycle_axis=False):
     levels = []
     for offset in (0, 20):
         waves, _ = repeat_setup_inputs(
@@ -31,6 +31,7 @@ def paired_fits(packet, xyz, range_setup, clock, start):
             start + offset,
             None,
             projection_matched=True,
+            cycle_axis=cycle_axis,
         )
         levels.append(waves[MATCHED_TIMING])
     first, last = levels
@@ -72,7 +73,7 @@ def setup_agreement(clock, start, belt, stimulus, first_fit):
     return rows
 
 
-def report(data, replay):
+def report(data, replay, *, cycle_axis=False):
     trials = [t for t in load_trials(replay) if t.repeat in (5, 6)]
     files = sorted(data.glob("*/metadata.json"))
     if len(files) != 2 or len(trials) != 24:
@@ -85,7 +86,8 @@ def report(data, replay):
         if end - start < 40:
             raise ValueError("Both fits must finish inside the reserved setup trial")
         bank = paired_fits(
-            timeline.packet, timeline.xyz, timeline.range_setup, timeline.clock, start
+            timeline.packet, timeline.xyz, timeline.range_setup, timeline.clock, start,
+            cycle_axis=cycle_axis,
         )
         agreement[pilot] = setup_agreement(
             timeline.clock, start, belt, streams["stim"], bank[:, 0]
@@ -109,6 +111,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data/xdf-csv")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument(
+        "--cycle-axis", action="store_true",
+        help="choose the tilt direction with most shared sine/cosine motion across both setup breaths",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
-        print(json.dumps(report(args.data, args.replay), indent=2, allow_nan=False))
+        print(json.dumps(report(args.data, args.replay, cycle_axis=args.cycle_axis), indent=2, allow_nan=False))

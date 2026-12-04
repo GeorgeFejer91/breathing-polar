@@ -51,8 +51,14 @@ export const CONTROL_CHANNELS = [
     color: '#344e85', shape: 'M3.3 1H8.7L11.5 6 8.7 11H3.3L.5 6Z'},
   {id: 'control_local_motion', label: 'Localized motion correction', method: 'control-local-motion',
     color: '#814629', shape: 'M1 3L3 1 6 4 9 1 11 3 8 6 11 9 9 11 6 8 3 11 1 9 4 6Z'},
+  {id: 'control_repeated_axis', label: 'Repeated tilt direction', method: 'control-repeated-axis',
+    color: '#14665b', shape: 'M1 1L11 6 1 11ZM3.5 4.5V7.5L6.5 6Z'},
+  {id: 'control_stage_range', label: 'Rest-adjusted tilt · range midpoint', method: 'control-stage-range',
+    color: '#805214', shape: 'M.5 6L4 1H8L11.5 6 8 11H4Z M3 6L5 9H7L9 6 7 3H5Z'},
+  {id: 'control_stage_cue', label: 'Rest-adjusted tilt · paced midpoint', method: 'control-stage-cue',
+    color: '#684485', shape: 'M1 1H11V4H7.5V11H4.5V4H1Z'},
 ];
-const CONTROL_VERSION = 'packet-history';
+const CONTROL_VERSION = 'repeated-axis';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];
 const CUE_CONTROL = {id: 'recorded_cue', label: 'Recorded cue alone', method: 'control-cue-only'};
@@ -504,7 +510,7 @@ export function createComparison(onChange) {
   }
   function loadControlScores() {
     if (scoreLoad) return;
-    scoreLoad = fetch(new URL('pilot-control-scores.json?v=trial-scores', import.meta.url)).then(response => {
+    scoreLoad = fetch(new URL(`pilot-control-scores.json?v=${CONTROL_VERSION}`, import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Control scores unavailable');
       return response.json();
     }).then(showControlScores).catch(() => {
