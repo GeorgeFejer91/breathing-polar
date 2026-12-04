@@ -187,6 +187,95 @@ These comparisons concern repeated paced breaths; intended effort was unrecorded
 
 **Sources.** [Paired landmarks, thresholds and matching sensitivity](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_breaths.py)
 
+### Did the strap move farther on deep trials?
+
+**Plain language.** In both wearers, the Vernier belt moved farther in
+the deep condition in all four reserved comparisons. The matched-timing
+Polar trace followed that difference in all four comparisons for Pilot 2
+and reversed it in all four for Pilot 1. Looking at the original sensor
+measurements tells us where the mismatch first appears.
+[Plot the eight depth differences](../../?plot=control#depth-conditions)
+
+| Pilot | Target | Repeat | Vernier change (setup spans) | Polar change (setup spans) | Raw Vernier change (N) | Raw Polar angular change (°) |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | Color | 5 | +0.225 | −0.340 | +1.750 | −0.795 |
+| 1 | Gray | 5 | +0.565 | −0.547 | +4.465 | −2.483 |
+| 1 | Color | 6 | +0.337 | −0.219 | +2.636 | −0.491 |
+| 1 | Gray | 6 | +0.584 | −0.111 | +4.571 | −0.467 |
+| 2 | Color | 5 | +0.675 | +0.570 | +3.681 | +1.918 |
+| 2 | Gray | 5 | +0.603 | +1.228 | +3.314 | +4.476 |
+| 2 | Color | 6 | +0.685 | +1.044 | +3.783 | +3.352 |
+| 2 | Gray | 6 | +0.652 | +1.016 | +3.577 | +3.954 |
+
+**Technical calculation.** Subtract shallow-trial excursion from deep-trial
+excursion within each wearer, repetition and target color. Take each
+trial’s median excursion across the same ten-second slots in its deep,
+normal and shallow conditions. All 96 slots from the 24 trials qualified.
+Excursion is the 90th minus 10th percentile on each signal’s fixed scale
+before trial display gain. For the raw acceleration check, average the 36
+XYZ measurements in each native packet and normalize that vector. Use the
+90th percentile of the angles between all pairs of distinct packet
+directions in the slot. Apply the scalar excursion calculation separately
+to the native Vernier force in newtons.
+
+We also projected the native unit vectors onto each of 180 directions,
+one degree apart, perpendicular to mean setup gravity. We measured the
+90th–10th percentile spread of the signed inclination on each axis.
+**Zero of 180 axes** gave a larger excursion in all four deep trials for
+Pilot 1. **All 180** did for Pilot 2. This tests static projections on
+these recordings. The grouped trial order, unmeasured posture and
+absence of an independent chest-displacement channel leave the cause open.
+
+**Sources.** [Condition scoring and all three trial depths](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_depth_conditions.py) · [Native force, angles and axis sweep](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_depth_sensor_range.py)
+
+### Can deep and shallow setup trials resolve the reversal?
+
+**Plain language.** We tried teaching Polar which direction of strap
+motion distinguished a deep trial from a shallow one. Each wearer’s
+first gray-target examples came before the reserved trials. Their labels
+were an imperfect guide. In Pilot 1 the earlier deep example had a
+smaller measured belt excursion by 0.106 spans, while matched timing
+gave it a larger excursion by 0.318. In Pilot 2 both measures were
+larger on the deep example (0.610 and 0.750 spans).
+
+**Technical calculation.** Use the first two ten-second slots in each
+example. Within each slot, center the two Polar tilt coordinates and
+calculate their covariance. Find the direction maximizing the difference
+between the deep and shallow covariance matrices. Orient it toward the
+setup inhalation direction. Rotate the matched-timing axis halfway
+toward this direction, then refit the timing correction and fixed scale
+on the original two paced setup breaths. Subsequent output uses Polar
+alone. Across the 24 reserved trials, r fell from 0.743 to 0.604,
+phase locking from 0.923 to 0.916 and rise/fall gains from 0.774/0.783
+to 0.684/0.707. The four deep–shallow comparisons still reversed in
+Pilot 1 and agreed in Pilot 2. On the separate same-cue comparison,
+the number of depth changes recognized using Polar’s own turns rose
+from 6 to 9 of 21. The original paced experiment used Vernier for feedback.
+
+**Sources.** [Depth-axis setup, tracking and chronological evaluation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_depth_axis.py)
+
+### Can a live detector confirm a turn?
+
+**Plain language.** Waiting for a reversal lets a live detector register
+an earlier peak or trough. On the same-cue trials this raised the number of
+depth changes recovered from 6 to 9 of 21 for packet history, all in
+Pilot 1. The underlying level stayed identical. In the six breaks the
+detector picked up 142 of 181 Vernier turns and reported 434 extras.
+
+**Technical calculation.** Compare reversals of 0.05, 0.10, 0.15, 0.20,
+0.30 and 0.40 fixed setup spans on 46 development trials. Select the
+highest equal-wearer F1 within one second, subject to median confirmation
+delay ≤1 s and 90th percentile ≤2.5 s in each wearer. The selected
+0.15-span rule matched 153 of 202 reserved paced turns within one second
+at the stored extrema, with 120 extras. At the actual confirmation
+times only 88 of 202 matched. The median confirmation delay was 0.7 s
+and the 90th percentile was 2.5 s. The existing offline detector matched
+159 of 202 paced turns with 107 extras and 87 of 181 uncued turns with
+107 extras. The fixed reversal rule needs no cue, rate input or forced
+decay. It cannot confirm a plateau until the wearer reverses far enough.
+
+**Sources.** [Streaming turn detector and development selection](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_streaming_turns.py) · [Peak, confirmation and gap tests](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_streaming_turns.py)
+
 ### What happened when the cue was off between blocks?
 
 **Plain language.** Both wearers took three 90-second breaks with the
@@ -216,6 +305,31 @@ recorded waveforms. The breaks have no independent airflow, posture or
 instructed hold labels.
 
 **Sources.** [Inter-block rest scores for three frozen readouts](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_rest_breaks.py) · [Plotted samples](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/plot_rest_breaks.py)
+
+### Can the H10 flag an unreliable level on its own?
+
+**Plain language.** We flagged movements that differed from the wearer’s
+own 30-second range setup. During the 24 reserved trials this kept
+32% of samples. Their mean absolute error against Vernier was **0.819**
+setup spans, compared with **0.607** among the flagged samples.
+During the six breaks, excluding flagged samples helped in one wearer and
+increased error in the other. The warning was evaluated separately from
+the displayed waveform.
+
+**Technical calculation.** Fit a plane through the origin to setup
+acceleration directions. For each completed packet, measure distance
+from that plane, deviation of the median acceleration magnitude from
+setup, and the root-mean-square rate of XYZ change within the packet.
+Flag the tick if any measure exceeds its own setup 95th percentile,
+with a one-count floor for each feature. Retain the latest fresh packet
+for up to 0.75 s. Weight the two wearers equally when summarizing error
+and coverage. The warning flagged 35% of paced samples whose error
+reached 0.5 setup spans and 74% of samples with smaller errors.
+It missed a settled simulated lean in the breathing direction even
+though it detected a sideways lean. A flagged sample indicates motion
+outside the range seen in setup.
+
+**Sources.** [Warning features and error by coverage](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_quality.py) · [Simulated holds and lean](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_polar_quality.py)
 
 ## Does Polar recognize deeper uncued breaths?
 

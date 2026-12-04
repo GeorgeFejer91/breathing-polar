@@ -2421,3 +2421,19 @@ replay. `uv run analysis/benchmark_rest_breaks.py` scores the six
 marked inter-block rests from the original CSV exports, and
 `uv run analysis/plot_rest_breaks.py` rebuilds the published traces.
 [Setup and rest results](../docs/polar-tracking/control/index.md#does-it-matter-which-breaths-polar-learns-from)
+
+For the deep, normal and shallow trials, run
+`uv run analysis/benchmark_depth_conditions.py` on the released replay.
+Run `uv run analysis/plot_depth_conditions.py` to regenerate the eight
+deep-minus-shallow comparisons, and `uv run analysis/benchmark_depth_sensor_range.py`
+to check the original packet angles and force in newtons. The native
+benchmark also tests signed inclination along 180 fixed axes.
+`uv run analysis/benchmark_depth_axis.py` uses the first gray deep
+and shallow examples to test a different Polar-only calibration.
+[Depth conditions and calibrated axis](../docs/polar-tracking/control/index.md#did-the-strap-move-farther-on-deep-trials)
+
+`uv run analysis/benchmark_streaming_turns.py` scores the detected
+turn and its later confirmation separately. `uv run analysis/benchmark_polar_quality.py`
+tests whether motion outside the wearer's setup range identifies high
+absolute error during the reserved trials and inter-block breaks.
+[Event timing and error detection](../docs/polar-tracking/control/index.md#can-a-live-detector-confirm-a-turn)
