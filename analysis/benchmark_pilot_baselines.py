@@ -6,13 +6,24 @@
 
 import argparse
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from benchmark_chest_array import SCORE_NAMES, growth_scores
+from benchmark_paired_deviations import evaluate
+from benchmark_polar_correlation import balanced
 from benchmark_polar_only import align_packets, packet_grid, setup_window, spans, unit
 from benchmark_tilt_axis import calibration_axis, fixed_readout, gravity_grid
-from benchmark_volitional_feedback import NEGATIVE_X, ROOT, belt_extrema, level, project
+from benchmark_volitional_feedback import (
+    NEGATIVE_X,
+    OUTCOMES,
+    ROOT,
+    belt_extrema,
+    level,
+    project,
+    vernier_scores,
+)
 from benchmark_volitional_gravity import calibrate, corrected_inputs
 from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from polar_signal_processing import HZ, ema
@@ -53,6 +64,78 @@ def scaled_belt(clock, stamps, force, calibration):
         & (stamps[right] - stamps[left] <= 0.30)
     )
     return np.where(valid, np.interp(clock, stamps, values), np.nan)
+
+
+@dataclass(frozen=True)
+class BaselineTimeline:
+    packet: np.ndarray
+    xyz: np.ndarray
+    range_setup: np.ndarray
+    windows: list
+    periods: dict
+    clock: np.ndarray
+
+    def trial_indices(self, trials):
+        starts = {n: begin for n, _, _, begin, _ in self.windows}
+        indices = {}
+        for t in trials:
+            elapsed = starts[t.number] + t.elapsed_ms / 1000
+            ix = np.rint((elapsed - self.clock[0]) * HZ).astype(int)
+            if not np.allclose(self.clock[ix], elapsed, atol=0.00051, rtol=0):
+                raise ValueError(
+                    "The trial replay no longer matches the inferred Polar clock"
+                )
+            indices[t.number] = ix
+        return indices
+
+
+def prepare_baselines(streams):
+    """Reconstruct the native Polar timeline and return Vernier separately for scoring."""
+    marker, labels, _ = streams["markers"]
+    periods = baseline_intervals(marker, labels, streams["stim"][0])
+    _, start, end, center, amplitude, windows = parse_markers(marker, labels)
+    if (
+        end > periods["pre_baseline"][0]
+        or periods["pre_baseline"][1] > windows[0][-2]
+        or windows[-1][-1] > periods["post_baseline"][0]
+    ):
+        raise ValueError(
+            "Range calibration and paced tracking must precede their respective evaluations"
+        )
+    packet, xyz = align_packets(*streams["Accelerometer"])
+    setup = setup_window(packet, xyz, start, end, 30)
+    stop = periods["post_baseline"][1]
+    clock = packet[0] + np.arange(round((stop - packet[0]) * HZ) + 2) / HZ
+    stamps, force, _ = streams["Respiration"]
+    scale = belt_calibration(stamps, force[:, 0], start, end, center, amplitude)
+    reference = scaled_belt(clock, stamps, force[:, 0], scale)
+    return BaselineTimeline(packet, xyz, setup, windows, periods, clock), reference
+
+
+def score_reserved(trials, estimates, methods):
+    """Use the same original score spans for the full and matched-repeat comparisons."""
+    per_trial = []
+    for t in trials:
+        waves = estimates[t.pilot, t.number][t.score_span]
+        if not np.isfinite(waves).all():
+            raise ValueError("Incomplete Polar coverage on a reserved trial")
+        per_trial.append(vernier_scores(t.references[t.score_span, 1], waves))
+    absolute = {}
+    for label, pilots in (("balanced", (1, 2)), ("pilot1", (1,)), ("pilot2", (2,))):
+        selected = [i for i, t in enumerate(trials) if t.pilot in pilots]
+        scores = balanced(np.asarray(per_trial), trials, selected)
+        absolute[label] = {
+            "trials": len(selected),
+            "ticks": sum(
+                len(trials[i].elapsed_ms[trials[i].score_span]) for i in selected
+            ),
+            "methods": {
+                name: dict(zip(OUTCOMES, row.tolist(), strict=True))
+                for name, row in zip(methods, scores, strict=True)
+            },
+        }
+    difference = evaluate(trials, estimates, methods)
+    return absolute, {k: difference[k] for k in ("balanced", "pilots")}
 
 
 def range_only(packet, xyz, setup_xyz, clock):
@@ -153,32 +236,24 @@ def measure(reference, estimates):
 
 
 def analyze(streams):
-    marker, labels, _ = streams["markers"]
-    periods = baseline_intervals(marker, labels, streams["stim"][0])
-    _, start, end, center, amplitude, windows = parse_markers(marker, labels)
+    timeline, belt = prepare_baselines(streams)
+    packet, xyz, setup = timeline.packet, timeline.xyz, timeline.range_setup
+    clock, periods = timeline.clock, timeline.periods
     baseline_start, baseline_end = periods["pre_baseline"]
-    if (
-        end > baseline_start
-        or baseline_end > windows[0][-2]
-        or windows[-1][-1] > periods["post_baseline"][0]
-    ):
-        raise ValueError(
-            "Range calibration and paced tracking must precede their respective evaluations"
-        )
-    packet, xyz = align_packets(*streams["Accelerometer"])
-    setup = {30: setup_window(packet, xyz, start, end, 30)}
     final = periods["post_baseline"][1]
-    clock = packet[0] + np.arange(round((final - packet[0]) * HZ) + 2) / HZ
-    estimates = range_only(packet, xyz, setup[30], clock)
+    estimates = range_only(packet, xyz, setup, clock)
     estimates.update(
         final_readouts(
-            packet, xyz, setup, windows, clock, streams["Accelerometer"][1], final
+            packet,
+            xyz,
+            {30: setup},
+            timeline.windows,
+            clock,
+            streams["Accelerometer"][1],
+            final,
         )
     )
-    quiet_setup = baseline_setup_readouts(packet, xyz, setup[30], clock, baseline_start)
-    force_t, force, _ = streams["Respiration"]
-    calibration = belt_calibration(force_t, force[:, 0], start, end, center, amplitude)
-    belt = scaled_belt(clock, force_t, force[:, 0], calibration)
+    quiet_setup = baseline_setup_readouts(packet, xyz, setup, clock, baseline_start)
     report, plots = {}, {}
     for phase, (begin, stop) in periods.items():
         selected = (clock >= begin) & (clock < stop)

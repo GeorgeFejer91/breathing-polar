@@ -191,11 +191,11 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 #control-waveforms .comparison-label { flex:1; min-inline-size:0; overflow-wrap:break-word; }
 .control-scores-table thead th:not(:first-child) { min-inline-size:var(--control-score-width,5rem); }
 .control-scores-table thead th:first-child { text-align:start; }
-#control-repeat-scores,.relaxation-traces { max-inline-size:51rem; }
-#control-repeat-scores thead th { min-inline-size:var(--control-score-width,auto); }
+#control-repeat-scores,#axis-scores,.relaxation-traces,.axis-traces { max-inline-size:51rem; }
+:is(#control-repeat-scores,#axis-scores) thead th { min-inline-size:var(--control-score-width,auto); }
 .breathing-figure { margin:.5rem 0 1.4rem; }
 .breathing-figure img { display:block; max-inline-size:100%; block-size:auto; }
-#repeat-difference-plot > summary { cursor:pointer; padding-block:.4rem; font-weight:bold; }
+:is(#repeat-difference-plot,#axis-comparison) > summary { cursor:pointer; padding-block:.4rem; font-weight:bold; }
 @media (max-width:760px) {
   .control-scores-table tbody th { min-inline-size:7.5rem; max-inline-size:9rem; }
 }

@@ -309,6 +309,7 @@ representation.
 - [x] Compare [direct and timing-adjusted feedback live](../analysis/README.md#compare-packet-timing-during-live-tracking) using Polar Stream Mini OSC notifications, a shared three-level setup and paired emissions. Software loopbacks verified four-second over-range holds and dropout.
 - [x] [Compare repeated attempts at the same cue](../analysis/README.md#does-polar-follow-differences-between-two-attempts-at-the-same-cue). The magnitude-corrected trace reached difference r = 0.196 and gain = 0.214 across 12 pairs. Training on another wearer’s differences reached r = 0.087.
 - [x] [Plot both final three-minute baselines](../analysis/README.md#three-minute-relaxation-baselines) with the previously frozen fast settings. Vernier r was 0.570 and 0.630 and mean level error was +0.927 and +0.105 setup units.
+- [x] [Compare rest-trained axes, radial acceleration, and labeled high and low plateaus](../docs/polar-tracking/control/index.md). Paced r was 0.441 and 0.663 for the two alternatives. A belt-trained diagnostic reached repeat-difference r = 0.494 and 0.032. The wearer scorer now measures high–low gain separately at emission and display, with explicit missing-data reasons.
 - [ ] Compare H10 placement, posture, peak and trough fidelity in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
 - [ ] Validate depth changes, four-second and longer holds at multiple levels, and self-chosen pace with isolated cues and independent airflow for hold labels.
 

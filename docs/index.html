@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=repeat-differences">
+  <link rel="stylesheet" href="replay/replay.css?v=axis-comparison">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=repeat-differences"></script>
+  <script type="module" src="replay/replay.js?v=axis-comparison"></script>
 </head>
 <body>
   <main>
@@ -142,7 +142,7 @@
         <p class="note">Turn on <strong>Gain</strong> to see how each selected Polar method would have displayed the recorded breathing at the original trial gain. Select <strong>Original Vernier feedback</strong> to show the original trace alongside it in the five-second preview. This plot shows the full 40-second trial.</p>
         <p class="note">The gray curve shows the target. The target dot’s color reflects the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
       </div>
-      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="#control-benchmark-title">Bio-responsiveness scores</a> · <a href="#repeat-difference-plot">See what changed between attempts</a></p>
+      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="#control-benchmark-title">Bio-responsiveness scores</a> · <a href="#repeat-difference-plot">See what changed between attempts</a> · <a href="#axis-comparison">Compare three Polar readouts</a></p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
       <details id="comparison-details" hidden>
@@ -228,6 +228,28 @@
         </picture>
         <figcaption class="note">These baseline intervals contain no recorded target samples or labeled hold commands. For Pilot 1, the fast Polar trace had r = 0.570, rise/fall gains of 0.869/0.852, and averaged 0.93 setup spans above Vernier. For Pilot 2, r was 0.630, rise/fall gains were 0.363/0.361, and the trace averaged 0.10 setup spans above Vernier. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_pilot_baselines.py">Relaxation scoring</a></figcaption>
       </figure>
+      <details id="axis-comparison">
+        <summary>Compare three Polar readouts with Vernier</summary>
+        <p class="note">The first score measures agreement with the belt on 24 paced trials. The second measures how well Polar followed differences between two attempts at the same cue.</p>
+        <div class="benchmark-scroll" id="axis-scores" role="region" aria-label="Three Polar readouts against Vernier" tabindex="0">
+          <table class="benchmark-table control-scores-table">
+            <caption class="benchmark-caption">Held-out paced trials and 12 pairs of attempts</caption>
+            <thead><tr><th scope="col">Readout</th><th scope="col">Paced r</th><th scope="col">Difference r</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><a href="#control-gravity-fast">Fast Polar</a></th><td>0.700</td><td>0.182</td></tr>
+              <tr><th scope="row"><a href="polar-tracking/control/#radial-correction">Radial correction</a></th><td>0.663</td><td>0.179</td></tr>
+              <tr><th scope="row"><a href="polar-tracking/control/#sobi-tilt">SOBI tilt</a></th><td>0.441</td><td>0.140</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure class="breathing-figure axis-traces">
+          <picture>
+            <source media="(max-width: 40rem)" srcset="replay/pilot-axis-comparison-mobile.svg">
+            <img src="replay/pilot-axis-comparison.svg" loading="lazy" alt="Vernier and three Polar estimates during the final three-minute baseline in each pilot, on one fixed scale">
+          </picture>
+          <figcaption class="note">All three estimates averaged about one setup span above Vernier in Pilot 1. In Pilot 2 the fast and radial traces averaged about 0.10 spans above Vernier, and the SOBI trace averaged 0.99 spans above. <a href="polar-tracking/control/">Methods, phase locking, movement gains and breath-hold results</a></figcaption>
+        </figure>
+      </details>
       <h3 id="turn-detection">Inhale and exhale turn detection</h3>
       <ul>
         <li><strong>Paced tilt with a two-of-three vote.</strong> The 10-second setup scored 0.493 F1 within one second, versus 0.473 for the best paired waveform with the same vote. It produced 6.81 unmatched turns/min versus 5.65.</li>

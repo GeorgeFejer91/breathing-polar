@@ -946,6 +946,38 @@ The figure generators use Matplotlib. The fixed-axis, redundant line-style
 and narrow-screen checks followed the scientific visualization workflow in
 [Kassis et al. (2026)](https://doi.org/10.48550/arXiv.2609.00065).
 
+### Fixed Polar axes, acceleration magnitude and held levels
+
+The [comparative report](../docs/polar-tracking/control/index.md) gives
+the setup, settings and results of three distinct tests on the same Polar
+recordings. The [replay plot](https://georgefejer91.github.io/breathing-polar/?plot=control#axis-comparison)
+overlays the fixed-scale estimates with Vernier on both final baselines.
+
+- Run `uv run analysis/benchmark_blind_axes.py` to fit a fixed breathing
+  direction from the first minute of rest. Compare second-order blind
+  identification with setup-band principal components at gains 1 and 1.4.
+- Run `uv run analysis/benchmark_translation.py` to add short-term motion
+  inferred from acceleration magnitude to the fast readout. The report
+  includes the tilt-only control at each setting, simulated four- and
+  nine-second holds, and a fixed-orientation translation challenge.
+- Run `uv run analysis/benchmark_axis_information.py` to measure the
+  predictive information in raw XYZ, tilt, magnitude and six causal taps
+  through 2 s. The same-wearer Vernier fits and in-window maxima are
+  retrospective diagnostics. In both pilots the first reserved trial
+  occurred at trial 20 and another condition’s fourth repetition came as
+  late as trial 34. Use the explicitly chronological results when asking
+  what could have been learned before the first reserved trial.
+- Run `uv run analysis/plot_axis_comparison.py` to regenerate the two
+  replay figures. They retain all 3,601 shared baseline ticks and their
+  original time and level offsets.
+- Run `uv run analysis/benchmark_signed_plateaus.py Breath_dataset_and_apps.zip --details`
+  on the original public archive to inspect every labeled hold. The
+  strain gauge supplies the labels and stability screen. Both inertial
+  devices supplied scalar signals. The archive scripts offset raw class
+  IDs by one for the published classification. Raw IDs 0 and 2 mark
+  retention after exhalation and inhalation, respectively.
+  [Original recordings](https://doi.org/10.34808/ray2-4g53) · [Study](https://www.nature.com/articles/s41597-025-04625-5)
+
 ### Score a wearer-directed recording
 
 Run the [wearer-control scorer](score_wearer_control.py) on one recording at
@@ -1014,6 +1046,19 @@ larger measured moves produced larger output in each direction.
 Holds report error against the belt, signed drift, variability and
 coverage after the chosen settling time. Treat a hold as physiologically
 confirmed only when the independent airflow review verified it.
+
+The per-block `signed_plateau_contrast` compares how far apart the user
+held the display after inhaling and after exhaling. Mark hold events
+`high` and `low`, optionally numbered as `high-1` and `low-2`. For each
+airflow-verified hold lasting at least four seconds, use the median level
+from the chosen settling time to the four-second mark. Each bout counts
+once toward its state’s median. Subtract the low median from the high
+median, then divide each output’s separation by the concurrent Vernier
+separation. Inspect each state’s 5th–95th percentile motion range and
+coverage alongside that gain. An absent state, incomplete continuous
+coverage, overlapping windows or inadequate positive belt separation
+leaves the gain undefined with a reason. The report scores the actual
+display separately from the emitted Polar level so clipping stays visible.
 
 Set `score_cycles` for free or otherwise cyclic segments. The scorer
 interpolates phase from trough to peak to trough independently in each

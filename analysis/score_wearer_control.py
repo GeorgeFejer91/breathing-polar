@@ -7,6 +7,7 @@
 import argparse
 import csv
 import json
+import re
 from functools import partial
 from itertools import combinations, pairwise
 from pathlib import Path
@@ -22,6 +23,7 @@ COMPARISON_SOURCES = tuple(
 REFERENCE_GAP_S = 0.25
 FLOAT_TOLERANCE = 1e-9
 ARRIVAL_FRACTION = 0.25
+SIGNED_HOLD_S = 4.0
 
 
 def load_samples(path):
@@ -260,6 +262,143 @@ def depth_order(events, source, min_excursion):
     return summary
 
 
+def continuous_output(raw, start, end, max_age):
+    """Include blank emissions and stale gaps even between two Vernier ticks."""
+    stamp = raw[:, 0]
+    first = np.searchsorted(stamp, start, side="right") - 1
+    stop = np.searchsorted(stamp, end, side="right")
+    if first < 0:
+        return False
+    selected = raw[first:stop]
+    return bool(
+        np.isfinite(selected[:, 1]).all()
+        and np.all(np.diff(np.r_[selected[:, 0], end]) <= max_age + FLOAT_TOLERANCE)
+    )
+
+
+def plateau_reading(values, complete):
+    valid = np.isfinite(values)
+    return {
+        "finite_samples": int(valid.sum()),
+        "complete": complete,
+        "level": float(np.median(values)) if complete else None,
+        "motion_range": float(np.ptp(np.quantile(values, [0.05, 0.95])))
+        if complete
+        else None,
+    }
+
+
+def signed_plateau_contrast(
+    events, samples, time, reference, output, settle, max_age, min_excursion
+):
+    """Compare equally weighted, airflow-verified high and low hold levels within one block."""
+    holds = []
+    for event in events:
+        label = event["label"]
+        match = re.fullmatch(r"(high|low)(?:-[0-9]+)?", str(label).strip().lower())
+        if event["kind"] != "hold" or match is None:
+            continue
+        begin, finish = event["start_s"], event["end_s"]
+        row = {
+            "state": match[1],
+            "label": label,
+            "start_s": begin,
+            "end_s": finish,
+            "airflow_verified": event["airflow_verified"],
+        }
+        holds.append(row)
+        if not event["airflow_verified"]:
+            row["status"] = "airflow_unverified"
+            continue
+        if finish - begin < SIGNED_HOLD_S - FLOAT_TOLERANCE:
+            row["status"] = "shorter_than_four_seconds"
+            continue
+        end = begin + SIGNED_HOLD_S
+        start = min(begin + settle, end)
+        row.update(window_start_s=start, window_end_s=end)
+        selected = (time >= start - FLOAT_TOLERANCE) & (time <= end + FLOAT_TOLERANCE)
+        clock, ref = time[selected], reference[selected]
+        complete = bool(
+            len(clock) >= 3
+            and np.isfinite(ref).all()
+            and np.max(np.diff(np.r_[start, clock, end]))
+            <= REFERENCE_GAP_S + FLOAT_TOLERANCE
+        )
+        row["status"] = "eligible"
+        row["reference_ticks"] = len(clock)
+        row["vernier"] = plateau_reading(ref, complete)
+        for name, estimate in output.items():
+            values = estimate[selected]
+            covered = bool(
+                complete
+                and np.isfinite(values).all()
+                and continuous_output(samples[name], start, end, max_age)
+            )
+            row[name] = plateau_reading(values, covered)
+
+    eligible = [row for row in holds if row["status"] == "eligible"]
+    # Never count the same measured time twice if reviewed holds overlap.
+    ordered = sorted(row["start_s"] for row in eligible)
+    overlap = any(b - a < SIGNED_HOLD_S - FLOAT_TOLERANCE for a, b in pairwise(ordered))
+    sources = {}
+    for name in ("vernier", *output):
+        states = {}
+        for state in ("high", "low"):
+            annotated = [row for row in holds if row["state"] == state]
+            bouts = [row for row in eligible if row["state"] == state]
+            complete = [row[name] for row in bouts if row[name]["complete"]]
+            states[state] = {
+                "annotated": len(annotated),
+                "airflow_verified": sum(row["airflow_verified"] for row in annotated),
+                "eligible": len(bouts),
+                "complete": len(complete),
+                "median_level": float(np.median([r["level"] for r in complete]))
+                if complete
+                else None,
+                "median_motion_range": float(
+                    np.median([r["motion_range"] for r in complete])
+                )
+                if complete
+                else None,
+            }
+        reason = None
+        separation = None
+        if any(s["eligible"] == 0 for s in states.values()):
+            reason = "missing_eligible_state"
+        elif settle >= SIGNED_HOLD_S:
+            reason = "settling_consumes_four_seconds"
+        elif overlap:
+            reason = "overlapping_hold_windows"
+        elif any(s["complete"] < s["eligible"] for s in states.values()):
+            reason = (
+                "reference_coverage_incomplete"
+                if name == "vernier"
+                else "output_coverage_incomplete"
+            )
+        else:
+            separation = states["high"]["median_level"] - states["low"]["median_level"]
+        if name == "vernier" and separation is not None:
+            if separation < 0:
+                reason = "reference_separation_reversed"
+            elif separation < min_excursion:
+                reason = "reference_separation_below_minimum"
+        reading = {
+            "states": states,
+            "high_minus_low": separation,
+            "unavailable_reason": reason,
+        }
+        if name != "vernier":
+            ref = sources["vernier"]
+            reading["unavailable_reason"] = ref["unavailable_reason"] or reason
+            reading["signed_gain"] = (
+                separation / ref["high_minus_low"]
+                if reading["unavailable_reason"] is None
+                else None
+            )
+        sources[name] = reading
+    return {"holds": holds, "sources": sources}
+
+
 def score(samples, blocks, *, settle, max_age, min_excursion):
     if (
         not np.isfinite([settle, max_age, min_excursion]).all()
@@ -362,6 +501,16 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                         )
                     )
             result["events"].append(detail)
+        result["signed_plateau_contrast"] = signed_plateau_contrast(
+            result["events"],
+            samples,
+            time,
+            reference,
+            output,
+            settle,
+            max_age,
+            min_excursion,
+        )
         for source in output:
             result["waveforms"][source]["depth_order"] = depth_order(
                 result["events"], source, min_excursion

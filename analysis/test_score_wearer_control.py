@@ -123,6 +123,8 @@ class WearerControlTest(unittest.TestCase):
                             (t, "vernier", r, ""),
                             (t, "polar", r, ""),
                             (t, "display", d, int(cap)),
+                            (t, "polar_direct", "" if t == 5 else r, ""),
+                            (t, "polar_packet_lead", -r, ""),
                         )
                     )
             command = [
@@ -164,6 +166,134 @@ class WearerControlTest(unittest.TestCase):
         self.assertFalse(block["events"][5]["airflow_verified"])
         self.assertEqual(
             block["waveforms"]["polar"]["depth_order"]["rise"]["ordered_pairs"], 1
+        )
+        contrast = block["signed_plateau_contrast"]["sources"]
+        self.assertAlmostEqual(contrast["vernier"]["high_minus_low"], 1.4)
+        self.assertEqual(contrast["polar"]["signed_gain"], 1)
+        self.assertAlmostEqual(contrast["display"]["signed_gain"], 1 / 1.4)
+        self.assertEqual(contrast["polar_packet_lead"]["signed_gain"], -1)
+        self.assertEqual(
+            contrast["polar_direct"]["unavailable_reason"], "output_coverage_incomplete"
+        )
+        self.assertIsNone(contrast["polar_direct"]["signed_gain"])
+        self.assertEqual(contrast["polar_direct"]["states"]["high"]["eligible"], 1)
+        self.assertEqual(contrast["polar_direct"]["states"]["high"]["complete"], 0)
+        self.assertEqual(len(block["signed_plateau_contrast"]["holds"]), 2)
+
+    def test_signed_contrast_weights_each_verified_bout_equally(self):
+        time = np.arange(600) / 10
+        reference = np.zeros(len(time))
+        events = []
+        for label, start, duration, level, verified in [
+            ("high-3", 40.12, 4.9, 1.3, True),
+            ("low-2", 28.83, 5.5, 0.1, True),
+            ("high-1", 1.04, 12, 0.5, True),
+            ("low-1", 15.18, 8, -0.3, True),
+            ("high-2", 23.45, 4.3, 0.9, True),
+            ("high-4", 49.12, 4.3, 6, False),
+            ("low-3", 54.21, 3.9, -6, True),
+        ]:
+            reference[(time >= start) & (time <= start + duration)] = level
+            reference[(time > start + 4) & (time <= start + duration)] = 9
+            events.append(
+                {
+                    "kind": "hold",
+                    "label": label,
+                    "start_s": start,
+                    "end_s": start + duration,
+                    "airflow_verified": verified,
+                }
+            )
+        samples = {s: stream(time, reference) for s in ("vernier", "polar", "display")}
+        block = {
+            "name": "mixed",
+            "condition": "synthetic",
+            "start_s": 0,
+            "end_s": 59,
+            "events": events,
+        }
+        result = score(samples, [block], settle=0.6, max_age=0.2, min_excursion=0.1)[
+            "blocks"
+        ][0]["signed_plateau_contrast"]
+        ref = result["sources"]["vernier"]
+        self.assertAlmostEqual(ref["high_minus_low"], 1)
+        self.assertEqual(ref["states"]["high"]["annotated"], 4)
+        self.assertEqual(ref["states"]["high"]["eligible"], 3)
+        self.assertEqual(ref["states"]["low"]["eligible"], 2)
+        self.assertEqual(ref["states"]["low"]["median_motion_range"], 0)
+        self.assertAlmostEqual(result["holds"][0]["window_start_s"], 40.72)
+        self.assertAlmostEqual(result["holds"][0]["window_end_s"], 44.12)
+        self.assertEqual(
+            [x["status"] for x in result["holds"][-2:]],
+            ["airflow_unverified", "shorter_than_four_seconds"],
+        )
+
+    def test_signed_contrast_retains_failure_reasons_and_measured_reversals(self):
+        time = np.arange(151) / 10
+        values = np.where(time < 7, 1.0, 0.0)
+        events = [
+            {
+                "kind": "hold",
+                "label": s,
+                "start_s": a,
+                "end_s": a + 4,
+                "airflow_verified": True,
+            }
+            for s, a in (("high", 1), ("low", 9))
+        ]
+        block = {
+            "name": "box",
+            "condition": "synthetic",
+            "start_s": 0,
+            "end_s": 15,
+            "events": events,
+        }
+
+        def result(ref, polar=None, settle=0.5, exc=0.1):
+            samples = {
+                "vernier": ref,
+                "display": stream(time, values),
+                "polar": stream(time, values) if polar is None else polar,
+            }
+            return score(
+                samples, [block], settle=settle, max_age=0.2, min_excursion=exc
+            )["blocks"][0]["signed_plateau_contrast"]["sources"]
+
+        for reference, reason in (
+            (-values, "reference_separation_reversed"),
+            (0.02 * values, "reference_separation_below_minimum"),
+            (values * 0, "reference_separation_below_minimum"),
+        ):
+            outcome = result(
+                stream(time, reference), exc=1e-12 if not np.any(reference) else 0.1
+            )
+            self.assertEqual(outcome["polar"]["unavailable_reason"], reason)
+            self.assertIsNone(outcome["polar"]["signed_gain"])
+            self.assertEqual(outcome["polar"]["high_minus_low"], 1)
+        ref = stream(time, values)
+        gap = result(ref[(time < 2) | (time > 2.7)])
+        self.assertEqual(
+            gap["polar"]["unavailable_reason"], "reference_coverage_incomplete"
+        )
+        # A blank emission and recovery between two consecutive Vernier ticks.
+        between = np.vstack((ref, stream([2.02, 2.06], [np.nan, 1.0])))
+        between = between[np.argsort(between[:, 0])]
+        no_bridge = result(ref, between)
+        self.assertEqual(
+            no_bridge["polar"]["unavailable_reason"], "output_coverage_incomplete"
+        )
+        self.assertEqual(no_bridge["display"]["signed_gain"], 1)
+        self.assertEqual(
+            result(ref, settle=4)["polar"]["unavailable_reason"],
+            "settling_consumes_four_seconds",
+        )
+        events[1].update(start_s=4, end_s=8)
+        self.assertEqual(
+            result(ref)["polar"]["unavailable_reason"], "overlapping_hold_windows"
+        )
+        events[1]["airflow_verified"] = False
+        self.assertEqual(
+            result(ref)["polar"]["unavailable_reason"], "missing_eligible_state"
         )
 
     def test_missing_output_during_hold_reduces_coverage(self):
