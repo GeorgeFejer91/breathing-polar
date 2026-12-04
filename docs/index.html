@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=matched-timing">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=packet-history"></script>
+  <script type="module" src="replay/replay.js?v=breath-depth"></script>
 </head>
 <body>
   <main>
@@ -207,6 +207,7 @@
         </table>
       </div>
       <p class="note">Using the measurements inside each Polar packet raised paced r to 0.745. The trace reproduced 73% of the belt’s rise and 75% of its fall. Matched timing reproduced 77% and 78%. Plot <a href="?plot=control&amp;readout=control_packet_history#waveform-comparison">packet history</a> or <a href="?plot=control&amp;readout=control_local_motion#waveform-comparison">motion resembling the setup breaths</a> against Vernier. <a href="polar-tracking/control/#can-finer-motion-history-improve-feedback">Compare paced and uncued results</a></p>
+      <p class="note" id="setup-repeatability">The setup breaths mattered. Using the first two gave r = 0.743 on later trials. Using the next two gave 0.450. Averaging the two estimates gave 0.682. <a href="polar-tracking/control/#does-it-matter-which-breaths-polar-learns-from">See how the wearers breathed during setup.</a></p>
       <h4 id="control-repeat-title">What changed between attempts?</h4>
       <p class="note">Each pilot repeated the same breathing cue. Correlation (r) shows how closely each waveform followed the changes Vernier recorded between attempts. A gain of 1 means a one-unit response per extra unit on the belt. These paced trials provide no test of four-second holds. <a href="#control-repeat-r">How to read the two scores</a></p>
       <div class="benchmark-scroll" id="control-repeat-scores" role="region" aria-labelledby="control-repeat-title" tabindex="0" hidden>
@@ -226,6 +227,24 @@
           <figcaption class="note">Each line shows the level on the first attempt (repetition 5) minus the level on the second (repetition 6) at matching times in the 40-second trials. Above zero, the first attempt reached higher. Below zero, the second did. Where the Polar and Vernier lines coincide, both sensors measured the same difference in setup units.</figcaption>
         </figure>
       </details>
+      <h4 id="paired-breath-depth">Which waveforms picked up the change in breath depth?</h4>
+      <p class="note">On 21 paired breaths, Vernier showed a depth change of at least 0.05 setup spans. Each count shows how often a waveform crossed the same threshold in the belt’s direction. The first column uses the waveform’s own peaks and troughs. The second uses Vernier to locate them. <a href="polar-tracking/control/#can-polar-identify-which-attempt-was-deeper">See both wearers and how ambiguous breaths were counted.</a></p>
+      <div class="benchmark-scroll" id="paired-depth-scores" role="region" aria-labelledby="paired-breath-depth" tabindex="0">
+        <table class="benchmark-table control-scores-table">
+          <caption class="benchmark-caption"><a href="#control-paired-depth-count">Depth changes recovered</a> out of 21</caption>
+          <thead><tr><th scope="col">Waveform</th><th scope="col">Own turns</th><th scope="col">Belt turns</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="?plot=control&amp;readout=control_gravity_fast#waveform-comparison">Fast Polar</a></th><td>6</td><td>7</td></tr>
+            <tr><th scope="row"><a href="?plot=control&amp;readout=control_repeat_setup#waveform-comparison">Two-breath setup</a></th><td>5</td><td>6</td></tr>
+            <tr><th scope="row"><a href="?plot=control&amp;readout=control_repeat_setup_gain#waveform-comparison">Calibrated gain</a></th><td>6</td><td>11</td></tr>
+            <tr><th scope="row"><a href="?plot=control&amp;readout=control_projection_matched#waveform-comparison">Matched timing</a></th><td>6</td><td>9</td></tr>
+            <tr><th scope="row"><a href="?plot=control&amp;readout=control_packet_history#waveform-comparison">Completed-packet history</a></th><td>6</td><td>12</td></tr>
+            <tr><th scope="row"><a href="?plot=control&amp;readout=control_local_motion#waveform-comparison">Localized motion correction</a></th><td>6</td><td>11</td></tr>
+            <tr><th scope="row"><a href="#control-harmonic-guard">Harmonic with motion guard</a></th><td>0</td><td>3</td></tr>
+            <tr><th scope="row"><a href="#control-cue-only">Recorded cue alone</a></th><td>0</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
       <h4 id="uncued-breath-depth">Did deeper breaths move the Polar signal farther?</h4>
       <p class="note">With matched timing, depth rank correlation was 0.817 in Pilot 1 and 0.642 in Pilot 2. When Polar marked peaks independently, 27 of its 30 peaks matched a Vernier peak within one second in Pilot 1. In Pilot 2, 15 of 30 matched. Vernier marked 29 and 19 peaks, respectively.</p>
       <figure class="breathing-figure">
@@ -244,6 +263,11 @@
           <img src="replay/pilot-baselines.svg" loading="lazy" alt="Vernier and fast magnitude-corrected Polar levels over time for each pilot">
         </picture>
         <figcaption class="note">These baseline intervals contain no recorded target samples or labeled hold commands. For Pilot 1, the fast Polar trace had r = 0.570, rise/fall gains of 0.869/0.852, and averaged 0.93 setup spans above Vernier. For Pilot 2, r was 0.630, rise/fall gains were 0.363/0.361, and the trace averaged 0.10 setup spans above Vernier. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_pilot_baselines.py">Relaxation scoring</a></figcaption>
+      </figure>
+      <h4 id="between-block-rest">How well did Polar follow Vernier during the breaks?</h4>
+      <figure class="breathing-figure relaxation-traces">
+        <img src="replay/pilot-rest-breaks.svg" loading="lazy" alt="Six 90-second breaks with simultaneous Vernier and Polar traces. The lines track each other during some stretches and diverge sharply during others.">
+        <figcaption class="note">Both wearers had three timed breaks without a breathing cue. The same matched-timing Polar estimate ran throughout. In order, its correlations with Vernier were 0.230, 0.649 and 0.260 in Pilot 1, and 0.551, 0.009 and 0.053 in Pilot 2. The two signals keep their original setup levels, so their vertical separation is visible. <a href="replay/pilot-rest-breaks.svg">Open full-size break traces</a> · <a href="polar-tracking/control/#what-happened-when-the-cue-was-off-between-blocks">Rise, fall and level agreement for each break</a></figcaption>
       </figure>
       <details id="axis-comparison">
         <summary>Compare four Polar readouts with Vernier</summary>
@@ -345,6 +369,11 @@
       <p><strong>Plain language.</strong> Measures how much of a change between attempts reached the feedback signal. A gain of 0.2 means that an extra unit of Vernier movement corresponded to about 0.2 additional units of estimated movement. A negative gain indicates a change in the opposite direction.</p>
       <p><strong>Technical calculation.</strong> Use the same matched samples and subtract each difference trace’s mean within its pair. The slope is the sum of the products of the centered estimate and Vernier differences, divided by the sum of squared centered Vernier differences. The table averages the 12 slopes. All inputs retain their original setup scale. Constant offsets between attempts drop out of both scores.</p>
       <p><strong>Sources.</strong> Study-developed comparison. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_deviations.py">Signed gain calculation</a></p>
+
+      <h4 id="control-paired-depth-count">Depth changes recovered</h4>
+      <p><strong>Plain language.</strong> When someone takes a deeper or shallower breath on their second attempt at the same cue, does the signal move farther or less far too? “Own turns” uses each waveform’s own peaks and troughs to measure its depth. “Belt turns” measures the same waveform at the times found by Vernier.</p>
+      <p><strong>Technical calculation.</strong> Pair attempts 5 and 6 by wearer, condition and ten-second cue slot. Measure the fall from a unique peak to a unique following trough. Include a pair when both Vernier breaths are measurable and their depths differ by at least 0.05 setup spans. Count the pair when the waveform’s depth also differs by at least 0.05 in the same direction. If its own turns are missing or ambiguous, the pair stays in the denominator of “Own turns.”</p>
+      <p><strong>Sources.</strong> Study-developed comparison. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_breaths.py">Turn detection and depth scoring</a> · <a href="polar-tracking/control/#can-polar-identify-which-attempt-was-deeper">Coverage by wearer and timing results</a></p>
 
       <h3 id="paced-harmonic">Paced waveform correlation study</h3>
       <h4>Two tilt signals with a paced harmonic fit</h4>

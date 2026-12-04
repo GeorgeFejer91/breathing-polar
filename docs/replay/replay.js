@@ -465,7 +465,7 @@ document.fonts.ready.then(() => {
     for (const {target, contentRect} of entries) fit(target, contentRect.width);
   });
   document.querySelectorAll('#control-waveforms .comparison-label, #control-chart-key .comparison-label').forEach(label => controlLabels.observe(label));
-  for (const id of ['control-scores', 'control-repeat-scores', 'axis-scores']) {
+  for (const id of ['control-scores', 'control-repeat-scores', 'paired-depth-scores', 'axis-scores']) {
     const table = get(id);
     for (const header of table.querySelectorAll('thead th:not(:first-child)')) {
       header.style.setProperty('--control-score-width', `${widestLabel([header]) + 20}px`);

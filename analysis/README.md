@@ -2411,3 +2411,13 @@ hold and free-pace performance remain pending.
 Regenerate both assets with `uv run analysis/export_control_replay.py`.
 The summary loads separately from the traces, which the browser requests
 on entering the control view. [Aggregate scores](../docs/replay/pilot-control-scores.json)
+
+To check dependence on the choice of setup breaths, run
+`uv run analysis/benchmark_setup_repeatability.py`. It fits the first
+and last two breaths of the first trial separately. To compare depth
+and timing changes identified from each sensor's own peaks and troughs,
+run `uv run analysis/benchmark_paired_breaths.py` against the released
+replay. `uv run analysis/benchmark_rest_breaks.py` scores the six
+marked inter-block rests from the original CSV exports, and
+`uv run analysis/plot_rest_breaks.py` rebuilds the published traces.
+[Setup and rest results](../docs/polar-tracking/control/index.md#does-it-matter-which-breaths-polar-learns-from)

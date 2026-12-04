@@ -130,6 +130,93 @@ pilots. In their final uncued baselines its waveform r was 0.537 and 0.616,
 and its mean level was 1.021 spans above and 0.121 spans below Vernier,
 respectively. [Streaming calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_repeat_setup.py) · [Benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_repeat_setup.py)
 
+### Does it matter which breaths Polar learns from?
+
+**Plain language.** The first paced trial gave each wearer four ten-second
+breaths. In Pilot 1, the belt followed the setup cue closely in the first
+half (r = 0.824) and barely followed it in the second (r = 0.098). Yet
+in that second half, Polar using the first fit still tracked Vernier at
+r = 0.873. A wearer can depart from the cue while producing a movement
+both sensors detect. Pilot 2 followed the cue in both halves (0.942 and
+0.964), but the later fit also performed worse on subsequent trials.
+
+| Polar setup | Paced Vernier r | Phase locking | Rise / fall gain | Between-attempt r / gain | Final uncued r, Pilot 1 / 2 |
+|---|---:|---:|---:|---:|---:|
+| First two breaths | 0.743 | 0.923 | 0.774 / 0.783 | 0.228 / 0.434 | 0.537 / 0.616 |
+| Last two breaths | 0.450 | 0.896 | 0.466 / 0.441 | 0.137 / 0.266 | −0.540 / 0.320 |
+| Equal mean of both fits | 0.682 | 0.921 | 0.619 / 0.599 | 0.216 / 0.350 | −0.135 / 0.489 |
+
+**Technical calculation.** Fit the matched-timing readout separately on
+seconds 0–20 and 20–40, reusing the original Polar range capture and the
+same clock-generated cue. Freeze both fits. Evaluate each one and their
+pointwise mean on the same 24 reserved trials and both final rests. In
+all four setup halves the emitted target matched the clock at r > 0.999.
+Vernier enters only the scoring. With two wearers we cannot use
+agreement with the setup cue to establish when to accept or reject a fit.
+
+**Sources.** [Disjoint setup comparison and cue audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_setup_repeatability.py) · [Frozen tilt calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_repeat_setup.py)
+
+### Can Polar identify which attempt was deeper?
+
+**Plain language.** Sometimes the Polar trace moved farther on the
+deeper attempt, but had too many small peaks to identify that breath
+unambiguously. Packet history had one clear peak and following trough
+in both attempts for 14 of 20 eligible pairs in Pilot 1 and 5 of 24
+in Pilot 2. In the second wearer, 30 of the 48 individual Polar slots
+contained extra turns. Vernier had one peak and following trough in all 48.
+
+| Packet-history measurement | Pilot 1 | Pilot 2 | Both |
+|---|---:|---:|---:|
+| Paired breaths with a Vernier depth difference of at least 0.05 setup spans | 16 | 5 | 21 |
+| Polar changed ≥0.05 in the belt’s direction using its own peak and trough | 6 | 0 | 6 |
+| Polar changed ≥0.05 in the belt’s direction at Vernier’s peak and trough | 10 | 2 | 12 |
+
+**Technical calculation.** Pair repetitions 5 and 6 within each wearer
+and condition. Within each 40-second trial, detect turns separately
+for each waveform using Gaussian smoothing (0.15 s standard deviation),
+at least 1.5 s between like turns, and 10% of its 5th–95th percentile
+span as prominence. Within each ten-second slot, require a unique peak
+followed by a unique trough and at least 90 valid 10 Hz ticks. Depth
+is their difference on the original waveform. Vernier supplied 44
+usable pairs out of 48. A change scores when Polar’s difference is at
+least 0.05 spans in the belt’s direction. Missing or ambiguous Polar
+turns stay in the denominator. The independently marked packet trace
+also followed 7 of 24 shifts in peak time and 6 of 23 shifts in trough
+time (Vernier change ≥0.30 s, Polar change ≥0.10 s in the same direction).
+These comparisons concern repeated paced breaths; intended effort was unrecorded.
+
+**Sources.** [Paired landmarks, thresholds and matching sensitivity](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_breaths.py)
+
+### What happened when the cue was off between blocks?
+
+**Plain language.** Both wearers took three 90-second breaks with the
+instruments still recording. During Pilot 2’s middle break, the two
+waveforms had essentially zero correlation and the median Polar movement
+went the opposite way at the belt’s rises and falls. In Pilot 1’s last
+break, Polar averaged 2.29 setup spans above Vernier. The recordings
+leave breathing, posture changes and other movement mixed together.
+[See all six breaks on the original scale](../../?plot=control#between-block-rest)
+
+| Pilot | Break after trial | Vernier r | Phase locking | Rise / fall gain | Mean Polar minus Vernier | Level RMSE |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 9 | 0.230 | 0.464 | 0.335 / 0.504 | −0.109 | 0.694 |
+| 1 | 18 | 0.649 | 0.643 | 1.278 / 1.436 | 0.368 | 0.901 |
+| 1 | 27 | 0.260 | 0.182 | 0.156 / 0.298 | 2.288 | 2.689 |
+| 2 | 9 | 0.551 | 0.521 | 0.750 / 0.555 | 0.309 | 1.202 |
+| 2 | 18 | 0.009 | 0.285 | −0.031 / −0.257 | 0.009 | 0.980 |
+| 2 | 27 | 0.053 | 0.326 | 0.868 / 1.023 | 0.521 | 1.280 |
+
+**Technical calculation.** Keep the original first-two-breath
+matched-timing fit and 10 Hz clock running across all trials and breaks.
+Each interval uses its recorded rest start and end. All 5,402 ticks had
+both Polar and Vernier readings and the target stream was silent. Use
+the original fixed scale, measure level error in setup spans and score
+each interval on its own. The phase score describes agreement of the two
+recorded waveforms. The breaks have no independent airflow, posture or
+instructed hold labels.
+
+**Sources.** [Inter-block rest scores for three frozen readouts](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_rest_breaks.py) · [Plotted samples](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/plot_rest_breaks.py)
+
 ## Does Polar recognize deeper uncued breaths?
 
 **Plain language.** During each wearer’s final three-minute rest, a
