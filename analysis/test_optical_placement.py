@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+from benchmark_optical_linkage import candidates, linkage_angles, path_lengths
 from benchmark_optical_placement import (
     SOURCE_HZ,
     held_readout,
@@ -12,6 +13,43 @@ from scipy.spatial.transform import Rotation
 
 
 class OpticalPlacementTest(unittest.TestCase):
+    def test_expansion_length_ignores_rigid_translation_and_rotation(self):
+        x, y = np.meshgrid(np.arange(4), np.arange(4))
+        grid = np.stack((x, y, x * 0), axis=-1)[None, ...]
+        rotation = Rotation.from_euler("xz", [30, 40], degrees=True)
+        displaced = rotation.apply(grid.reshape(-1, 3)).reshape(grid.shape) + 10
+        for label, length in path_lengths(grid).items():
+            np.testing.assert_allclose(path_lengths(displaced)[label], length)
+
+    def test_linkage_keeps_fixed_gain_and_sustains_out_of_setup_levels(self):
+        # Reach levels beyond both anchors, in irregular order and without a cue.
+        lengths = np.repeat([0.0, 3.0, 6.0, -4.5, 1.5], [20, 20, 43, 61, 40])
+        frames = np.broadcast_to(np.eye(3), (len(lengths), 3, 3))
+        gravity = np.array([0, 1, 0])
+        for axis in (0, 2):
+            measured = linkage_angles(frames, gravity, lengths, 15, axis)[:, 0]
+            level = (measured - measured[0]) / (measured[20] - measured[0])
+            np.testing.assert_allclose(level, lengths / 3, atol=1e-12)
+        leans = Rotation.from_euler("xz", [[2, 0], [0, 2]], degrees=True).apply(gravity)
+        in_plane = linkage_angles(frames, leans, lengths, 15, 0)
+        np.testing.assert_allclose(in_plane[:, 0], lengths / 15)
+        np.testing.assert_allclose(in_plane[:, 1], lengths / 15 - np.deg2rad(2))
+
+    def test_linkage_uses_only_completed_setup_and_available_geometry(self):
+        x, y = np.meshgrid(np.arange(4) * 50, np.arange(4) * -60)
+        motion = np.repeat([0.0, 4.0, -2.0], 40)[:, None, None] / 180
+        grid = np.stack((x + 0 * motion, y * (1 + motion), x * 0 + 0 * motion), axis=-1)
+        neutral, setup_hold = slice(0, 40), slice(40, 80)
+        name = "along_1/in_plane_15mm"
+        complete = next(
+            row for row in candidates(grid, neutral, setup_hold) if row[0] == name
+        )
+        prefix = next(
+            row for row in candidates(grid[:100], neutral, setup_hold) if row[0] == name
+        )
+        np.testing.assert_array_equal(prefix[1], complete[1][:100])
+        np.testing.assert_array_equal(prefix[2], complete[2][:100])
+
     def test_minimax_balances_lean_errors_at_unit_breath_gain(self):
         breath = np.array([1.0, 0.0])
         leans = np.array([[0.8, 1.0], [0.2, -1.0]])

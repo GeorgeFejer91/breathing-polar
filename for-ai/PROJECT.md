@@ -295,6 +295,12 @@ representation.
   against r = 0.662 and PLV = 0.913 at the same unmodified gain.
   Separate offsets helped a simulation with imposed delays and amplified
   noise around held levels.
+- [x] [Model a passive expansion-to-tilt mount](../analysis/README.md#convert-chest-expansion-into-polar-tilt).
+  An outer longitudinal strip drove a virtual H10 to optical r = 0.952
+  with entry and release gains of 0.95 and 0.97 across 22 later holds.
+  Near-flat calibration caused severe errors in some recordings. The
+  best median strain-belt r in five irregular recordings was 0.681.
+  A physical displacement and hold check is needed before wearer trials.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

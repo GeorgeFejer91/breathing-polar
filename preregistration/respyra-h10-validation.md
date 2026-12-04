@@ -123,6 +123,18 @@ sensors. Keep the model and gain fixed for the subsequent control blocks.
 Include a position with and without a natural back support if available.
 [Optical placement screen](../analysis/README.md#screen-strap-placement-with-optical-chest-motion)
 
+If the passive expansion-to-tilt mount is prototyped, qualify it on a
+bench before the wearer block. Use a displacement gauge to record actual
+strip travel as the H10 streams raw acceleration. Record repeated rises,
+falls, and four-second holds at several positions on both sides of the
+setup range. Test the same steps after a refit and at known forward and
+side orientations. Estimate each direction's gain, minimum reproducible
+movement, hysteresis, hold drift, and usable travel. Set a minimum angular
+setup span and report its rejection rate. The gauge verifies the mechanics
+of the mount. Use the same Polar-only wearer setup and concurrent Vernier
+and airflow to assess wearable feedback in a separate recording.
+[Virtual linkage screen](../analysis/README.md#convert-chest-expansion-into-polar-tilt)
+
 For the development comparison, the optional posture setup records four
 lean captures at the instructed middle level. Review the parallel Vernier
 and airflow traces for changes in chest level during these captures.

@@ -1114,6 +1114,69 @@ placement and calibration screen using measured surface motion from
 supine participants. It supplies neither a Polar H10–Vernier score nor
 seated wearer-directed feedback evidence.
 
+### Convert chest expansion into Polar tilt
+
+Model a passive mount that turns the H10 as the chest lengthens or
+shortens. A guided strip spanning four torso markers drives a drum with
+a 15 or 30 mm radius. Simulate both forward pitch and a turn in the plane
+of the chest, with the pod centered on the same middle patch in both
+cases. Compare four strips across the chest, four along the torso, and
+three equal averages of adjacent longitudinal strips. Use only one
+virtual accelerometer readout per design. The direct-tilt controls use
+local chest angle without a linkage. [Benchmark](benchmark_optical_linkage.py)
+
+At a fixed posture, an extension of `d` millimeters rotates the ideal
+mount by `d / radius` radians. Within the operating angle range, the
+gravity readout preserves that change in both directions. A fixed
+two-anchor scale can report levels beyond the setup anchors and maintain
+a steady output as long as the strip stays at the same length. The
+simulation omits slack, friction, strap slippage and inertia. It uses
+recorded supine chest mechanics with a virtual upright gravity vector.
+It also tests the effect of imposed forward and sideways rotations of ±2°.
+
+```powershell
+uv run analysis/benchmark_optical_linkage.py "Breath Hold.zip" --irregular "Irregular Breathing.zip"
+```
+
+Use the [source archives](https://doi.org/10.6084/m9.figshare.c.3258022).
+The hold comparison uses separately scaled optical belt-marker movement.
+Set each signal's scale from the first marked candidate hold and the
+preceding neutral period, then freeze it for later holds. The marked
+intervals were screened offline with the hand switch and nasal trace.
+Compute trailing block means and a 0.25 s exponential smoother, with no
+phase or pace input to the tracking estimate. Take medians within wearer
+and then across wearers. The table shows exploratory comparisons on the
+same 22 later candidate holds from eight wearers.
+
+| Virtual mount | Optical r | Entry / release gain | Hold MAE | Forward / side lean error |
+| --- | ---: | ---: | ---: | ---: |
+| Direct center tilt | 0.448 | 0.53 / 1.00 | 0.506 | 1.407 / 0.113 |
+| Direct upper-right tilt | 0.768 | 0.72 / 0.87 | 0.533 | 3.463 / 3.664 |
+| Outer longitudinal strip, in-plane, 15 mm | 0.952 | 0.95 / 0.97 | 0.105 | 0.008 / 0.129 |
+| Next longitudinal strip, in-plane, 15 mm | 0.903 | 0.85 / 1.28 | 0.103 | 0.006 / 0.141 |
+| Average of those two strips, in-plane, 15 mm | 0.935 | 0.87 / 1.11 | 0.073 | 0.007 / 0.135 |
+
+Level and lean errors use each signal's setup span as one unit. The outer
+strip followed the measured direction on 20 of 22 entries and 20 of 22
+releases. The median wearer correlation was 0.952, with individual
+wearer medians from −0.48 to 0.99. The largest wearer-median hold error
+was 41.87 spans after an almost flat setup. Requiring at least 5° of
+setup travel would retain 15 of the 22 holds from five of eight wearers.
+On that subset the outer strip reached optical r = 0.976 and hold
+MAE = 0.049. Matched center-tilt scores were 0.454 and 0.616. Setup
+acceptance belongs alongside performance on accepted holds.
+
+The five irregular-breathing recordings use the simultaneously recorded
+BIOPAC strain belt. Each signal uses its own 10th and 90th percentiles
+from the first 30 s as the frozen scale. Some wearers also contributed
+hold recordings. The best median signed correlation among the virtual
+mounts was 0.681 for the next longitudinal strip, with phase locking of
+0.645 and level RMSE of 0.890 across five trials.
+The outer strip scored 0.471 and 0.623 for correlation and phase locking.
+The optical hold results justify testing this geometry with an actual H10.
+Agreement across irregular breaths and physical Polar–Vernier validation
+are still outstanding. [Recording and marker layout](https://doi.org/10.1038/sdata.2017.52)
+
 ### Minimize the worst effect of posture in both directions
 
 The calibration fits a fixed set of acceleration weights. It minimizes
