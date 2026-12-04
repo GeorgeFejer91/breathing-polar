@@ -12,6 +12,7 @@ from polar_packet_readout import Packet
 from polar_repeat_live import (
     CUES,
     MATCHED_LEVELS,
+    STAGE_LEVELS,
     PacketInput,
     capture_setup,
     run_two_breath,
@@ -56,6 +57,120 @@ class SimulatedMini:
 
 
 class RepeatLiveTests(unittest.TestCase):
+    def test_rest_adjusted_acquisition_records_windows_origins_and_emits_chosen_peer(
+        self,
+    ):
+        for chosen, request in ((0, "setup-choice"), (1, STAGE_LEVELS[1])):
+            with self.subTest(mapping=request), tempfile.TemporaryDirectory() as folder:
+                args = arguments(
+                    [
+                        "--osc-acc-address",
+                        "/H10_ACC",
+                        "--osc-acc-rate",
+                        "100",
+                        "--rest-adjusted-setup",
+                        "--csv",
+                        str(Path(folder) / "run.csv"),
+                        "--feedback-mapping",
+                        request,
+                        "--duration-s",
+                        "0.5",
+                    ]
+                )
+                feed = SimulatedMini({})
+                primary, peer = Mock(), Mock()
+
+                def setup(inlet, source, clock, windows, cues, **options):
+                    inlet.windows = windows
+                    return capture_setup(inlet, source, clock, windows, cues, **options)
+
+                def drive(inlet, *a, **kw):
+                    return track(
+                        inlet,
+                        *a,
+                        sleep=lambda dt: setattr(inlet, "now", inlet.now + dt),
+                        **kw,
+                    )
+
+                with (
+                    patch("builtins.input", return_value=""),
+                    redirect_stdout(io.StringIO()),
+                    patch("polar_repeat_live.capture_setup", side_effect=setup),
+                    patch("polar_repeat_live.track", side_effect=drive),
+                ):
+                    run_two_breath(
+                        args,
+                        feed,
+                        primary,
+                        peer,
+                        feed.clock,
+                        lambda *a, **kw: ([[0, 0, 1000]], (1, 2)),
+                        "stage-comparison",
+                    )
+                meta = json.loads(args.csv.with_suffix(".setup.json").read_bytes())
+                w = meta["windows_lsl_s"]
+                self.assertEqual(w["uncued_range"][1], w["uncued_rest"][0])
+                self.assertEqual(w["uncued_rest"][1], w["paced_setup"][0])
+                np.testing.assert_allclose(
+                    [
+                        np.ptp(w[name])
+                        for name in ("uncued_range", "uncued_rest", "paced_setup")
+                    ],
+                    [30, 180, 20],
+                )
+                details = meta["stage_centers_check"]
+                self.assertEqual(details["feedback_mapping"], STAGE_LEVELS[chosen])
+                self.assertEqual(details["comparison_channels"], list(STAGE_LEVELS))
+                self.assertEqual(set(details["marked_level_check"]), set(STAGE_LEVELS))
+                self.assertGreater(details["parameters"]["gain"], 0)
+                self.assertEqual(len(details["parameters"]["coefficients"]), 10)
+                for transition in details["cue_transitions"]:
+                    self.assertAlmostEqual(
+                        transition["scheduled_lsl_s"], transition["announced_lsl_s"]
+                    )
+                self.assertEqual(len(details["cue_transitions"]), len(CUES) + 2)
+                self.assertGreater(len(peer.push_sample.call_args_list), 0)
+                for active, paired in zip(
+                    primary.push_sample.call_args_list,
+                    peer.push_sample.call_args_list,
+                    strict=True,
+                ):
+                    self.assertEqual(
+                        active.kwargs["timestamp"], paired.kwargs["timestamp"]
+                    )
+                    self.assertEqual(active.args[0][0], paired.args[0][chosen])
+                    self.assertTrue(np.isfinite(paired.args[0]).all())
+
+    def test_lost_packets_during_rest_abort_before_paced_setup(self):
+        windows, transitions = {}, []
+
+        class Interrupted(SimulatedMini):
+            def pull_packets(self, timeout=0):
+                arrivals = super().pull_packets(timeout)
+                return (
+                    []
+                    if "uncued_rest" in windows
+                    and self.now >= windows["uncued_rest"][0] + 30
+                    else arrivals
+                )
+
+        feed = Interrupted(windows)
+        with (
+            patch("builtins.input", return_value=""),
+            redirect_stdout(io.StringIO()),
+            self.assertRaisesRegex(ValueError, "Stale Polar packet"),
+        ):
+            capture_setup(
+                feed,
+                PacketInput(100, Mock()),
+                feed.clock,
+                windows,
+                transitions,
+                rest_adjusted=True,
+            )
+        self.assertEqual(len(transitions), 1)
+        self.assertLess(feed.clock(), windows["paced_setup"][0])
+
     def test_independent_projection_gain_failure_stops_paced_setup(self):
         from polar_repeat_setup import STRONG
 
@@ -124,7 +239,14 @@ class RepeatLiveTests(unittest.TestCase):
             peer, main = Mock(), Mock()
 
             def setup(
-                inlet, source, clock, windows, announcements, *, projection_matched
+                inlet,
+                source,
+                clock,
+                windows,
+                announcements,
+                *,
+                projection_matched,
+                rest_adjusted=False,
             ):
                 self.assertTrue(projection_matched)
                 # First tracking tick is missing; the second notification confirms cadence.

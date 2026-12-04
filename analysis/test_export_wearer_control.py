@@ -141,7 +141,7 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
-            if mode == "projection_matched":
+            if mode in ("projection_matched", "stage_centers"):
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
             if mode not in OSC_MODES:
                 setup[f"{mode}_check"]["corrected_calibration"] = (
@@ -298,6 +298,26 @@ class WearerExportTest(unittest.TestCase):
 
     def test_projection_matched_levels_score_holds_as_the_selected_timing_output(self):
         self.assert_comparison_scores_holds("projection_matched")
+
+    def test_rest_adjusted_levels_score_the_same_holds_as_the_selected_midpoint(self):
+        self.assert_comparison_scores_holds("stage_centers")
+
+    def test_rest_adjusted_export_requires_the_recorded_midpoint_order(self):
+        labels = COMPARISON_MODES["stage_centers"]
+        self.make_recording(feedback=labels[0], mode="stage_centers")
+        original = json.loads(self.setup.read_bytes())
+        for channels in (None, list(reversed(labels))):
+            with self.subTest(channels=channels):
+                setup = original.copy()
+                fields = original["stage_centers_check"].copy()
+                if channels is None:
+                    del fields["comparison_channels"]
+                else:
+                    fields["comparison_channels"] = channels
+                setup["stage_centers_check"] = fields
+                self.setup.write_text(json.dumps(setup))
+                with self.assertRaisesRegex(ValueError, "sidecar comparison channels"):
+                    self.export()
 
     def test_projection_matched_export_rejects_reversed_sidecar_channel_order(self):
         labels = COMPARISON_MODES["projection_matched"]

@@ -6,7 +6,13 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from benchmark_pilot_baselines import prepare_baselines, score_reserved
 from benchmark_polar_correlation import load_trials
-from polar_stage_centers import pre_baseline_period, stage_center_readouts
+from export_replay_winners import trial_rows
+from polar_stage_centers import (
+    STAGE_LEVELS,
+    StageCenterTracker,
+    pre_baseline_period,
+    stage_center_readouts,
+)
 from reconstruct_pilot_feedback import ROOT, read_recording
 
 
@@ -32,6 +38,42 @@ def fixture():
 
 
 class StageCentersTests(unittest.TestCase):
+    def test_live_steps_preserve_small_commands_and_reset_on_missing_input(self):
+        tracker = StageCenterTracker.fit(*fixture())
+        before = tracker.parameters()
+        steady = []
+        # 0.007 rad is one tenth of the synthetic 0.07 rad peak-to-peak setup
+        # breath, whose paced instruction traverses half a display setup span.
+        for angle in (0, 0.007, 0, -0.007, 0, 0.12, -0.12):
+            xyz = [np.sin(angle), 0.0, np.cos(angle)]
+            samples = np.asarray([tracker.step(xyz) for _ in range(80)])
+            np.testing.assert_allclose(
+                samples[-40:], np.broadcast_to(samples[-1], (40, 2)), atol=1e-7, rtol=0
+            )
+            steady.append(samples[-1])
+        steady = np.asarray(steady)
+        np.testing.assert_allclose(
+            steady[[0, 2, 4]], np.broadcast_to(steady[0], (3, 2)), atol=1e-10
+        )
+        self.assertTrue(
+            ((steady[1] - steady[0] > 0.04) & (steady[1] - steady[0] < 0.06)).all()
+        )
+        self.assertTrue(
+            ((steady[0] - steady[3] > 0.04) & (steady[0] - steady[3] < 0.06)).all()
+        )
+        self.assertTrue((steady[5] > 1).all() and (steady[6] < 0).all())
+        self.assertTrue(np.isnan(tracker.step(None)).all())
+        np.testing.assert_allclose(tracker.step([0, 0, 1]), steady[0], atol=1e-10)
+        self.assertEqual(tracker.parameters(), before)
+        ordered = tracker.check_marked_levels(
+            [[np.sin(angle), 0.0, np.cos(angle)] for angle in (-0.007, 0, 0.007)]
+        )
+        for i, name in enumerate(STAGE_LEVELS):
+            self.assertEqual(ordered[name]["ordering"], "increasing")
+            np.testing.assert_allclose(
+                list(ordered[name]["levels"].values()), steady[[3, 0, 1], i], atol=1e-10
+            )
+
     def test_marker_pair_clock_correction_and_ambiguous_marker_rejection(self):
         with TemporaryDirectory() as work:
             path = Path(work)
@@ -110,7 +152,19 @@ class StageCentersTests(unittest.TestCase):
         if not files:
             self.skipTest("Original Polar pilot recordings unavailable")
         self.assertEqual(len(files), 2)
-        trials = [t for t in load_trials(ROOT / "docs/replay") if t.repeat in (5, 6)]
+        replay = ROOT / "docs/replay"
+        all_trials = load_trials(replay, include_setup=True)
+        trials = [t for t in all_trials if t.repeat in (5, 6)]
+        repeats = {(t.pilot, t.number): t.repeat for t in all_trials}
+        public = json.loads((replay / "pilot-winners-control.json").read_bytes())
+        columns = [
+            0,
+            *(
+                1 + public["columns"].index(k)
+                for k in ("control_stage_range", "control_stage_cue")
+            ),
+        ]
+        slots = {(s["condition"], s["repeat"]): s["tracks"] for s in public["trials"]}
         attempts = {}
         for pilot, file in enumerate(files, 1):
             timeline, _ = prepare_baselines(read_recording(file.parent))
@@ -126,6 +180,36 @@ class StageCentersTests(unittest.TestCase):
                     timeline.windows[0][-2],
                 )
             )
+            clock = timeline.clock
+            start = timeline.windows[0][-2]
+            tracker = StageCenterTracker.fit(
+                timeline.packet, timeline.xyz, timeline.range_setup, clock, rest, start
+            )
+            active = clock >= start + 20
+            latest = np.searchsorted(timeline.packet, clock[active], side="right") - 1
+            streamed = np.asarray(
+                [
+                    tracker.step(
+                        timeline.xyz[j]
+                        if j >= 0 and tick - timeline.packet[j] <= 0.75
+                        else None
+                    )
+                    for tick, j in zip(clock[active], latest, strict=True)
+                ]
+            )
+            np.testing.assert_allclose(streamed, waves[active], atol=2e-13, rtol=0)
+            continuous = np.full_like(waves, np.nan)
+            continuous[active] = streamed
+            available = clock >= timeline.windows[0][-1]
+            for number, condition, _, start, end in timeline.windows:
+                repeat = repeats[pilot, number]
+                rendered = np.asarray(
+                    trial_rows(clock, continuous, available, start, end), dtype=float
+                )
+                released = np.asarray(slots[condition, repeat][pilot - 1], dtype=float)[
+                    :, columns
+                ]
+                np.testing.assert_array_equal(rendered, released)
             indices = timeline.trial_indices(t for t in trials if t.pilot == pilot)
             attempts.update({(pilot, n): waves[ix] for n, ix in indices.items()})
         absolute, paired = score_reserved(trials, attempts, ("range", "cue"))

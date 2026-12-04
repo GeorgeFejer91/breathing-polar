@@ -1041,6 +1041,27 @@ A synthetic H10 packet run held high, middle and low outputs at 1.263,
 0.507 and −0.249 in their final seconds and the display blanked during a
 dropout. [Archived wearer results and timing calculation](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#matched-timing)
 
+For rest-adjusted tilt, collect the same 30 s range, then 180 s of quiet
+breathing, followed by two ten-second paced breaths. Both readouts use the
+same frozen tilt direction, gain and timing correction. Select the range
+midpoint (default) or `polar_stage_cue` for the midpoint of the two setup
+breaths. The comparison stream records both readouts in that order.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --rest-adjusted-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --csv .for-ai-local/rest-polar.csv --feedback-mapping polar_stage_range
+uv run analysis/polar_control_display.py --source-id rest-polar --csv .for-ai-local/rest-display.csv
+```
+
+Changing the midpoint moves the whole trace vertically. In both cases the
+participant can move the signal past the setup range or maintain a steady
+tilt. In a real-time test with simulated H10 packets, the range-midpoint
+display showed 1.263, −0.271 and 0.496 near the ends of the high, low and
+middle plateaus. It blanked when packets stopped and returned to 0.496
+when the middle tilt resumed. The software output and the worn strap
+answer different questions. Wearer-directed box breathing with this
+display awaits a recording.
+[Archived performance, setup calculation and replay](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#does-resting-posture-help-during-setup)
+
 The packet log records device endpoints, host receipts and input quality.
 The host receipt serves as the latest-sample availability proxy. The
 display records its own redraws and clipping. For a wearer run, record the
@@ -2434,9 +2455,10 @@ repeated. The [three-minute baselines](#three-minute-relaxation-baselines)
 show both complete final recordings at a fixed scale. Deliberate H10–Vernier
 hold and free-pace performance remain pending.
 
-Regenerate both assets with `uv run analysis/export_control_replay.py`.
-The summary loads separately from the traces, which the browser requests
-on entering the control view. [Aggregate scores](../docs/replay/pilot-control-scores.json)
+Regenerate the scores, paced traces and quiet-window traces with
+`uv run analysis/export_control_replay.py`. The browser loads the
+summary first and requests each set of traces when its view opens.
+[Aggregate scores](../docs/replay/pilot-control-scores.json)
 
 To check dependence on the choice of setup breaths, run
 `uv run analysis/benchmark_setup_repeatability.py`. It fits the first
@@ -2459,6 +2481,16 @@ threshold. `uv run analysis/plot_quiet_levels.py` regenerates one
 Vernier-selected example per wearer. `uv run analysis/benchmark_cue_transitions.py`
 compares changes in level at the original cue stream boundaries.
 [Steady belt levels](../docs/polar-tracking/control/index.md#when-vernier-was-steady-for-four-seconds)
+
+The control replay export also computes steadiness and absolute level error
+across these same windows for each plotted Polar method. It writes the
+18 intervals to `docs/replay/pilot-quiet-windows.json`. The quiet-window
+viewer loads these traces when opened. To compare causal
+changes to the matched-timing readout against later, reserved measurements,
+run `uv run analysis/benchmark_motion_agreement.py` for directional timing
+correction and `uv run analysis/benchmark_quiet_medians.py` for trailing
+medians on incoming packets or displayed samples.
+[Filter settings, selection and later results](../docs/polar-tracking/control/index.md#can-smoothing-steady-the-trace-and-preserve-voluntary-changes)
 
 For the deep, normal and shallow trials, run
 `uv run analysis/benchmark_depth_conditions.py` on the released replay.

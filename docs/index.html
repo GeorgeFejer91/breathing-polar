@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=matched-timing">
+  <link rel="stylesheet" href="replay/replay.css?v=quiet-window-columns">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=repeated-axis"></script>
+  <script type="module" src="replay/replay.js?v=quiet-rest"></script>
 </head>
 <body>
   <main>
@@ -197,17 +197,27 @@
       <p class="note">Adding quiet rest to the setup raised reserved-trial correlation to 0.752, with larger errors in absolute height. Plot <a href="?plot=control&amp;readout=control_stage_range#waveform-comparison">rest-adjusted tilt with the range midpoint</a>, <a href="?plot=control&amp;readout=control_stage_cue#waveform-comparison">the paced midpoint</a> or <a href="?plot=control&amp;readout=control_repeated_axis#waveform-comparison">the repeated tilt direction</a>. <a href="#quiet-vernier-levels">See what happened when Vernier stayed steady for four seconds.</a></p>
       <p class="note" id="control-cue-only">Replaying the cue alone reached r = 0.938 against Vernier. Both wearers followed it. When the same cue was repeated, the cue tracked very little of the difference between attempts (r = 0.008). <a href="polar-tracking/control/#what-can-the-cue-predict-on-its-own">Cue comparison and timing</a></p>
       <p class="note" id="control-scores-status" role="status">Loading bio-responsiveness scores.</p>
-      <p class="note benchmark-scroll-hint" id="control-scroll-hint">Scroll the table for phase, movement gain and level error.</p>
+      <p class="note benchmark-scroll-hint" id="control-scroll-hint">Scroll for movement gain, quiet windows and individual trial counts.</p>
       <div class="benchmark-scroll" id="control-scores" role="region" aria-labelledby="control-benchmark-title" aria-describedby="control-scroll-hint" tabindex="0" hidden>
         <table class="benchmark-table control-scores-table">
           <caption class="benchmark-caption" id="control-scores-caption"></caption>
           <thead><tr>
             <th scope="col">Waveform</th><th scope="col">Vernier r</th><th scope="col">PLV</th>
-            <th scope="col">Rise gain</th><th scope="col">Fall gain</th><th scope="col">Level error</th><th scope="col" aria-label="Trials with Vernier r ≥ 0.90">r ≥ 0.90</th>
+            <th scope="col">Rise gain</th><th scope="col">Fall gain</th><th scope="col">Level error</th><th scope="col">Quiet windows</th><th scope="col">Quiet level error</th><th scope="col" aria-label="Trials with Vernier r ≥ 0.90">r ≥ 0.90</th>
           </tr></thead>
           <tbody id="control-scores-rows"></tbody>
         </table>
       </div>
+      <p class="note">Quiet windows count how often Polar also stayed steady during four seconds of low, steady Vernier force in uncued rest. Select a count to plot that method against Vernier. Quiet level error is the median of the windows’ mean absolute differences in height, in setup spans. <a href="#quiet-vernier-levels">View two recorded windows</a> · <a href="polar-tracking/control/#when-vernier-was-steady-for-four-seconds">Scoring criteria</a></p>
+      <details id="quiet-window-replay">
+        <summary>Plot a four-second quiet window</summary>
+        <div class="benchmark-controls" id="quiet-window-controls" hidden>
+          <label>Polar waveform<select id="quiet-method"></select></label>
+          <label>Recorded interval<select id="quiet-interval"></select></label>
+        </div>
+        <p class="note" role="status" id="quiet-window-status"></p>
+        <div id="quiet-window-chart"></div>
+      </details>
       <p class="note">Matched timing reached a signed Vernier r of at least 0.90 in two trials. In Pilot 1, the Polar trace moved farther than the belt during <a href="?plot=control&amp;readout=control_projection_matched&amp;pilot=1&amp;condition=shallow&amp;repeat=5#waveform-comparison">shallow breathing, repeat 5</a>, and less far during <a href="?plot=control&amp;readout=control_projection_matched&amp;pilot=1&amp;condition=deep&amp;repeat=6#waveform-comparison">deep breathing, repeat 6</a>. Both used the color target. <a href="polar-tracking/control/#which-trials-reached-090-against-vernier">Scores after removing the shared ten-second rhythm</a></p>
       <p class="note">Using the measurements inside each Polar packet raised paced r to 0.745. The trace reproduced 73% of the belt’s rise and 75% of its fall. Matched timing reproduced 77% and 78%. Plot <a href="?plot=control&amp;readout=control_packet_history#waveform-comparison">packet history</a> or <a href="?plot=control&amp;readout=control_local_motion#waveform-comparison">motion resembling the setup breaths</a> against Vernier. <a href="polar-tracking/control/#can-finer-motion-history-improve-feedback">Compare paced and uncued results</a></p>
       <p class="note" id="setup-repeatability">The setup breaths mattered. Using the first two gave r = 0.743 on later trials. Using the next two gave 0.450. Averaging the two estimates gave 0.682. <a href="polar-tracking/control/#does-it-matter-which-breaths-polar-learns-from">See how the wearers breathed during setup.</a></p>

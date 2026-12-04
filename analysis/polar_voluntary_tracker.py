@@ -724,6 +724,13 @@ def arguments(argv=None):
         help="use 30 s unpaced range and two 10 s paced breaths from Mini OSC packets",
     )
     modes.add_argument(
+        "--rest-adjusted-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const="stage_centers",
+        help="use 30 s of range, 180 s of uncued rest and two paced breaths to compare range and paced midpoints",
+    )
+    modes.add_argument(
         "--projection-matched-timing",
         dest="comparison_mode",
         action="store_const",

@@ -117,6 +117,8 @@ def output_level(points, motion, sideways, gain=0.8, offset=0.0):
 class RepeatSetupTracker:
     """One fitted wearer. Consume one latest fresh packet mean, or None, per tick."""
 
+    LEVEL_KEYS = (PRIMARY, STRONG + " cue anchors")
+
     def __init__(self, radius, axis, tangent, center, scale, coefficients, weights):
         self.radius = radius
         self.axis = axis
@@ -367,7 +369,7 @@ class RepeatSetupTracker:
 
         steady = dict(
             zip(
-                (PRIMARY, STRONG + " cue anchors"),
+                self.LEVEL_KEYS,
                 self._selected_levels(points, 0.0),
                 strict=True,
             )

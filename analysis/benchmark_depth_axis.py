@@ -14,39 +14,21 @@ from benchmark_paired_breaths import difference_scores, paired_observations, sum
 from benchmark_paired_deviations import DEPTH_FLOOR, repeat_pairs
 from benchmark_pilot_baselines import prepare_baselines, score_reserved
 from benchmark_polar_correlation import balanced, load_trials
-from benchmark_polar_only import packet_grid, spans
 from benchmark_rest_breaks import rest_breaks
 from benchmark_uncued_breaths import score as score_breaths
 from benchmark_volitional_feedback import OUTCOMES, vernier_scores
-from polar_gravity_correction import remove_direction
 from polar_repeat_setup import (
     DELAYS,
     HZ,
     RepeatSetupTracker,
     corrections,
-    lag_deltas,
-    smooth_rows,
     two_cycle_scale,
-    unit,
 )
+from polar_stage_centers import components
 from reconstruct_pilot_feedback import ROOT, read_recording
 from threadpoolctl import threadpool_limits
 
 METHODS = ("matched", "half rotation", "full rotation")
-
-
-def components(geometry, packet, xyz, clock):
-    if not np.allclose(np.diff(clock), 1 / HZ, rtol=0, atol=1e-6):
-        raise ValueError("Expected regular 10 Hz inference ticks")
-    rows, fresh, _ = packet_grid(packet, xyz, clock)
-    points = np.full((len(clock), 2), np.nan)
-    history = np.full((len(clock), 2 * len(DELAYS)), np.nan)
-    for part in spans(fresh):
-        body = remove_direction(rows[part], geometry.axis, geometry.radius, 1)
-        tilt = unit(smooth_rows(body)) @ geometry.tangent
-        points[part] = (tilt - geometry.center) / geometry.scale
-        history[part] = lag_deltas(points[part])
-    return points, history
 
 
 def fit_depth_axis(

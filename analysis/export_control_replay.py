@@ -12,8 +12,12 @@ from pathlib import Path
 import numpy as np
 from benchmark_feedback_agreement import CONDITIONS
 from benchmark_paired_deviations import evaluate, released_estimates
+from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import balanced, load_trials
+from benchmark_quiet_levels import LOW, SECONDS, TICKS, group_quiet, level_windows
+from benchmark_quiet_levels import PRIMARY as QUIET_LIMIT
 from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
+from benchmark_rest_breaks import rest_breaks
 from benchmark_volitional_asymmetric import FIXED_CENTER_RECIPES
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
 from benchmark_volitional_gravity import calibrate, corrected_inputs
@@ -22,6 +26,7 @@ from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from export_replay_winners import REPEATS, trial_rows, write_json
 from polar_repeat_setup import MATCHED_TIMING
 from polar_stage_centers import pre_baseline_period, stage_center_readouts
+from reconstruct_pilot_feedback import read_recording
 from threadpoolctl import threadpool_limits
 
 TILT_COLUMNS = (
@@ -48,21 +53,29 @@ TRIAL_METRICS = (
 )
 
 
-def control_values(packet, xyz, setup, windows, clock, folder, acceleration):
-    baseline = posture_bank(packet, xyz, setup, windows, clock, fixed_only=True)
+def control_values(packet, xyz, setup, windows, clock, folder, acceleration, *, rest_end=None):
+    # Trial starts alone update posture weights. Score the breaks by keeping the
+    # preceding trial's weights in effect until the next original start.
+    legacy_windows = windows
+    if rest_end is not None:
+        next_starts = [w[-2] for w in windows[1:]]
+        legacy_windows = [
+            (*w[:-1], stop) for w, stop in zip(windows, [*next_starts, rest_end], strict=True)
+        ]
+    baseline = posture_bank(packet, xyz, setup, legacy_windows, clock, fixed_only=True)
     _, raw_mg, rate = acceleration
     radius, _, axes = calibrate(packet, xyz, raw_mg, windows[0][-2])
     corrected, anchors = corrected_inputs(
         xyz, setup, axes["between packets"], radius, 1.0
     )
-    bank = posture_bank(packet, corrected, anchors, windows, clock, fixed_only=True)
+    bank = posture_bank(packet, corrected, anchors, legacy_windows, clock, fixed_only=True)
     corrected_track = bank[GRAVITY_RECIPE]
     high = 0.5 + (1.4 / GRAVITY_RECIPE[3]) * (corrected_track - 0.5)
     fast = smoothing_candidates(
         packet,
         corrected,
         anchors,
-        windows,
+        legacy_windows,
         clock,
         filters=[FAST_CORRECTED[:3]],
         penalties=[FAST_CORRECTED[3]],
@@ -97,9 +110,110 @@ def control_values(packet, xyz, setup, windows, clock, folder, acceleration):
     )
 
 
+def quiet_plot(pilot, after, rows, time, belt, values):
+    """Plot the exact sample slice of a scored window; a failed coverage check masks the trace."""
+    first = rows[0]
+    take = slice(first.first, first.first + TICKS)
+    elapsed = time[take] - first.start_s
+    reference = belt[take]
+    if len(elapsed) != TICKS or elapsed[0] < 0 or elapsed[-1] >= SECONDS:
+        raise ValueError("Quiet plot samples moved outside their scored window")
+    polar, spread, mae = [], [], []
+    for row, wave in zip(rows, values[take].T, strict=True):
+        if row.first != first.first or row.start_s != first.start_s:
+            raise ValueError("Quiet plot methods disagree on the sample window")
+        if np.isfinite(row.mae):
+            excursion = np.ptp(np.quantile(wave, (.05, .95)))
+            error = np.mean(np.abs(wave - reference))
+            if not np.allclose([excursion, error], [row.polar_motion, row.mae], rtol=0, atol=1e-12):
+                raise ValueError("Quiet plot samples disagree with full-precision scoring")
+            polar.append(wave.round(4).tolist())
+            spread.append(row.polar_motion)
+            mae.append(row.mae)
+        else:
+            # Missing native source coverage can invalidate a window even when
+            # individual inference ticks have finite carried-forward positions.
+            polar.append([None] * TICKS)
+            spread.append(None)
+            mae.append(None)
+    return {"pilot": pilot, "after": after, "start_s": first.start_s,
+            "t": elapsed.round(4).tolist(), "vernier": reference.round(4).tolist(),
+            "polar": polar, "spread": spread, "mae": mae}
+
+
+def quiet_rest_windows(folder, original, scored, pilot):
+    streams = read_recording(folder)
+    t, belt = prepare_baselines(streams)
+    final = t.periods["post_baseline"]
+    continuous = control_values(
+        t.packet, t.xyz, {30: t.range_setup}, t.windows, t.clock, folder,
+        streams["Accelerometer"], rest_end=final[1],
+    )
+    for trial, ix in scored:
+        if not np.allclose(continuous[ix], original[ix], rtol=0, atol=1e-10, equal_nan=True):
+            raise ValueError(f"Continuous rest scoring changed original trial {trial.number}")
+
+    intervals = [(n, a, b) for n, a, b, _ in
+                 rest_breaks(*streams["markers"][:2], t.windows, streams["stim"][0])]
+    groups = {name: [] for name in COLUMNS}
+    plotted = []
+    for after, start, stop in [*intervals, ("final", *final)]:
+        mask = (t.clock >= start) & (t.clock < stop)
+        time, ref, values = t.clock[mask] - start, belt[mask], continuous[mask]
+        block = []
+        for name, wave in zip(COLUMNS, values.T, strict=True):
+            rows = level_windows(
+                str(after), stop - start, time, ref, wave,
+                streams["Respiration"][0] - start, t.packet - start, TICKS,
+            )
+            groups[name].extend(rows)
+            block.append(rows)
+        for rows in zip(*block, strict=True):
+            if rows[0].belt_level <= LOW and rows[0].belt_motion <= QUIET_LIMIT:
+                plotted.append(quiet_plot(pilot, after, rows, time, ref, values))
+    return groups, plotted
+
+
+def quiet_rest_scores(pilots):
+    methods = {}
+    for name in COLUMNS:
+        rows = [r for groups in pilots for r in groups[name]]
+        low = group_quiet(rows, QUIET_LIMIT)["low"]
+        methods[name] = {
+            "covered": low["polar_covered"],
+            "steady": low["polar_also_quiet"],
+            "median_level_mae": low["median_window_mae"],
+        }
+    # Each candidate was evaluated on the same Vernier-defined non-overlapping windows.
+    reference = [groups[COLUMNS[0]] for groups in pilots]
+    counts = {str(i): group_quiet(rows, QUIET_LIMIT)["low"]["belt_quiet"]
+              for i, rows in enumerate(reference, 1)}
+    return {"window_seconds": SECONDS, "possible_windows": sum(map(len, reference)),
+            "reference_windows": sum(counts.values()), "pilot_reference_windows": counts,
+            "methods": methods}
+
+
+def quiet_plot_asset(windows, scores):
+    if len(windows) != scores["reference_windows"] or any(
+        sum(w["pilot"] == int(pilot) for w in windows) != n
+        for pilot, n in scores["pilot_reference_windows"].items()
+    ):
+        raise ValueError("Quiet plot counts disagree with the Vernier selection")
+    for i, name in enumerate(COLUMNS):
+        spread = [w["spread"][i] for w in windows if w["spread"][i] is not None]
+        errors = [w["mae"][i] for w in windows if w["mae"][i] is not None]
+        summary = {"covered": len(spread), "steady": sum(bool(v <= QUIET_LIMIT) for v in spread),
+                   "median_level_mae": float(np.median(errors)) if errors else None}
+        if summary != scores["methods"][name]:
+            raise ValueError(f"{name} quiet plots disagree with the replay table")
+    return {"columns": list(COLUMNS), "windows": windows}
+
+
 def build(data, replay):
     observed = load_trials(replay, include_setup=True)
     held_out, score_rows = [], []
+    quiet_windows = []
+    quiet_plots = []
     tracks = {}
     waveforms = json.loads((replay / "pilot-waveform-replay.json").read_bytes())
     belt = [
@@ -117,10 +231,13 @@ def build(data, replay):
         0, len(TILT_COLUMNS), matched_index, matched_index + 1,
         *range(COLUMNS.index("control_repeated_axis"), len(COLUMNS) + 1),
     )
-    for inputs, scored in pilot_inputs(data, observed, with_raw=True):
+    for pilot, (inputs, scored) in enumerate(pilot_inputs(data, observed, with_raw=True), 1):
         windows, clock = inputs[3:5]
         by_number = {number: (start, end) for number, _, _, start, end in windows}
         values = control_values(*inputs)
+        groups, plotted = quiet_rest_windows(inputs[5], values, scored, pilot)
+        quiet_windows.append(groups)
+        quiet_plots.extend(plotted)
         for trial, indices in scored:
             begin, end = by_number[trial.number]
             rows = trial_rows(
@@ -165,6 +282,7 @@ def build(data, replay):
             float(np.ceil((high + 0.1) * 2) / 2),
         ],
         "reserved_trials": len(held_out),
+        "quiet_rest": quiet_rest_scores(quiet_windows),
         "trial_scores": {"columns": list(TRIAL_METRICS), "trials": trial_scores},
         "cue_scores": dict(zip(OUTCOMES, cue.tolist(), strict=True)),
         "scores": dict(
@@ -195,6 +313,7 @@ def build(data, replay):
             for method, scores in paired["methods"].items()
         },
     }
+    projection["quiet_plots"] = quiet_plot_asset(quiet_plots, projection["quiet_rest"])
     return projection
 
 
@@ -207,7 +326,8 @@ if __name__ == "__main__":
         payload = build(args.data, args.replay)
         metadata = {
             key: payload.pop(key)
-            for key in ("scale", "reserved_trials", "scores", "cue_scores", "repeat_differences", "trial_scores")
+            for key in ("scale", "reserved_trials", "scores", "cue_scores", "repeat_differences", "trial_scores", "quiet_rest")
         }
+        write_json(args.replay / "pilot-quiet-windows.json", payload.pop("quiet_plots"))
         write_json(args.replay / "pilot-control-scores.json", metadata)
         write_json(args.replay / "pilot-winners-control.json", payload)

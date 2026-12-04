@@ -8,16 +8,133 @@ from unittest.mock import patch
 
 import numpy as np
 from benchmark_paired_deviations import evaluate, released_estimates
+from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import ROOT, balanced, load_trials
+from benchmark_quiet_levels import TICKS, Window, level_windows
 from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
+from benchmark_rest_breaks import rest_breaks
 from benchmark_volitional_feedback import OUTCOMES, pilot_inputs, vernier_scores
-from export_control_replay import COLUMNS, MOTION_COLUMNS, TRIAL_METRICS
+from export_control_replay import (
+    COLUMNS,
+    MOTION_COLUMNS,
+    TRIAL_METRICS,
+    control_values,
+    quiet_plot,
+    quiet_plot_asset,
+    quiet_rest_scores,
+)
 from polar_repeat_setup import MATCHED_TIMING, RepeatSetupTracker
 from polar_stage_centers import pre_baseline_period, stage_center_readouts
 from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
 
 class ControlReplayTest(unittest.TestCase):
+    def test_quiet_plot_honors_native_gaps_and_keeps_metrics_before_rounding(self):
+        time = .062345 + np.arange(TICKS) / 10
+        stamps = np.arange(-1, 5, .1)
+        belt = .13 + .01 * np.sin(time)
+        trace = .11 + np.linspace(0, .100003 / .90, TICKS)
+        gap = stamps[(stamps < 1) | (stamps > 2.5)]
+        rows = [level_windows("9", 4, time, belt, trace, stamps, packets, TICKS)[0]
+                for packets in (stamps, gap)]
+        plot = quiet_plot(2, 9, rows, time, belt, np.column_stack((trace, trace)))
+        self.assertEqual(plot["t"], time.round(4).tolist())
+        self.assertEqual(plot["vernier"], belt.round(4).tolist())
+        self.assertEqual(plot["polar"], [trace.round(4).tolist(), [None] * TICKS])
+        self.assertAlmostEqual(plot["spread"][0], .100003, places=12)
+        self.assertAlmostEqual(plot["mae"][0], np.mean(np.abs(trace - belt)), places=12)
+        self.assertIsNone(plot["spread"][1])
+        self.assertIsNone(plot["mae"][1])
+
+    def test_all_quiet_plots_match_the_native_ticks_and_the_scored_belt_windows(self):
+        replay = ROOT / "docs/replay"
+        asset = json.loads((replay / "pilot-quiet-windows.json").read_bytes())
+        score = json.loads((replay / "pilot-control-scores.json").read_bytes())["quiet_rest"]
+        keys = [(w["pilot"], w["after"], w["start_s"]) for w in asset["windows"]]
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertEqual(keys, sorted(keys, key=lambda x: (x[0], 36 if x[1] == "final" else x[1], x[2])))
+        self.assertEqual(asset, quiet_plot_asset(asset["windows"], score))
+        published = {(w["pilot"], w["after"], w["start_s"]): w for w in asset["windows"]}
+        matched = COLUMNS.index("control_projection_matched")
+        for pilot, file in enumerate(sorted((ROOT / "data/xdf-csv").glob("*/metadata.json")), 1):
+            streams = read_recording(file.parent)
+            t, reference = prepare_baselines(streams)
+            waves, _ = repeat_setup_inputs(t.packet, t.xyz, t.range_setup, t.clock, t.windows[0][-2],
+                                           None, projection_matched=True)
+            blocks = [(n, a, b) for n, a, b, _ in
+                      rest_breaks(*streams["markers"][:2], t.windows, streams["stim"][0])]
+            for block, first, last in [*blocks, ("final", *t.periods["post_baseline"])]:
+                use = (t.clock >= first) & (t.clock < last)
+                time = t.clock[use] - first
+                y, x = reference[use], waves[MATCHED_TIMING][use]
+                rows = level_windows(str(block), last - first, time, y, x,
+                                     streams["Respiration"][0] - first, t.packet - first, TICKS)
+                for r in rows:
+                    id_ = (pilot, block, r.start_s)
+                    if not (r.belt_level <= .25 and r.belt_motion <= .10):
+                        self.assertNotIn(id_, published)
+                        continue
+                    w = published.pop(id_)
+                    select = (time >= r.start_s) & (time < r.start_s + 4)
+                    self.assertEqual(int(select.sum()), TICKS)
+                    np.testing.assert_array_equal(w["t"], (time[select] - r.start_s).round(4))
+                    np.testing.assert_array_equal(w["vernier"], y[select].round(4))
+                    np.testing.assert_array_equal(w["polar"][matched], x[select].round(4))
+                    self.assertAlmostEqual(w["spread"][matched], r.polar_motion)
+                    self.assertAlmostEqual(w["mae"][matched], r.mae)
+                    polar = np.asarray(w["polar"])
+                    self.assertEqual(polar.shape, (len(COLUMNS), TICKS))
+                    np.testing.assert_allclose(np.ptp(np.quantile(polar, (.05, .95), axis=1), axis=0),
+                                               w["spread"], rtol=0, atol=1e-4)
+                    np.testing.assert_allclose(np.abs(polar - w["vernier"]).mean(axis=1),
+                                               w["mae"], rtol=0, atol=1e-4)
+        self.assertFalse(published)
+
+    def test_quiet_rest_keeps_missing_outputs_in_vernier_denominator(self):
+        def row(level=.1, motion=.05, polar=.09, error=.25):
+            return Window("break", 0., 0, level, motion, .3, polar, error)
+
+        one = {name: [row(), row(level=.5), row(motion=.11)] for name in COLUMNS}
+        two = {name: [row(level=.25, motion=.10, polar=.1, error=.75),
+                      row(polar=.11, error=.50), row(polar=np.nan, error=np.nan)]
+               for name in COLUMNS}
+        for groups in (one, two):
+            groups[COLUMNS[-1]] = [
+                Window(r.block, r.start_s, r.first, r.belt_level, r.belt_motion,
+                       np.nan, np.nan, np.nan) for r in groups[COLUMNS[-1]]
+            ]
+        scores = quiet_rest_scores([one, two])
+        self.assertEqual(scores["possible_windows"], 6)
+        self.assertEqual(scores["pilot_reference_windows"], {"1": 1, "2": 3})
+        self.assertEqual(scores["reference_windows"], 4)
+        self.assertEqual(scores["methods"][COLUMNS[0]], {"covered": 3, "steady": 2, "median_level_mae": .5})
+        self.assertEqual(scores["methods"][COLUMNS[-1]], {"covered": 0, "steady": 0, "median_level_mae": None})
+
+    def test_scored_rest_uses_only_previous_posture_fits_and_completed_packets(self):
+        file = min((ROOT / "data/xdf-csv").glob("*/metadata.json"))
+        streams = read_recording(file.parent)
+        t, _ = prepare_baselines(streams)
+        _, start, end, _ = rest_breaks(*streams["markers"][:2], t.windows, streams["stim"][0])[0]
+        stamps, raw, rate = streams["Accelerometer"]
+        end_prefix = start + 40
+
+        def replay(windows, stop):
+            n = t.packet.searchsorted(stop, side="right")
+            native = n * PACKET_SAMPLES
+            return control_values(
+                t.packet[:n], t.xyz[:n], {30: t.range_setup}, windows, t.clock[t.clock <= stop],
+                file.parent, (stamps[:native], raw[:native], rate), rest_end=stop,
+            )
+
+        # Retain two more original posture updates, then remove them, their packets,
+        # and the second half of the same rest. All earlier emitted values must agree.
+        self.assertLess(end_prefix, end)
+        later = replay(t.windows[:11], t.windows[10][-1])
+        prefix = replay(t.windows[:9], end_prefix)
+        ix = np.flatnonzero((t.clock >= start) & (t.clock < end_prefix))
+        self.assertTrue(np.isfinite(prefix[ix]).all())
+        np.testing.assert_allclose(prefix[ix], later[ix], rtol=0, atol=1e-10)
+
     def test_two_breath_traces_match_polar_alone_after_removing_future_input(self):
         replay = ROOT / "docs/replay"
         trials = load_trials(replay, include_setup=True)
@@ -134,6 +251,16 @@ class ControlReplayTest(unittest.TestCase):
         )
         self.assertEqual(list(COLUMNS), projection["columns"])
         self.assertEqual(json.loads(catalog), projection["columns"])
+        quiet = metadata["quiet_rest"]
+        self.assertEqual((quiet["window_seconds"], quiet["possible_windows"], quiet["reference_windows"]),
+                         (4, 222, 18))
+        self.assertEqual(quiet["pilot_reference_windows"], {"1": 8, "2": 10})
+        self.assertEqual(list(quiet["methods"]), list(COLUMNS))
+        self.assertTrue(all(m["covered"] == 18 for m in quiet["methods"].values()))
+        # Independent continuous-stream quiet-level audit (all six breaks and both final rests).
+        self.assertEqual(quiet["methods"]["control_projection_matched"]["steady"], 0)
+        self.assertAlmostEqual(quiet["methods"]["control_projection_matched"]["median_level_mae"],
+                               0.2939067885236464)
         slots = {
             (row["condition"], row["repeat"]): row["tracks"]
             for row in projection["trials"]

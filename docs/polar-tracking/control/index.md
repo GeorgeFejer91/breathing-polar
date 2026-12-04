@@ -12,6 +12,12 @@ breathing. With the cue off, deeper breaths usually produced larger Polar
 movements, though the scale differed between wearers.
 [Plot matched timing against Vernier](../../?plot=control&readout=control_projection_matched#waveform-comparison)
 
+## What does “bio-responsive” mean here?
+
+For this project, a bio-responsive readout should let a wearer choose when to rise, how far to go, how long to hold, and when to return. The rest-adjusted tracker has a checkable mathematical property. If its measured breathing-direction tilt stays at a value `q`, the timing correction settles to zero and the output settles at `0.5 + gain × (q − midpoint)`. The gain is fixed and positive after Polar-only setup. A sustained change in measured tilt therefore gives a sustained change in feedback, including past either setup anchor. Tracking uses no breathing clock.
+
+The remaining question is what movement the H10 actually measures. If the strap tilts while a person holds their breath, the feedback can move too. We check that separately using agreement with Vernier over time, the fraction of each rise and fall reproduced, and steadiness and height error during quiet intervals. The two archived wearers saw Vernier-driven feedback. Deliberate high and low holds and freely chosen changes while watching Polar still need a wearer recording. [Explore the quiet intervals](../../?plot=control#quiet-window-replay)
+
 ## What the two pilots measured
 
 The 24 reserved paced trials come from two wearers, with each wearer and
@@ -242,6 +248,8 @@ per wearer, so the two variants have identical rise, fall and correlation.
 The originally specified projection and range midpoint were scored on the
 earlier trials before scoring the reserved trials. Both wearers contributed
 to earlier method development. The archived trials are an exploratory comparison.
+
+The [live tracker and participant display](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-two-breath-setup-as-live-polar-feedback) can now show either midpoint while recording both. After setup the wearer controls the signal by changing the measured tilt. A steady tilt settles at a steady level, and the signal can pass either setup endpoint. In a separate software test, small upward and downward tilts each moved the signal by 0.060 setup spans and settled within 0.001 spans of their final level in 2.3 seconds. On the archived pilots the live calculation reproduced both plotted traces at replay precision in all 72 trials.
 
 **Sources.** [Polar setup calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_stage_centers.py) · [Independent depth marking](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_breaths.py) · [Plot the range midpoint](../../?plot=control&readout=control_stage_range#waveform-comparison) · [Plot the paced midpoint](../../?plot=control&readout=control_stage_cue#waveform-comparison)
 
@@ -781,7 +789,29 @@ despite its higher paced waveform correlation.
 That trade-off matters for a display that should follow both a moving
 breath and a held level.
 
-**Sources.** [Quiet-window calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_quiet_levels.py) · [Representative measured traces](../../replay/quiet-vernier-levels.svg)
+The [replay leaderboard](../../?plot=control#control-benchmark-title) shows two rest measurements for each of the 14 Polar readouts. **Quiet windows** counts how many of the 18 also met the 0.10-span movement threshold on Polar. **Quiet level error** measures how far apart the two traces were vertically. Take the absolute distance at each shared sample time, average it within each window, then take the median over the windows. The setup anchors are one span apart. A line can stay still at the wrong height, so read both columns together. Uncorrected tilt and direct tilt each stayed steady in 7 of 18 windows, with typical height errors of 0.444 and 0.740 spans. Completed-packet history had the smallest typical height error (0.276 spans) and stayed steady in 1 of 18.
+
+Select any count to open [the four-second replay](../../?plot=control#quiet-window-replay). Choose a wearer’s interval to see the belt and Polar on the same vertical scale. The caption reports that interval’s measured Polar movement and its mean distance from Vernier.
+
+**Sources.** [Quiet-window criteria](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_quiet_levels.py) · [Four-second leaderboard calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/export_control_replay.py) · [Representative measured traces](../../replay/quiet-vernier-levels.svg)
+
+### Can smoothing steady the trace and preserve voluntary changes?
+
+**Plain language.** We tried smoothing the incoming Polar readings, smoothing the displayed height, and reducing the timing correction when two successive tilt changes pointed in different directions. Each method still lets a maintained tilt settle at its own level. On the later pilot intervals, none of the alternatives below made Polar steady when Vernier was low and steady. Stronger smoothing also made a small commanded change appear later in simulation.
+
+| Polar calculation | Also quiet on Polar (later rests) | Paced Vernier r | Phase locking | Rise / fall gain |
+|---|---:|---:|---:|---:|
+| Matched timing | 0 / 12 | 0.743 | 0.923 | 0.774 / 0.783 |
+| Reduce timing correction when tilt changes disagree | 0 / 12 | 0.725 | 0.920 | 0.742 / 0.751 |
+| Median of the last 3 incoming packets | 0 / 12 | 0.706 | 0.926 | 0.722 / 0.725 |
+| Median of the last 9 displayed samples | 0 / 12 | 0.696 | 0.925 | 0.710 / 0.714 |
+| Remove timing correction entirely | 5 / 12 | 0.547 | 0.910 | 0.565 / 0.542 |
+
+**Technical calculation.** Both checks reserved the last two repetitions (24 paced trials), the breaks after trials 18 and 27, and the final rest for each wearer. Twelve four-second windows qualified in those six later rests. We compared four settings for reducing the timing correction using the earlier repetitions and first break. The selected setting compared adjacent 0.5-second tilt displacements and kept at least half the correction. A separate check compared trailing medians of 3, 5 and 9 samples, applied either to the packet coordinates or the 10 Hz output. With the earlier trials through trial 18 and the first break, its selection rule retained matched timing. The two median rows show sensitivity to filtering. In a small simulated tilt step, the original output reached half the change in 0.2 s going up and 0.3 s going down. With a 3-packet median that took 0.6 s in both directions. The pilot windows measure sensor agreement. A wearer deliberately holding a chosen level with Polar feedback remains untested.
+
+A separate motion-capture study measured how chest motion varied with breathed volume in 16 people. Agreement with the spirometer depended on which movement and body location the researchers measured. That helps explain why smoothing a single strap reading has limits. The study used different instruments and participants. [Laufer et al., 2023](https://www.mdpi.com/1424-8220/23/3/1278)
+
+**Sources.** [Directional timing comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_motion_agreement.py) · [Trailing median and small-step comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_quiet_medians.py)
 
 ### Known-input holds and independent recordings
 

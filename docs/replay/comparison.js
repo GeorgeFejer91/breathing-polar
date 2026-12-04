@@ -1,4 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
+import {createQuietReplay} from './quiet-windows.js?v=quiet-rest';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -213,9 +214,9 @@ function seriesFor(tracks, recording, column, maxAge = MAX_AGE_MS, gain = null) 
   return [...times].sort((a, b) => a - b).map(time => [time, averageAt(tracks, time, column, maxAge, gain)]);
 }
 
-function xAt(time) { return time / DURATION_MS * WIDTH; }
+function xAt(time, duration = DURATION) { return time / (duration * 1000) * WIDTH; }
 
-function pathFor(points, yAt, maxAge = MAX_AGE_MS) {
+function pathFor(points, yAt, maxAge = MAX_AGE_MS, duration = DURATION) {
   let previous = -Infinity;
   const path = [];
   for (const [time, value] of points) {
@@ -223,7 +224,7 @@ function pathFor(points, yAt, maxAge = MAX_AGE_MS) {
       previous = -Infinity;
       continue;
     }
-    const x = xAt(time).toFixed(2);
+    const x = xAt(time, duration).toFixed(2);
     const y = yAt(value).toFixed(2);
     path.push((time - previous > maxAge ? 'M' : 'L') + x + ' ' + y);
     previous = time;
@@ -231,7 +232,7 @@ function pathFor(points, yAt, maxAge = MAX_AGE_MS) {
   return path.join('');
 }
 
-function drawPanel(series, gain, controlScale) {
+function drawPanel(series, gain, controlScale, {duration = DURATION, playback = true} = {}) {
   const panel = html('div', 'comparison-panel');
   let [low, high] = controlScale ?? [0, 1];
   for (const {points} of controlScale ? [] : series) {
@@ -247,10 +248,11 @@ function drawPanel(series, gain, controlScale) {
   const unitLine = html('p', 'comparison-unit', scale + ' · ' + Number(low.toPrecision(3)) + ' to ' + Number(high.toPrecision(3)));
   const label = series.some(trace => trace.id === TARGET.id) ? 'Target, belt, and Polar waveforms' : 'Belt and Polar waveforms';
   const graph = svg('svg', {viewBox: '0 0 ' + WIDTH + ' ' + HEIGHT, preserveAspectRatio: 'none',
-    role: 'img', 'aria-label': label + ' over 40 seconds. ' + unitLine.textContent});
+    role: 'img', 'aria-label': label + ' over ' + duration + ' seconds. ' + unitLine.textContent});
   graph.classList.add('comparison-graph');
-  for (const time of [0, 10000, 20000, 30000, DURATION_MS]) {
-    const x = xAt(time);
+  const axisSeconds = [0, 1, 2, 3, 4].map(quarter => quarter * duration / 4);
+  for (const time of axisSeconds) {
+    const x = xAt(time * 1000, duration);
     graph.append(svg('line', {x1: x, x2: x, y1: 0, y2: HEIGHT, class: 'comparison-gridline'}));
   }
   if (controlScale) {
@@ -260,15 +262,15 @@ function drawPanel(series, gain, controlScale) {
     }
   }
   for (const {points, color, recording, id, maxAge, dashOffset = 0} of series) {
-    graph.append(svg('path', {d: pathFor(points, yAt, maxAge), stroke: color,
+    graph.append(svg('path', {d: pathFor(points, yAt, maxAge, duration), stroke: color,
       'stroke-dasharray': DASH[recording].join(' '), 'stroke-dashoffset': dashOffset,
       'data-signal': id, 'data-recording': recording}));
   }
   const cursor = svg('line', {x1: 0, x2: 0, y1: 0, y2: HEIGHT, class: 'comparison-cursor'});
-  graph.append(cursor);
+  if (playback) graph.append(cursor);
   const plot = html('div', 'comparison-plot');
   plot.append(graph);
-  for (const trace of series) {
+  for (const trace of playback ? series : []) {
     const {id, shape, color} = trace;
     const marker = signalSymbol(shape, color);
     marker.classList.add('comparison-marker');
@@ -278,12 +280,13 @@ function drawPanel(series, gain, controlScale) {
   }
   const axis = html('div', 'comparison-axis');
   axis.setAttribute('aria-hidden', 'true');
-  for (const time of [0, 10, 20, 30, DURATION]) axis.append(html('span', '', time + ' s'));
+  for (const time of axisSeconds) axis.append(html('span', '', time + ' s'));
   panel.append(unitLine, plot, axis);
   return {panel, cursor, series, yAt, low, high};
 }
 
 export function createComparison(onChange) {
+  const quietReplay = createQuietReplay(CONTROL_CHANNELS, CHANNELS[0], drawPanel);
   const controls = document.getElementById('comparison-fields');
   const charts = document.getElementById('comparison-charts');
   const controlKey = document.getElementById('control-chart-key');
@@ -417,6 +420,21 @@ export function createComparison(onChange) {
         || CONTROL_CHANNELS.some(({id}) => CONTROL_SCORES.some(key => !Number.isFinite(payload.scores?.[id]?.[key])))) {
       throw new Error('Invalid control scores');
     }
+    function quietCells(id) {
+      if (id === CUE_CONTROL.id) return [html('td', '', 'No cue'), html('td', '', 'No cue')];
+      const total = payload.quiet_rest?.reference_windows;
+      const result = payload.quiet_rest?.methods?.[id];
+      if (!Number.isInteger(total) || total < 1 || !Number.isInteger(result?.covered)
+          || result.covered < 0 || result.covered > total || !Number.isInteger(result.steady)
+          || result.steady < 0 || result.steady > result.covered) {
+        return [html('td', '', 'Unavailable'), html('td', '', 'Unavailable')];
+      }
+      const count = html('td');
+      count.append(quietReplay.countLink(id, `${result.steady} / ${total}`));
+      if (result.covered < total) count.append(` (${result.covered} measured)`);
+      const error = result.median_level_mae;
+      return [count, html('td', '', Number.isFinite(error) ? error.toFixed(3) : 'Unavailable')];
+    }
     function scoreRows(channels, scores, keys, showTrialCount = false) {
       return channels.map(({id, label, method}) => {
         const row = html('tr');
@@ -433,13 +451,15 @@ export function createComparison(onChange) {
         }));
         if (showTrialCount) {
           const reached = trialScores && [...trialScores.values()].filter(trial => trial.scores[id][0] >= 0.90).length;
-          row.append(html('td', '', reached === null ? 'Unavailable' : `${reached} / ${trialScores.size}`));
+          row.append(...quietCells(id), html('td', '', reached === null ? 'Unavailable' : `${reached} / ${trialScores.size}`));
         }
         return row;
       });
     }
     trialScores = readTrialScores(payload.trial_scores, payload.reserved_trials);
-    document.getElementById('control-scores-caption').textContent = payload.reserved_trials + ' reserved paced trials · balanced means and individual trial counts';
+    const quietTotal = payload.quiet_rest?.reference_windows;
+    document.getElementById('control-scores-caption').textContent =
+      payload.reserved_trials + ' reserved paced trials' + (Number.isInteger(quietTotal) ? ` · ${quietTotal} low, steady Vernier windows in uncued rest` : '');
     controlScale = [low, high];
     controlRows.replaceChildren(...scoreRows(CONTROL_CHANNELS, payload.scores, CONTROL_SCORES, true),
       ...scoreRows([CUE_CONTROL], {recorded_cue: payload.cue_scores}, CONTROL_SCORES, true));
@@ -510,7 +530,7 @@ export function createComparison(onChange) {
   }
   function loadControlScores() {
     if (scoreLoad) return;
-    scoreLoad = fetch(new URL(`pilot-control-scores.json?v=${CONTROL_VERSION}`, import.meta.url)).then(response => {
+    scoreLoad = fetch(new URL('pilot-control-scores.json?v=quiet-rest', import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Control scores unavailable');
       return response.json();
     }).then(showControlScores).catch(() => {
