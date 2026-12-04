@@ -111,6 +111,37 @@ Removing the same rhythm from the rest-adjusted traces gave residual r = 0.256 w
 
 **Sources.** [Individual trial scores](../../replay/pilot-control-scores.json) · [Raw-to-replay calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/export_control_replay.py) · [Paced-rhythm analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_cue_control.py)
 
+## Can combining the Polar waveforms reach 0.90?
+
+The normal-midpoint Polar estimate averaged **r = 0.757** against measured Vernier and reached 0.90 on **3 of 24** reserved trials. How much more information did the other Polar estimates contain? We gave each trial its own mix of all 16 waveforms and used that trial’s entire Vernier recording to find the best weights. Even with this advantage, mean correlation was **0.899266**, with **13 of 24** trials reaching 0.90. Pilot 1 supplied seven of those 13 and Pilot 2 supplied six. [Compare the live-capable estimate and the hindsight fit on every trial](../../?plot=control#feedback-span)
+
+This is an upper bound for **constant linear combinations of these 16 waveforms on these two recordings**. The fit can give any waveform a negative weight, uses belt measurements from the future of each trial, and optimizes correlation without a requirement to reproduce height. To see how well the fitted weights travelled, we froze each condition’s repeat-5 weights and applied them to repeat 6 in the same wearer. Mean r dropped to **0.735**, with four of 12 trials reaching 0.90. After removing the common ten-second rhythm from each signal, the best hindsight fit averaged **0.566**, with one trial reaching 0.90. Fitting the *difference* between two attempts at the same cue separately for each pair gave **0.568** across 12 pairs, with none reaching 0.90.
+
+**Why keep six decimal places in the headline?** We rebuilt the Polar waveforms from the H10 packets on all 9,579 scored ticks. After subtracting each trial’s mean, the 16 waveforms contained **11 independent directions**. Five traces could be reproduced from the others within 8.4 × 10⁻¹⁵ setup spans. Projecting the measured belt onto those 11 directions gives the best attainable trial correlation. Treating six-decimal rounding in the public traces as extra signal directions falsely raises the mean to **0.900238**. Accounting for the rounding reproduces **0.899266**. Independently interpolating the original Vernier samples on the native Polar clock gives **0.899267** and the same 13 qualifying trials. [Projection, clock and precision checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_feedback_span.py)
+
+### Can Polar choose a useful timing weight during setup?
+
+The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.
+
+We also tested a weight the wearer could obtain using Polar alone. During the first two breaths of a second normal-depth, color-cued trial, we chose the fraction of the existing timing correction that best followed the setup cue after removing each breath’s mean. The fractions were **0.123 for Pilot 1 and 0.930 for Pilot 2**. Repeating the setup on the third normal/color trial gave **0.407 and 0.591**. Each fit used only its own setup breaths and froze the weight before scoring. The table shows both results on the same later trials and uncued intervals.
+
+| How weights were chosen | Paced Vernier r | Rise / fall gain | Correct small / large changes at rest | Quiet on Polar |
+|---|---:|---:|---:|---:|
+| Current normal-midpoint estimate | 0.757 | 0.790 / 0.794 | 23/55 · 71/93 | 0/18 |
+| Direct tilt alone, same midpoint | 0.566 | 0.565 / 0.542 | 32/55 · 65/93 | 6/18 |
+| Timing strength from second normal/color trial | 0.736 | 0.806 / 0.800 | 32/55 · 73/93 | 0/18 |
+| Timing strength from third normal/color trial | 0.726 | 0.701 / 0.699 | 28/55 · 71/93 | 1/18 |
+
+The second-trial setup followed nine more small changes in the right direction. Its phase locking was 0.917 compared with 0.925 for the current estimate. Across 21 material differences in breath depth between same-cue attempts, it independently detected and reproduced five changes in the correct direction by at least 0.05 setup spans. The current estimate reproduced eight. Using the belt’s turn times instead gave 12/21 for both. The third-trial setup independently reproduced six. Across the 12 same-cue pairs, correlation between the repeat-to-repeat differences was 0.247 with the current estimate, 0.229 with the second-trial setup and 0.240 with the third-trial setup. These were reanalyses of the same two wearers, whose original displayed feedback came from Vernier. A wearer’s ability to command depth and sustain a hold while watching Polar feedback still needs a direct test. [Timing-strength calculation and same-cue comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_timing_strength.py)
+
+### Do weights learned from another wearer transfer?
+
+We fitted nonnegative weights that sum to one on the other wearer’s repetitions 1–4, giving each available condition equal weight. Only the donor’s belt entered the fit. There were 23 eligible donor trials when training on Pilot 2 and 17 when training on Pilot 1. On the receiving wearer’s reserved trials, mean r was **0.670**, phase locking was 0.912, and the mix reproduced **0.507 of the belt’s rise and 0.525 of its fall**. Paced height RMSE rose from 0.618 to 0.860 setup spans. The mix stayed quiet in five of 18 windows, up from zero, while typical quiet-window height error rose from **0.260 to 0.844 setup spans**. A quieter display could still be too far from the belt or too small during genuine breaths.
+
+Trial order differed across conditions, so we repeated the fit using only donor trials recorded before the donor’s first reserved trial. This left 18 donor trials for Pilot 2 and 12 for Pilot 1. Paced r was 0.699, two of 18 windows stayed quiet and quiet height error was 0.743 spans. [Donor training and receiving-wearer results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_feedback_mix.py)
+
+An independent H10 project illustrates why the feedback mechanism matters for box breathing. Avery Bedows subtracted a trailing five-second mean from the H10’s Z axis and detected crossings to trigger an expanding or shrinking VR sphere. The animation predicted its duration from previous breaths. Bedows specifically reports that this version failed on box breathing. Our fixed-tilt readout can hold a constant level in a simulation. The pilots’ quiet-window and depth results show why a recorded test with cued high and low holds is still important. [Bedows’s H10 biofeedback implementation](https://www.averybedows.com/respiration-biofeedback)
+
 ## Repeat-setup tilt
 
 **Plain language.** During setup, the wearer breathes through a comfortable

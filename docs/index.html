@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=quiet-direct">
+  <link rel="stylesheet" href="replay/replay.css?v=feedback-span">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=quiet-direct"></script>
+  <script type="module" src="replay/replay.js?v=feedback-span"></script>
 </head>
 <body>
   <main>
@@ -210,6 +210,17 @@
         </table>
       </div>
       <p class="note">Peak and trough height errors measure the average absolute distance between each waveform and Vernier at the times the belt reached its highs and lows. All traces use the same height scale. An error of 0.10 is one tenth of the distance between the low and high setup guides. <a href="polar-tracking/control/#how-close-are-the-highs-and-lows">How close are the highs and lows?</a></p>
+      <p class="note"><a id="feedback-span-link" href="#feedback-span">See which trials reached r ≥ 0.90 for the Polar readout and the hindsight fit.</a></p>
+      <details id="feedback-span">
+        <summary><span id="feedback-span-label">Did Polar reach the 0.90 goal?</span></summary>
+        <figure class="breathing-figure axis-traces">
+          <picture>
+            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-span-mobile.svg">
+            <img src="replay/pilot-feedback-span.svg" loading="lazy" alt="The live-compatible normal-midpoint readout reached r ≥ 0.90 in 2 of 12 trials for Pilot 1 and 1 of 12 for Pilot 2. A hindsight fit reached it in 7 of 12 and 6 of 12, respectively.">
+          </picture>
+          <figcaption class="note">The Polar normal-midpoint readout averaged <strong>r = 0.757</strong> against Vernier and reached 0.90 in <strong>3 of 24 trials</strong>. Fitting a separate combination of the 16 Polar traces to each trial’s complete Vernier recording averaged <strong>r = 0.89927</strong> and reached 0.90 in <strong>13 of 24 trials</strong>. The hindsight fit needs the entire belt recording. Reusing a trial’s weights on its next same-cue repeat gave r = 0.735 across 12 trials. <a href="?plot=control&amp;readout=control_stage_normal_center&amp;pilot=1&amp;condition=deep&amp;repeat=6#waveform-comparison">Plot Pilot 1’s deep trial 27 (r = 0.924)</a> · <a href="polar-tracking/control/#can-combining-the-polar-waveforms-reach-090">How the hindsight fit was calculated</a> · <a href="replay/pilot-feedback-span.svg">Open full-size chart</a></figcaption>
+        </figure>
+      </details>
       <p class="note">Quiet windows count how often Polar also stayed steady during four seconds of low, steady Vernier force in uncued rest. Select a count to plot that method against Vernier. Quiet level error is the median of the windows’ mean absolute differences in height, in setup spans. <a href="?plot=control&amp;quiet=control_stage_normal_center&amp;direct=1&amp;quietZoom=1&amp;quietWindow=2-final-108#quiet-window-replay">Compare tilt with and without timing correction in Pilot 2</a> · <a href="#quiet-vernier-levels">View two recorded windows</a> · <a href="polar-tracking/control/#when-vernier-was-steady-for-four-seconds">Scoring criteria</a></p>
       <details id="quiet-window-replay">
         <summary>Plot a four-second quiet window</summary>

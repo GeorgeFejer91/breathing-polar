@@ -1082,6 +1082,17 @@ On the 24 archived reserved trials the offset adjustment reduced overall level R
 
 Rebuild the direct-tilt overlay for the same 18 low, steady Vernier intervals with `uv run analysis/benchmark_quiet_components.py --write-direct`. It rechecks the published interval clocks and full feedback levels before exporting direct tilt at the original 40 samples per interval. Run `uv run analysis/benchmark_pause_memory.py` to compare shorter lag histories, `uv run analysis/benchmark_normal_setup.py --two-normal-pairs` for repeated normal-depth setup, `uv run analysis/benchmark_setup_arc.py` for closest-path projection and `uv run analysis/benchmark_paired_angular_depth.py` for measured 3D angular excursion at paired breaths. [View tilt with and without timing correction](https://georgefejer91.github.io/breathing-polar/?plot=control&quiet=control_stage_normal_center&direct=1&quietZoom=1&quietWindow=2-final-108#quiet-window-replay)
 
+To reproduce the correlation and control comparisons, run these scripts from the repository root.
+
+| Command | Result |
+|---|---|
+| `uv run analysis/benchmark_feedback_span.py` | Rebuild all 16 Polar traces from original packets and measure their best per-trial linear fit to Vernier. Reports rounding sensitivity, trial counts, removal of the shared rhythm and same-cue differences. |
+| `uv run analysis/benchmark_timing_strength.py` | Compare the strength learned from normal/color setup breaths with the best retrospective timing weight on each reserved trial. |
+| `uv run analysis/benchmark_feedback_mix.py` | Fit weights on the other wearer’s repetitions 1–4, repeat using only trials before that wearer’s first reserved trial, and score the receiving wearer on the public paced and quiet replays. |
+| `uv run analysis/plot_feedback_span.py` | Rebuild the desktop and phone figures, `docs/replay/pilot-feedback-span.svg` and `pilot-feedback-span-mobile.svg`, from the full-precision benchmark. |
+
+The span, timing and figure commands use the original `data/xdf-csv` exports. The donor comparison uses the released `docs/replay` assets. The per-trial projection uses Vernier from the same trial to calculate a retrospective upper bound. [Trial figure](https://georgefejer91.github.io/breathing-polar/?plot=control#feedback-span) · [Methods and measured control outcomes](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#can-combining-the-polar-waveforms-reach-090)
+
 The packet log records device endpoints, host receipts and input quality.
 The host receipt serves as the latest-sample availability proxy. The
 display records its own redraws and clipping. For a wearer run, record the

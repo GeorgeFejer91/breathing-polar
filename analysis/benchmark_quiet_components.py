@@ -357,7 +357,12 @@ def summarize(rows, method):
 
 def score_direct(data, replay):
     """Score the exact green trace on the same eligible trials and uncued changes as its parent."""
-    methods = (NORMAL, DIRECT)
+    result, _, _ = score_direct_variants(data, replay, (NORMAL, DIRECT))
+    return result
+
+
+def score_direct_variants(data, replay, methods, adapt=None):
+    """Reconstruct the exact direct/full pair before an optional Polar-only setup adjustment."""
     reserved = [trial for trial in load_trials(replay) if trial.repeat in (5, 6)]
     released, columns = released_estimates(replay, reserved)
     attempts = {}
@@ -365,6 +370,8 @@ def score_direct(data, replay):
     def from_timeline(t, pilot):
         parts, _, full, *_ = paths(t)[NORMAL]
         waves = {NORMAL: full, DIRECT: direct_levels(full, parts)}
+        if adapt is not None:
+            waves = adapt(t, pilot, waves)
         for n, ix in t.trial_indices(
             trial for trial in reserved if trial.pilot == pilot
         ).items():
@@ -383,7 +390,7 @@ def score_direct(data, replay):
         data, replay, from_timeline, methods, metrics=HEIGHT_METRICS, reserved_only=True
     )
     result["paired_depth"] = reserved_depth_by_pilot(reserved, attempts, methods)
-    return result
+    return result, reserved, attempts
 
 
 if __name__ == "__main__":

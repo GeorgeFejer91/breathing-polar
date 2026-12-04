@@ -11,6 +11,9 @@ function openLinkedPlot() {
 }
 window.addEventListener('hashchange', openLinkedPlot);
 openLinkedPlot();
+get('feedback-span-link').addEventListener('click', event => {
+  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) get('feedback-span').open = true;
+});
 const conditionStrip = get('condition-steps');
 const conditionPlayhead = get('condition-playhead');
 const seek = get('seek');
@@ -460,7 +463,7 @@ document.fonts.ready.then(() => {
   }
   fit(get('gain-label'));
   const quietLabels = new ResizeObserver(entries => entries.forEach(entry => fit(entry.target, entry.contentRect.width)));
-  for (const id of ['quiet-direct-label', 'quiet-zoom-label']) quietLabels.observe(get(id));
+  for (const id of ['quiet-direct-label', 'quiet-zoom-label', 'feedback-span-label']) quietLabels.observe(get(id));
   const controlLabel = get('control-view-label');
   new ResizeObserver(([entry]) => fit(controlLabel, entry.contentRect.width)).observe(controlLabel);
   const controlLabels = new ResizeObserver(entries => {
