@@ -27,6 +27,8 @@ original paced experiment.
 | Two-breath setup | 0.700 | 0.912 | 0.427 / 0.447 | 0.194 | 0.225 |
 | Two-breath setup · calibrated gain | 0.731 | 0.900 | 0.721 / 0.731 | 0.232 | 0.418 |
 | Two-breath setup · matched timing | 0.743 | 0.923 | 0.774 / 0.783 | 0.228 | 0.434 |
+| Completed-packet history | 0.745 | 0.922 | 0.729 / 0.751 | 0.226 | 0.405 |
+| Localized motion correction | 0.729 | 0.913 | 0.734 / 0.732 | 0.221 | 0.420 |
 | Radial correction | 0.663 | 0.858 | 0.457 / 0.466 | 0.179 | 0.222 |
 | SOBI tilt | 0.441 | 0.911 | 0.426 / 0.438 | 0.140 | 0.229 |
 | Recorded cue alone | 0.938 | 0.986 | 0.699 / 0.726 | 0.008 | 0.006 |
@@ -160,6 +162,101 @@ Neither contained an instructed hold or a record of the wearer’s intended dept
 
 **Sources.** The scoring script includes detector and timing-tolerance
 sensitivity checks. [Uncued-breath analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_uncued_breaths.py) · [Per-breath measurements](../../replay/pilot-uncued-depth.csv)
+
+### Can finer motion history improve feedback?
+
+**Plain language.** The H10 delivers many measurements together. By the
+time a packet arrives, it can tell us more about how the chest moved a
+second ago than the display knew at that moment. Using this finer history
+slightly improved paced correlation. The improvement came with less
+movement per breath and weaker agreement during uncued rest. A second
+approach gave more weight to patterns of movement seen during setup.
+[Plot packet history against Vernier](../../?plot=control&readout=control_packet_history#waveform-comparison) · [Plot local motion against Vernier](../../?plot=control&readout=control_local_motion#waveform-comparison)
+
+| Polar calculation | Paced Vernier r | Phase locking | Rise / fall gain | Between-attempt r / gain | Uncued r, Pilot 1 / 2 |
+|---|---:|---:|---:|---:|---:|
+| Current matched timing | 0.743 | 0.923 | 0.774 / 0.783 | 0.228 / 0.434 | 0.537 / 0.616 |
+| History inside completed packets | 0.745 | 0.922 | 0.729 / 0.751 | 0.226 / 0.405 | 0.501 / 0.608 |
+| Motion resembling the setup breaths | 0.729 | 0.913 | 0.734 / 0.732 | 0.221 / 0.420 | 0.613 / 0.590 |
+
+**Technical calculation.** Both alternatives use the original two-breath
+geometry. The packet method smooths acceleration at its native 100 Hz
+rate with a trailing 120 ms average, magnitude correction and 120 ms
+exponential time constant. At a 10 Hz output tick, it uses the last row
+of the latest available packet and native rows for delays of 0.4 to
+2.0 s, allowing for time since packet receipt. It refits the timing
+correction and two anchors using the setup cue. Reusing the earlier display
+scale gave the same r and rise/fall gains of 0.758/0.781.
+
+The nonlinear alternative fits residual setup error using a local linear
+kernel on the ten recent tilt changes. Inputs are divided by setup RMS
+motion length. Kernel width is 1 and the ridge penalty is 0.03 times
+the kernel trace. The correction goes to zero on a steady input. Across
+five width and penalty settings, paced r ranged from 0.703 to 0.743.
+
+In a simulated box breath, strap tilt rose for four seconds, stayed high
+for four, fell for four, then stayed low for four. Packet history kept
+the trace above 1 throughout the high hold and below 0 throughout the
+low hold. It still moved by 0.104 and 0.127 setup spans across those
+holds as the filter settled. In the last second it averaged 1.161 and
+−0.161, with less than 0.00002 spans of movement in either. Localized
+motion correction also kept the two levels distinct. Both simulations
+assume the strap keeps its tilt when the chest holds its position.
+[Four-second box test](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_setup_motion_screen.py)
+
+**Sources.** Each paced result uses 24 reserved trials from the same
+two development pilots. Run the two-breath benchmark with `--motion-alternatives`.
+[Motion calculations](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_setup_motion_screen.py) · [Benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_repeat_setup.py)
+
+### Does a smoother trace mean fewer false peaks?
+
+**Plain language.** Peak counts depend on what the scoring software calls
+a peak. Looking across a longer window can ignore little bumps. Applying
+that smoothing to the level the wearer sees can also flatten a real rise.
+[See the two sets of peak marks on one waveform](../../?plot=control#rest-peak-markers)
+
+**Technical calculation.** Keep the Vernier peaks fixed. To mark Polar peaks
+offline, change the standard deviation of the symmetric Gaussian smoother
+from 0.15 to 1 s. Each detected peak can match one belt peak within 1 s.
+In Pilot 2, this changed 15 matches and 15 extra peaks to 17 matches and
+one extra, out of 19 belt peaks. The feedback samples stayed identical.
+In Pilot 1, matches fell from 27 to 24 and extra peaks stayed at three.
+
+Applying the 1 s smoother to the actual Pilot 2 waveform instead changed
+its r from 0.616 to 0.640 while reducing its median rise at belt turn times
+from 0.707 to 0.445. At this setting, the smoother uses samples up to
+four seconds ahead of the point being labeled. A causal 0.6 s
+exponential smoother gave r = 0.479 and a median rise gain of 0.547.
+Even granting individual native rows before their packets arrived left
+14 extra Pilot 2 peaks with the original peak rule.
+
+**Sources.** These are sensitivity checks on the two recorded three-minute
+baselines. The peak counts do not measure a person’s ability to hold a
+level. [Turn and packet comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_turn_sources.py)
+
+### How closely do other chest belts follow Vernier?
+
+In an independent study of 104 adults, we compared an upper-chest
+inductive belt (RIP) and a mid-chest piezoelectric belt (PZT) with the
+Vernier worn below them. Each belt used its own first 30 s of natural
+breathing to set its scale. We scored the next 60 s of natural breathing
+and seconds 5–65 of breathing paced at 12 breaths/min. We kept each
+sensor’s recorded polarity and used identical published row times. The
+authors aligned the independently recorded Vernier after acquisition.
+[Study and placement](https://doi.org/10.1038/s41597-026-08572-7) · [Original recordings](https://doi.org/10.5281/zenodo.22101287)
+
+| Belt compared with Vernier | Median natural r | People at r ≥ 0.90 | Median paced r | People at r ≥ 0.90 |
+|---|---:|---:|---:|---:|
+| Upper chest (RIP) | 0.566 | 4 / 104 | 0.386 | 0 / 104 |
+| Mid chest (PZT) | 0.647 | 8 / 104 | 0.402 | 5 / 104 |
+
+Sensor location, sensing principle and residual timing differences all
+affect this comparison. These cross-belt results provide context for the
+0.90 target. Assessing the H10 against that target requires its own paired
+recordings. A separate public study did record 20 people with both the
+H10 and Vernier. Its released Polar files contain heart and breathing
+summaries; the raw XYZ needed to run the tracker is absent.
+[Cross-belt analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_reference_belts.py) · [20-person H10 and Vernier archive](https://doi.org/10.6084/m9.figshare.33286755.v2)
 
 ## What can the cue predict on its own?
 

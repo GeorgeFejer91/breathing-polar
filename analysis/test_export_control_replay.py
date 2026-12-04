@@ -11,8 +11,8 @@ from benchmark_paired_deviations import evaluate, released_estimates
 from benchmark_polar_correlation import ROOT, balanced, load_trials
 from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
 from benchmark_volitional_feedback import OUTCOMES, pilot_inputs, vernier_scores
-from export_control_replay import COLUMNS
-from polar_repeat_setup import MATCHED_TIMING
+from export_control_replay import COLUMNS, MOTION_COLUMNS
+from polar_repeat_setup import MATCHED_TIMING, RepeatSetupTracker
 from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
 
@@ -21,8 +21,8 @@ class ControlReplayTest(unittest.TestCase):
         replay = ROOT / "docs/replay"
         trials = load_trials(replay, include_setup=True)
         published, labels = released_estimates(replay, trials)
-        columns = [labels.index(key) for key in ("control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched")]
-        recipes = (PRIMARY, "repeat setup 0.03 cue anchors", MATCHED_TIMING)
+        columns = [labels.index(key) for key in ("control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched", *MOTION_COLUMNS)]
+        recipes = (PRIMARY, "repeat setup 0.03 cue anchors", MATCHED_TIMING, *MOTION_COLUMNS.values())
 
         def altered_references(folder):
             streams = read_recording(folder)
@@ -33,18 +33,24 @@ class ControlReplayTest(unittest.TestCase):
 
         with patch("benchmark_volitional_feedback.read_recording", side_effect=altered_references):
             for inputs, scored in pilot_inputs(ROOT / "data", trials, with_raw=True):
-                packet, xyz, setup, windows, clock, _, (_, raw, _) = inputs
+                packet, xyz, setup, windows, clock, _, (_, raw, rate) = inputs
                 paced_start = windows[0][-2]
-                all_waves, _ = repeat_setup_inputs(packet, xyz, setup[30], clock, paced_start, raw, projection_matched=True)
+                with patch.object(RepeatSetupTracker, "fit", wraps=RepeatSetupTracker.fit) as fit:
+                    all_waves, _ = repeat_setup_inputs(packet, xyz, setup[30], clock, paced_start, raw, motion_rate=rate)
+                self.assertEqual(fit.call_count, 1)
                 cutoff = windows[24][-2] + 10.37
                 cut_packets = np.searchsorted(packet, cutoff, side="right")
                 prior = clock <= cutoff
                 prefix, _ = repeat_setup_inputs(
                     packet[:cut_packets], xyz[:cut_packets], setup[30], clock[prior],
-                    paced_start, raw[:cut_packets * PACKET_SAMPLES], projection_matched=True,
+                    paced_start, raw[:cut_packets * PACKET_SAMPLES], motion_rate=rate,
                 )
                 for recipe in recipes:
-                    np.testing.assert_array_equal(prefix[recipe], all_waves[recipe][prior])
+                    if recipe in MOTION_COLUMNS.values():
+                        # Matrix reductions for the last, shorter block can change the last bit.
+                        np.testing.assert_allclose(prefix[recipe], all_waves[recipe][prior], rtol=0, atol=1e-10)
+                    else:
+                        np.testing.assert_array_equal(prefix[recipe], all_waves[recipe][prior])
                 for trial, _ in scored:
                     begin = windows[trial.number - 1][-2]
                     ticks = np.rint((begin + trial.elapsed_ms / 1000 - clock[0]) * 10).astype(int)

@@ -31,13 +31,14 @@ from threadpoolctl import threadpool_limits
 
 
 def repeat_setup_inputs(
-    packet, xyz, range_setup, clock, start, raw_mg, *, projection_matched=False
+    packet, xyz, range_setup, clock, start, raw_mg, *, projection_matched=False, motion_rate=None
 ):
     """Run each offline comparison on the same fitted state and ticks as the live pair.
 
-    The native raw_mg argument is retained for existing replay callers; the fitted
-    between-packet correction requires only the completed packet means in g.
+    The optional motion alternatives consume native XYZ rows in mg at motion_rate.
+    The existing between-packet correction uses only the completed packet means in g.
     """
+    projection_matched = projection_matched or motion_rate is not None
     tracker = RepeatSetupTracker.fit(
         packet, xyz, range_setup, clock, start, projection_matched=projection_matched
     )
@@ -65,10 +66,14 @@ def repeat_setup_inputs(
                 )
     if projection_matched:
         weights = {**weights, MATCHED_TIMING: tracker.projection_matched_parameters()}
+    if motion_rate is not None:
+        from polar_setup_motion_screen import alternatives
+
+        waves.update(alternatives(packet, xyz, range_setup, clock, start, raw_mg, motion_rate, tracker=tracker))
     return waves, weights
 
 
-def repeat_setup_readouts(timeline, raw_mg, *, projection_matched=False):
+def repeat_setup_readouts(timeline, raw_mg, *, projection_matched=False, motion_rate=None):
     return repeat_setup_inputs(
         timeline.packet,
         timeline.xyz,
@@ -77,10 +82,11 @@ def repeat_setup_readouts(timeline, raw_mg, *, projection_matched=False):
         timeline.windows[0][-2],
         raw_mg,
         projection_matched=projection_matched,
+        motion_rate=motion_rate,
     )
 
 
-def report(data, replay, *, projection_matched=False):
+def report(data, replay, *, projection_matched=False, motion_alternatives=False):
     trials = [t for t in load_trials(replay) if t.repeat in (5, 6)]
     files = sorted(data.glob("*/metadata.json"))
     if len(files) != 2 or len(trials) != 24:
@@ -91,7 +97,8 @@ def report(data, replay, *, projection_matched=False):
         t, belt = prepare_baselines(streams)
         raw = streams["Accelerometer"][1]
         waves, weights[pilot] = repeat_setup_readouts(
-            t, raw, projection_matched=projection_matched
+            t, raw, projection_matched=projection_matched,
+            motion_rate=streams["Accelerometer"][2] if motion_alternatives else None,
         )
         begin, stop = t.periods["post_baseline"]
         waves[FAST] = final_readouts(
@@ -122,12 +129,20 @@ if __name__ == "__main__":
         action="store_true",
         help="also score the experimental projection-matched timing readout",
     )
+    cli.add_argument(
+        "--motion-alternatives",
+        action="store_true",
+        help="compare nonlinear motion and completed native packet histories",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
         print(
             json.dumps(
                 report(
-                    args.data, args.replay, projection_matched=args.projection_matched
+                    args.data,
+                    args.replay,
+                    projection_matched=args.projection_matched,
+                    motion_alternatives=args.motion_alternatives,
                 ),
                 indent=2,
                 allow_nan=False,

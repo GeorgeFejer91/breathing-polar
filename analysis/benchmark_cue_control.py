@@ -25,6 +25,8 @@ METHODS = (
     "control_repeat_setup",
     "control_repeat_setup_gain",
     "control_projection_matched",
+    "control_packet_history",
+    "control_local_motion",
 )
 CYCLE_S = CYCLE_MS / 1000
 MIN_TICKS = 90

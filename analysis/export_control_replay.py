@@ -31,14 +31,18 @@ TILT_COLUMNS = (
     "control_tilt_high",
     "control_gravity_fast",
 )
-COLUMNS = (*TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched")
+MOTION_COLUMNS = {
+    "control_packet_history": "completed-packet history",
+    "control_local_motion": "localized motion 1/0.03",
+}
+COLUMNS = (*TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched", *MOTION_COLUMNS)
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
 
 
 def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
     baseline = posture_bank(packet, xyz, setup, windows, clock, fixed_only=True)
-    _, raw_mg, _ = acceleration
+    _, raw_mg, rate = acceleration
     radius, _, axes = calibrate(packet, xyz, raw_mg, windows[0][-2])
     corrected, anchors = corrected_inputs(
         xyz, setup, axes["between packets"], radius, 1.0
@@ -57,7 +61,7 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
         gains=[FAST_CORRECTED[4]],
     )[FAST_CORRECTED]
     repeat, _ = repeat_setup_inputs(
-        packet, xyz, setup[30], clock, windows[0][-2], raw_mg, projection_matched=True
+        packet, xyz, setup[30], clock, windows[0][-2], raw_mg, motion_rate=rate
     )
     # Reserve the entire first paced trial for setup, as for the other replayed readouts.
     after_setup_trial = clock >= windows[0][-1]
@@ -71,6 +75,7 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
             np.where(after_setup_trial, repeat[PRIMARY], np.nan),
             np.where(after_setup_trial, repeat["repeat setup 0.03 cue anchors"], np.nan),
             np.where(after_setup_trial, repeat[MATCHED_TIMING], np.nan),
+            *(np.where(after_setup_trial, repeat[name], np.nan) for name in MOTION_COLUMNS.values()),
         )
     )
 
@@ -88,6 +93,7 @@ def build(data, replay):
         if row[1] is not None
     ]
     low, high = min(0.0, min(belt)), max(1.0, max(belt))
+    matched_index = COLUMNS.index("control_projection_matched")
     for inputs, scored in pilot_inputs(data, observed, with_raw=True):
         windows, clock = inputs[3:5]
         by_number = {number: (start, end) for number, _, _, start, end in windows}
@@ -110,8 +116,9 @@ def build(data, replay):
                 # Preserve the original bank's floating-point reduction order.
                 score_rows.append(np.vstack((
                     vernier_scores(reference, waves[:, :len(TILT_COLUMNS)]),
-                    vernier_scores(reference, waves[:, len(TILT_COLUMNS):-1]),
-                    vernier_scores(reference, waves[:, -1:]),
+                    vernier_scores(reference, waves[:, len(TILT_COLUMNS):matched_index]),
+                    vernier_scores(reference, waves[:, matched_index:matched_index + 1]),
+                    vernier_scores(reference, waves[:, matched_index + 1:]),
                 )))
     levels = balanced(np.asarray(score_rows), held_out, range(len(held_out)))
     cue_rows = [

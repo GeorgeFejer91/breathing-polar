@@ -973,6 +973,19 @@ overlays the fixed-scale estimates with Vernier on both final baselines.
   correction to the combined forward and sideways tilt used during feedback.
   Run `uv run analysis/benchmark_cue_control.py` to score the recorded cue on
   the same 24 trials and compare phase shifts between matched breath cycles.
+- Run `uv run analysis/benchmark_repeat_setup.py --motion-alternatives` to
+  compare the published timing readout with a local motion correction or
+  a history reconstructed from completed native packets. Both use the same
+  two setup breaths. The three-way comparison covers phase, rise and fall
+  gains, repeat differences, and the final uncued baselines.
+- Run `uv run analysis/benchmark_turn_sources.py` to compare offline
+  peak marking, waveform smoothing and packet timing on both final rests.
+  `uv run analysis/plot_turn_sources.py` draws the first 30 seconds of Pilot 2
+  and the full three minutes of peak times. [Peak comparison](https://georgefejer91.github.io/breathing-polar/?plot=control#rest-peak-markers)
+- Run `uv run analysis/benchmark_reference_belts.py "Dataset updated.zip"`
+  on the original Alsagri et al. release to compare mid-chest PZT and upper-chest
+  RIP with the lower Vernier belt in 104 people. Results use the published
+  row alignment and recorded signs. [Original archive](https://doi.org/10.5281/zenodo.22101287)
 - Run `uv run analysis/benchmark_uncued_breaths.py` to compare independently
   detected peaks and troughs with depth measured at Vernier turn times in
   both final baselines. `uv run analysis/plot_axis_comparison.py --breath-depth`
@@ -2369,6 +2382,13 @@ earlier direct-tilt traces remain selectable at gains 0.8 and 1.4 with
 0.12 s smoothing, timing penalty 0.03 and no lateral reweighting. All
 six traces use the same replay clock and start after each pilot’s
 setup trial.
+
+The two-breath methods also start after that trial. Select
+[Completed-packet history](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=control_packet_history#waveform-comparison)
+to compare native-rate tilt history with Vernier, or
+[Localized motion correction](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=control_local_motion#waveform-comparison)
+to see the timing correction based on movements learned during setup.
+Both have rows in the paced and between-attempt score tables.
 
 The display uses one fixed vertical range across all matched trials with
 guides at 0 and 1. The traces can pass beyond those levels. The

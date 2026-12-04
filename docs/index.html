@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=matched-timing">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=matched-timing"></script>
+  <script type="module" src="replay/replay.js?v=packet-history"></script>
 </head>
 <body>
   <main>
@@ -206,6 +206,7 @@
           <tbody id="control-scores-rows"></tbody>
         </table>
       </div>
+      <p class="note">Using the measurements inside each Polar packet raised paced r to 0.745. The trace reproduced 73% of the belt’s rise and 75% of its fall. Matched timing reproduced 77% and 78%. Plot <a href="?plot=control&amp;readout=control_packet_history#waveform-comparison">packet history</a> or <a href="?plot=control&amp;readout=control_local_motion#waveform-comparison">motion resembling the setup breaths</a> against Vernier. <a href="polar-tracking/control/#can-finer-motion-history-improve-feedback">Compare paced and uncued results</a></p>
       <h4 id="control-repeat-title">What changed between attempts?</h4>
       <p class="note">Each pilot repeated the same breathing cue. Correlation (r) shows how closely each waveform followed the changes Vernier recorded between attempts. A gain of 1 means a one-unit response per extra unit on the belt. These paced trials provide no test of four-second holds. <a href="#control-repeat-r">How to read the two scores</a></p>
       <div class="benchmark-scroll" id="control-repeat-scores" role="region" aria-labelledby="control-repeat-title" tabindex="0" hidden>
@@ -230,6 +231,11 @@
       <figure class="breathing-figure">
         <img src="replay/pilot-uncued-depth.svg" loading="lazy" alt="Uncued breath depth for the two wearers. In both, a larger Vernier rise generally gave a larger matched-timing Polar rise.">
         <figcaption class="note">Each point is one breath during the final three minutes without a cue. The diagonal marks equal movement. At the same belt troughs and peaks, Polar’s median rise was 1.25 times the belt’s in Pilot 1 and 0.71 times in Pilot 2. <a href="replay/pilot-uncued-depth.csv" download>Download the 44 breaths (CSV)</a> · <a href="polar-tracking/control/#does-polar-recognize-deeper-uncued-breaths">Depth and peak-timing scores</a></figcaption>
+      </figure>
+      <h4 id="rest-peak-markers">How many peaks did Polar detect?</h4>
+      <figure class="breathing-figure relaxation-traces">
+        <img src="replay/pilot-rest-peak-markers.svg" loading="lazy" alt="First 30 seconds of Pilot 2’s final rest. Two Polar peak marks coincide and two shift on the same waveform. Across all three minutes the belt has 19 peaks, and the two Polar rules mark 30 and 18.">
+        <figcaption class="note">Both rules mark four Polar peaks in the first 30 seconds. Across the full three minutes, the longer window matched 17 of 19 belt peaks with one extra. The shorter window matched 15 with 15 extra. Both sets of marks were calculated offline from the same feedback signal. <a href="replay/pilot-rest-peak-markers.svg">Open full-size peak plot</a> · <a href="polar-tracking/control/#does-a-smoother-trace-mean-fewer-false-peaks">Peak timing, smoothing and breath depth</a> · <a href="polar-tracking/control/#how-closely-do-other-chest-belts-follow-vernier">Vernier comparison in 104 other wearers</a></figcaption>
       </figure>
       <h4 id="relaxation-baselines">Breathing during the final three-minute relaxation</h4>
       <figure class="breathing-figure relaxation-traces">
@@ -274,7 +280,7 @@
       <p>Trackers estimate relative chest motion from the Polar H10 accelerometer. Positive movement represents expansion with the calibrated or assumed strap orientation. The leaderboard compares these estimates with the Vernier belt and the paced target. <a href="#polar-turn-methods">Turn detectors</a> · <a href="#polar-score-methods">Benchmark scores</a></p>
 
       <h3>Fixed-scale bio-responsiveness comparison</h3>
-      <p>These nine Polar traces use all three H10 axes and a 20 s paced cue for orientation and timing setup. Tracking uses Polar samples alone. Levels are shown on a common axis without clipping. All five scores compare against the measured Vernier waveform on the same 24 reserved trial windows, weighting both pilots and all six conditions equally. The recorded cue is scored alongside the estimates for comparison.</p>
+      <p>These Polar traces use all three H10 axes and a 20 s paced cue for orientation and timing setup. Tracking uses Polar samples alone. Levels are shown on a common axis without clipping. All five scores compare against the measured Vernier waveform on the same 24 reserved trial windows, weighting both pilots and all six conditions equally. The recorded cue is scored alongside the estimates for comparison.</p>
 
       <h4 id="control-gravity-base">Tilt without magnitude correction</h4>
       <p><strong>Plain language.</strong> Uses how the strap tilts, with a fixed center and the same smoothing, timing and gain as the corrected trace. The typical setup movement helps define the scale.</p>
@@ -320,6 +326,16 @@
       <p><strong>Plain language.</strong> The strap can tip forward and sideways during a breath. This version first learns how those movements combine. It then uses that combined tilt to learn how much recent movement helps the display follow the breath. The correction settles when the strap stays still.</p>
       <p><strong>Technical calculation.</strong> Use the calibrated-gain setup with sideways shrinkage 0.03. Fit the differences at 0.4 to 2.0 s against the setup cue minus the combined forward and sideways level. Use ridge penalty 0.03 and fit the two scale anchors to the corrected setup trace. All weights and anchors stay fixed during tracking.</p>
       <p><strong>Sources.</strong> <a href="polar-tracking/control/#matched-timing">Timing comparison, control gains and implementation</a> · <a href="?plot=control&amp;readout=control_projection_matched#waveform-comparison">Plot matched timing with Vernier</a></p>
+
+      <h4 id="control-packet-history">Completed-packet history</h4>
+      <p><strong>Plain language.</strong> The H10 sends several chest-strap readings together. When a packet arrives, this method looks inside it to see which way the strap tipped and how it got there. Two ten-second setup breaths teach it which movements go with breathing in and out. After setup, the three Polar accelerometer axes drive the trace. Vernier measures how closely it follows the belt.</p>
+      <p><strong>Technical calculation.</strong> At the recorded 100 Hz, average the preceding 120 ms of XYZ, apply the setup magnitude correction, then smooth with a 120 ms exponential time constant. At each 10 Hz display tick, use the newest completed packet. Compare its final tilt with the available tilt 0.4, 0.8, 1.2, 1.6 and 2.0 s before the tick. Use the matched-timing spatial weights and refit the timing weights (ridge factor 0.03), midpoint and gain on the two setup breaths. All weights stay fixed afterward.</p>
+      <p><strong>Sources.</strong> Study-developed packet comparison. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_setup_motion_screen.py">Native-sample calculation</a> · <a href="polar-tracking/control/#can-finer-motion-history-improve-feedback">Paced and uncued results</a></p>
+
+      <h4 id="control-local-motion">Localized motion correction</h4>
+      <p><strong>Plain language.</strong> Two ten-second setup breaths teach Polar which combinations of forward and sideways strap tilt tend to lead or lag the cue. During feedback, the last two seconds of three-axis Polar movement determine how much of that timing correction to apply. When the strap stays still, the correction settles to zero and the measured tilt sets the level. Vernier supplies the comparison.</p>
+      <p><strong>Technical calculation.</strong> Start with the matched-timing estimate. Use the changes in both tilt coordinates at the same five delays, scaled by the root-mean-square length of the setup changes. Fit the remaining setup error with a linear kernel multiplied by a Gaussian kernel of width 1 and a ridge penalty of 0.03 times the kernel trace. Apply the movement-dependent part of the fit and freeze the two setup scale anchors.</p>
+      <p><strong>Sources.</strong> Study-developed comparison. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_setup_motion_screen.py">Local motion calculation</a> · <a href="polar-tracking/control/#can-finer-motion-history-improve-feedback">Settings and scores</a></p>
 
       <h4 id="control-repeat-r">Correlation of changes between attempts</h4>
       <p><strong>Plain language.</strong> When the measured breath was higher or lower on the second attempt, did the Polar estimate follow the change? The recorded cue provides a comparison for a signal that largely repeats itself.</p>

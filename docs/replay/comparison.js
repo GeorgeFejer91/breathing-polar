@@ -47,8 +47,12 @@ export const CONTROL_CHANNELS = [
     color: '#aa394c', shape: WINNER_STYLES[0][1]},
   {id: 'control_projection_matched', label: 'Two-breath setup · matched timing', method: 'control-projection-matched',
     color: '#603a91', shape: WINNER_STYLES[5][1]},
+  {id: 'control_packet_history', label: 'Completed-packet history', method: 'control-packet-history',
+    color: '#344e85', shape: 'M3.3 1H8.7L11.5 6 8.7 11H3.3L.5 6Z'},
+  {id: 'control_local_motion', label: 'Localized motion correction', method: 'control-local-motion',
+    color: '#814629', shape: 'M1 3L3 1 6 4 9 1 11 3 8 6 11 9 9 11 6 8 3 11 1 9 4 6Z'},
 ];
-const CONTROL_VERSION = 'matched-timing';
+const CONTROL_VERSION = 'packet-history';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];
 const CUE_CONTROL = {id: 'recorded_cue', label: 'Recorded cue alone', method: 'control-cue-only'};

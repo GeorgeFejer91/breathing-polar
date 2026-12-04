@@ -295,8 +295,7 @@ representation.
   Synthetic XDF and LSL verified the scorer. The [bench fixture](../experiment/polar-linkage-bench/README.md)
   has four printable parts for measured travel, holds and reversals.
 - [ ] Record the assembled fixture with an H10 and independent displacement gauge.
-- [x] [Stress-test small movements through the linkage](../analysis/README.md#test-how-mount-play-and-relaxation-affect-wearer-control).
-  Modeled 0.5 mm play erased 0.5 mm reversals despite optical hold r = 0.976.
+- [x] [Stress-test small movements through the linkage](../analysis/README.md#test-how-mount-play-and-relaxation-affect-wearer-control). Modeled 0.5 mm play erased 0.5 mm reversals despite optical hold r = 0.976.
 - [x] [Test fixed tilt against radar across postures](../analysis/README.md#test-frozen-chest-tilt-against-radar-across-postures). Seated-to-lying reuse shifted the median center by 34 setup spans.
 - [x] [Test Polar-only directional interference correction](../analysis/README.md#use-acceleration-magnitude-to-correct-directional-interference).
   The [replay](../analysis/README.md#bio-responsiveness-view-in-the-replay) compares r = 0.691 with matched r = 0.662 and shows the higher-gain option.
@@ -310,6 +309,7 @@ representation.
 - [x] [Run both two-breath estimates through the live display](../analysis/README.md#run-the-two-breath-setup-as-live-polar-feedback). The common online model reproduced the two pilots' replay. Synthetic packet input produced distinct four-second high, middle and low outputs and blanked the display during a dropout. The separate marked levels expose an inverted setup direction. Human closed-loop evidence is still pending.
 - [x] [Match the timing correction to the final two-axis projection](../docs/polar-tracking/control/index.md#matched-timing) and compare it with calibrated gain in the replay and live OSC tracker. On 24 paced trials it reached Vernier r = 0.743, PLV = 0.923 and rise/fall gains of 0.774/0.783. Repeat-difference r was 0.228, while the cue alone gave 0.938 for whole waveforms and 0.008 for differences. Across 27 and 17 uncued breaths, matched-timing depth rank correlations were 0.817/0.642, with 15 extra detected peaks in the second pilot. Use the paired wearer-directed block below to test actual control.
 - [x] [Compare rest-trained axes, radial acceleration, and labeled high and low plateaus](../docs/polar-tracking/control/index.md). Paced r was 0.441 and 0.663 for the two alternatives. A belt-trained diagnostic reached repeat-difference r = 0.494 and 0.032. The wearer scorer now measures high–low gain separately at emission and display, with explicit missing-data reasons.
+- [x] [Compare finer packet history and peak marking](../docs/polar-tracking/control/index.md#can-finer-motion-history-improve-feedback). Completed packets reached paced r = 0.745 with lower rise/fall gains and lower uncued r in both wearers. A 1 s offline peak marker reduced Pilot 2’s extra peaks from 15 to one at the same waveform r. A separate 104-person three-belt archive provides reference context. Neither archive supplies H10-driven wearer-directed holds.
 - [ ] Compare H10 placement, posture, peak and trough fidelity in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
 - [ ] Validate depth changes, four-second and longer holds at multiple levels, and self-chosen pace with isolated cues and independent airflow for hold labels.
 
