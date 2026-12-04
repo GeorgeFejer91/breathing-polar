@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from convert_xdf_to_csv import channel_labels
 from polar_control_display import DISPLAY_CHANNELS, DisplayScale
-from polar_voluntary_tracker import OUTLET_LABELS
+from polar_voluntary_tracker import COMPARISON_LEVELS, COMPARISON_TYPE, OUTLET_LABELS
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
 
@@ -119,6 +119,35 @@ def check_display(
     return age
 
 
+def check_comparison(polar_time, polar, peer_time, peer, setup, tolerance):
+    if len(peer_time) != len(polar_time) or np.any(
+        np.abs(peer_time - polar_time) > tolerance
+    ):
+        raise ValueError("Polar comparison must share every original emission tick")
+    posture = setup["posture_check"]
+    chosen = posture["feedback_mapping"]
+    corrected = posture["corrected_calibration"] is not None
+    expected = np.isfinite(polar)
+    if (
+        chosen not in COMPARISON_LEVELS
+        or np.isinf(peer).any()
+        or not np.array_equal(np.isfinite(peer[:, 0]), expected)
+        or not np.array_equal(np.isfinite(peer[:, 1]), expected & corrected)
+        or (chosen == COMPARISON_LEVELS[1] and not corrected)
+        or not np.array_equal(
+            peer[:, COMPARISON_LEVELS.index(chosen)], polar, equal_nan=True
+        )
+    ):
+        raise ValueError(
+            "Polar comparison disagrees with the active mapping or its dropout mask"
+        )
+    return {
+        "feedback_mapping": chosen,
+        "posture_corrected_available": corrected,
+        "max_clock_mismatch_s": float(np.max(np.abs(peer_time - polar_time))),
+    }
+
+
 def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     if not (np.isfinite(tolerance) and tolerance > 0):
         raise ValueError("The qualified clock tolerance must be positive and finite")
@@ -133,15 +162,21 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     scale = DisplayScale(
         *display_meta["display_range"], display_meta["max_polar_age_s"]
     )
+    compare_id = setup.get("comparison_source_id")
+    if "feedback_mapping" in setup.get("posture_check", {}) and not compare_id:
+        raise ValueError("The paired setup is missing its comparison stream ID")
+    selectors = [
+        {"type": "Respiration"},
+        {"type": "PolarControl", "source_id": polar_id},
+        {"type": "PolarDisplay", "source_id": display_id},
+    ]
+    if compare_id is not None:
+        selectors.append({"type": COMPARISON_TYPE, "source_id": compare_id})
     streams, _ = load_xdf(
         str(xdf),
         synchronize_clocks=False,
         dejitter_timestamps=False,
-        select_streams=[
-            {"type": "Respiration"},
-            {"type": "PolarControl", "source_id": polar_id},
-            {"type": "PolarDisplay", "source_id": display_id},
-        ],
+        select_streams=selectors,
     )
     vernier_time, force, _, vernier_error = recorded_stream(
         streams, "Respiration", ("Force",), tolerance
@@ -160,37 +195,52 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     swap_age = check_display(
         polar_time, polar[:, 0], display_time, shown, display_clock, scale, tolerance
     )
+    records = [
+        ("vernier", vernier_time, vernier),
+        ("polar", polar_time, polar[:, 0]),
+        ("display", display_time, shown[:, 0]),
+    ]
+    clock_residuals = {
+        "vernier": vernier_error,
+        "polar": polar_error,
+        "display": display_error,
+    }
+    comparison = None
+    if compare_id is not None:
+        peer_time, peer, _, peer_error = recorded_stream(
+            streams, COMPARISON_TYPE, COMPARISON_LEVELS, tolerance, compare_id
+        )
+        comparison = check_comparison(
+            polar_time, polar[:, 0], peer_time, peer, setup, tolerance
+        )
+        clock_residuals["posture_comparison"] = peer_error
+        # Both outlet samples were emitted on the same host clock at one tick.
+        records.extend(
+            (source, polar_time, levels)
+            for source, levels in zip(COMPARISON_LEVELS, peer.T, strict=True)
+        )
     with destination.open("x", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(("time_s", "source", "level", "clipped"))
-        for source, timestamps, levels in (
-            ("vernier", vernier_time, vernier),
-            ("polar", polar_time, polar[:, 0]),
-            ("display", display_time, shown[:, 0]),
-        ):
+        for source, timestamps, levels in records:
             for index, (stamp, level) in enumerate(
                 zip(timestamps, levels, strict=True)
             ):
                 valid = np.isfinite(level)
                 clipped = int(shown[index, 1]) if valid and source == "display" else ""
                 writer.writerow((stamp, source, level if valid else "", clipped))
-    return {
-        "samples": {
-            "vernier": len(vernier_time),
-            "polar": len(polar_time),
-            "display": len(display_time),
-        },
+    report = {
+        "samples": {source: len(timestamps) for source, timestamps, _ in records},
         "linked_display_frames": len(swap_age),
         "max_polar_emission_to_swap_s": float(max(swap_age)) if len(swap_age) else None,
         "vernier_force_anchors": dict(zip(ANCHORS, anchors, strict=True)),
         "setup_windows_s": dict(zip(ANCHORS, windows.tolist(), strict=True)),
-        "max_clock_fit_residual_s": {
-            "vernier": vernier_error,
-            "polar": polar_error,
-            "display": display_error,
-        },
+        "max_clock_fit_residual_s": clock_residuals,
         "clock_tolerance_s": tolerance,
     }
+    if comparison is not None:
+        report["posture_comparison"] = comparison
+    return report
 
 
 def main():

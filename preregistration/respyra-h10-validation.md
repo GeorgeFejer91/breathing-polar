@@ -133,6 +133,13 @@ captures inform only a Polar-only fit, and the independent review checks
 whether the held chest level stayed comparable.
 [Live posture setup](../analysis/README.md#live-setup-with-marked-posture-changes)
 
+Record both posture mappings on the same Polar clock during the
+development comparison and preserve the actually displayed mapping in
+the session metadata. Score each using the same reviewed Vernier and
+airflow windows. A comparison of voluntary control under each display
+requires wearer sessions with both display assignments.
+[Paired mapping recording](../analysis/README.md#compare-the-two-posture-mappings-on-one-recording)
+
 Evaluate signed Pearson correlation and phase locking against the original
 Vernier time base. Report gains and level errors separately for rises and
 falls, large and small movements, and both recorded and displayed levels.

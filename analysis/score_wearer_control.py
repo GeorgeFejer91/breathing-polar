@@ -12,6 +12,7 @@ from itertools import combinations, pairwise
 from pathlib import Path
 
 import numpy as np
+from polar_voluntary_tracker import COMPARISON_LEVELS
 from scipy.signal import find_peaks
 
 SOURCES = ("vernier", "polar", "display")
@@ -21,7 +22,7 @@ ARRIVAL_FRACTION = 0.25
 
 
 def load_samples(path):
-    rows = {name: [] for name in SOURCES}
+    rows = {name: [] for name in (*SOURCES, *COMPARISON_LEVELS)}
     with path.open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         if reader.fieldnames != ["time_s", "source", "level", "clipped"]:
@@ -42,6 +43,8 @@ def load_samples(path):
             rows[source].append((time, level, clipped == "1"))
     result = {}
     for source, data in rows.items():
+        if source in COMPARISON_LEVELS and not data:
+            continue
         array = np.asarray(data, dtype=float).reshape(-1, 3)
         if np.any(np.diff(array[:, 0]) <= 0):
             raise ValueError(f"{source} timestamps must increase")
@@ -267,8 +270,20 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
         raise ValueError(
             "Expected Vernier observations and at least one annotated block"
         )
+    comparisons = tuple(source for source in COMPARISON_LEVELS if source in samples)
+    if comparisons and (
+        len(comparisons) != len(COMPARISON_LEVELS)
+        or any(
+            not np.array_equal(samples[source][:, 0], samples["polar"][:, 0])
+            for source in comparisons
+        )
+    ):
+        raise ValueError(
+            "Both posture estimates need the same emission times as the displayed Polar mapping"
+        )
     output = {
-        source: observed_at(samples[source], time, max_age) for source in SOURCES[1:]
+        source: observed_at(samples[source], time, max_age)
+        for source in (*SOURCES[1:], *comparisons)
     }
     results = []
     for block in blocks:
@@ -323,6 +338,22 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 name: summarize(time[selected], reference[selected], values[selected])
                 for name, values in output.items()
             }
+            if kind == "hold" and comparisons:
+                direct, corrected = (output[name] for name in comparisons)
+                common = (
+                    selected
+                    & np.isfinite(reference)
+                    & np.isfinite(direct)
+                    & np.isfinite(corrected)
+                )
+                if np.count_nonzero(common) >= 3:
+                    target = reference[common]
+                    detail["posture_corrected_minus_direct_mae"] = float(
+                        np.mean(
+                            np.abs(corrected[common] - target)
+                            - np.abs(direct[common] - target)
+                        )
+                    )
             result["events"].append(detail)
         for source in output:
             result["waveforms"][source]["depth_order"] = depth_order(

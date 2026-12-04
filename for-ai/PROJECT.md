@@ -274,6 +274,11 @@ representation.
   one distinct lean's false movement from 0.382 to under 0.001. With
   two differing lean directions, it worsened error at the low hold.
   Run the comparison on independently reviewed paired wearer data.
+- [x] [Record and score both posture mappings on the same emission ticks](../analysis/README.md#compare-the-two-posture-mappings-on-one-recording).
+  Synthetic LSL delivered 70 paired ticks and the XDF fixture recovered
+  opposing effects at high and low holds. The exporter checks the
+  displayed mapping, tick alignment and dropout. Paired wearer recordings
+  under each displayed mapping are still needed to test voluntary control.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

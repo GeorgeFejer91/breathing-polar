@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
-from polar_voluntary_tracker import OUTLET_LABELS
+from polar_voluntary_tracker import COMPARISON_LEVELS, COMPARISON_TYPE, OUTLET_LABELS
 from score_wearer_control import load_samples, score
 from wearer_control_markers import (
     CHANNEL,
@@ -90,7 +90,15 @@ class WearerExportTest(unittest.TestCase):
             )
         )
 
-    def make_recording(self, *, mismatch=False, clocks=True):
+    def make_recording(
+        self,
+        *,
+        mismatch=False,
+        clocks=True,
+        feedback=None,
+        corrected_available=True,
+        comparison_shift=0,
+    ):
         time = np.arange(221) / 10
         effort = np.interp(
             time,
@@ -101,6 +109,33 @@ class WearerExportTest(unittest.TestCase):
         polar_time = time[65:] + 0.025
         polar = effort[65:].copy()
         polar[-1] = np.nan
+        comparison = b""
+        if feedback is not None:
+            baseline = polar + 0.2 * ((polar_time >= 8) & (polar_time <= 12))
+            corrected = (
+                polar + 0.3 * ((polar_time >= 16) & (polar_time <= 20))
+                if corrected_available
+                else np.full(len(polar), np.nan)
+            )
+            estimates = np.column_stack((baseline, corrected))
+            polar = estimates[:, COMPARISON_LEVELS.index(feedback)].copy()
+            comparison = xdf_stream(
+                4,
+                COMPARISON_TYPE,
+                "session-polar-comparison",
+                COMPARISON_LEVELS,
+                polar_time + comparison_shift,
+                estimates,
+            )
+            setup = json.loads(self.setup.read_bytes())
+            setup.update(
+                comparison_source_id="session-polar-comparison",
+                posture_check={
+                    "feedback_mapping": feedback,
+                    "corrected_calibration": {} if corrected_available else None,
+                },
+            )
+            self.setup.write_text(json.dumps(setup), encoding="utf-8")
         shown = np.clip(polar, -1, 2)
         display_flags = (shown != polar).astype(float)
         display_flags[-1] = np.nan
@@ -139,6 +174,7 @@ class WearerExportTest(unittest.TestCase):
                 polar_time + 0.017,
                 np.column_stack((shown, display_flags, linked)),
             )
+            + comparison
         )
 
     def export(self):
@@ -193,6 +229,85 @@ class WearerExportTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     export_xdf(self.xdf, self.setup, self.display, self.samples, 0.005)
                 self.assertFalse(self.samples.exists())
+
+    def test_comparison_scores_the_same_high_and_low_holds_for_both_mappings(self):
+        self.make_recording(feedback=COMPARISON_LEVELS[1])
+        report = self.export()
+        self.assertEqual(
+            report["posture_comparison"]["feedback_mapping"], COMPARISON_LEVELS[1]
+        )
+        self.assertLess(report["posture_comparison"]["max_clock_mismatch_s"], 1e-10)
+        samples = load_samples(self.samples)
+        for variant in COMPARISON_LEVELS:
+            np.testing.assert_array_equal(
+                samples[variant][:, 0], samples["polar"][:, 0]
+            )
+            self.assertTrue(np.isnan(samples[variant][-1, 1]))
+        events = [
+            {
+                "kind": "hold",
+                "label": label,
+                "start_s": start,
+                "end_s": end,
+                "airflow_verified": True,
+            }
+            for label, start, end in (("high", 8, 12), ("low", 16, 20))
+        ]
+        result = score(
+            samples,
+            [
+                {
+                    "name": "box",
+                    "condition": "synthetic",
+                    "start_s": 6.5,
+                    "end_s": 21,
+                    "events": events,
+                }
+            ],
+            settle=0.25,
+            max_age=0.2,
+            min_excursion=0.1,
+        )
+        high, low = result["blocks"][0]["events"]
+        self.assertAlmostEqual(high["posture_corrected_minus_direct_mae"], -0.2)
+        self.assertAlmostEqual(low["posture_corrected_minus_direct_mae"], 0.3)
+        self.assertEqual(low["outputs"][COMPARISON_LEVELS[1]], low["outputs"]["polar"])
+
+    def test_comparison_rejects_an_active_mapping_that_disagrees_with_the_recording(
+        self,
+    ):
+        self.make_recording(feedback=COMPARISON_LEVELS[0])
+        setup = json.loads(self.setup.read_bytes())
+        setup["posture_check"]["feedback_mapping"] = COMPARISON_LEVELS[1]
+        self.setup.write_text(json.dumps(setup), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "disagrees with the active mapping"):
+            self.export()
+        self.assertFalse(self.samples.exists())
+
+    def test_comparison_rejects_ticks_outside_the_qualified_clock_tolerance(self):
+        self.make_recording(feedback=COMPARISON_LEVELS[0], comparison_shift=0.02)
+        with self.assertRaisesRegex(ValueError, "share every original emission tick"):
+            self.export()
+        self.assertFalse(self.samples.exists())
+
+    def test_comparison_distinguishes_an_unavailable_correction_from_direct_feedback(
+        self,
+    ):
+        self.make_recording(feedback=COMPARISON_LEVELS[0], corrected_available=False)
+        report = self.export()
+        self.assertFalse(report["posture_comparison"]["posture_corrected_available"])
+        samples = load_samples(self.samples)
+        self.assertTrue(np.isnan(samples[COMPARISON_LEVELS[1]][:, 1]).all())
+        with self.assertRaisesRegex(ValueError, "independent airflow"):
+            self.add_review_streams()
+            draft_review(
+                self.xdf,
+                "session-markers",
+                self.xdf.with_name("review"),
+                0.005,
+                "session-polar-comparison",
+                COMPARISON_LEVELS[1],
+            )
 
     def add_review_streams(self, *, incomplete=False, sequence_gap=False):
         times = [6.5, 6.7, 7.8, 12.1, 12.2, 15, 21, 21.1]

@@ -1282,6 +1282,42 @@ setup proxies still failed anchor separation. Compare the direct and
 corrected mappings on new paired, independently reviewed wearer trials
 before using this option for experimental feedback.
 
+### Compare the two posture mappings on one recording
+
+With `--posture-setup`, LabRecorder can capture
+`respyra_polar_comparison` alongside `respyra_polar_control`, the display,
+and the independent Vernier and airflow sources. The comparison stream
+records `polar_direct` and `polar_posture_corrected` from the exact
+same smoothed acceleration and emission tick. Both channels are absent
+during dropout. When setup cannot fit a corrected mapping, its comparison
+channel remains absent. The display continues to read the selected
+mapping from `respyra_polar_control`.
+
+The usual setup choice is the default. For development runs that assign
+the displayed mapping in advance, add `--feedback-mapping polar_direct`
+or `--feedback-mapping polar_posture_corrected`. The latter requires a
+valid corrected mapping. The setup sidecar records the displayed choice
+and the comparison stream ID for the exporter.
+
+Run the normal synchronized XDF export and score both outputs using the
+same independently reviewed events. The exporter checks that every
+comparison tick matches the active Polar tick on the qualified recording
+clock and that the displayed mapping agrees with its logged variant.
+The scorer reports both waveforms and the corrected-minus-direct
+absolute level error for each eligible hold on shared samples. Negative
+values indicate less error with the correction. Use the same hold and
+pace windows to judge gains, timing, phase locking, and coverage.
+[Synchronized XDF export](#prepare-a-wearer-control-xdf-for-scoring)
+· [Wearer-control scoring](#score-a-wearer-directed-recording)
+
+The paired traces measure how each mapping would read the wearer's
+recorded movements. To test how seeing each trace affects voluntary
+control, collect sessions with both display assignments. A synthetic
+LSL loopback received 70 matching ticks. During one lean, the direct
+level went from 1.599 to 2.077 while the corrected level stayed at
+1.599. An XDF scoring fixture recovered a 0.20 improvement at a high
+hold and a 0.30 worsening at a low hold.
+
 ### Live wearer-control display
 
 The [development display](polar_control_display.py) follows the live

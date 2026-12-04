@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from convert_xdf_to_csv import channel_labels
 from export_wearer_control import recorded_stream
+from polar_voluntary_tracker import COMPARISON_TYPE
 from pyxdf import load_xdf
 
 STREAM_NAME = "respyra_wearer_markers"
@@ -170,7 +171,14 @@ def draft_review(
         if (
             len(options) != 1
             or options[0]["type"][0]
-            in {STREAM_TYPE, "PolarControl", "PolarDisplay", "stim"}
+            in {
+                STREAM_TYPE,
+                "Accelerometer",
+                "PolarControl",
+                COMPARISON_TYPE,
+                "PolarDisplay",
+                "stim",
+            }
             or (options[0]["type"] == ["Respiration"] and airflow_channel == "Force")
         ):
             raise ValueError(

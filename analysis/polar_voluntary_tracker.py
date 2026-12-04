@@ -18,6 +18,9 @@ MAX_INPUT_AGE_S = 0.75
 ANGLE_SEPARATION = 0.002
 OUTLET_NAME = "respyra_polar_control"
 OUTLET_LABELS = ("polar_level", "sample_time_s", "receipt_time_s", "inference_time_s")
+COMPARISON_NAME = "respyra_polar_comparison"
+COMPARISON_TYPE = "PolarControlComparison"
+COMPARISON_LEVELS = ("polar_direct", "polar_posture_corrected")
 POSTURE_PROMPTS = {
     "lean_forward": "slightly forward",
     "lean_backward": "slightly back",
@@ -254,7 +257,7 @@ def capture_anchor(inlet, clock, duration):
     return rows, (start, stop)
 
 
-def live(inlet, outlet, clock, writer, readout, duration):
+def live(inlet, outlet, clock, writer, readout, duration, *, comparison=None):
     started = clock()
     while duration is None or clock() - started < duration:
         scheduled = clock()
@@ -263,8 +266,16 @@ def live(inlet, outlet, clock, writer, readout, duration):
             readout.observe(clock(), stamps, samples)
         inference = clock()
         level = readout.step(inference)
-        emitted = clock()
         missing = float("nan")
+        if comparison is not None:
+            comparison_outlet, mappings = comparison
+            comparison_levels = [
+                missing
+                if level is None or mapping is None
+                else mapping.level(readout.smoothed)
+                for mapping in mappings
+            ]
+        emitted = clock()
         outlet.push_sample(
             [
                 missing if level is None else level,
@@ -274,6 +285,8 @@ def live(inlet, outlet, clock, writer, readout, duration):
             ],
             timestamp=emitted,
         )
+        if comparison is not None:
+            comparison_outlet.push_sample(comparison_levels, timestamp=emitted)
         writer.writerow((emitted, "polar", "" if level is None else level, ""))
         time.sleep(max(0.0, scheduled + 1 / OUTPUT_HZ - clock()))
 
@@ -298,32 +311,39 @@ def main(args):
         raise SystemExit("Expected the three-axis Polar H10 Accelerometer stream")
     inlet = pylsl.StreamInlet(spec, max_buflen=1, processing_flags=pylsl.proc_clocksync)
     inlet.open_stream(timeout=3.0)
-    info = pylsl.StreamInfo(
-        OUTLET_NAME,
-        "PolarControl",
-        len(OUTLET_LABELS),
-        0,
-        pylsl.cf_double64,
-        args.csv.stem,
-    )
-    channels = info.desc().append_child("channels")
-    for label in OUTLET_LABELS:
-        channel = channels.append_child("channel")
-        channel.append_child_value("label", label)
-        channel.append_child_value(
-            "unit", "normalized" if label == "polar_level" else "seconds"
+
+    def make_outlet(name, kind, labels, source_id):
+        info = pylsl.StreamInfo(
+            name, kind, len(labels), 0, pylsl.cf_double64, source_id
         )
-    outlet = pylsl.StreamOutlet(info)
+        channels = info.desc().append_child("channels")
+        for label in labels:
+            channel = channels.append_child("channel")
+            channel.append_child_value("label", label)
+            channel.append_child_value(
+                "unit", "seconds" if label.endswith("_s") else "normalized"
+            )
+        return pylsl.StreamOutlet(info)
+
+    outlet = make_outlet(OUTLET_NAME, "PolarControl", OUTLET_LABELS, args.csv.stem)
+    comparison_id = f"{args.csv.stem}-comparison"
+    comparison_outlet = (
+        make_outlet(COMPARISON_NAME, COMPARISON_TYPE, COMPARISON_LEVELS, comparison_id)
+        if args.posture_setup
+        else None
+    )
     levels, windows = [], {}
     try:
         print(f"LSL output ready: {OUTLET_NAME}.")
+        if comparison_outlet is not None:
+            print(f"LSL comparison ready: {COMPARISON_NAME}.")
         for label in ("low", "middle", "high"):
             input(f"At the comfortable {label} chest level, press Enter to sample.")
             readings, windows[label] = capture_anchor(
                 inlet, pylsl.local_clock, args.anchor_s
             )
             levels.append(readings)
-        posture_summary = None
+        posture_summary = comparison = None
         if args.posture_setup:
             posture = {}
             for label, cue in POSTURE_PROMPTS.items():
@@ -334,10 +354,30 @@ def main(args):
                 posture[label], windows[label] = capture_anchor(
                     inlet, pylsl.local_clock, args.anchor_s
                 )
-            calibration, posture_summary = fit_posture_calibration(levels, posture)
+            _, posture_summary = fit_posture_calibration(levels, posture)
+            direct = ThreeLevelCalibration(**posture_summary["baseline_calibration"])
+            corrected_meta = posture_summary["corrected_calibration"]
+            corrected = (
+                ThreeLevelCalibration(**corrected_meta)
+                if corrected_meta is not None
+                else None
+            )
+            mappings = dict(zip(COMPARISON_LEVELS, (direct, corrected), strict=True))
+            chosen = (
+                COMPARISON_LEVELS[int(posture_summary["correction_selected"])]
+                if args.feedback_mapping == "setup-choice"
+                else args.feedback_mapping
+            )
+            calibration = mappings[chosen]
+            if calibration is None:
+                raise SystemExit(
+                    "The marked setup did not produce a valid corrected mapping"
+                )
+            posture_summary["feedback_mapping"] = chosen
+            comparison = comparison_outlet, tuple(mappings.values())
             print(
                 "Selected the posture-corrected mapping."
-                if posture_summary["correction_selected"]
+                if chosen == "polar_posture_corrected"
                 else "Selected the direct mapping after checking the marked postures."
             )
         else:
@@ -350,6 +390,7 @@ def main(args):
         }
         if posture_summary is not None:
             setup["posture_check"] = posture_summary
+            setup["comparison_source_id"] = comparison_id
         with setup_path.open("x", encoding="utf-8") as file:
             json.dump(setup, file, indent=2)
         with args.csv.open("x", newline="", encoding="utf-8", buffering=1) as file:
@@ -363,6 +404,7 @@ def main(args):
                 writer,
                 CausalReadout(calibration, spec.nominal_srate()),
                 args.duration_s,
+                comparison=comparison,
             )
     except KeyboardInterrupt:
         print("Recording stopped.")
@@ -383,7 +425,15 @@ if __name__ == "__main__":
         help="sample four marked leans during setup",
     )
     cli.add_argument("--duration-s", type=float)
+    cli.add_argument(
+        "--feedback-mapping",
+        choices=("setup-choice", *COMPARISON_LEVELS),
+        default="setup-choice",
+        help="choose the displayed mapping before a posture comparison block",
+    )
     args = cli.parse_args()
+    if args.feedback_mapping != "setup-choice" and not args.posture_setup:
+        cli.error("--feedback-mapping requires --posture-setup")
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:
         cli.error("--anchor-s must be positive")
     if args.duration_s is not None and (
