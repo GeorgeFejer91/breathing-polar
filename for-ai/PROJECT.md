@@ -131,6 +131,14 @@ high, low, and intermediate holds. Freeze usable-gain and settling
 tolerances before prospective scoring. A trace can be strongly correlated
 with Vernier while having too little gain for reliable control.
 
+For fixed sensor placement and posture, the steady display mapping
+`F(x)` from measured breathing tilt `x` must satisfy `F(x₂) > F(x₁)`
+whenever `x₂ > x₁` over the supported movement range, including excursions
+beyond setup. A constant measured level must yield the same output
+throughout a hold after any short settling interval. These are estimator
+properties. Vernier-referenced gains and the hold and pace trials test
+whether those properties translate to control by the wearer.
+
 The estimate must respond beyond the setup range without a digital ceiling
 or floor and maintain a level while measured tilt stays steady. Use the same
 fixed mapping across trials. A moving baseline, amplitude normalization, or
@@ -238,6 +246,11 @@ representation.
   A shared-clock XDF fixture verified that the reviewer receives Vernier
   and airflow only, a reviewed time supersedes the operator mark, and
   missing reviews, recorded markers or airflow cannot pass unnoticed.
+- [x] Test [positive fixed gain curves and breath-depth ordering](../analysis/README.md#fixed-gain-curves-and-breath-depth-ordering).
+  Piecewise gain barely changed depth ordering across wearers. Weighting
+  the turn sizes produced up to threefold overshoot in one paced pilot.
+  A motion gate removed the added timing correction within 0.4 seconds
+  of a simulated hold and reduced held-out waveform agreement.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

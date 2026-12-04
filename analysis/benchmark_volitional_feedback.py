@@ -134,11 +134,16 @@ def vernier_scores(reference, attempts):
     )
 
 
-def extrema_scores(reference, attempts, belt_range):
-    """Measure level at belt turns on the original clock, without matching or shifting Polar peaks."""
+def belt_extrema(reference, belt_range):
     filtered = gaussian_filter1d(reference, 1.5)
     peak, _ = find_peaks(filtered, prominence=0.10 * belt_range, distance=1.5 * HZ)
     trough, _ = find_peaks(-filtered, prominence=0.10 * belt_range, distance=1.5 * HZ)
+    return peak, trough
+
+
+def extrema_scores(reference, attempts, belt_range):
+    """Measure level at belt turns on the original clock, without matching or shifting Polar peaks."""
+    peak, trough = belt_extrema(reference, belt_range)
     rising_gain = turn_gains(reference, attempts, trough, peak, 0.10 * belt_range, 1)
     falling_gain = turn_gains(reference, attempts, peak, trough, 0.10 * belt_range, -1)
     return (
@@ -151,16 +156,21 @@ def extrema_scores(reference, attempts, belt_range):
     )
 
 
-def turn_gains(reference, estimates, starts, ends, minimum, sign):
-    """Signed change in Polar divided by the belt change over the same transition."""
+def belt_turn_indices(reference, starts, ends, minimum, sign):
     earlier = np.searchsorted(starts, ends) - 1
     valid_ends = ends[earlier >= 0]
     valid_starts = starts[earlier[earlier >= 0]]
     delta = reference[valid_ends] - reference[valid_starts]
     usable = sign * delta >= minimum
-    if not usable.any():
+    return valid_starts[usable], valid_ends[usable]
+
+
+def turn_gains(reference, estimates, starts, ends, minimum, sign):
+    """Signed change in Polar divided by the belt change over the same transition."""
+    first, last = belt_turn_indices(reference, starts, ends, minimum, sign)
+    if not len(last):
         raise ValueError("No complete Vernier excursion on the common pilot window")
-    return (estimates[valid_ends[usable]] - estimates[valid_starts[usable]]) / delta[usable, None]
+    return (estimates[last] - estimates[first]) / (reference[last] - reference[first])[:, None]
 
 
 def pilot_inputs(data, trials, *, with_raw=False):

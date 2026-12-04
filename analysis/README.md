@@ -771,6 +771,55 @@ exact stationary levels once their finite memory settled in simulation.
 Actual high, middle and low holds and voluntary pace changes still need
 the [wearer-directed recordings](#score-a-wearer-directed-recording).
 
+### Fixed gain curves and breath-depth ordering
+
+Run `uv run analysis/benchmark_volitional_gain.py`. The output is a fixed
+mapping of current breathing-axis tilt plus a correction for recent movement.
+The same fixed scale and center apply throughout tracking. The fixed mapping
+has a positive slope everywhere, with linear extrapolation beyond the outer
+knots. A larger steady tilt therefore always produces a larger level without
+a digital ceiling or floor. In the motion-gated variant, the correction
+fades as the measured tilt change over the latest 0.4 seconds approaches
+zero. The measured level itself does not decay.
+
+Fit single-slope and piecewise-linear curves, with slopes constrained to
+0.2–3.0. In half the ungated variants, give errors in rise and fall size
+at Vernier turning points equal weight to errors in the whole waveform.
+The gated variant uses the piecewise curve and turn weighting. Each variant
+tries 32 configurations per training wearer. Fit on repetitions 1–3, choose
+on 4, refit on 1–4, and score on 12 reserved trials (repetitions 5–6) per
+receiving wearer. The table shows configurations selected by Vernier
+correlation in the donor. The receiving wearer's setup uses Polar and the
+archived setup cue. Their ongoing signal uses Polar alone.
+
+Depth ordering measures how often the estimate moves in the correct
+direction on both excursions and gives the larger excursion a larger display
+change. Compare pairs of rises and pairs of falls separately within each
+recipient, using Vernier changes that differ by at least 0.1 normalized
+units. These pairs reuse breaths and describe performance in these paced
+recordings. The target gain for rise and fall size is 1.0.
+
+| Other-wearer fit | Vernier r, pilots 1 / 2 | PLV, pilots 1 / 2 | Rise gain, pilots 1 / 2 | Fall gain, pilots 1 / 2 | Rise ordering, pilots 1 / 2 | Fall ordering, pilots 1 / 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single slope, sample fit | 0.154 / 0.607 | 0.827 / 0.880 | 0.40 / 1.64 | 0.39 / 1.54 | 33% / 76% | 34% / 80% |
+| Piecewise slope, sample fit | 0.152 / 0.607 | 0.827 / 0.880 | 0.40 / 1.64 | 0.39 / 1.54 | 33% / 76% | 34% / 80% |
+| Single slope, turn weighting | 0.110 / 0.612 | 0.800 / 0.884 | 0.39 / 3.01 | 0.37 / 2.88 | 32% / 76% | 31% / 76% |
+| Piecewise slope, turn weighting | 0.110 / 0.612 | 0.800 / 0.884 | 0.39 / 3.01 | 0.37 / 2.88 | 32% / 76% | 31% / 76% |
+| Piecewise slope, turn weighting and motion gate | 0.128 / 0.583 | 0.781 / 0.851 | 0.28 / 3.20 | 0.28 / 3.15 | 31% / 72% | 34% / 72% |
+
+The curved mapping gave nearly identical depth ordering to a single slope.
+Emphasizing turn sizes left the two wearers with very different gains. In
+simulated four-second holds, all variants eventually stayed steady and
+allowed excursions past the setup range. The gated variants settled onto
+their fixed levels within 0.4 seconds of steady input. The
+correlation-selected gated variants still showed an initial transient
+of up to 1.09 normalized units. A diagnostic fit with earlier Vernier data
+from the same wearer reached r = 0.783 and 0.771 across the two wearers.
+That diagnostic uses the receiving wearer's Vernier labels for training.
+These results measure a property of the estimator and its behavior on two
+paced pilots. Testing a wearer's ability to choose and hold display levels
+requires [wearer-directed recordings](#score-a-wearer-directed-recording).
+
 ### Can a learned timing correction retain a held level?
 
 Run `uv run analysis/benchmark_volitional_neural.py`. The output starts
