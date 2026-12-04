@@ -503,3 +503,42 @@ is needed to test scale and posture remedies. [Development recording block](../p
 **Sources.** [Transfer benchmark](benchmark_volitional_transfer.py) ·
 [Adaptive tilt screen](benchmark_volitional_posture.py) ·
 [Causality and steady-input tests](test_benchmark_volitional_feedback.py)
+
+### Does fast Polar motion add breathing information?
+
+Run `uv run analysis/benchmark_volitional_transfer.py --packet-vibration`
+or use the pinned dependencies listed in that script.
+
+The chest accelerometer captures slow changes in tilt and also faster
+vibrations. Previous seismocardiography research found respiratory
+information in the amplitude of heart-related chest vibrations. This
+screen tests whether fast motion in the H10 recordings adds useful
+information. The power measurements include any source of vibration.
+[Multichannel seismocardiography study](https://link.springer.com/article/10.1007/s13246-025-01657-4)
+
+Remove the linear trend from each 36-sample packet, taper it, and measure
+power in 3–8, 8–17 and 17–31 Hz on each axis. Make log power available at
+the estimated packet arrival time, average it over the last second of
+fresh data, and feed only past-minus-current differences to the timing
+correction. Keep the receiver's Polar-only center and scale fixed. Split,
+select, and score as in the transfer screen above. Each arm searches 384
+settings per donor. The matched refit uses the vibration winner's settings
+with the vibration columns removed. Both receiving pilots contribute 12
+reserved paced trials each.
+
+| Joint selection | Vernier r | PLV | Rise gain | Fall gain | Level RMSE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pilot 1, tilt only | 0.338 | 0.817 | 0.591 | 0.580 | 0.513 |
+| Pilot 1, tilt and packet vibration | 0.437 | 0.823 | 0.505 | 0.496 | 0.442 |
+| Pilot 2, tilt only | 0.595 | 0.884 | 1.263 | 1.201 | 0.350 |
+| Pilot 2, tilt and packet vibration | 0.610 | 0.869 | 0.914 | 0.886 | 0.264 |
+
+The matched refit without vibration gave r = 0.312 and 0.595. Vibration
+therefore added some predictive information in this comparison. It
+reduced the first wearer's turn gains to about half of Vernier's and
+improved the second wearer's gains toward one. Both models kept a steady
+tilt level after the last lag elapsed when the vibration input was
+constant. A synthetic burst during a high hold then displaced the
+vibration-based readout by up to 0.090 and 0.055 of the normalized scale.
+This tests sensitivity to nuisance motion at a known stationary level.
+Human hold and free-pace performance remain unmeasured.

@@ -164,6 +164,11 @@ representation.
   adaptive axis preserved a steady value in a controlled input test
   and reached r = 0.618 on the reserved movements. The existing
   fixed-axis timing correction reached r = 0.669.
+- [x] Screen [fast motion inside the raw Polar packets](../analysis/README.md#does-fast-polar-motion-add-breathing-information).
+  Fixed-center transfer improved Vernier r from 0.338 to 0.437 and from
+  0.595 to 0.610. Control gains moved toward one for one wearer and away
+  from one for the other. An independent vibration burst displaced the
+  high hold by up to 0.090 of full scale in a controlled input test.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

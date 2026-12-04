@@ -14,14 +14,39 @@ from benchmark_polar_correlation import balanced, load_trials
 from benchmark_polar_only import HZ, packet_grid, spans
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
 from benchmark_volitional_posture import lag_deltas, posture_weight, tilt_coordinates
-from polar_signal_processing import ema
+from polar_signal_processing import ema, trailing_mean
+from reconstruct_pilot_feedback import PACKET_SAMPLES
+from scipy.signal import detrend
 from threadpoolctl import threadpool_limits
 
 DELAYS = ((2, 4, 8), (2, 4, 8, 12, 16, 20))
 GAINS = (0.65, 1.0, 1.4, 2.0)
+VIBRATION_BANDS = ((3, 8), (8, 17), (17, 31))
 
 
-def portable_features(inputs, scored):
+def packet_vibration(raw, rate):
+    """Measure fast motion independently inside each packet, in acquisition order."""
+    xyz = raw.reshape(-1, PACKET_SAMPLES, 3)
+    window = np.hanning(PACKET_SAMPLES)
+    spectrum = np.fft.rfft(detrend(xyz, axis=1) * window[None, :, None], axis=1)
+    power = np.abs(spectrum) ** 2 / (PACKET_SAMPLES * (window @ window))
+    frequency = np.fft.rfftfreq(PACKET_SAMPLES, 1 / rate)
+    return np.column_stack(
+        [
+            np.log1p(power[:, (frequency >= low) & (frequency < high)].sum(axis=1))
+            for low, high in VIBRATION_BANDS
+        ]
+    )
+
+
+def vibration_grid(packet, descriptors, time):
+    grid, fresh, _ = packet_grid(packet, descriptors, time)
+    for segment in spans(fresh):
+        grid[segment] = trailing_mean(grid[segment], HZ)
+    return grid
+
+
+def portable_features(inputs, scored, *, fixed_center=False, vibration=None):
     """Keep calibration, baseline and lateral subtraction independent of belt data."""
     packet, xyz, setup, windows, time = inputs
     grid, fresh, _ = packet_grid(packet, xyz, time)
@@ -42,6 +67,8 @@ def portable_features(inputs, scored):
             features = points / span
             if use_radial:
                 features = np.column_stack((features, radial))
+            if vibration is not None:
+                features = np.column_stack((features, vibration))
             design = np.full((len(time), features.shape[1] * len(delays)), np.nan)
             for segment in spans(fresh):
                 design[segment] = lag_deltas(features[segment], delays)
@@ -54,7 +81,7 @@ def portable_features(inputs, scored):
                 if number not in per_trial:
                     continue
                 weight = posture_weight(np.asarray(resting), shrink)
-                base = resting[-1] if recent.sum() >= HZ else center
+                base = resting[-1] if not fixed_center and recent.sum() >= HZ else center
                 indices = per_trial[number]
                 by_trial[number] = ((points[indices] - base) @ weight / span, design[indices])
             out[seconds, delays, use_radial, shrink] = by_trial
@@ -106,7 +133,7 @@ def score_recipes(trials, features, recipes, fits):
     return balanced(np.asarray(rows), trials, range(len(trials)))
 
 
-def held_level_check(fitted, feature_key):
+def held_level_check(fitted, feature_key, *, with_vibration=False):
     """Feed the donor model wearer-initiated high and low plateaus at new amplitudes."""
     _, delays, radial, _ = feature_key
     time = np.arange(600) / HZ
@@ -118,23 +145,38 @@ def held_level_check(fitted, feature_key):
     channels = [level, np.zeros(len(level))]
     if radial:
         channels.append(np.ones(len(level)))
-    output = prediction(level, lag_deltas(np.column_stack(channels), delays), fitted)
+    position = np.column_stack(channels)
+    settled = position
+    if with_vibration:
+        settled = np.column_stack((position, np.zeros((len(time), 3 * len(VIBRATION_BANDS)))))
+    output = prediction(level, lag_deltas(settled, delays), fitted)
     hold = ((time >= 36) & (time < 46)) | (time >= 54)
     high = output[(time >= 40) & (time < 46)]
     low = output[time >= 54]
-    return {
+    result = {
         "r": float(np.corrcoef(level, output)[0, 1]),
         "high": float(np.median(high)),
         "low": float(np.median(low)),
         "largest_difference_after_settling": float(np.max(np.abs(np.diff(output)[hold[1:] & hold[:-1]]))),
     }
+    if with_vibration:
+        # Fixed chest angle during the vibration burst. Packet ends date availability.
+        rate = 100
+        packet = np.arange(0, time[-1] + PACKET_SAMPLES / rate, PACKET_SAMPLES / rate)
+        stamp = packet[:, None] + np.arange(1 - PACKET_SAMPLES, 1) / rate
+        amplitude = np.where((stamp >= 40) & (stamp < 42), 16, 5)
+        carrier = amplitude * np.sin(2 * np.pi * 13 * stamp) * (1 + np.cos(2 * np.pi * 1.13 * stamp))
+        raw = carrier.ravel()[:, None] * np.array([1.0, 0.6, 0.4])
+        motion = vibration_grid(packet, packet_vibration(raw, rate), time)
+        disturbed = prediction(level, lag_deltas(np.column_stack((position, motion)), delays), fitted)
+        burst_hold = (time >= 40) & (time < 46)
+        result["largest_high_hold_displacement_from_simulated_vibration"] = float(
+            np.max(np.abs(disturbed[burst_hold] - output[burst_hold]))
+        )
+    return result
 
 
-def report(data, replay):
-    trials = load_trials(replay)
-    people = {}
-    for raw, scored in pilot_inputs(data, trials):
-        people[scored[0][0].pilot] = ([t for t, _ in scored], portable_features(raw, scored))
+def evaluate_receivers(people, *, without_vibration=None):
     results = {}
     for receiver in (1, 2):
         donor_trials, donor_features = people[3 - receiver]
@@ -168,8 +210,15 @@ def report(data, replay):
             details[label] = {
                 "recipe": recipe,
                 "reserved": dict(zip(OUTCOMES, measures.tolist(), strict=True)),
-                "known_input_check": held_level_check(fit, recipe[0]),
+                "known_input_check": held_level_check(fit, recipe[0], with_vibration=without_vibration is not None),
             }
+            if without_vibration is not None:
+                # Refit the exact winning recipe with no vibration columns.
+                _, donor_tilt = without_vibration[3 - receiver]
+                _, receiver_tilt = without_vibration[receiver]
+                tilt_fit = train(training + tuning, donor_tilt, recipe)
+                matched = score_recipes(assess, receiver_tilt, [recipe], [tilt_fit])[0]
+                details[label]["same_recipe_without_vibration"] = dict(zip(OUTCOMES, matched.tolist(), strict=True))
         results[receiver] = {
             "donor_fit_trials": len(training),
             "donor_selection_trials": len(tuning),
@@ -180,10 +229,33 @@ def report(data, replay):
     return results
 
 
+def report(data, replay, *, with_vibration=False):
+    trials = load_trials(replay)
+    tilt_only, with_fast_motion = {}, {}
+    for raw, scored in pilot_inputs(data, trials, packet_features=packet_vibration if with_vibration else None):
+        receiver = scored[0][0].pilot
+        observed_trials = [t for t, _ in scored]
+        inputs = raw[:5]
+        tilt_only[receiver] = (observed_trials, portable_features(inputs, scored, fixed_center=with_vibration))
+        if with_vibration:
+            packet, _, _, _, time = inputs
+            fast_motion = vibration_grid(packet, raw[5], time)
+            with_fast_motion[receiver] = (
+                observed_trials, portable_features(inputs, scored, fixed_center=True, vibration=fast_motion)
+            )
+    if with_vibration:
+        return {
+            "fixed_center_tilt_only": evaluate_receivers(tilt_only),
+            "fixed_center_with_packet_vibration": evaluate_receivers(with_fast_motion, without_vibration=tilt_only),
+        }
+    return evaluate_receivers(tilt_only)
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument("--packet-vibration", action="store_true", help="compare tilt-only and tilt-plus-vibration transfer")
     args = cli.parse_args()
     with threadpool_limits(1):
-        print(json.dumps(report(args.data, args.replay), indent=2, allow_nan=False))
+        print(json.dumps(report(args.data, args.replay, with_vibration=args.packet_vibration), indent=2, allow_nan=False))

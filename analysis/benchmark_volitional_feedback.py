@@ -163,7 +163,7 @@ def turn_gains(reference, estimates, starts, ends, minimum, sign):
     return (estimates[valid_ends[usable]] - estimates[valid_starts[usable]]) / delta[usable, None]
 
 
-def pilot_inputs(data, trials):
+def pilot_inputs(data, trials, *, packet_features=None):
     """Align the raw Polar grids to the common study windows."""
     folders = sorted((data / "xdf-csv").glob("*/metadata.json"))
     if len(folders) != 2:
@@ -183,7 +183,10 @@ def pilot_inputs(data, trials):
             if not np.allclose(time, grid[indices], atol=0.00051, rtol=0):
                 raise ValueError("Rounded replay clock differs from the native grid")
             aligned.append((t, indices[t.score_span]))
-        yield (packet, xyz, setup, windows, grid), aligned
+        inputs = (packet, xyz, setup, windows, grid)
+        if packet_features is not None:
+            inputs += (packet_features(*streams["Accelerometer"][1:]),)
+        yield inputs, aligned
 
 
 def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None):

@@ -8,7 +8,13 @@ from benchmark_volitional_posture import (
     posture_bank,
     posture_challenge,
 )
-from benchmark_volitional_transfer import fit_transfer, held_level_check
+from benchmark_volitional_transfer import (
+    fit_transfer,
+    held_level_check,
+    packet_vibration,
+    vibration_grid,
+)
+from reconstruct_pilot_feedback import PACKET_SAMPLES
 
 
 class VolitionalFeedbackTest(unittest.TestCase):
@@ -114,3 +120,20 @@ class VolitionalFeedbackTest(unittest.TestCase):
         self.assertGreater(screen["high"], 1.0)
         self.assertLess(screen["low"], 0.0)
         self.assertAlmostEqual(screen["largest_difference_after_settling"], 0.0)
+
+    def test_packet_vibration_ignores_tilt_and_uses_only_arrived_packets(self):
+        samples = np.arange(PACKET_SAMPLES) / 100
+        stationary = np.column_stack((samples * 40, np.zeros_like(samples), 1000 + samples * 100))
+        vibrating = stationary.copy()
+        vibrating[:, 0] += 12 * np.sin(2 * np.pi * 24 * samples)
+        raw = np.vstack((stationary, vibrating, stationary))
+        features = packet_vibration(raw, 100)
+        np.testing.assert_allclose(features[[0, 2]], 0, atol=1e-20)
+        self.assertGreater(features[1, 6], 1)
+        self.assertGreater(features[1, 6], 5 * max(features[1, :6]))
+        ends = np.array([0.0, 0.36, 0.72])
+        time = np.arange(11) / 10
+        all_packets = vibration_grid(ends, features, time)
+        stopped_early = vibration_grid(ends[:1], features[:1], time)
+        np.testing.assert_array_equal(all_packets[:4], stopped_early[:4])
+        self.assertGreater(all_packets[4, 6], 0)
