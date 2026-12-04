@@ -12,13 +12,42 @@ from pathlib import Path
 import numpy as np
 from benchmark_feedback_agreement import CONDITIONS
 from benchmark_polar_correlation import balanced, load_trials
+from benchmark_volitional_asymmetric import FIXED_CENTER_RECIPES
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
+from benchmark_volitional_gravity import calibrate, corrected_inputs
 from benchmark_volitional_posture import posture_bank
 from export_replay_winners import REPEATS, trial_rows, write_json
 from threadpoolctl import threadpool_limits
 
-COLUMNS = ("control_tilt", "control_tilt_high")
+COLUMNS = (
+    "control_gravity_base",
+    "control_gravity",
+    "control_gravity_high",
+    "control_tilt",
+    "control_tilt_high",
+)
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
+GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
+
+
+def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
+    baseline = posture_bank(packet, xyz, setup, windows, clock, fixed_only=True)
+    _, raw_mg, _ = acceleration
+    radius, _, axes = calibrate(packet, xyz, raw_mg, windows[0][-2])
+    corrected, anchors = corrected_inputs(
+        xyz, setup, axes["between packets"], radius, 1.0
+    )
+    bank = posture_bank(packet, corrected, anchors, windows, clock, fixed_only=True)
+    corrected_track = bank[GRAVITY_RECIPE]
+    high = 0.5 + (1.4 / GRAVITY_RECIPE[3]) * (corrected_track - 0.5)
+    return np.column_stack(
+        (
+            baseline[GRAVITY_RECIPE],
+            corrected_track,
+            high,
+            *(baseline[key] for key in RECIPES),
+        )
+    )
 
 
 def build(data, replay):
@@ -34,11 +63,10 @@ def build(data, replay):
         if row[1] is not None
     ]
     low, high = min(0.0, min(belt)), max(1.0, max(belt))
-    for inputs, scored in pilot_inputs(data, observed):
-        *_, windows, clock = inputs
+    for inputs, scored in pilot_inputs(data, observed, with_raw=True):
+        windows, clock = inputs[3:5]
         by_number = {number: (start, end) for number, _, _, start, end in windows}
-        bank = posture_bank(*inputs)
-        values = np.column_stack([bank[key] for key in RECIPES])
+        values = control_values(*inputs)
         low = min(low, float(np.nanmin(values)))
         high = max(high, float(np.nanmax(values)))
         for trial, indices in scored:
@@ -90,6 +118,8 @@ if __name__ == "__main__":
     args = cli.parse_args()
     with threadpool_limits(1):
         payload = build(args.data, args.replay)
-        metadata = {key: payload.pop(key) for key in ("scale", "reserved_trials", "scores")}
+        metadata = {
+            key: payload.pop(key) for key in ("scale", "reserved_trials", "scores")
+        }
         write_json(args.replay / "pilot-control-scores.json", metadata)
         write_json(args.replay / "pilot-winners-control.json", payload)

@@ -63,6 +63,13 @@ def calibrate(packet, xyz, raw_mg, start):
     )
 
 
+def corrected_inputs(xyz, setup, axis, radius, strength):
+    return remove_direction(xyz, axis, radius, strength), {
+        duration: remove_direction(samples, axis, radius, strength)
+        for duration, samples in setup.items()
+    }
+
+
 def incumbent_readouts(packet, xyz, setup, windows, time):
     incumbent = posture_bank(packet, xyz, setup, windows, time, fixed_only=True)
     return [incumbent[key] for key in FIXED_CENTER_RECIPES]
@@ -90,11 +97,9 @@ def bank(
     for fit, strength in settings:
         if strength:
             axis = axes[fit]
-            corrected = remove_direction(xyz, axis, radius, strength)
-            calibration = {
-                duration: remove_direction(samples, axis, radius, strength)
-                for duration, samples in setup.items()
-            }
+            corrected, calibration = corrected_inputs(
+                xyz, setup, axis, radius, strength
+            )
         else:
             corrected, calibration = xyz, setup
         readouts = incumbent_readouts(packet, corrected, calibration, windows, time)

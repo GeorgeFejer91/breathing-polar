@@ -28,10 +28,19 @@ export const HARMONIC_CHANNELS = [
   {id: 'harmonic_unguarded', controlLabel: 'Unguarded', color: '#ba5426', shape: WINNER_STYLES[4][1]},
   {id: 'harmonic_off_rate', controlLabel: 'Motion guard and off-rate fallback', color: '#a5790c', shape: WINNER_STYLES[1][1]},
 ];
-const CONTROL_CHANNELS = [
-  {id: 'control_tilt', label: 'Direct tilt', color: '#287f78', shape: WINNER_STYLES[0][1]},
-  {id: 'control_tilt_high', label: 'Direct tilt · higher gain', color: '#b34f17', shape: WINNER_STYLES[1][1]},
+export const CONTROL_CHANNELS = [
+  {id: 'control_gravity_base', label: 'Tilt without magnitude correction', controlLabel: 'Uncorrected tilt',
+    method: 'control-gravity-base', color: '#a76b21', shape: WINNER_STYLES[4][1], initial: true},
+  {id: 'control_gravity', label: 'Magnitude correction', method: 'control-gravity',
+    color: '#8656aa', shape: WINNER_STYLES[2][1], initial: true},
+  {id: 'control_gravity_high', label: 'Magnitude correction · higher gain', controlLabel: 'Correction · higher gain',
+    method: 'control-gravity-high', color: '#af3e69', shape: WINNER_STYLES[5][1]},
+  {id: 'control_tilt', label: 'Direct tilt', method: 'control-direct-tilt',
+    color: '#287f78', shape: WINNER_STYLES[0][1]},
+  {id: 'control_tilt_high', label: 'Direct tilt · higher gain', method: 'control-direct-tilt-high',
+    color: '#b34f17', shape: WINNER_STYLES[1][1]},
 ];
+const CONTROL_VERSION = 'magnitude-comparison';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const VISIBLE_WINNERS = 6;
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
@@ -290,7 +299,7 @@ export function createComparison(onChange) {
   }));
   winnerColumns.set('control', CONTROL_CHANNELS.map(channel => channel.id));
   CONTROL_CHANNELS.forEach((channel, index) => addField({
-    ...channel, group: 'control-waveforms', source: 'control', initial: true, column: index + 1,
+    ...channel, group: 'control-waveforms', source: 'control', column: index + 1, dashOffset: index * 2,
   }));
   const inView = channel => channel.id === 'vernier_calibrated' || (channel.source === 'control') === controlToggle.checked;
 
@@ -354,11 +363,14 @@ export function createComparison(onChange) {
         || CONTROL_CHANNELS.some(({id}) => CONTROL_SCORES.some(key => !Number.isFinite(payload.scores?.[id]?.[key])))) {
       throw new Error('Invalid control scores');
     }
-    const rows = CONTROL_CHANNELS.map(({id, label}) => {
+    const rows = CONTROL_CHANNELS.map(({id, label, method}) => {
       const row = html('tr');
-      const name = html('th', '', label);
+      const name = html('th');
       name.scope = 'row';
-      row.append(name, ...CONTROL_SCORES.map(key => html('td', '', payload.scores[id][key].toFixed(2))));
+      const link = html('a', '', label);
+      link.href = '#' + method;
+      name.append(link);
+      row.append(name, ...CONTROL_SCORES.map(key => html('td', '', payload.scores[id][key].toFixed(3))));
       return row;
     });
     document.getElementById('control-scores-caption').textContent = payload.reserved_trials + ' reserved paced trials';
@@ -373,7 +385,7 @@ export function createComparison(onChange) {
     failures.delete(group);
     showWinnerStatus();
     try {
-      const version = group === 'control' ? 'vernier-control' : group === 'harmonic' ? 'harmonic-plots' : 'polar-modes';
+      const version = group === 'control' ? CONTROL_VERSION : group === 'harmonic' ? 'harmonic-plots' : 'polar-modes';
       const response = await fetch(new URL(`pilot-winners-${group}.json?v=${version}`, import.meta.url));
       if (!response.ok) throw new Error('Winner waveforms unavailable');
       const payload = await response.json();
@@ -413,7 +425,7 @@ export function createComparison(onChange) {
   }
   function loadControlScores() {
     if (scoreLoad) return;
-    scoreLoad = fetch(new URL('pilot-control-scores.json?v=vernier-control', import.meta.url)).then(response => {
+    scoreLoad = fetch(new URL(`pilot-control-scores.json?v=${CONTROL_VERSION}`, import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Control scores unavailable');
       return response.json();
     }).then(showControlScores).catch(() => {

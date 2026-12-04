@@ -745,8 +745,8 @@ direction in the sensor frame. [Accelerometer inclination model](https://www.ana
 
 Use the first 20 s of Polar setup to estimate the typical gravity
 magnitude and learn an interference direction. The two fits use either
-changes within each received packet, after subtracting its mean, or
-differences between successive packet means. Each fits the direction
+differences between successive 60 ms block means within each completed
+packet or differences between successive packet means. Each fits the direction
 that covaries with signed changes along the setup gravity vector.
 For each later packet, remove its component along that direction.
 Restore the component that puts the remaining vector on the learned
@@ -1860,24 +1860,26 @@ to the [wearer-control scorer](#score-a-wearer-directed-recording).
 ### Bio-responsiveness view in the replay
 
 The [replay’s bio-responsiveness view](https://georgefejer91.github.io/breathing-polar/?plot=control#screen-box)
-plots Vernier with two fixed-center Polar traces from the same
-direct-tilt estimator. They use 0.12 s exponential smoothing, the
-finite-history timing correction fitted during Polar-only setup
-(penalty 0.03), no lateral reweighting, and fixed gains of 0.8 and 1.4.
-Their timestamps match the other replay waveforms. The two setup trials
-have no direct Polar trace until the setup is finished in subsequent
-trials.
+opens with Vernier, magnitude-corrected tilt and the matched trace
+without magnitude correction. Both Polar traces use 0.65 s exponential
+smoothing, posture shrinkage 0.03, timing penalty 0.03 and gain 0.8.
+The corrected trace uses the between-packet interference direction.
+Select **Correction · higher gain** to see it at gain 1.4. The two
+earlier direct-tilt traces remain selectable at gains 0.8 and 1.4 with
+0.12 s smoothing, timing penalty 0.03 and no lateral reweighting. All
+five traces use the same replay clock and start after each pilot’s
+setup trial.
 
 The display uses one fixed vertical range across all matched trials with
-guides at 0 and 1. Both traces can pass beyond those settings. The
+guides at 0 and 1. The traces can pass beyond those levels. The
 replay’s participant gain and paced target are omitted in this view.
 The benchmark panel reports Vernier correlation, phase locking, rise
 and fall gains, and absolute level RMSE on the 24 reserved paced trials.
-The two curves both reach r = 0.640. Raising gain increases the median
-same-time rises and falls from 0.43 / 0.45 to 0.75 / 0.78 and increases
-level RMSE from 0.685 to 1.140 setup spans. This makes the amplitude and
-absolute position trade-off visible without changing the horizontal
-alignment. Human hold and free-pace performance remain pending.
+At matched gain, magnitude correction raises r from 0.662 to 0.691.
+Increasing its gain raises rise and fall gains from 0.430 and 0.448
+to 0.752 and 0.784. Level RMSE increases from 0.492 to 0.764 setup
+spans while the horizontal alignment stays the same. Human hold and
+free-pace performance remain pending.
 
 Regenerate both assets with `uv run analysis/export_control_replay.py`.
 The summary loads separately from the traces, which the browser requests

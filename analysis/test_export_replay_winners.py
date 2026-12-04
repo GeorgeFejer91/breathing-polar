@@ -22,15 +22,21 @@ class WinnerReplayTest(unittest.TestCase):
         self.assertEqual(scores["reserved_trials"], 24)
         expected = {(t["condition"], t["repeat"]): t["tracks"] for t in previous["trials"]}
         self.assertEqual(len(control["trials"]), len(expected))
+        pairs = (
+            (COLUMNS.index("control_tilt"), COLUMNS.index("control_tilt_high")),
+            (COLUMNS.index("control_gravity"), COLUMNS.index("control_gravity_high")),
+        )
         emitted = []
         for trial in control["trials"]:
             previous_tracks = expected[trial["condition"], trial["repeat"]]
             for new, old in zip(trial["tracks"], previous_tracks, strict=True):
                 self.assertEqual([row[0] for row in new], [row[0] for row in old])
                 values = np.asarray([row[1:] for row in new], dtype=float)
-                np.testing.assert_array_equal(np.isfinite(values[:, 0]), np.isfinite(values[:, 1]))
+                finite = np.isfinite(values)
+                np.testing.assert_array_equal(finite, np.broadcast_to(finite[:, :1], finite.shape))
                 usable = values[np.isfinite(values[:, 0])]
-                np.testing.assert_allclose(usable[:, 1] - 0.5, (usable[:, 0] - 0.5) * 1.75, atol=2e-6)
+                for standard, high in pairs:
+                    np.testing.assert_allclose(usable[:, high] - 0.5, (usable[:, standard] - 0.5) * 1.75, atol=2e-6)
                 emitted.extend(usable.ravel())
         self.assertLess(scores["scale"][0], min(emitted))
         self.assertLess(min(emitted), 0)

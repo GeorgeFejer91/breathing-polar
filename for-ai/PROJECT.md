@@ -305,7 +305,7 @@ representation.
 - [x] [Test fixed tilt against radar across postures](../analysis/README.md#test-frozen-chest-tilt-against-radar-across-postures).
   Seated-to-lying reuse shifted the median center by 34 setup spans.
 - [x] [Test Polar-only directional interference correction](../analysis/README.md#use-acceleration-magnitude-to-correct-directional-interference).
-  Matched-gain Vernier r rose from 0.662 to 0.691. Rise/fall gains were 0.43/0.45.
+  The [replay](../analysis/README.md#bio-responsiveness-view-in-the-replay) compares r = 0.691 with matched r = 0.662 and shows the higher-gain option.
 - [ ] Improve peaks and troughs with a fixed Polar scale by comparing
   strap placement, posture and calibration in new paired recordings.
 - [ ] Validate variable depth, high and low four-second holds, longer and

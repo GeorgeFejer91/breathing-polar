@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=vernier-control';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=magnitude-comparison';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -455,6 +455,10 @@ document.fonts.ready.then(() => {
   fit(get('gain-label'));
   const controlLabel = get('control-view-label');
   new ResizeObserver(([entry]) => fit(controlLabel, entry.contentRect.width)).observe(controlLabel);
+  const controlLabels = new ResizeObserver(entries => {
+    for (const {target, contentRect} of entries) fit(target, contentRect.width);
+  });
+  get('control-waveforms').querySelectorAll('.comparison-label').forEach(label => controlLabels.observe(label));
   const controlHeaders = get('control-scores').querySelectorAll('thead th');
   const valueWidth = widestLabel([...controlHeaders].slice(1)) + 20;
   get('control-scores').style.setProperty('--control-score-width', `${valueWidth}px`);
