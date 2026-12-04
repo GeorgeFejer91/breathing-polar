@@ -106,6 +106,44 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.
 
+### Voluntary control with Vernier as the primary reference
+
+Develop a causal Polar H10 feedback signal that preserves how the wearer
+changes breathing depth, holds a chosen chest level, and changes their pace.
+Use Polar-only setup and tracking. Score on original timestamps against
+concurrent Vernier at a fixed, independently set scale. Keep the visual cue
+outside the runtime estimate and the primary comparison. The target for
+held-out signed Pearson correlation is at least 0.90. Treat phase locking,
+upper and lower level agreement, and per-breath depth agreement as
+co-primary with correlation. Also report timing, false movement during
+holds, and coverage. Evaluate voluntary changes in pace against the
+wearer's recorded breathing.
+
+The estimate must respond beyond the setup range without a digital ceiling
+or floor and maintain a level while measured tilt stays steady. Use the same
+fixed mapping across trials. A moving baseline, amplitude normalization, or
+pace prior that overrides a sustained voluntary input disqualifies the
+candidate. Reset scale or offset only under a defined setup or repositioning
+action. The display must preserve usable headroom separately from the signal
+representation.
+
+- [x] Re-score the guarded harmonic tracker against Vernier and audit
+  amplitude on 24 reserved trials. It reached r = 0.860 and PLV = 0.969
+  with 53% of Vernier’s robust excursion.
+- [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
+  on the raw pilot acceleration. The settings verified in simulation
+  preserve over-range movement and stable holds. On the reserved human trials
+  the development-selected direct correlation leader reached r = 0.470 and
+  the lowest level-error setting reproduced 51% of the belt excursion.
+- [ ] Improve separation of chest motion from posture and strap shifts while
+  preserving a stable estimate at a held level. Re-evaluate range and shape
+  on the same recorded samples.
+- [ ] Validate variable depth, high and low four-second holds, longer and
+  mid-level holds, and voluntary pace changes on new paired recordings.
+  Include a live feedback task where wearers intentionally move the trace
+  between levels and hold it. Confirm breath-hold timing with airflow when
+  the claim concerns airflow cessation.
+
 ## Publication boundary
 
 - Respyra 2.0 owns experiment code, acquisition, and recording contracts.

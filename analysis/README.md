@@ -269,3 +269,69 @@ or stale packet on missed ticks to propagate gaps. Continue updating the tilt
 views between trials and call `readout.reset()` at each trial start. The
 default readout enables the motion guard. Set `rate_fallback=True` to test
 the optional off-rate pathway. The output is a relative display level.
+
+## Voluntary control benchmark
+
+Run `uv run analysis/benchmark_volitional_feedback.py` from the repository
+root. The script prints aggregate pilot and engineering simulation results.
+It reads acceleration from the synchronized XDF exports in `data/xdf-csv/`
+and uses the released replay clock and Vernier observations to preserve the
+same scoring windows. The [project goal](../for-ai/PROJECT.md#voluntary-control-with-vernier-as-the-primary-reference)
+defines the waveform and live feedback acceptance criteria.
+
+**Plain language.** These first alternatives turn the Polar strap’s angle
+directly into a display level. A short Polar-only setup fixes the direction
+and scale. Some versions also fix the center just before each trial, then
+keep it steady throughout tracking. Larger movements can produce values
+outside the original range. Vernier determines how closely each estimate
+reproduces waveform timing and how far the person actually moved the belt.
+
+**Technical calculation.** At 10 Hz, use the mean acceleration from the last
+120 ms of the latest available Polar packet. Allow an age of up to 750 ms.
+Use signed unit gravity projection or an angle in the plane spanned by the
+setup gravity vector and the selected breathing direction. Test negative X,
+setup PCA signed toward negative X, and an axis estimated from Polar
+motion during the first 20 s of the original paced task with a clock-derived
+setup sinusoid. Test 10, 15, and 30 s windows centered in the range-calibration
+phase by its markers. Use each Polar projection’s 5th–95th percentile width,
+with 20% headroom on either side. Test 0, 0.2 and 0.5 s of exponential
+smoothing, with or without a 0.4 s slope lead. Test a fixed center and a center
+reset to the median of the five seconds before the trial. Tracking holds the
+scale and center constant. A missing packet interval remains missing.
+
+Settle on settings using the 46 post-setup trials from repetitions 1–4 and
+score repetitions 5–6 (24 trials). Report signed Pearson r and PLV against
+Vernier at the original alignment. For amplitude, take the difference
+between each signal’s 95th and 5th percentiles within each trial. Compare
+the Polar-to-Vernier excursion ratio, signed upper and lower level errors,
+and level RMSE before display clipping or trial gain. Compute per-condition
+medians within pilot, then give pilots and conditions equal weight. The
+development split selects separate correlation and level-error leaders.
+
+| Candidate on the 24 reserved trials | Vernier r | Vernier PLV | Excursion ratio | Level RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| Guarded harmonic tracker | 0.860 | 0.969 | 0.533 | 0.191 |
+| Earlier 10 s paced tilt | 0.615 | 0.839 | 0.646 | 0.238 |
+| Direct tilt selected for correlation | 0.470 | 0.888 | 1.334 | 1.289 |
+| Direct tilt selected for level error | 0.454 | 0.891 | 0.515 | 0.312 |
+
+The direct correlation leader produced a wide excursion with the whole
+trace shifted high. Its signed upper and lower errors were +1.357 and
++1.039 in normalized display units. A pretrial center reduced the level
+error for the direct level-error leader, with a much smaller excursion.
+These results show why both level errors and excursion ratio matter.
+
+The independent engineering simulation fixes the plane and scale from two
+known Polar angles and drives a noisily measured rotation through 4-second
+inhale, hold, exhale and hold, followed by faster, shallower cycles and
+longer, deeper holds. With 2 mg of sensor noise and 0.2 s smoothing, the
+prototype passed through held levels of 1.142 and −0.108 in normalized units.
+The estimated high hold drifted by 0.010 between two late measurement
+windows. This establishes that the computation can preserve steady and
+over-range inputs. Posture and strap changes are absent from this simulation.
+The human pilots contain a single paced rate. Voluntary feedback and
+long holds require new paired recordings.
+
+**Sources.** [Direct tilt and scoring implementation](benchmark_volitional_feedback.py) ·
+[Pilot waveform scoring](benchmark_feedback_agreement.py) ·
+[Paced harmonic comparison](../docs/polar-tracking/correlation/index.md)
