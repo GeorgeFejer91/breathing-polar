@@ -302,13 +302,13 @@ representation.
 - [ ] Record the assembled fixture with an H10 and independent displacement gauge.
 - [x] [Stress-test small movements through the linkage](../analysis/README.md#test-how-mount-play-and-relaxation-affect-wearer-control).
   Modeled 0.5 mm play erased 0.5 mm reversals despite optical hold r = 0.976.
-- [x] [Test fixed tilt against radar across postures](../analysis/README.md#test-frozen-chest-tilt-against-radar-across-postures).
-  Seated-to-lying reuse shifted the median center by 34 setup spans.
+- [x] [Test fixed tilt against radar across postures](../analysis/README.md#test-frozen-chest-tilt-against-radar-across-postures). Seated-to-lying reuse shifted the median center by 34 setup spans.
 - [x] [Test Polar-only directional interference correction](../analysis/README.md#use-acceleration-magnitude-to-correct-directional-interference).
   The [replay](../analysis/README.md#bio-responsiveness-view-in-the-replay) compares r = 0.691 with matched r = 0.662 and shows the higher-gain option.
 - [x] [Pair magnitude correction live](../analysis/README.md#compare-magnitude-correction-during-live-tracking) with synthetic LSL and XDF checks.
 - [x] [Screen movement-dependent smoothing](../analysis/README.md#compare-fixed-and-movement-dependent-smoothing). Short fixed smoothing reached r = 0.700 with slightly weaker gains.
-- [ ] Compare placement, posture and calibration for peak and trough fidelity.
+- [x] [Screen recorded chest placements](../analysis/README.md#compare-sixteen-recorded-chest-placements). Below the xiphoid reached median belt r = 0.918 with emulated packets and a limited timing correction.
+- [ ] Compare H10 placement, posture and calibration for peak and trough fidelity in paired recordings.
 - [ ] Validate variable depth, four-second and longer holds at multiple levels,
   and self-chosen pace in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
   with isolated cues and independent airflow for hold labels.

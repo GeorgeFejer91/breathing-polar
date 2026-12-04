@@ -115,13 +115,17 @@ control-gain tolerances before recording the confirmation cohort.
    and airflow determine what happened and when.
 
 In the separate development block, compare the ordinary lower-sternum
-placement with a reproducible lateral placement if it can be fitted without
-moving the Vernier belt. At each position, record a fresh Polar-only setup.
+placement with a midline position approximately 4 cm below the xiphoid
+and a reproducible lateral placement, if each can be fitted without
+moving the Vernier belt. Record the measured offset from the anatomical
+landmark and the orientation of the H10. At each position, record a
+fresh Polar-only setup.
 Observe short forward/backward and sideways position changes separately,
 with both chest level and breathing activity documented by the independent
 sensors. Keep the model and gain fixed for the subsequent control blocks.
 Include a position with and without a natural back support if available.
-[Optical placement screen](../analysis/README.md#screen-strap-placement-with-optical-chest-motion)
+[Recorded chest-array screen](../analysis/README.md#compare-sixteen-recorded-chest-placements)
+· [Optical placement screen](../analysis/README.md#screen-strap-placement-with-optical-chest-motion)
 
 If the passive expansion-to-tilt mount is prototyped, qualify it on a
 bench before the wearer block. Use a displacement gauge to record actual

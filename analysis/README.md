@@ -1168,6 +1168,68 @@ step gain, retained fraction of the early step, missing samples, and
 the longest gap. This check is separate from the live Polar setup.
 The qualification still needs a physical fixture recording.
 
+### Compare sixteen recorded chest placements
+
+Run `uv run analysis/benchmark_chest_array.py <Munck-v2-folder> --pilots`.
+Use the 13 original MAT files from [Munck et al.](https://doi.org/10.17632/scn464x7xd.2).
+The recordings pair a 4×4 array of triaxial accelerometers with an
+abdominal respiration belt during quiet supine breathing. Site 3,2
+is at the xiphoid and site 4,2 is approximately 4 cm below it on the
+same midline. This analysis uses the per-file sampling rate stored
+in the MAT files. The rates of 500 Hz for eleven recordings and 1,000 Hz
+for two agree with the durations in the supplied index.
+[Acquisition and array layout](https://link.springer.com/article/10.1007/s13246-025-01657-4)
+
+Compare frozen vertical and principal-axis tilt estimates. Use seconds 5–35
+to set the gravity center, direction and fixed percentile span from each
+accelerometer alone. Learn the polarity for each site and select a site
+using four development participants. Their belt data enter those population
+choices. The other participants' belts supply only the independent
+evaluation waveform and its own scale. Compare the same five reserved
+participants after applying the published quality exclusions. Reinclude
+the four excluded recordings as a sensitivity check. All comparisons
+use a common 10 Hz clock with no fitted time shift. Use the smaller half
+of each reference's qualifying rises and falls to check lower-effort
+response. These are smaller changes observed during quiet breathing.
+
+At source precision use completed 100 ms means. To separate delivery
+from rounding, reduce the data to 100 Hz, optionally round to 1 mg,
+and release the latest 120 ms average every 100 ms or 360 ms.
+Apply the same 0.12 s exponential smoother to each stream. The timing
+variant fits a slope to three or five completed packets and reduces it
+when the latest change slows or reverses. Add the supported slope times
+the latest packet age and an optional lead of 0.1 s or 0.2 s. The limited
+variant bounds the added timing adjustment in setup units. The measured
+level can still extend beyond setup in either direction.
+
+| Vertical tilt, median across five reserved recordings | Belt r | PLV | Level RMSE | Gain on smaller rises / falls | r ≥ 0.90 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Xiphoid, 100 ms source means | 0.465 | 0.893 | 0.472 | 0.99 / 1.05 | 1 of 5 |
+| Below xiphoid, 100 ms source means | 0.921 | 0.996 | 0.345 | 1.04 / 0.98 | 3 of 5 |
+| Below xiphoid, 360 ms delivery, 1 mg | 0.833 | 0.993 | 0.371 | 0.82 / 0.85 | 1 of 5 |
+| Below xiphoid, 360 ms with 0.2 s lead, correction limited to 0.25 | 0.918 | 0.994 | 0.359 | 1.12 / 1.14 | 3 of 5 |
+
+Rounding had little effect on correlation at either delivery cadence
+at the lower site. Source-precision tilt there spanned 2.09° during
+setup, versus 0.52° at the xiphoid. An imposed 0.5° rotation about the left–right axis
+therefore produced an estimated shift of 0.24 setup spans at the lower
+site and 0.95 at the xiphoid. With the four quality-excluded recordings
+restored, median correlation across nine reserved recordings fell to
+0.908 at the lower site with source means and 0.834 with the limited timing
+correction. The lower site is a candidate for controlled H10 placement
+testing in a seated wearer.
+
+In a simulated fast rise and fall followed by over-range holds, limiting
+the 0.2 s timing correction to 0.25 setup spans reduced the worst
+first-second hold error from 1.084 to 0.237. The uncorrected readout
+reached 0.457 error in that interval. All settled within 0.001 setup
+spans after one second in this simulation. The same limited correction
+on the archived Polar placement gave Vernier r = 0.510 versus 0.511
+with the matched short smoother alone and 0.691 for the published
+magnitude correction. The external recordings use a different sensor
+and belt with no wearer-directed hold or pace changes. Test the new site
+and its hold transitions with paired H10, Vernier and airflow data.
+
 ### Screen strap placement with optical chest motion
 
 Run `uv run analysis/benchmark_optical_placement.py "Breath Hold.zip"`
