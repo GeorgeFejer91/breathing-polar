@@ -76,7 +76,7 @@ def forecast(stamps, values, velocity, time, advance):
     return np.where(fresh, wave, np.nan)
 
 
-def trend_bank(packet, xyz, setup, windows, time):
+def packet_geometry(packet, xyz, setup, windows, time):
     grid, fresh, _ = packet_grid(packet, xyz, time)
     elapsed = time - windows[0][-2]
     cued = (elapsed >= 0) & (elapsed < 20) & fresh
@@ -88,6 +88,11 @@ def trend_bank(packet, xyz, setup, windows, time):
     span = max(0.002, SCALE_PADDING * np.ptp(np.quantile(anchors[:, 0], [0.05, 0.95])))
     rest = np.median(anchors.reshape(-1, 5 * HZ, 2), axis=1)
     points = (unit(xyz) @ tangent - center) / span
+    return points, rest
+
+
+def trend_bank(packet, xyz, setup, windows, time):
+    points, rest = packet_geometry(packet, xyz, setup, windows, time)
     output = {}
     for shrink in (None, 0.20):
         position = points @ posture_weight(rest, shrink)

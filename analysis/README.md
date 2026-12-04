@@ -694,6 +694,47 @@ plateaus can hide movement during measured human holds. Validation of
 voluntary control, including fixed-level agreement, still requires
 synchronized Polar and Vernier recordings during wearer-directed tasks.
 
+### Compare separate timing offsets for rising and falling tilt
+
+Run `uv run analysis/benchmark_volitional_asymmetric.py`. Fit a line or
+quadratic through the newest observed level and recent samples. Use the
+original packet timestamps for direct tilt and the causal 10 Hz output
+clock for the existing fixed-center timing estimate. The local fit can
+apply a short delay or forecast while the newest measured change agrees
+with the fitted direction. Bound the adjustment by the size of that
+newest change over the prediction interval. Two identical successive
+readings remove the adjustment. The measured level keeps its fixed
+gain and can move past either setup anchor.
+[Local polynomial fitting on irregular samples](https://doi.org/10.1021/ac00005a031)
+
+Compare 140 shared-offset settings and direct controls with 384
+settings using separate rise and fall offsets. Both branches use the
+same set of allowed offsets, from −0.35 to +0.70 s. Select settings on
+46 development trials and score 24 reserved trials against the same
+Vernier samples. These are exploratory repetitions from two wearers,
+reused across benchmarks. The estimator takes its orientation from
+Polar and the setup cue, then uses measured movement during tracking.
+
+| Selection and matched control | Vernier r | PLV | Level RMSE | Rise gain | Fall gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Separate offsets, best development correlation | 0.654 | 0.844 | 0.426 | 0.327 | 0.340 |
+| Same tilt, gain and zero added offset | 0.662 | 0.855 | 0.433 | 0.317 | 0.330 |
+| Separate offsets, lowest development level RMSE | 0.617 | 0.905 | 0.386 | 0.318 | 0.330 |
+| Same tilt, gain and zero added offset | 0.662 | 0.913 | 0.409 | 0.310 | 0.318 |
+| Separate offsets, balanced shape, phase and extrema | 0.661 | 0.919 | 0.555 | 0.495 | 0.504 |
+| Same tilt, gain and zero added offset | 0.662 | 0.913 | 0.565 | 0.504 | 0.516 |
+
+In the engineering check, delay the rising movements by 0.70 s and
+falling movements by 0.35 s. Separate forecasts reduced movement MAE
+from 0.080 to 0.040 against a common forecast in the clean simulation.
+With packet noise of 0.01 setup units, the high-hold MAE after one second
+was 0.006 from holding the newest packet, 0.022 with the common forecast,
+and 0.027 with separate forecasts. The clean simulation recovered the
+same settled levels of 1.6 and −0.5 with all three settings. The
+recorded trials show that the small gains in phase locking or level
+error trade off against shape or amplitude. This remains a benchmark
+option pending evidence from independently paced and held movements.
+
 ### Score a wearer-directed recording
 
 Run the [wearer-control scorer](score_wearer_control.py) on one recording at

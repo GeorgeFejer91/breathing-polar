@@ -290,6 +290,11 @@ representation.
   depth-dependent lean simulations. Optical recordings with virtual
   leans showed small benefits and regressions by site. Keep this
   candidate in the benchmark until physical paired validation.
+- [x] [Compare separate timing offsets for rising and falling tilt](../analysis/README.md#compare-separate-timing-offsets-for-rising-and-falling-tilt).
+  The balanced variant reached Vernier r = 0.661 and PLV = 0.919
+  against r = 0.662 and PLV = 0.913 at the same unmodified gain.
+  Separate offsets helped a simulation with imposed delays and amplified
+  noise around held levels.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture
