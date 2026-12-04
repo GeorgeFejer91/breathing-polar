@@ -38,6 +38,9 @@ OUTCOMES = (
     "upper_mae_at_vernier_peak",
     "lower_mae_at_vernier_trough",
     "depth_ratio_at_vernier_turns",
+    "return_ratio_at_vernier_turns",
+    "rise_direction_agreement",
+    "fall_direction_agreement",
 )
 
 
@@ -117,7 +120,7 @@ def vernier_scores(reference, attempts):
     metrics = score_block(np.column_stack((reference, reference, attempts)), 0.0)
     lo, hi = np.quantile(attempts, [0.05, 0.95], axis=0)
     belt_lo, belt_hi = np.quantile(reference, [0.05, 0.95])
-    peak_error, trough_error, depth_ratio = extrema_scores(reference, attempts, belt_hi - belt_lo)
+    control = extrema_scores(reference, attempts, belt_hi - belt_lo)
     return np.column_stack(
         (
             metrics[3][1:],
@@ -126,9 +129,7 @@ def vernier_scores(reference, attempts):
             lo - belt_lo,
             (hi - lo) / (belt_hi - belt_lo),
             np.sqrt(np.mean((attempts - reference[:, None]) ** 2, axis=0)),
-            peak_error,
-            trough_error,
-            depth_ratio,
+            *control,
         )
     )
 
@@ -138,20 +139,28 @@ def extrema_scores(reference, attempts, belt_range):
     filtered = gaussian_filter1d(reference, 1.5)
     peak, _ = find_peaks(filtered, prominence=0.10 * belt_range, distance=1.5 * HZ)
     trough, _ = find_peaks(-filtered, prominence=0.10 * belt_range, distance=1.5 * HZ)
-    # A trough must precede the peak, with a large enough excursion to count as a pair.
-    left = np.searchsorted(trough, peak) - 1
-    right = peak[left >= 0]
-    left = trough[left[left >= 0]]
-    depth = reference[right] - reference[left]
-    complete = depth >= 0.10 * belt_range
-    if not len(peak) or not len(trough) or not complete.any():
-        raise ValueError("No complete Vernier excursion on the common pilot window")
-    signed_ratio = (attempts[right[complete]] - attempts[left[complete]]) / depth[complete, None]
+    rising_gain = turn_gains(reference, attempts, trough, peak, 0.10 * belt_range, 1)
+    falling_gain = turn_gains(reference, attempts, peak, trough, 0.10 * belt_range, -1)
     return (
         np.mean(np.abs(attempts[peak] - reference[peak, None]), axis=0),
         np.mean(np.abs(attempts[trough] - reference[trough, None]), axis=0),
-        np.median(signed_ratio, axis=0),
+        np.median(rising_gain, axis=0),
+        np.median(falling_gain, axis=0),
+        np.mean(rising_gain > 0, axis=0),
+        np.mean(falling_gain > 0, axis=0),
     )
+
+
+def turn_gains(reference, estimates, starts, ends, minimum, sign):
+    """Signed change in Polar divided by the belt change over the same transition."""
+    earlier = np.searchsorted(starts, ends) - 1
+    valid_ends = ends[earlier >= 0]
+    valid_starts = starts[earlier[earlier >= 0]]
+    delta = reference[valid_ends] - reference[valid_starts]
+    usable = sign * delta >= minimum
+    if not usable.any():
+        raise ValueError("No complete Vernier excursion on the common pilot window")
+    return (estimates[valid_ends[usable]] - estimates[valid_starts[usable]]) / delta[usable, None]
 
 
 def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None):
@@ -210,8 +219,9 @@ def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None):
         # Shape, phase and level carry equal weight. Emphasize contemporaneous level error.
         upper = dev[direct, 6] < dev[i, 6]
         lower = dev[direct, 7] < dev[i, 7]
-        depth = abs(dev[direct, 8] - 1) < abs(dev[i, 8] - 1)
-        amplitude_rank = (upper.mean() + lower.mean() + depth.mean()) / 3
+        rise = abs(dev[direct, 8] - 1) < abs(dev[i, 8] - 1)
+        fall = abs(dev[direct, 9] - 1) < abs(dev[i, 9] - 1)
+        amplitude_rank = (upper.mean() + lower.mean() + (rise.mean() + fall.mean()) / 2) / 3
         return (np.mean(dev[direct, 0] > dev[i, 0]) + np.mean(dev[direct, 1] > dev[i, 1]) + amplitude_rank) / 3
 
     named = {

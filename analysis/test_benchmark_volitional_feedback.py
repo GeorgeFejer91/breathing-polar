@@ -8,11 +8,18 @@ from benchmark_volitional_posture import posture_bank, posture_challenge
 class VolitionalFeedbackTest(unittest.TestCase):
     def test_extrema_scoring_keeps_level_and_depth_separate(self):
         belt = 0.5 + 0.4 * np.sin(np.arange(400) / 10 * 0.2 * np.pi)
-        estimates = np.column_stack((belt, 0.5 + 0.5 * (belt - 0.5), belt + 0.1))
-        top, bottom, depth = extrema_scores(belt, estimates, 0.8)
-        np.testing.assert_allclose(top, [0.0, 0.20, 0.10], atol=0.001)
-        np.testing.assert_allclose(bottom, [0.0, 0.20, 0.10], atol=0.001)
-        np.testing.assert_allclose(depth, [1.0, 0.50, 1.0], atol=0.001)
+        estimates = np.column_stack(
+            (belt, 0.5 + 0.5 * (belt - 0.5), belt + 0.1, 1 - belt, np.full(len(belt), 0.5))
+        )
+        top, bottom, rise, fall, direction_up, direction_down = extrema_scores(belt, estimates, 0.8)
+        np.testing.assert_allclose(top, [0.0, 0.20, 0.10, 0.80, 0.40], atol=0.001)
+        np.testing.assert_allclose(bottom, [0.0, 0.20, 0.10, 0.80, 0.40], atol=0.001)
+        np.testing.assert_allclose(rise, [1.0, 0.50, 1.0, -1.0, 0.0], atol=0.001)
+        np.testing.assert_allclose(fall, rise, atol=0.001)
+        np.testing.assert_array_equal(direction_up, [1, 1, 1, 0, 0])
+        np.testing.assert_array_equal(direction_down, direction_up)
+        # A trace only half as responsive can still get a perfect Pearson score.
+        self.assertAlmostEqual(np.corrcoef(belt, estimates[:, 1])[0, 1], 1.0)
 
     def test_direct_filters_are_causal_after_setup(self):
         time = np.arange(600) / 10
@@ -47,6 +54,27 @@ class VolitionalFeedbackTest(unittest.TestCase):
         altered = posture_bank(time, replaced, setup, trials, time)
         for recipe in original:
             np.testing.assert_array_equal(original[recipe][:370], altered[recipe][:370])
+
+    def test_same_setup_allows_larger_up_and_down_moves_and_holds(self):
+        time = np.arange(600) / 10
+        first = -0.02 * np.sin(0.2 * np.pi * (time - 8))
+        first[(time < 8) | (time >= 28)] = 0.0
+        windows = [(1, "setup", 1.0, 8.0, 28.0), (2, "tracking", 1.0, 36.0, 59.0)]
+        uncued = -0.02 * np.sin(0.2 * np.pi * time[:300])
+        setup = {30: np.column_stack((uncued, np.zeros_like(uncued), np.ones_like(uncued)))}
+        waves = []
+        for depth in (0.02, 0.04):
+            change = np.interp(time, [0, 36, 37, 44, 45, 59], [0, 0, -depth, -depth, depth, depth])
+            signal = first + change
+            xyz = np.column_stack((signal, np.zeros_like(signal), np.ones_like(signal)))
+            waves.append(posture_bank(time, xyz, setup, windows, time)[0.12, None, 0.03, 1.0, "fixed"])
+        small, large = waves
+        self.assertGreater(large[420] - small[420], 0.30)
+        self.assertLess(large[515] - small[515], -0.30)
+        self.assertGreater(large[420], 1.0)
+        self.assertLess(large[515], 0.0)
+        self.assertLess(np.ptp(large[405:430]), 0.001)
+        self.assertLess(np.ptp(large[505:540]), 0.001)
 
     def test_posture_correction_rejects_angle_with_distinct_lateral_component(self):
         result = posture_challenge()

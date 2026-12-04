@@ -156,6 +156,7 @@ if __name__ == "__main__":
     comparisons = {
         "level-error winner without lateral posture subtraction": (0.12, None, 0.03, 0.8, "pretrial center"),
         "level-error winner without short-history correction": (0.12, 0.20, None, 0.8, "pretrial center"),
+        "level-error winner with higher fixed gain": (0.12, 0.20, 0.03, 1.4, "pretrial center"),
     }
     with threadpool_limits(1):
         result = pilot_screen(args.data, args.replay, posture_bank, comparisons)

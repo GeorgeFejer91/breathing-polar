@@ -106,7 +106,7 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.
 
-### Voluntary control with Vernier as the primary reference
+### Bio-responsiveness with Vernier as the primary reference
 
 Develop a causal Polar H10 feedback signal that preserves how the wearer
 changes breathing depth, holds a chosen chest level, and changes their pace.
@@ -118,6 +118,18 @@ upper and lower level agreement, and per-breath depth agreement as
 co-primary with correlation. Also report timing, false movement during
 holds, and coverage. Evaluate voluntary changes in pace against the
 wearer's recorded breathing.
+
+**Bio-responsiveness** means that changing respiratory effort changes the
+displayed level in the same direction, by a usable amount. With setup,
+posture, and scale fixed, compare two states before and after the wearer
+changes effort. Measure control gain as `ΔPolar / ΔVernier` on the same
+clock. For reference changes above measurement noise, require positive
+gain on both rises and falls. The ideal gain on the shared normalized
+scale is one. Measure rise and fall gains, direction success, whether
+successive larger efforts still give larger outputs, and drift during
+high, low, and intermediate holds. Freeze usable-gain and settling
+tolerances before prospective scoring. A trace can be strongly correlated
+with Vernier while having too little gain for reliable control.
 
 The estimate must respond beyond the setup range without a digital ceiling
 or floor and maintain a level while measured tilt stays steady. Use the same
@@ -140,14 +152,21 @@ representation.
   Vernier r = 0.669, PLV = 0.906, and 40% of the actual excursion between
   Vernier turns. Simulated lateral lean was separable from a sustained
   hold. Lean in the breathing direction still displaced the estimate.
+- [x] Add [bidirectional control scoring](../analysis/README.md#bio-responsiveness) on
+  the reserved Vernier turns. The level-error winner moved in the correct
+  direction on 95% of rises and 97% of falls, with gains 0.40 and 0.42.
+  Higher fixed gain increased them to 0.70 and 0.74 and increased level
+  RMSE. The same setup allowed a larger upward and downward command
+  and sustained both levels in simulation.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture
   affect the same tilt axis.
 - [ ] Validate variable depth, high and low four-second holds, longer and
   mid-level holds, and voluntary pace changes on new paired recordings.
-  Include a live feedback task where wearers intentionally move the trace
-  between levels and hold it. Confirm breath-hold timing with airflow when
+  Include a live feedback task where wearers choose when to move the trace
+  between levels and hold it, with cue information isolated from signal
+  generation. Confirm breath-hold timing with airflow when
   the claim concerns airflow cessation.
 
 ## Publication boundary

@@ -276,7 +276,7 @@ Run `uv run analysis/benchmark_volitional_feedback.py` from the repository
 root. The script prints aggregate pilot and engineering simulation results.
 It reads acceleration from the synchronized XDF exports in `data/xdf-csv/`
 and uses the released replay clock and Vernier observations to preserve the
-same scoring windows. The [project goal](../for-ai/PROJECT.md#voluntary-control-with-vernier-as-the-primary-reference)
+same scoring windows. The [project goal](../for-ai/PROJECT.md#bio-responsiveness-with-vernier-as-the-primary-reference)
 defines the waveform and live feedback acceptance criteria.
 
 **Plain language.** These first alternatives turn the Polar strap’s angle
@@ -409,3 +409,43 @@ measured high and low holds and voluntary pace changes in new recordings.
 **Sources.** [Posture correction implementation](benchmark_volitional_posture.py) ·
 [Vernier extrema scoring](benchmark_volitional_feedback.py) ·
 [Chest tilt and posture effects in Schipper et al.](https://doi.org/10.1088/1361-6579/abf01f)
+
+### Bio-responsiveness
+
+**Plain language.** The person should be able to move the display up or down
+by changing chest effort, move it farther by breathing deeper, and keep it at
+a chosen level during a hold. Correlation scores waveform shape. A trace
+with half the correct movement can have perfect correlation and offer only
+half the control at the specified scale.
+
+**Technical calculation.** Pair each Vernier peak or trough with the most
+recent turn of the opposite type, using the same prominence, separation,
+and minimum excursion as in the extrema analysis. Measure
+`gain = (Polar_end − Polar_start) / (Vernier_end − Vernier_start)` at
+the same two times and fixed, independently set scales. Gain above zero
+means the trace moves in the correct direction. Gain near one means the
+trace moves by a comparable amount. Report median gain and the share
+of positive gains separately for rises and falls. The two prospective
+requirements are positive, usable gain across a range of chosen levels
+and a stable trace when the effort holds steady. Measure drift and absolute
+level error after the allowed settling time, then measure response delay
+when the wearer changes effort again. Verify both the underlying signal and
+the rendered display for clipping or compression. Choose tolerances before
+new data are scored.
+
+| Candidate on 24 reserved pilot trials | Vernier r | Rise gain | Fall gain | Rises in correct direction | Falls in correct direction |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Guarded harmonic tracker | 0.860 | 0.450 | 0.451 | 97% | 97% |
+| Direct posture tracker selected for level error | 0.669 | 0.402 | 0.420 | 95% | 97% |
+| Same posture tracker with higher fixed gain | 0.669 | 0.704 | 0.736 | 95% | 97% |
+
+Increasing the fixed gain from 0.8 to 1.4 raised the robust trial excursion
+to 103% of Vernier's, while the contemporaneous rise and fall gains stayed
+below one and level RMSE increased from 0.291 to 0.385. The pilot gains
+describe movement during a paced task. The live test needs wearer-chosen
+amplitude, timing and holds. The regression test keeps the same Polar-only
+setup, then feeds different upward and downward movements and checks that
+the larger movements reach farther and hold their levels after settling.
+
+**Sources.** [Bidirectional Vernier scoring](benchmark_volitional_feedback.py) ·
+[Controlled-movement regression test](test_benchmark_volitional_feedback.py)
