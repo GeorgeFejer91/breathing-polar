@@ -214,8 +214,17 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 :is(#control-repeat-scores,#axis-scores) thead th { min-inline-size:var(--control-score-width,auto); }
 .breathing-figure { margin:.5rem 0 1.4rem; }
 .breathing-figure img { display:block; max-inline-size:100%; block-size:auto; }
+.tilt-pair-plots { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1rem; }
+.tilt-pair-plots a { display:block; min-inline-size:0; }
+.tilt-pair-plots img { inline-size:100%; }
 :is(#repeat-difference-plot,#axis-comparison,#quiet-window-replay) > summary { cursor:pointer; padding-block:.4rem; font-weight:bold; }
 #quiet-window-replay { max-inline-size:51rem; }
+#uncued-change-scores { max-inline-size:55rem; }
+#uncued-change-scores > summary { cursor:pointer; padding-block:.4rem; font-weight:bold; }
+#uncued-change-table { container:control-leaderboard / inline-size; }
+@container control-leaderboard (max-width:10em) {
+  #uncued-change-rows th { min-inline-size:min(7.5rem,100cqi); max-inline-size:100cqi; overflow-wrap:anywhere; }
+}
 #quiet-window-chart .comparison-panel { display:grid; grid-template-columns:max-content minmax(0,1fr); column-gap:.3rem; }
 #quiet-window-chart .comparison-unit { grid-column:1 / -1; }
 #quiet-window-chart .comparison-axis { grid-column:2; }

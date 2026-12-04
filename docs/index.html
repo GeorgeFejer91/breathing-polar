@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=quiet-window-columns">
+  <link rel="stylesheet" href="replay/replay.css?v=similar-tilt">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=quiet-rest"></script>
+  <script type="module" src="replay/replay.js?v=uncued-changes"></script>
 </head>
 <body>
   <main>
@@ -218,6 +218,23 @@
         <p class="note" role="status" id="quiet-window-status"></p>
         <div id="quiet-window-chart"></div>
       </details>
+      <details id="uncued-change-scores">
+        <summary id="uncued-change-title">Does Polar follow small rises and falls?</summary>
+        <p class="note">During the two later breaks and the final rest, we compared the start and end of each four-second window. Small Vernier changes span 0.05 to under 0.20 of the setup range. Larger changes span at least 0.20. The count shows how often Polar moved in the same direction. A gain of +1 means the same direction and size as Vernier. A negative gain means the opposite direction.</p>
+        <p class="note" role="status" id="uncued-change-status">Loading uncued movement scores.</p>
+        <p class="note benchmark-scroll-hint" id="uncued-change-scroll-hint">Scroll across the table to compare both change sizes.</p>
+        <div class="benchmark-scroll" id="uncued-change-table" role="region" aria-labelledby="uncued-change-title" aria-describedby="uncued-change-scroll-hint" tabindex="0" hidden>
+          <table class="benchmark-table control-scores-table">
+            <caption class="benchmark-caption" id="uncued-change-caption"></caption>
+            <thead><tr>
+              <th scope="col">Waveform</th><th scope="col">Small direction correct</th><th scope="col">Small median gain</th>
+              <th scope="col">Larger direction correct</th><th scope="col">Larger median gain</th>
+            </tr></thead>
+            <tbody id="uncued-change-rows"></tbody>
+          </table>
+        </div>
+        <p class="note"><a href="#similar-tilt">Compare two periods with similar chest tilt</a> · <a href="polar-tracking/control/#does-polar-follow-small-rises-and-falls">Read the uncued movement results</a></p>
+      </details>
       <p class="note">Matched timing reached a signed Vernier r of at least 0.90 in two trials. In Pilot 1, the Polar trace moved farther than the belt during <a href="?plot=control&amp;readout=control_projection_matched&amp;pilot=1&amp;condition=shallow&amp;repeat=5#waveform-comparison">shallow breathing, repeat 5</a>, and less far during <a href="?plot=control&amp;readout=control_projection_matched&amp;pilot=1&amp;condition=deep&amp;repeat=6#waveform-comparison">deep breathing, repeat 6</a>. Both used the color target. <a href="polar-tracking/control/#which-trials-reached-090-against-vernier">Scores after removing the shared ten-second rhythm</a></p>
       <p class="note">Using the measurements inside each Polar packet raised paced r to 0.745. The trace reproduced 73% of the belt’s rise and 75% of its fall. Matched timing reproduced 77% and 78%. Plot <a href="?plot=control&amp;readout=control_packet_history#waveform-comparison">packet history</a> or <a href="?plot=control&amp;readout=control_local_motion#waveform-comparison">motion resembling the setup breaths</a> against Vernier. <a href="polar-tracking/control/#can-finer-motion-history-improve-feedback">Compare paced and uncued results</a></p>
       <p class="note" id="setup-repeatability">The setup breaths mattered. Using the first two gave r = 0.743 on later trials. Using the next two gave 0.450. Averaging the two estimates gave 0.682. <a href="polar-tracking/control/#does-it-matter-which-breaths-polar-learns-from">See how the wearers breathed during setup.</a></p>
@@ -294,6 +311,14 @@
       <figure class="breathing-figure relaxation-traces">
         <img src="replay/quiet-vernier-levels.svg" loading="lazy" alt="Four seconds from the break after trial 9. In Pilot 1 Vernier stayed near zero while Polar fell from above 1. In Pilot 2 Vernier stayed near 0.2 while Polar rose from below zero.">
         <figcaption class="note">In the uncued rests, 18 four-second windows had a low Vernier level and movement of at most 0.10 setup spans. Matched timing exceeded that threshold in all 18. Each plot shows the window closest to that wearer’s typical quiet Vernier movement. Breathing intent and airflow were unrecorded. <a href="replay/quiet-vernier-levels.svg">Open full-size traces</a> · <a href="polar-tracking/control/#when-vernier-was-steady-for-four-seconds">Window criteria and results</a></figcaption>
+      </figure>
+      <h4 id="similar-tilt">Does the same chest tilt mean the same breathing level?</h4>
+      <figure class="breathing-figure relaxation-traces">
+        <div class="tilt-pair-plots">
+          <a href="replay/similar-tilt-pilot-1.svg"><img src="replay/similar-tilt-pilot-1.svg" loading="lazy" alt="Pilot 1, two trials. The H10 directions differed by 0.182 degrees RMS. Vernier ended near 0.75 and 0.83 setup spans. The two Polar estimates both ended above 1.7. Open the full-size plot."></a>
+          <a href="replay/similar-tilt-pilot-2.svg"><img src="replay/similar-tilt-pilot-2.svg" loading="lazy" alt="Pilot 2, a trial and a break. The H10 directions differed by 0.095 degrees RMS. Vernier ended near 0.44 and 0.10 setup spans while both Polar estimates ended near 0.5. Open the full-size plot."></a>
+        </div>
+        <figcaption class="note">For each wearer, these two intervals had the closest match in H10 direction over two seconds. Pilot 1’s belt levels ended close together. Pilot 2’s ended about a third of a setup span apart. The Polar traces use matched timing. All four level plots share one scale. <a href="polar-tracking/control/#when-two-h10-tilt-histories-look-alike">How the intervals were selected and how often the belt levels differed</a></figcaption>
       </figure>
       <h4 id="live-display-range">What happens when the Polar signal goes past the display range?</h4>
       <figure class="breathing-figure relaxation-traces">

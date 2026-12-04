@@ -2492,6 +2492,23 @@ correction and `uv run analysis/benchmark_quiet_medians.py` for trailing
 medians on incoming packets or displayed samples.
 [Filter settings, selection and later results](../docs/polar-tracking/control/index.md#can-smoothing-steady-the-trace-and-preserve-voluntary-changes)
 
+Run `uv run analysis/benchmark_tilt_neighbors.py` to match histories of H10
+direction within each pilot and to examine differences in Vernier height
+and movement afterward. `uv run analysis/plot_tilt_neighbors.py` regenerates
+both closest-pair plots from the native pilot recordings. The control replay
+export also scores the direction and gain of small and larger Vernier changes
+across the later breaks and final rests for all 14 plotted methods.
+[Recorded examples](../docs/polar-tracking/control/index.md#when-two-h10-tilt-histories-look-alike)
+
+For the three additional rest-adjusted comparisons, run
+`uv run analysis/benchmark_curved_setup.py`,
+`uv run analysis/benchmark_timing_repeatability.py` and
+`uv run analysis/benchmark_tilt_hysteresis.py`. Each command reports the
+settings, fit or selection, then the reserved waveform and quiet-window
+outcomes. The curved setup report also breaks down four-second changes by
+wearer, size and direction and identifies the original intervals.
+[Candidate results](../docs/polar-tracking/control/index.md#can-a-different-tilt-calculation-recover-control)
+
 For the deep, normal and shallow trials, run
 `uv run analysis/benchmark_depth_conditions.py` on the released replay.
 Run `uv run analysis/plot_depth_conditions.py` to regenerate the eight

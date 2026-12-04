@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=quiet-rest';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=uncued-changes';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -465,7 +465,7 @@ document.fonts.ready.then(() => {
     for (const {target, contentRect} of entries) fit(target, contentRect.width);
   });
   document.querySelectorAll('#control-waveforms .comparison-label, #control-chart-key .comparison-label').forEach(label => controlLabels.observe(label));
-  for (const id of ['control-scores', 'control-repeat-scores', 'paired-depth-scores', 'axis-scores']) {
+  for (const id of ['control-scores', 'uncued-change-table', 'control-repeat-scores', 'paired-depth-scores', 'axis-scores']) {
     const table = get(id);
     for (const header of table.querySelectorAll('thead th:not(:first-child)')) {
       header.style.setProperty('--control-score-width', `${widestLabel([header]) + 20}px`);

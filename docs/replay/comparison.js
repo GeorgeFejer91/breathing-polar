@@ -308,6 +308,7 @@ export function createComparison(onChange) {
   const controlToggle = document.getElementById('control-view');
   const controlRows = document.getElementById('control-scores-rows');
   const controlStatus = document.getElementById('control-scores-status');
+  if (location.hash === '#uncued-change-scores') document.getElementById('uncued-change-scores').open = true;
   const trialScore = document.getElementById('control-trial-score');
   let controlScale = null;
   let trialScores = null;
@@ -413,6 +414,58 @@ export function createComparison(onChange) {
     winnerStatus.hidden = !winnerStatus.textContent;
   }
 
+  function waveformRow({label, method}) {
+    const row = html('tr');
+    const name = html('th');
+    name.scope = 'row';
+    const link = html('a', '', label);
+    link.href = '#' + method;
+    name.append(link);
+    row.append(name);
+    return row;
+  }
+
+  function showRestChanges(changes) {
+    const status = document.getElementById('uncued-change-status');
+    const table = document.getElementById('uncued-change-table');
+    const groups = ['small', 'large'];
+    const valid = changes?.window_seconds === 4 && changes.endpoint_ticks === 5
+      && changes.thresholds?.small === 0.05 && changes.thresholds.large === 0.20
+      && Number.isInteger(changes.reference_windows) && changes.reference_windows >= 0
+      && groups.every(group => Number.isInteger(changes.opportunities?.[group]) && changes.opportunities[group] >= 0)
+      && changes.opportunities.small + changes.opportunities.large <= changes.reference_windows;
+    if (!valid) {
+      status.textContent = 'Uncued movement scores are unavailable.';
+      table.hidden = true;
+      return;
+    }
+    const rows = [...CONTROL_CHANNELS, CUE_CONTROL].map(channel => {
+      const row = waveformRow(channel);
+      for (const group of groups) {
+        const total = changes.opportunities[group];
+        const result = changes.methods?.[channel.id]?.[group];
+        let count = 'Unavailable', gain = 'Unavailable';
+        if (channel.id === CUE_CONTROL.id) {
+          count = gain = 'No cue';
+        } else if (Number.isInteger(result?.covered) && result.covered >= 0 && result.covered <= total
+            && Number.isInteger(result.correct) && result.correct >= 0 && result.correct <= result.covered) {
+          count = `${result.correct} / ${total}`;
+          if (result.covered < total) count += ` (${result.covered} measured)`;
+          if (result.covered && Number.isFinite(result.median_gain)) {
+            gain = (result.median_gain > 0 ? '+' : '') + result.median_gain.toFixed(3);
+          }
+        }
+        row.append(html('td', '', count), html('td', '', gain));
+      }
+      return row;
+    });
+    document.getElementById('uncued-change-caption').textContent =
+      `${changes.opportunities.small} small changes and ${changes.opportunities.large} larger changes across both pilots`;
+    document.getElementById('uncued-change-rows').replaceChildren(...rows);
+    status.textContent = '';
+    table.hidden = false;
+  }
+
   function showControlScores(payload) {
     const [low, high] = payload.scale ?? [];
     if (!Number.isFinite(low) || !Number.isFinite(high) || low >= 0 || high <= 1
@@ -436,16 +489,10 @@ export function createComparison(onChange) {
       return [count, html('td', '', Number.isFinite(error) ? error.toFixed(3) : 'Unavailable')];
     }
     function scoreRows(channels, scores, keys, showTrialCount = false) {
-      return channels.map(({id, label, method}) => {
-        const row = html('tr');
-        const name = html('th');
-        name.scope = 'row';
-        if (method) {
-          const link = html('a', '', label);
-          link.href = '#' + method;
-          name.append(link);
-        } else name.textContent = label;
-        row.append(name, ...keys.map(key => {
+      return channels.map(channel => {
+        const {id} = channel;
+        const row = waveformRow(channel);
+        row.append(...keys.map(key => {
           const value = scores[id][key];
           return html('td', '', value === null ? 'Undefined' : value.toFixed(3));
         }));
@@ -464,6 +511,7 @@ export function createComparison(onChange) {
     controlRows.replaceChildren(...scoreRows(CONTROL_CHANNELS, payload.scores, CONTROL_SCORES, true),
       ...scoreRows([CUE_CONTROL], {recorded_cue: payload.cue_scores}, CONTROL_SCORES, true));
     document.getElementById('control-scores').hidden = false;
+    showRestChanges(payload.rest_changes);
     const repeats = payload.repeat_differences;
     if (!Number.isInteger(repeats?.pairs) || !Number.isInteger(repeats.scored_ticks)
         || REPEAT_CHANNELS.some(({id}) => REPEAT_SCORES.some(key => {
@@ -530,12 +578,13 @@ export function createComparison(onChange) {
   }
   function loadControlScores() {
     if (scoreLoad) return;
-    scoreLoad = fetch(new URL('pilot-control-scores.json?v=quiet-rest', import.meta.url)).then(response => {
+    scoreLoad = fetch(new URL('pilot-control-scores.json?v=uncued-changes', import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Control scores unavailable');
       return response.json();
     }).then(showControlScores).catch(() => {
       scoreLoad = null;
       controlStatus.textContent = 'Bio-responsiveness scores could not load.';
+      showRestChanges(null);
     }).finally(onChange);
   }
   for (const [id, selection] of [['comparison-select-all', 'all'], ['comparison-clear', 'none']]) {

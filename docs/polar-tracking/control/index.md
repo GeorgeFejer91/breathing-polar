@@ -795,6 +795,33 @@ Select any count to open [the four-second replay](../../?plot=control#quiet-wind
 
 **Sources.** [Quiet-window criteria](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_quiet_levels.py) · [Four-second leaderboard calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/export_control_replay.py) · [Representative measured traces](../../replay/quiet-vernier-levels.svg)
 
+### Does Polar follow small rises and falls?
+
+**Plain language.** With the pacing cue off, the matched-timing readout moved in the Vernier belt’s direction in **23 of 55 small changes** and **72 of 93 larger changes**. The rest-adjusted paced-midpoint readout got 22 and 71 correct, respectively. Across all 14 methods, localized motion correction got the most small changes right (28/55). Its median gain was just 0.08 for small changes and 0.87 for larger changes. A method can follow the timing of paced breaths quite well and still send the feedback in the wrong direction during a small change. These participants saw Vernier feedback during the paced trials. The rest periods give us a comparison between sensors without a cue. [Compare all 14 readouts](../../?plot=control#uncued-change-scores)
+
+**Technical calculation.** Split the later breaks after trials 18 and 27 and each final rest into four-second windows starting at the rest marker. All 178 disjoint windows had paired coverage (89 per wearer). For each sensor, subtract the median of the first five 10 Hz samples from the median of the last five. The measured Vernier change defines the size group. A small change spans at least 0.05 and less than 0.20 of the setup range. A larger change spans at least 0.20. The remaining 30 windows had smaller changes. Count a correct direction when both changes have the same strict sign. The gain for one window is the signed Polar change divided by the signed Vernier change. A gain of +1 means equal movement, 0 means no response, and a negative gain means opposite movement. The table shows the median gain in each group.
+
+For example, during seconds 8–12 of Pilot 2’s break after trial 18, Vernier fell by 0.245 spans while matched-timing Polar rose by 1.086. In the first four seconds of the corresponding Pilot 1 break, both rose, by 1.201 spans on Vernier and 1.463 on Polar. These are each wearer’s first qualifying larger change. They illustrate the variation behind the counts.
+
+**Sources.** [Change counts and signed gains in the replay](../../replay/pilot-control-scores.json) · [Reference selection, source coverage and individual examples](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_curved_setup.py)
+
+### When two H10 tilt histories look alike
+
+**Plain language.** A close match in H10 tilt often meant a closer match in belt height. Sometimes the same wearer produced almost the same two seconds of strap tilt at quite different belt heights. The replay shows the closest pair for each wearer, chosen using the accelerometer alone. In Pilot 1, the matched intervals ended at Vernier levels of 0.748 and 0.829 spans. In Pilot 2 they ended at 0.442 and 0.102, although the strap directions differed by only 0.095° on average (root mean square). The matched-timing Polar readout ended at 0.425 and 0.509. [See the measured traces](../../?plot=control#similar-tilt)
+
+| Among the closest quarter of two-second matches | Pilot 1 | Pilot 2 |
+|---|---:|---:|
+| Maximum angular mismatch in that quarter | 0.370° | 0.347° |
+| Window comparisons / distinct pairs | 52 / 35 | 51 / 38 |
+| Median difference in Vernier level | 0.173 spans | 0.110 spans |
+| Typical difference against all eligible other intervals for those same windows | 0.351 spans | 0.248 spans |
+| Vernier levels at least 0.25 spans apart | 16 / 52 | 13 / 51 |
+| Also less than 0.10 spans apart on matched-timing Polar | 14 / 52 | 8 / 51 |
+
+**Technical calculation.** Take nonoverlapping four-second blocks from each wearer’s 12 reserved paced trial scoring intervals, three inter-block breaks and final rest. For each of the 207 and 203 eligible blocks respectively, find the block in another interval of the same wearer with the smallest root-mean-square angular difference over the final 20 ticks. At each tick compare the directions of the two three-axis acceleration vectors in device coordinates. The matching uses the latest available packet, with a 0.50 s age limit. It uses no belt values, phase shift, or rotation to align the vectors. A partner can be earlier or later and can be selected more than once. Compare median belt and Polar heights in the final five ticks. These comparisons describe a two-second tilt measurement. Other input features or a longer history could distinguish some of these pairs.
+
+**Sources.** [Native packet calculation and sensitivity to history length](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_tilt_neighbors.py) · [Pilot 1 plot](../../replay/similar-tilt-pilot-1.svg) · [Pilot 2 plot](../../replay/similar-tilt-pilot-2.svg)
+
 ### Can smoothing steady the trace and preserve voluntary changes?
 
 **Plain language.** We tried smoothing the incoming Polar readings, smoothing the displayed height, and reducing the timing correction when two successive tilt changes pointed in different directions. Each method still lets a maintained tilt settle at its own level. On the later pilot intervals, none of the alternatives below made Polar steady when Vernier was low and steady. Stronger smoothing also made a small commanded change appear later in simulation.
@@ -812,6 +839,22 @@ Select any count to open [the four-second replay](../../?plot=control#quiet-wind
 A separate motion-capture study measured how chest motion varied with breathed volume in 16 people. Agreement with the spirometer depended on which movement and body location the researchers measured. That helps explain why smoothing a single strap reading has limits. The study used different instruments and participants. [Laufer et al., 2023](https://www.mdpi.com/1424-8220/23/3/1278)
 
 **Sources.** [Directional timing comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_motion_agreement.py) · [Trailing median and small-step comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_quiet_medians.py)
+
+### Can a different tilt calculation recover control?
+
+**Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.
+
+| Calculation | Vernier r | Phase locking | Rise / fall gain | Level RMSE (spans) | Also quiet on Polar |
+|---|---:|---:|---:|---:|---:|
+| Rest-adjusted tilt, paced midpoint | 0.752 | 0.923 | 0.778 / 0.781 | 0.789 | 0 / 12 |
+| Curved sideways correction | 0.752 | 0.923 | 0.775 / 0.781 | 0.778 | 0 / 12 |
+| Fourfold weight on differences between setup breaths | 0.725 | 0.936 | 0.790 / 0.785 | 0.928 | 0 / 12 |
+| Use one setup breath to estimate timing in the other | 0.735 | 0.893 | 0.696 / 0.719 | 0.667 | 0 / 12 |
+| Strongest reversal suppression tested | 0.625 | 0.903 | 0.528 / 0.509 | 0.802 | 4 / 12 |
+
+**Technical calculation.** Each comparison used the same 24 reserved paced trials and 12 later low, quiet Vernier windows in the original two wearers. The curved fit keeps a positive forward gain and uses one or two bends in the sideways correction, fixed after setup. Its earlier-data selection chose bends at the two terciles. The timing fits use the history shared across the two paced setup breaths and the differences between them. The third approach keeps a remembered output within a fixed distance of the current level and always passes through a fraction of each change. We compared distances of 0.05, 0.10 and 0.20 setup spans with direct fractions of 25% and 50%. All six reduced development correlation enough to miss the preset criteria. The last row shows the 0.20-span, 25% setting as a sensitivity check. Even on perfectly steady simulated input, this rule can leave two outputs up to 0.30 spans apart at the same final tilt, depending on the direction of approach. None of these alternatives qualified as an improvement for live feedback.
+
+**Sources.** [Curved sideways setup](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_curved_setup.py) · [Timing shared between breaths](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_timing_repeatability.py) · [Reversal suppression and simulated holds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_tilt_hysteresis.py)
 
 ### Known-input holds and independent recordings
 

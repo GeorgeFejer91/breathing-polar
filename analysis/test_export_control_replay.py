@@ -22,6 +22,8 @@ from export_control_replay import (
     quiet_plot,
     quiet_plot_asset,
     quiet_rest_scores,
+    rest_change,
+    rest_change_scores,
 )
 from polar_repeat_setup import MATCHED_TIMING, RepeatSetupTracker
 from polar_stage_centers import pre_baseline_period, stage_center_readouts
@@ -29,6 +31,34 @@ from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
 
 class ControlReplayTest(unittest.TestCase):
+    def test_rest_change_uses_median_endpoints_signed_gain_and_independent_coverage(self):
+        windows = []
+        time = .062 + np.arange(TICKS) / 10
+        stamps = np.arange(-1, 5, .1)
+        gap = stamps[(stamps < 1) | (stamps > 2.5)]
+        for delta in (.049999, .05, -.199999, .20, -.30):
+            reference = np.zeros(TICKS)
+            reference[-5:] = delta
+            reference[0], reference[-1] = 100, -100
+            direct = 2 * reference
+            values = np.column_stack((direct, -direct, np.zeros(TICKS), *([direct] * (len(COLUMNS) - 3))))
+            rows = [level_windows("final", 4, time, reference, wave, stamps,
+                                  gap if i == 3 else stamps, TICKS)[0]
+                    for i, wave in enumerate(values.T)]
+            windows.append(rest_change(rows, reference, values))
+        missing_ref = level_windows("final", 4, time, reference, direct, gap, stamps, TICKS)[0]
+        windows.append(rest_change([missing_ref] * len(COLUMNS), reference, values))
+        scores = rest_change_scores(windows)
+        self.assertEqual(scores["reference_windows"], 5)
+        self.assertEqual(scores["opportunities"], {"small": 2, "large": 2})
+        for band in scores["opportunities"]:
+            measured = scores["methods"]
+            for col, expected in enumerate((2.0, -2.0, 0.0, None)):
+                self.assertEqual(measured[COLUMNS[col]][band], {
+                    "covered": 0 if expected is None else 2, "correct": 2 if col == 0 else 0,
+                    "median_gain": expected,
+                })
+
     def test_quiet_plot_honors_native_gaps_and_keeps_metrics_before_rounding(self):
         time = .062345 + np.arange(TICKS) / 10
         stamps = np.arange(-1, 5, .1)
@@ -257,6 +287,19 @@ class ControlReplayTest(unittest.TestCase):
         self.assertEqual(quiet["pilot_reference_windows"], {"1": 8, "2": 10})
         self.assertEqual(list(quiet["methods"]), list(COLUMNS))
         self.assertTrue(all(m["covered"] == 18 for m in quiet["methods"].values()))
+        changes = metadata["rest_changes"]
+        self.assertEqual((changes["window_seconds"], changes["endpoint_ticks"], changes["reference_windows"]),
+                         (4, 5, 178))
+        self.assertEqual(changes["thresholds"], {"small": .05, "large": .20})
+        self.assertEqual(changes["opportunities"], {"small": 55, "large": 93})
+        self.assertEqual(list(changes["methods"]), list(COLUMNS))
+        self.assertTrue(all(results[size]["covered"] == count for results in changes["methods"].values()
+                            for size, count in changes["opportunities"].items()))
+        matched_changes = changes["methods"]["control_projection_matched"]
+        self.assertEqual((matched_changes["small"]["correct"], matched_changes["large"]["correct"]), (23, 72))
+        # Independently reproduced by benchmark_curved_setup on the same marked rest intervals.
+        self.assertAlmostEqual(matched_changes["small"]["median_gain"], -1.118087546358598)
+        self.assertAlmostEqual(matched_changes["large"]["median_gain"], .9128393566682722)
         # Independent continuous-stream quiet-level audit (all six breaks and both final rests).
         self.assertEqual(quiet["methods"]["control_projection_matched"]["steady"], 0)
         self.assertAlmostEqual(quiet["methods"]["control_projection_matched"]["median_level_mae"],

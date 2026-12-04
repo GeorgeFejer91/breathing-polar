@@ -51,6 +51,8 @@ GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
 TRIAL_METRICS = (
     "r", "plv", "depth_ratio_at_vernier_turns", "return_ratio_at_vernier_turns", "level_rmse"
 )
+ENDPOINT_TICKS = 5
+SMALL_CHANGE, LARGE_CHANGE = 0.05, 0.20
 
 
 def control_values(packet, xyz, setup, windows, clock, folder, acceleration, *, rest_end=None):
@@ -141,6 +143,43 @@ def quiet_plot(pilot, after, rows, time, belt, values):
             "polar": polar, "spread": spread, "mae": mae}
 
 
+def rest_change(rows, reference, values):
+    """Signed endpoint changes on one original window, preserving native per-channel coverage."""
+    first = rows[0].first
+    take = slice(first, first + TICKS)
+
+    def step(samples):
+        return np.median(samples[-ENDPOINT_TICKS:], axis=0) - np.median(samples[:ENDPOINT_TICKS], axis=0)
+
+    belt = step(reference[take]) if np.isfinite(rows[0].belt_level) else np.nan
+    covered = np.array([np.isfinite(row.mae) for row in rows])
+    polar = np.full(len(rows), np.nan)
+    if covered.any():
+        polar[covered] = step(values[take][:, covered])
+    return belt, polar
+
+
+def rest_change_scores(windows):
+    """Group by Vernier movement only. Missing Polar channels never remove a reference opportunity."""
+    belt = np.array([ref for ref, _ in windows])
+    polar = np.asarray([wave for _, wave in windows]).reshape(len(belt), len(COLUMNS))
+    amplitude = np.abs(belt)
+    bands = {"small": (amplitude >= SMALL_CHANGE) & (amplitude < LARGE_CHANGE),
+             "large": amplitude >= LARGE_CHANGE}
+    methods = {name: {} for name in COLUMNS}
+    for band, mask in bands.items():
+        gains = polar[mask] / belt[mask, None]
+        for name, gain in zip(COLUMNS, gains.T, strict=True):
+            valid = gain[np.isfinite(gain)]
+            methods[name][band] = {"covered": len(valid), "correct": int((valid > 0).sum()),
+                                   "median_gain": float(np.median(valid)) if len(valid) else None}
+    return {"window_seconds": SECONDS, "endpoint_ticks": ENDPOINT_TICKS,
+            "thresholds": {"small": SMALL_CHANGE, "large": LARGE_CHANGE},
+            "reference_windows": int(np.isfinite(belt).sum()),
+            "opportunities": {band: int(mask.sum()) for band, mask in bands.items()},
+            "methods": methods}
+
+
 def quiet_rest_windows(folder, original, scored, pilot):
     streams = read_recording(folder)
     t, belt = prepare_baselines(streams)
@@ -157,6 +196,7 @@ def quiet_rest_windows(folder, original, scored, pilot):
                  rest_breaks(*streams["markers"][:2], t.windows, streams["stim"][0])]
     groups = {name: [] for name in COLUMNS}
     plotted = []
+    changes = []
     for after, start, stop in [*intervals, ("final", *final)]:
         mask = (t.clock >= start) & (t.clock < stop)
         time, ref, values = t.clock[mask] - start, belt[mask], continuous[mask]
@@ -169,9 +209,11 @@ def quiet_rest_windows(folder, original, scored, pilot):
             groups[name].extend(rows)
             block.append(rows)
         for rows in zip(*block, strict=True):
+            if after in (18, 27, "final"):
+                changes.append(rest_change(rows, ref, values))
             if rows[0].belt_level <= LOW and rows[0].belt_motion <= QUIET_LIMIT:
                 plotted.append(quiet_plot(pilot, after, rows, time, ref, values))
-    return groups, plotted
+    return groups, plotted, changes
 
 
 def quiet_rest_scores(pilots):
@@ -214,6 +256,7 @@ def build(data, replay):
     held_out, score_rows = [], []
     quiet_windows = []
     quiet_plots = []
+    rest_changes = []
     tracks = {}
     waveforms = json.loads((replay / "pilot-waveform-replay.json").read_bytes())
     belt = [
@@ -235,9 +278,10 @@ def build(data, replay):
         windows, clock = inputs[3:5]
         by_number = {number: (start, end) for number, _, _, start, end in windows}
         values = control_values(*inputs)
-        groups, plotted = quiet_rest_windows(inputs[5], values, scored, pilot)
+        groups, plotted, changes = quiet_rest_windows(inputs[5], values, scored, pilot)
         quiet_windows.append(groups)
         quiet_plots.extend(plotted)
+        rest_changes.extend(changes)
         for trial, indices in scored:
             begin, end = by_number[trial.number]
             rows = trial_rows(
@@ -283,6 +327,7 @@ def build(data, replay):
         ],
         "reserved_trials": len(held_out),
         "quiet_rest": quiet_rest_scores(quiet_windows),
+        "rest_changes": rest_change_scores(rest_changes),
         "trial_scores": {"columns": list(TRIAL_METRICS), "trials": trial_scores},
         "cue_scores": dict(zip(OUTCOMES, cue.tolist(), strict=True)),
         "scores": dict(
@@ -326,7 +371,7 @@ if __name__ == "__main__":
         payload = build(args.data, args.replay)
         metadata = {
             key: payload.pop(key)
-            for key in ("scale", "reserved_trials", "scores", "cue_scores", "repeat_differences", "trial_scores", "quiet_rest")
+            for key in ("scale", "reserved_trials", "scores", "cue_scores", "repeat_differences", "trial_scores", "quiet_rest", "rest_changes")
         }
         write_json(args.replay / "pilot-quiet-windows.json", payload.pop("quiet_plots"))
         write_json(args.replay / "pilot-control-scores.json", metadata)
