@@ -3,6 +3,11 @@ import unittest
 import numpy as np
 from benchmark_volitional_beats import acceleration_beat_grid, beat_windows
 from benchmark_volitional_feedback import extrema_scores, frozen_bank, synthetic_screen
+from benchmark_volitional_nonlinear import (
+    history_columns,
+    simulated_steps,
+    steady_level,
+)
 from benchmark_volitional_packet_trend import (
     adaptive_level,
     forecast,
@@ -12,6 +17,7 @@ from benchmark_volitional_packet_trend import (
 from benchmark_volitional_posture import (
     adaptive_axis_bank,
     integrate_motion,
+    lag_deltas,
     posture_bank,
     posture_challenge,
 )
@@ -25,6 +31,31 @@ from reconstruct_pilot_feedback import PACKET_SAMPLES
 
 
 class VolitionalFeedbackTest(unittest.TestCase):
+    def test_curved_level_has_positive_gain_beyond_both_setup_ends(self):
+        increasing = np.linspace(-4, 4, 161)
+        for bend in (-0.55, 0.0, 0.55):
+            mapped = steady_level(increasing, bend)
+            self.assertTrue(np.all(np.diff(mapped) > 0))
+            self.assertLess(mapped[0], -2)
+            self.assertGreater(mapped[-1], 2)
+
+    def test_nonlinear_correction_is_causal_and_does_not_change_settled_levels(self):
+        delays = (2, 4, 8)
+        raw = np.column_stack((np.sin(np.arange(25) / 8), np.zeros(25)))
+        history = lag_deltas(raw, delays)
+        scale = np.full(history.shape[1], 0.3)
+        before = history_columns(history, scale, len(delays), True)
+        raw[15:] = -12
+        after = history_columns(lag_deltas(raw, delays), scale, len(delays), True)
+        np.testing.assert_array_equal(before[:15], after[:15])
+        np.testing.assert_array_equal(after[-2:], 0)
+        fitted = (1.0, 0.0, np.full(after.shape[1], 0.05))
+        recipe = ((0.12, delays, False, None), 0.55), 1.0, 0.03, False
+        challenge = simulated_steps(fitted, recipe, scale, True)
+        self.assertEqual(challenge["max_motion_after_settling"], 0)
+        self.assertLess(challenge["minimum_held_level"], 0)
+        self.assertGreater(challenge["maximum_held_level"], 1)
+
     def test_native_packet_correction_uses_real_timestamps_and_restarts_at_gap(self):
         packet = np.array([0.0, 0.31, 0.70, 1.07, 2.03, 2.34, 2.7])
         values = 0.4 + 0.8 * packet

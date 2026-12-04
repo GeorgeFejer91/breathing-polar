@@ -46,7 +46,7 @@ def vibration_grid(packet, descriptors, time):
     return grid
 
 
-def portable_features(inputs, scored, *, fixed_center=False, vibration=None):
+def portable_features(inputs, scored, *, fixed_center=False, vibration=None, fixed_posture=False, scale_motion=False):
     """Keep calibration, baseline and lateral subtraction independent of belt data."""
     packet, xyz, setup, windows, time = inputs
     grid, fresh, _ = packet_grid(packet, xyz, time)
@@ -60,6 +60,7 @@ def portable_features(inputs, scored, *, fixed_center=False, vibration=None):
         lo, hi = np.quantile(calibrated[:, 0], (0.05, 0.95))
         span = max(0.002, 1.4 * (hi - lo))
         center = np.median(calibrated, axis=0)
+        setup_positions = np.median(calibrated.reshape(-1, 5 * HZ, 2), axis=1)
         radial = np.full(len(time), np.nan)
         for segment in spans(fresh):
             radial[segment] = ema(np.linalg.norm(grid[segment], axis=1), seconds)
@@ -72,6 +73,10 @@ def portable_features(inputs, scored, *, fixed_center=False, vibration=None):
             design = np.full((len(time), features.shape[1] * len(delays)), np.nan)
             for segment in spans(fresh):
                 design[segment] = lag_deltas(features[segment], delays)
+            if scale_motion:
+                # Normalize changes once from the Polar-only setup. The level uses its own fixed scale.
+                setup_motion = np.quantile(np.abs(design[cued]), 0.90, axis=0)
+                design /= np.maximum(1e-4, setup_motion)
             resting = []
             by_trial = {}
             for number, _, _, begin, _ in windows:
@@ -80,7 +85,8 @@ def portable_features(inputs, scored, *, fixed_center=False, vibration=None):
                     resting.append(np.median(points[recent], axis=0))
                 if number not in per_trial:
                     continue
-                weight = posture_weight(np.asarray(resting), shrink)
+                postures = setup_positions if fixed_posture else np.asarray(resting)
+                weight = posture_weight(postures, shrink)
                 base = resting[-1] if not fixed_center and recent.sum() >= HZ else center
                 indices = per_trial[number]
                 by_trial[number] = ((points[indices] - base) @ weight / span, design[indices])
@@ -179,6 +185,24 @@ def held_level_check(fitted, feature_key, *, with_vibration=False, disturbance_g
     return result
 
 
+def select_leaders(dev):
+    """Give shape, phase and control equal weight on development data."""
+    criteria = np.column_stack(
+        (
+            -dev[:, 0],
+            -dev[:, 1],
+            (dev[:, 6] + dev[:, 7]) / 2,
+            (abs(dev[:, 8] - 1) + abs(dev[:, 9] - 1)) / 2,
+        )
+    )
+    ranks = (criteria[None, :, :] < criteria[:, None, :]).mean(axis=1)
+    balanced_rank = (ranks[:, 0] + ranks[:, 1] + (ranks[:, 2] + ranks[:, 3]) / 2) / 3
+    return {
+        "Vernier correlation": np.argmax(dev[:, 0]),
+        "joint shape phase and control": np.argmin(balanced_rank),
+    }
+
+
 def evaluate_receivers(people, *, without_vibration=None, disturbance_grid=None, include_hold_check=True):
     results = {}
     for receiver in (1, 2):
@@ -190,21 +214,7 @@ def evaluate_receivers(people, *, without_vibration=None, disturbance_grid=None,
         recipes = list(product(donor_features, GAINS, (0.03, 0.15, 0.65), (False, True)))
         fits = [train(training, donor_features, recipe) for recipe in recipes]
         dev = score_recipes(tuning, donor_features, recipes, fits)
-        # Select entirely on the donor. Give correlation, phase, and control equal weight.
-        criteria = np.column_stack(
-            (
-                -dev[:, 0],
-                -dev[:, 1],
-                (dev[:, 6] + dev[:, 7]) / 2,
-                (abs(dev[:, 8] - 1) + abs(dev[:, 9] - 1)) / 2,
-            )
-        )
-        ranks = (criteria[None, :, :] < criteria[:, None, :]).mean(axis=1)
-        balanced_rank = (ranks[:, 0] + ranks[:, 1] + (ranks[:, 2] + ranks[:, 3]) / 2) / 3
-        leaders = {
-            "Vernier correlation": np.argmax(dev[:, 0]),
-            "joint shape phase and control": np.argmin(balanced_rank),
-        }
+        leaders = select_leaders(dev)
         details = {}
         for label, i in leaders.items():
             recipe = recipes[i]

@@ -725,3 +725,48 @@ synthetic logs with known clipping, half-gain, reversals, pace changes
 and missing output. An actual wearer-directed recording with display
 timestamps and airflow annotations is still needed for the development
 block. [Wearer-directed protocol](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+
+### Can nonlinear corrections transfer across wearers?
+
+Run `uv run analysis/benchmark_volitional_nonlinear.py`. The output is
+a fixed level from measured tilt plus a correction for recent movement.
+The level mapping combines a positive linear component with a curved
+term. Both tested curves increase over the entire input range and can
+produce levels beyond the setup anchors. The timing correction uses
+past-minus-current differences over up to two seconds. Its nonlinear
+features include squared and paired products of bounded differences.
+Every motion feature becomes zero when the input is steady for the
+full history. The held value then comes directly from the fixed level
+mapping. [Finite-history nonlinear system identification](https://www.sciencedirect.com/science/article/abs/pii/S0005109821002065)
+
+Freeze the orientation, center, posture weights and level scale from
+Polar-only setup. One variant also scales each motion feature by its
+90th percentile magnitude during Polar-only setup. Search 3,072
+settings per training pilot across six model families. Fit repetitions
+1–3, choose a winner on repetition 4, refit on 1–4, then measure on
+repetitions 5–6. Compare other-wearer transfer with a diagnostic fit
+using earlier Vernier data from the same wearer. The diagnostic is
+ineligible for use where setup must be Polar-only. These are exploratory
+splits on the same two paced pilots used in earlier screens.
+
+| Other-wearer transfer, joint selection | Vernier r, pilots 1 / 2 | PLV, pilots 1 / 2 | Rise gain, pilots 1 / 2 | Fall gain, pilots 1 / 2 | Level RMSE, pilots 1 / 2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Linear | 0.552 / 0.542 | 0.878 / 0.899 | 1.27 / 1.21 | 1.27 / 1.15 | 0.587 / 0.484 |
+| Curved level | 0.533 / 0.565 | 0.868 / 0.893 | 1.00 / 1.24 | 1.00 / 1.18 | 0.475 / 0.441 |
+| Nonlinear timing | 0.394 / 0.452 | 0.799 / 0.915 | 0.79 / 0.58 | 0.76 / 0.56 | 0.444 / 0.415 |
+| Curved level and nonlinear timing | 0.350 / 0.493 | 0.788 / 0.911 | 0.63 / 0.56 | 0.61 / 0.54 | 0.400 / 0.361 |
+| Linear with wearer-specific motion scale | 0.568 / 0.441 | 0.883 / 0.924 | 1.24 / 0.60 | 1.25 / 0.58 | 0.576 / 0.405 |
+| Nonlinear timing with wearer-specific motion scale | 0.408 / 0.379 | 0.796 / 0.927 | 0.76 / 0.41 | 0.72 / 0.41 | 0.437 / 0.419 |
+
+Pilot 1's curved level reproduced a nearly one-for-one excursion at the
+Vernier turns, with substantial overall error. The mean level offset
+within each trial accounted for 31% of this model's mean squared error.
+Even removing those offsets retrospectively would leave the remaining
+within-trial error. Scaling from the receiving wearer's setup improved
+transfer correlation for Pilot 1 and worsened it for Pilot 2. Across
+both selections, the highest correlation with other-wearer training
+was 0.596. With earlier belt data from the same wearer, the highest were
+0.788 for Pilot 1 and 0.686 for Pilot 2. All selected models retained
+exact stationary levels once their finite memory settled in simulation.
+Actual high, middle and low holds and voluntary pace changes still need
+the [wearer-directed recordings](#score-a-wearer-directed-recording).

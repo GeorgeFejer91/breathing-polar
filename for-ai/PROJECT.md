@@ -187,6 +187,12 @@ representation.
   clock. Score holds, release timing, pace changes, movement gain,
   depth ordering, clipping and coverage. Exercise the scoring contract
   on the existing paced replay and known-input cases.
+- [x] Screen [fixed curved levels and nonlinear motion corrections](../analysis/README.md#can-nonlinear-corrections-transfer-across-wearers).
+  Other-wearer transfer reached at most r = 0.596 across the two
+  selection rules. One cross-wearer curved level recovered gains near
+  one and still had large absolute level error. Earlier same-wearer
+  belt labels gave r up to 0.788 and 0.686. Simulated steady levels
+  stayed fixed once the motion history settled.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture
