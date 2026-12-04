@@ -182,9 +182,14 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 .comparison-graph path { fill:none; stroke-width:1.6px; vector-effect:non-scaling-stroke; }
 .comparison-gridline,.comparison-cursor { vector-effect:non-scaling-stroke; }
 .comparison-gridline { stroke:#d4dedb; }
+.comparison-setup-line { stroke:#738784; stroke-dasharray:3 4; vector-effect:non-scaling-stroke; }
 .comparison-cursor { stroke:#222; stroke-width:1.25px; }
 .comparison-axis { display:flex; justify-content:space-between; gap:.2rem; color:var(--muted); font-size:.82rem; font-variant-numeric:tabular-nums; }
 .comparison-options { display:grid; gap:.55rem; }
+.control-view-option { margin-block:.3rem .6rem; }
+.control-view-option span { flex:1; min-inline-size:0; overflow-wrap:anywhere; }
+.control-scores-table thead th:not(:first-child) { min-inline-size:var(--control-score-width,5rem); }
+.control-scores-table thead th:first-child { text-align:start; }
 .tracker-panel { display:grid; gap:.55rem; min-inline-size:0; }
 .tracker-tabs { display:flex; flex-wrap:wrap; gap:.3rem; }
 .tracker-tabs button {

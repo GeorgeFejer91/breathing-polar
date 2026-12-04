@@ -770,3 +770,29 @@ was 0.596. With earlier belt data from the same wearer, the highest were
 exact stationary levels once their finite memory settled in simulation.
 Actual high, middle and low holds and voluntary pace changes still need
 the [wearer-directed recordings](#score-a-wearer-directed-recording).
+
+### Bio-responsiveness view in the replay
+
+The [replay’s bio-responsiveness view](https://georgefejer91.github.io/breathing-polar/?plot=control#screen-box)
+plots Vernier with two fixed-center Polar traces from the same
+direct-tilt estimator. They use 0.12 s exponential smoothing, the
+finite-history timing correction fitted during Polar-only setup
+(penalty 0.03), no lateral reweighting, and fixed gains of 0.8 and 1.4.
+Their timestamps match the other replay waveforms. The two setup trials
+have no direct Polar trace until the setup is finished in subsequent
+trials.
+
+The display uses one fixed vertical range across all matched trials with
+guides at 0 and 1. Both traces can pass beyond those settings. The
+replay’s participant gain and paced target are omitted in this view.
+The benchmark panel reports Vernier correlation, phase locking, rise
+and fall gains, and absolute level RMSE on the 24 reserved paced trials.
+The two curves both reach r = 0.640. Raising gain increases the median
+same-time rises and falls from 0.43 / 0.45 to 0.75 / 0.78 and increases
+level RMSE from 0.685 to 1.140 setup spans. This makes the amplitude and
+absolute position trade-off visible without changing the horizontal
+alignment. Human hold and free-pace performance remain pending.
+
+Regenerate both assets with `uv run analysis/export_control_replay.py`.
+The summary loads separately from the traces, which the browser requests
+on entering the control view. [Aggregate scores](../docs/replay/pilot-control-scores.json)

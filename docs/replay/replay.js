@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=harmonic-plots';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=vernier-control';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -39,6 +39,7 @@ import('./vendor/model-viewer/model-viewer.min.js').catch(showAvatarStill);
 const recordChecks = ['pilot1', 'pilot2', 'average'].map(get);
 const targetTrailControl = get('target-trail');
 const gainControl = get('trial-gain');
+const controlView = get('control-view');
 const names = ['Pilot 1', 'Pilot 2', 'Average'];
 const TRAIL_MS = 5000;
 const repeatCount = 6;
@@ -129,7 +130,8 @@ function poseAvatar(key, tracks, elapsed) {
   const levelAt = time => measured ? comparison.beltPose(key, time, recording) : signal(tracks, recording, 2, time);
   const value = recording < 0 ? null : levelAt(elapsed);
   const targetAt = time => signal(tracks, recording, 1, time);
-  airflow(recording < 0 || targetAt(elapsed) === null ? null : sampleAirflow(targetAt, elapsed, trialDuration));
+  airflow(controlView.checked || recording < 0 || targetAt(elapsed) === null
+    ? null : sampleAirflow(targetAt, elapsed, trialDuration));
   const source = measured ? 'Vernier' : 'Feedback';
   setAvatarSource(recording < 0 ? 'No recording selected'
     : value === null ? source + ' sample unavailable' : source + ' motion · ' + names[recording]);
@@ -186,7 +188,7 @@ function draw(tracks, elapsed, chart, recordings) {
   const high = chart?.high ?? 1;
   const y = value => bottom - (value - low) / (high - low) * (bottom - top);
   const showTargetTrail = targetTrailControl.checked;
-  const metrics = [
+  const metrics = controlView.checked ? [] : [
     [1, '#aaa', showTargetTrail, 'Target', get('target').checked],
     [2, '#0f0', true, 'Participant feedback', get('vernier').checked],
   ];
@@ -195,6 +197,15 @@ function draw(tracks, elapsed, chart, recordings) {
   ctx.lineWidth = 1;
   ctx.setLineDash([]);
   ctx.strokeRect(left, top, right - left, bottom - top);
+  if (controlView.checked && chart) {
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    for (const level of [0, 1]) {
+      ctx.moveTo(left, y(level));
+      ctx.lineTo(right, y(level));
+    }
+    ctx.stroke();
+  }
   for (const recording of [...recordings].reverse()) {
     const parts = [];
     metrics.forEach(([channel, color, trail, name, checked], i) => {
@@ -275,11 +286,13 @@ function render() {
   if (frameRequest === null) {
     seek.setAttribute('aria-valuetext', `${(position / 1000).toFixed(1)} seconds, trial ${index + 1} of ${trialCount}`);
   }
-  setText(get('screen-instruction'), `Follow the dot -- ${Math.round((trialDuration - elapsed) / 1000)}s remaining`);
+  const seconds = Math.round((trialDuration - elapsed) / 1000);
+  setText(get('screen-instruction'), controlView.checked
+    ? `Vernier comparison · ${seconds}s remaining` : `Follow the dot -- ${seconds}s remaining`);
   const recordings = [0, 1, 2].filter(i => recordChecks[i].checked);
   const tracks = dataset.get(key);
   const chart = comparison.render(key, elapsed, recordings, dataset === published, frameRequest !== null,
-    get('target').checked ? tracks : null, gainControl.checked ? gain : null);
+    !controlView.checked && get('target').checked ? tracks : null, !controlView.checked && gainControl.checked ? gain : null);
   poseAvatar(key, tracks, elapsed);
   draw(tracks, elapsed, chart, recordings);
 }
@@ -326,7 +339,6 @@ function showDataset(next, status) {
   setText(title, 'TRACKING');
   fit(title);
   restoreView(next === published || next === demo);
-  gainControl.disabled = next !== published || !comparison.ready;
   if (!gainControl.disabled) {
     comparison.select('default');
     get('vernier').checked = false;
@@ -336,6 +348,7 @@ function showDataset(next, status) {
 }
 
 function restoreView(useReplayDefaults = false) {
+  setControlView(false);
   recordChecks.forEach((box, i) => {
     box.checked = useReplayDefaults ? box.defaultChecked : i === 0;
   });
@@ -345,6 +358,17 @@ function restoreView(useReplayDefaults = false) {
   comparison.select('none');
 }
 
+function setControlView(enabled) {
+  controlView.checked = enabled;
+  gainControl.disabled = enabled || dataset !== published || !comparison.ready;
+  for (const id of ['other-waveform-options', 'participant-display', 'participant-comparison-notes', 'default-view-note']) {
+    get(id).hidden = enabled;
+  }
+  for (const id of ['control-waveforms', 'control-comparison-note']) get(id).hidden = !enabled;
+  if (enabled) comparison.loadControl();
+}
+
+controlView.addEventListener('change', () => { setControlView(controlView.checked); render(); });
 play.addEventListener('click', () => {
   autoplayPending = false;
   if (frameRequest !== null) {
@@ -429,6 +453,11 @@ document.fonts.ready.then(() => {
     new ResizeObserver(([entry]) => fit(creatorLabel, entry.contentRect.width)).observe(creatorLabel);
   }
   fit(get('gain-label'));
+  const controlLabel = get('control-view-label');
+  new ResizeObserver(([entry]) => fit(controlLabel, entry.contentRect.width)).observe(controlLabel);
+  const controlHeaders = get('control-scores').querySelectorAll('thead th');
+  const valueWidth = widestLabel([...controlHeaders].slice(1)) + 20;
+  get('control-scores').style.setProperty('--control-score-width', `${valueWidth}px`);
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const breathingWidth = widestLabel(conditionSteps.map(button => button.firstElementChild), true);
   const targetWidth = widestLabel(conditionSteps.map(button => button.lastElementChild), true);
@@ -450,6 +479,7 @@ async function loadPublished() {
     return [];
   });
   loadFeedbackAgreement(winners, comparison.setWinnerRanks);
+  comparison.loadControlScores();
   let status = 'Pilot recordings loaded.';
   let firstTrackingTrial = 0;
   try {
@@ -467,12 +497,16 @@ async function loadPublished() {
   if (request === 0) {
     const shouldPlay = frameRequest !== null ||
       (autoplayPending && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const plot = new URLSearchParams(location.search).get('plot');
     if (published) {
-      const scoredTrial = new URLSearchParams(location.search).get('plot') === 'harmonic';
+      const scoredTrial = plot === 'harmonic' || plot === 'control';
       position = (scoredTrial ? trials.findIndex(trial => trial.repeat === 5) : firstTrackingTrial) * trialDuration;
     }
     showDataset(published ?? demo, status);
-    if (shouldPlay) start();
+    if (published && plot === 'control') {
+      setControlView(true);
+      render();
+    } else if (shouldPlay) start();
   } else if (published) {
     get('published').hidden = false;
   }

@@ -193,6 +193,10 @@ representation.
   one and still had large absolute level error. Earlier same-wearer
   belt labels gave r up to 0.788 and 0.686. Simulated steady levels
   stayed fixed once the motion history settled.
+- [x] Add an [unclipped Vernier comparison to the replay](../analysis/README.md#bio-responsiveness-view-in-the-replay).
+  Preserve levels beyond the setup range on one fixed axis and show
+  Vernier correlation, phase locking, separate rise/fall gains and
+  absolute level error for the two fixed-gain Polar traces.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

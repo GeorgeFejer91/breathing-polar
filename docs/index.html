@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=paced-harmonic">
+  <link rel="stylesheet" href="replay/replay.css?v=vernier-control">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=harmonic-plots"></script>
+  <script type="module" src="replay/replay.js?v=vernier-control"></script>
 </head>
 <body>
   <main>
@@ -85,25 +85,34 @@
         </header>
         <fieldset id="comparison-fields" hidden>
           <legend>Belt waveform comparison</legend>
+          <label class="control-view-option">
+            <input id="control-view" type="checkbox">
+            <span id="control-view-label" data-fit>Bio-responsiveness view</span>
+          </label>
           <div class="comparison-options" id="waveform-options">
             <fieldset id="vernier-waveforms">
               <legend>Vernier belt</legend>
             </fieldset>
-            <fieldset id="paced-harmonic-waveforms">
-              <legend>Paced harmonic · Polar only</legend>
+            <fieldset id="control-waveforms" hidden>
+              <legend>Direct Polar estimates</legend>
             </fieldset>
-            <p class="note"><a href="?plot=harmonic#screen-box">Plot all three on a scored trial</a>. Each pilot’s setup trial has no harmonic trace.</p>
-            <div id="tracker-tabs" class="tracker-tabs" role="tablist" aria-label="Polar tracker modes" hidden></div>
-            <div id="tracker-panel" class="tracker-panel">
-              <fieldset id="polar-waveforms">
-                <legend>Polar winners by benchmark rank</legend>
+            <div class="comparison-options" id="other-waveform-options">
+              <fieldset id="paced-harmonic-waveforms">
+                <legend>Paced harmonic · Polar only</legend>
               </fieldset>
-              <details id="other-winners" hidden>
-                <summary>More ranked winners</summary>
-                <fieldset id="other-polar-waveforms" aria-labelledby="other-winners-label">
-                  <legend id="other-winners-label" class="visually-hidden">Other Polar winners</legend>
+              <p class="note"><a href="?plot=harmonic#screen-box">Plot all three on a scored trial</a>. Each pilot’s setup trial has no harmonic trace.</p>
+              <div id="tracker-tabs" class="tracker-tabs" role="tablist" aria-label="Polar tracker modes" hidden></div>
+              <div id="tracker-panel" class="tracker-panel">
+                <fieldset id="polar-waveforms">
+                  <legend>Polar winners by benchmark rank</legend>
                 </fieldset>
-              </details>
+                <details id="other-winners" hidden>
+                  <summary>More ranked winners</summary>
+                  <fieldset id="other-polar-waveforms" aria-labelledby="other-winners-label">
+                    <legend id="other-winners-label" class="visually-hidden">Other Polar winners</legend>
+                  </fieldset>
+                </details>
+              </div>
             </div>
           </div>
           <p class="note" id="winner-status" role="status" hidden></p>
@@ -118,7 +127,7 @@
           <label><input id="pilot2" type="checkbox"> <span>Pilot 2</span></label>
           <label><input id="average" type="checkbox" checked> <span>Average</span></label>
         </fieldset>
-        <fieldset>
+        <fieldset id="participant-display">
           <legend>Participant display</legend>
           <label><input id="target" type="checkbox" checked> <span>Target and feedback color</span></label>
           <label><input id="target-trail" type="checkbox" checked> <span>Target trail</span></label>
@@ -129,15 +138,18 @@
     </div>
     <section class="comparison" id="waveform-comparison" aria-labelledby="comparison-title">
       <h2 id="comparison-title">Matched-trial waveform comparison</h2>
-      <p class="note">Turn on <strong>Gain</strong> to see how each selected Polar method would have displayed the recorded breathing at the original trial gain. Select <strong>Original Vernier feedback</strong> to show the original trace alongside it in the five-second preview. This plot shows the full 40-second trial.</p>
-      <p class="note">The gray curve shows the target. The target dot’s color reflects the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
+      <div id="participant-comparison-notes">
+        <p class="note">Turn on <strong>Gain</strong> to see how each selected Polar method would have displayed the recorded breathing at the original trial gain. Select <strong>Original Vernier feedback</strong> to show the original trace alongside it in the five-second preview. This plot shows the full 40-second trial.</p>
+        <p class="note">The gray curve shows the target. The target dot’s color reflects the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
+      </div>
+      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="#control-benchmark-title">Bio-responsiveness scores</a></p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
       <details id="comparison-details" hidden>
         <summary>Values at the replay time</summary>
         <ul id="comparison-values"></ul>
       </details>
-      <p class="note">The replay opens with Vernier and all three paced harmonic variants, at the first trial with a harmonic trace from both pilots. <strong>Overall</strong> lists 16 additional ranked Polar trackers. Checked traces stay plotted across tabs.</p>
+      <p class="note" id="default-view-note">The replay opens with Vernier and all three paced harmonic variants, at the first trial with a harmonic trace from both pilots. <strong>Overall</strong> lists 16 additional ranked Polar trackers. Checked traces stay plotted across tabs.</p>
       <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
@@ -175,6 +187,19 @@
       <p class="note">The default gives both pilots and all six conditions equal weight. Joint rank averages the ranks of all six measures within the selected tracker mode. Lower joint rank and rate error are better.</p>
       <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="#ref-lachaux">Phase-locking method</a></p>
       <p class="note">The Replay rank column matches the marker numbers in Display settings. <strong>Polar only</strong> includes paced, uncued, and no-setup trackers. <strong>Direct sample</strong> uses the latest native sample in each packet with a recent baseline. The scores are exploratory and evaluate recorded movement. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a></p>
+      <h3 id="control-benchmark-title">Bio-responsiveness against Vernier</h3>
+      <p class="note"><a href="?plot=control#screen-box">Plot both direct Polar estimates</a>. Movement gain of 1 means the Polar estimate moves as far as the belt. Level error is RMSE in setup spans. These are paced trials with no verified wearer-directed holds.</p>
+      <p class="note" id="control-scores-status" role="status">Loading bio-responsiveness scores.</p>
+      <div class="benchmark-scroll" id="control-scores" role="region" aria-labelledby="control-benchmark-title" tabindex="0" hidden>
+        <table class="benchmark-table control-scores-table">
+          <caption class="benchmark-caption" id="control-scores-caption"></caption>
+          <thead><tr>
+            <th scope="col">Polar estimate</th><th scope="col">Vernier r</th><th scope="col">PLV</th>
+            <th scope="col">Rise gain</th><th scope="col">Fall gain</th><th scope="col">Level error</th>
+          </tr></thead>
+          <tbody id="control-scores-rows"></tbody>
+        </table>
+      </div>
       <h3 id="turn-detection">Inhale and exhale turn detection</h3>
       <ul>
         <li><strong>Paced tilt with a two-of-three vote.</strong> The 10-second setup scored 0.493 F1 within one second, versus 0.473 for the best paired waveform with the same vote. It produced 6.81 unmatched turns/min versus 5.65.</li>

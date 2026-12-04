@@ -1,14 +1,42 @@
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 import numpy as np
-
 from benchmark_replay_shortlist import direct_waveforms
-from export_replay_winners import winner_catalog, trial_rows
+from export_control_replay import COLUMNS
+from export_replay_winners import trial_rows, winner_catalog
 
 
 class WinnerReplayTest(unittest.TestCase):
+    def test_control_projection_preserves_unclipped_levels_on_the_same_clock(self):
+        replay = Path(__file__).resolve().parents[1] / "docs/replay"
+
+        def read(name):
+            return json.loads((replay / f"pilot-{name}.json").read_bytes())
+
+        control = read("winners-control")
+        previous = read("winners-harmonic")
+        scores = read("control-scores")
+        self.assertEqual(control["columns"], list(COLUMNS))
+        self.assertEqual(scores["reserved_trials"], 24)
+        expected = {(t["condition"], t["repeat"]): t["tracks"] for t in previous["trials"]}
+        self.assertEqual(len(control["trials"]), len(expected))
+        emitted = []
+        for trial in control["trials"]:
+            previous_tracks = expected[trial["condition"], trial["repeat"]]
+            for new, old in zip(trial["tracks"], previous_tracks, strict=True):
+                self.assertEqual([row[0] for row in new], [row[0] for row in old])
+                values = np.asarray([row[1:] for row in new], dtype=float)
+                np.testing.assert_array_equal(np.isfinite(values[:, 0]), np.isfinite(values[:, 1]))
+                usable = values[np.isfinite(values[:, 0])]
+                np.testing.assert_allclose(usable[:, 1] - 0.5, (usable[:, 0] - 0.5) * 1.75, atol=2e-6)
+                emitted.extend(usable.ravel())
+        self.assertLess(scores["scale"][0], min(emitted))
+        self.assertLess(min(emitted), 0)
+        self.assertGreater(scores["scale"][1], max(emitted))
+        self.assertGreater(max(emitted), 1)
+
     def test_selects_six_overall_and_ten_other_recorded_winners(self):
         root = Path(__file__).resolve().parents[1]
         scores = json.loads((root / "docs/replay/pilot-feedback-agreement.json").read_bytes())

@@ -28,6 +28,11 @@ export const HARMONIC_CHANNELS = [
   {id: 'harmonic_unguarded', controlLabel: 'Unguarded', color: '#ba5426', shape: WINNER_STYLES[4][1]},
   {id: 'harmonic_off_rate', controlLabel: 'Motion guard and off-rate fallback', color: '#a5790c', shape: WINNER_STYLES[1][1]},
 ];
+const CONTROL_CHANNELS = [
+  {id: 'control_tilt', label: 'Direct tilt', color: '#287f78', shape: WINNER_STYLES[0][1]},
+  {id: 'control_tilt_high', label: 'Direct tilt · higher gain', color: '#b34f17', shape: WINNER_STYLES[1][1]},
+];
+const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const VISIBLE_WINNERS = 6;
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
   maxAge: MAX_FRAME_AGE_MS};
@@ -173,11 +178,10 @@ function pathFor(points, yAt, maxAge = MAX_AGE_MS) {
   return path.join('');
 }
 
-function drawPanel(series, gain) {
+function drawPanel(series, gain, controlScale) {
   const panel = html('div', 'comparison-panel');
-  let low = 0;
-  let high = 1;
-  for (const {points} of series) {
+  let [low, high] = controlScale ?? [0, 1];
+  for (const {points} of controlScale ? [] : series) {
     for (const [, value] of points) {
       if (value === null) continue;
       low = Math.min(low, value);
@@ -185,7 +189,8 @@ function drawPanel(series, gain) {
     }
   }
   const yAt = value => 5 + (high - value) / (high - low) * (HEIGHT - 10);
-  const scale = gain === null ? 'Calibration-scaled level' : 'Participant display level (' + gain + '× gain)';
+  const scale = controlScale ? 'Fixed level scale' : gain === null
+    ? 'Calibration-scaled level' : 'Participant display level (' + gain + '× gain)';
   const unitLine = html('p', 'comparison-unit', scale + ' · ' + Number(low.toPrecision(3)) + ' to ' + Number(high.toPrecision(3)));
   const label = series.some(trace => trace.id === TARGET.id) ? 'Target, belt, and Polar waveforms' : 'Belt and Polar waveforms';
   const graph = svg('svg', {viewBox: '0 0 ' + WIDTH + ' ' + HEIGHT, preserveAspectRatio: 'none',
@@ -194,6 +199,12 @@ function drawPanel(series, gain) {
   for (const time of [0, 10000, 20000, 30000, DURATION_MS]) {
     const x = xAt(time);
     graph.append(svg('line', {x1: x, x2: x, y1: 0, y2: HEIGHT, class: 'comparison-gridline'}));
+  }
+  if (controlScale) {
+    for (const level of [0, 1]) {
+      const y = yAt(level);
+      graph.append(svg('line', {x1: 0, x2: WIDTH, y1: y, y2: y, class: 'comparison-setup-line', 'data-level': level}));
+    }
   }
   for (const {points, color, recording, id, maxAge, dashOffset = 0} of series) {
     graph.append(svg('path', {d: pathFor(points, yAt, maxAge), stroke: color,
@@ -230,6 +241,11 @@ export function createComparison(onChange) {
   const otherWinners = document.getElementById('other-winners');
   const otherFields = document.getElementById('other-polar-waveforms');
   const otherSummary = otherWinners.querySelector('summary');
+  const controlToggle = document.getElementById('control-view');
+  const controlRows = document.getElementById('control-scores-rows');
+  const controlStatus = document.getElementById('control-scores-status');
+  let controlScale = null;
+  let scoreLoad = null;
   details.addEventListener('toggle', onChange);
   const fields = [];
   const winnerColumns = new Map();
@@ -272,6 +288,11 @@ export function createComparison(onChange) {
     ...channel, group: 'paced-harmonic-waveforms', source: 'harmonic', initial: true, column: index + 1, dashOffset: index * 2,
     label: `Paced harmonic · ${channel.controlLabel}`,
   }));
+  winnerColumns.set('control', CONTROL_CHANNELS.map(channel => channel.id));
+  CONTROL_CHANNELS.forEach((channel, index) => addField({
+    ...channel, group: 'control-waveforms', source: 'control', initial: true, column: index + 1,
+  }));
+  const inView = channel => channel.id === 'vernier_calibrated' || (channel.source === 'control') === controlToggle.checked;
 
   function setWinners(entries) {
     winnerCount = entries.length;
@@ -308,7 +329,7 @@ export function createComparison(onChange) {
     const rankFor = ({channel}) => channel.group === 'vernier-waveforms' ? 0 : ranks.get(channel.id) ?? winnerCount + 1;
     fields.sort((a, b) => rankFor(a) - rankFor(b));
     for (const {channel, label, position} of fields.slice(1)) {
-      if (channel.source === 'harmonic') continue;
+      if (channel.source === 'harmonic' || channel.source === 'control') continue;
       const rank = ranks.get(channel.id);
       position.textContent = rank ? `${rank}.` : '';
       position.hidden = !rank;
@@ -326,15 +347,38 @@ export function createComparison(onChange) {
     winnerStatus.hidden = !winnerStatus.textContent;
   }
 
+  function showControlScores(payload) {
+    const [low, high] = payload.scale ?? [];
+    if (!Number.isFinite(low) || !Number.isFinite(high) || low >= 0 || high <= 1
+        || !Number.isInteger(payload.reserved_trials)
+        || CONTROL_CHANNELS.some(({id}) => CONTROL_SCORES.some(key => !Number.isFinite(payload.scores?.[id]?.[key])))) {
+      throw new Error('Invalid control scores');
+    }
+    const rows = CONTROL_CHANNELS.map(({id, label}) => {
+      const row = html('tr');
+      const name = html('th', '', label);
+      name.scope = 'row';
+      row.append(name, ...CONTROL_SCORES.map(key => html('td', '', payload.scores[id][key].toFixed(2))));
+      return row;
+    });
+    document.getElementById('control-scores-caption').textContent = payload.reserved_trials + ' reserved paced trials';
+    controlScale = [low, high];
+    controlRows.replaceChildren(...rows);
+    document.getElementById('control-scores').hidden = false;
+    controlStatus.textContent = '';
+  }
+
   async function loadWinners(group, columns) {
     pending.add(group);
     failures.delete(group);
     showWinnerStatus();
     try {
-      const version = group === 'harmonic' ? 'harmonic-plots' : 'polar-modes';
+      const version = group === 'control' ? 'vernier-control' : group === 'harmonic' ? 'harmonic-plots' : 'polar-modes';
       const response = await fetch(new URL(`pilot-winners-${group}.json?v=${version}`, import.meta.url));
       if (!response.ok) throw new Error('Winner waveforms unavailable');
-      winnerTracks.set(group, readProjection(await response.json(), 'respyra-winner-traces-v1', columns));
+      const payload = await response.json();
+      const tracks = readProjection(payload, 'respyra-winner-traces-v1', columns);
+      winnerTracks.set(group, tracks);
     } catch {
       failures.add(group);
     } finally {
@@ -347,7 +391,7 @@ export function createComparison(onChange) {
   function loadSelectedWinners() {
     for (const [group, columns] of winnerColumns) {
       if (!columns.length || winnerTracks.has(group) || pending.has(group)) continue;
-      if (fields.some(({channel, box}) => box.checked && channel.source === group)) {
+      if (fields.some(({channel, box}) => box.checked && channel.source === group && inView(channel))) {
         loadWinners(group, columns);
       }
     }
@@ -355,11 +399,27 @@ export function createComparison(onChange) {
 
   function select(selection) {
     fields.forEach(({box, channel, label}) => {
+      if (selection !== 'default' && !inView(channel)) return;
       if (selection === 'all' && label.hidden) return;
       box.checked = selection === 'default' ? Boolean(channel.initial) : selection === 'all';
     });
     showOtherSummary();
     loadSelectedWinners();
+  }
+  function loadControl() {
+    fields.find(({channel}) => channel.id === 'vernier_calibrated').box.checked = true;
+    loadControlScores();
+    if (!winnerTracks.has('control') && !pending.has('control')) loadWinners('control', winnerColumns.get('control'));
+  }
+  function loadControlScores() {
+    if (scoreLoad) return;
+    scoreLoad = fetch(new URL('pilot-control-scores.json?v=vernier-control', import.meta.url)).then(response => {
+      if (!response.ok) throw new Error('Control scores unavailable');
+      return response.json();
+    }).then(showControlScores).catch(() => {
+      scoreLoad = null;
+      controlStatus.textContent = 'Bio-responsiveness scores could not load.';
+    }).finally(onChange);
   }
   for (const [id, selection] of [['comparison-select-all', 'all'], ['comparison-clear', 'none']]) {
     document.getElementById(id).addEventListener('click', () => { select(selection); onChange(); });
@@ -404,14 +464,15 @@ export function createComparison(onChange) {
 
   function render(key, position, recordings, published, playing, targetTracks, gain) {
     const tracks = published && slots?.get(key);
-    const selected = fields.filter(({box}) => box.checked).map(({channel}) => channel);
+    const useControl = controlToggle.checked;
+    const selected = fields.filter(({box, channel}) => box.checked && inView(channel)).map(({channel}) => channel);
     const next = [key, recordings.join(','), selected.map(channel => channel.id).join(','),
-      Boolean(tracks), published, failed, Boolean(targetTracks), gain, ...winnerTracks.keys()].join('|');
+      Boolean(tracks), published, failed, Boolean(targetTracks), gain, useControl, Boolean(controlScale), ...winnerTracks.keys()].join('|');
     if (next !== signature) {
       signature = next;
       lastReadout = -1;
       controls.hidden = !tracks;
-      const series = tracks ? selected.flatMap(channel => {
+      const series = tracks && (!useControl || controlScale) ? selected.flatMap(channel => {
         const source = channel.source ? winnerTracks.get(channel.source)?.get(key) : tracks;
         if (!source) return [];
         const column = channel.column ?? COLUMNS.indexOf(channel.id) + 1;
@@ -426,7 +487,7 @@ export function createComparison(onChange) {
           ...TARGET, recording, points: seriesFor(withinTrial, recording, 1, TARGET.maxAge),
         })));
       }
-      chart = series.length ? drawPanel(series, gain) : null;
+      chart = series.length ? drawPanel(series, gain, useControl ? controlScale : null) : null;
       charts.replaceChildren(...(chart ? [chart.panel] : []));
       readout.replaceChildren();
       details.hidden = !chart;
@@ -434,6 +495,8 @@ export function createComparison(onChange) {
       if (!published) status = 'Waveform comparisons are available for the published pilot recordings.';
       else if (failed) status = 'The comparison data could not be loaded.';
       else if (!tracks) status = 'Loading waveform comparisons.';
+      else if (useControl && !controlScale) status = scoreLoad
+        ? 'Loading the fixed level scale.' : 'The fixed level scale could not load. Reopen this view to retry.';
       else if (!chart) status = 'Select a waveform and a recording in Display settings to compare.';
       message.textContent = status;
     }
@@ -459,5 +522,6 @@ export function createComparison(onChange) {
     }
     return chart;
   }
-  return {render, setData, setWinners, setWinnerRanks, fail, select, firstSampleTime, beltPose, get ready() { return Boolean(slots); }};
+  return {render, setData, setWinners, setWinnerRanks, fail, select, loadControl, loadControlScores, firstSampleTime, beltPose,
+    get ready() { return Boolean(slots); }};
 }
