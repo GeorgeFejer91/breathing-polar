@@ -809,9 +809,10 @@ display timing under the study protocol.
 
 The CSV already uses the Polar rows of the
 [wearer-control scorer format](#score-a-wearer-directed-recording).
-Combine it with independently scaled Vernier and measured display rows
-after clock qualification. Use the Polar stream as the input for the
-participant-facing renderer for the wearer-directed experiment.
+Use the Polar stream as the input for the participant-facing renderer.
+Capture all streams in the same XDF and use the
+[synchronized export](#prepare-a-wearer-control-xdf-for-scoring) after
+clock qualification.
 
 A local LSL loopback exercised the same executable with synthetic XYZ.
 It emitted 60 records in six seconds, reached −0.560 and 1.648 on the
@@ -863,6 +864,42 @@ oversized signal, removed the dot on data loss, and returned to the
 fixed middle when input resumed. Both display and Polar CSVs were
 recorded. Physical screen timing and wearer-directed comparison with
 Vernier still need to be verified in the lab.
+
+### Prepare a wearer-control XDF for scoring
+
+Start LabRecorder before marking the first setup level. Select the Vernier
+`Respiration` stream with its `Force` channel, the session's Polar and
+display outlets, raw XYZ, airflow and study markers. Keep the two JSON
+sidecars next to the XDF under their original names. The filenames identify
+the recorded sources for this session.
+
+```powershell
+uv run analysis/export_wearer_control.py session.xdf session-polar.setup.json session-display.display.json session-samples.csv --clock-tolerance-s 0.005
+```
+
+In the example, 5 ms is an illustrative clock tolerance. Use the
+tolerance qualified for the session. The exporter maps the original
+timestamps onto the recorder clock using the XDF clock-offset measurements.
+It preserves the native sample times and does not shift any signal to
+maximize the match. The same three setup windows identify when to measure
+Vernier force. The Vernier medians alone define its 0, 0.5 and 1 levels,
+with linear extrapolation beyond them. The tracker and display use the
+recorded Polar values throughout. [LSL clock synchronization](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
+
+The export preserves the display's explicitly missing frames and clipping
+flags. Each visible frame must identify one recorded Polar emission and
+agree with its displayed level at the declared viewport bounds. Keep the
+printed audit with the private session files. It reports the reference
+anchors, timing fit residuals, linked frame count, and longest recorded
+emission-to-swap interval. Set all annotation times on the same corrected
+recorder clock and pass the CSV and annotations to the
+[wearer-control scorer](#score-a-wearer-directed-recording). Keep airflow
+and marker channels in the XDF for independent annotation. A buffer swap
+is a software timing observation.
+
+An XDF fixture with different clocks tested setup and synchronization,
+separate logged clipping and dropout, and a four-second plateau. The
+original paced pilots predate the live Polar and display streams.
 
 ### Bio-responsiveness view in the replay
 

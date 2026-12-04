@@ -114,10 +114,12 @@ movement after settling, then measure response delay on release. Count
 missed or reversed movements and unavailable output in the control results.
 Compare each wearer’s outcomes across posture and refit conditions.
 Use airflow for claims about whether a physiological hold occurred.
-Export the independently scaled Vernier, emitted Polar and actual
-display observations on the qualified shared clock. Score one recording
-with the documented samples and events format. Use transition marks
-for hold release and separate cyclic windows for changes in pace.
+Record before the first setup mark. Export the independently scaled
+Vernier, emitted Polar and actual display observations from one LabRecorder
+XDF on the qualified shared clock. Score one recording with the documented
+samples and events format. Use transition marks for hold release and
+separate cyclic windows for changes in pace.
+[Synchronized XDF export](../analysis/README.md#prepare-a-wearer-control-xdf-for-scoring)
 [Wearer-control scoring](../analysis/README.md#score-a-wearer-directed-recording)
 
 ## Documentation and release

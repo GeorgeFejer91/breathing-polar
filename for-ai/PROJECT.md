@@ -207,6 +207,10 @@ representation.
   clipping separately from the Polar output, and removed the dot during
   dropout. The running display logged 344 Qt swaps. Physical screen
   timing and wearer-directed Polar/Vernier recordings remain pending.
+- [x] [Export a shared-clock wearer-control recording](../analysis/README.md#prepare-a-wearer-control-xdf-for-scoring).
+  An XDF fixture with separate clocks verified independent Vernier setup
+  scaling, display-to-emission linkage, clipping, dropout, and scoring an
+  elevated four-second plateau. The old pilots lack both live output streams.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

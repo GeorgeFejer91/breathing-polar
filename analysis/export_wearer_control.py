@@ -1,0 +1,206 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy==2.4.2", "pyxdf==1.17.5"]
+# ///
+"""Export synchronized Vernier, emitted Polar and displayed levels from LabRecorder."""
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+from convert_xdf_to_csv import channel_labels
+from polar_control_display import DISPLAY_CHANNELS, DisplayScale
+from polar_voluntary_tracker import OUTLET_LABELS
+from pyxdf import load_xdf
+from reconstruct_pilot_feedback import correct_clock
+
+ANCHORS = ("low", "middle", "high")
+
+
+def recorded_stream(streams, kind, labels, tolerance, source_id=None):
+    matches = [
+        stream
+        for stream in streams
+        if stream["info"]["type"] == [kind]
+        and (source_id is None or stream["info"]["source_id"] == [source_id])
+    ]
+    if len(matches) != 1:
+        raise ValueError(
+            f"Expected one {kind} stream for {source_id or 'the reference'}"
+        )
+    stream = matches[0]
+    if tuple(channel_labels(stream["info"])) != labels:
+        raise ValueError(f"Unexpected {kind} channel labels")
+    stamps = stream["time_stamps"]
+    values = np.asarray(stream["time_series"], dtype=float)
+    sample_count = (stream.get("footer") or {}).get("info", {}).get("sample_count")
+    if (
+        not len(stamps)
+        or not np.isfinite(stamps).all()
+        or np.any(np.diff(stamps) <= 0)
+        or values.shape != (len(stamps), len(labels))
+        or (sample_count and len(stamps) != int(sample_count[0]))
+    ):
+        raise ValueError(f"Invalid timestamps or sample count in {kind}")
+    clock_t = np.asarray(stream["clock_times"])
+    shifts = np.asarray(stream["clock_values"])
+    if (
+        len(clock_t) < 2
+        or not np.isfinite([clock_t, shifts]).all()
+        or np.any(np.diff(clock_t) <= 0)
+    ):
+        raise ValueError(f"Missing or non-increasing XDF clock offsets in {kind}")
+    points = list(zip(clock_t, shifts, strict=True))
+    clock_error = float(
+        np.max(np.abs(correct_clock(clock_t, points) - clock_t - shifts))
+    )
+    synchronized = correct_clock(stamps, points)
+    if clock_error > tolerance or np.any(np.diff(synchronized) <= 0):
+        raise ValueError(f"Clock fit for {kind} exceeds tolerance or reverses time")
+    return synchronized, values, points, clock_error
+
+
+def reference_level(time, force, setup_windows, polar_clock):
+    windows = np.array([setup_windows[name] for name in ANCHORS], dtype=float)
+    if (
+        windows.shape != (3, 2)
+        or not np.isfinite(windows).all()
+        or np.any(np.diff(windows.ravel()) <= 0)
+    ):
+        raise ValueError("Expected three ordered, disjoint setup windows")
+    windows = correct_clock(windows, polar_clock)
+    readings = [
+        force[(time >= start) & (time <= end) & np.isfinite(force)]
+        for start, end in windows
+    ]
+    if any(len(window) < 3 for window in readings):
+        raise ValueError("Each setup window needs at least three Vernier samples")
+    low, middle, high = anchors = [float(np.median(window)) for window in readings]
+    if not (low < middle < high or low > middle > high):
+        raise ValueError("Vernier setup medians must increase or decrease strictly")
+    # Each belt segment maps independently to half of the frozen level scale.
+    force_side = (force - middle) * (high - low)
+    scale = np.where(force_side < 0, middle - low, high - middle)
+    return 0.5 + 0.5 * (force - middle) / scale, anchors, windows
+
+
+def check_display(
+    polar_time, polar, display_time, display, display_clock, scale, tolerance
+):
+    levels, clipped, linked = display.T
+    finite = np.isfinite(levels)
+    if (
+        np.any(~np.isnan(display[~finite]))
+        or np.any(~np.isfinite(linked[finite]))
+        or np.any(~np.isin(clipped[finite], [0, 1]))
+    ):
+        raise ValueError("Invalid display dropout, clipping or source timestamp")
+    linked_time = correct_clock(linked[finite], display_clock)
+    low = np.searchsorted(polar_time, linked_time - tolerance)
+    high = np.searchsorted(polar_time, linked_time + tolerance, side="right")
+    if np.any(high - low != 1):
+        raise ValueError("Display frame did not link to one recorded Polar emission")
+    age = display_time[finite] - polar_time[low]
+    expected = np.clip(polar[low], scale.lower, scale.upper)
+    if (
+        np.any(age < -tolerance)
+        or np.any(levels[finite] != expected)
+        or np.any(clipped[finite] != (expected != polar[low]))
+    ):
+        raise ValueError("A displayed frame disagrees with the linked Polar emission")
+    return age
+
+
+def export_xdf(xdf, setup_path, display_path, destination, tolerance):
+    if not (np.isfinite(tolerance) and tolerance > 0):
+        raise ValueError("The qualified clock tolerance must be positive and finite")
+    setup = json.loads(setup_path.read_bytes())
+    display_meta = json.loads(display_path.read_bytes())
+    polar_id = setup_path.name.removesuffix(".setup.json")
+    display_id = display_path.name.removesuffix(".display.json")
+    if display_meta["polar_source_id"] != polar_id:
+        raise ValueError(
+            "The Polar setup and display sidecars identify different sources"
+        )
+    scale = DisplayScale(
+        *display_meta["display_range"], display_meta["max_polar_age_s"]
+    )
+    streams, _ = load_xdf(
+        str(xdf),
+        synchronize_clocks=False,
+        dejitter_timestamps=False,
+        select_streams=[
+            {"type": "Respiration"},
+            {"type": "PolarControl", "source_id": polar_id},
+            {"type": "PolarDisplay", "source_id": display_id},
+        ],
+    )
+    vernier_time, force, _, vernier_error = recorded_stream(
+        streams, "Respiration", ("Force",), tolerance
+    )
+    polar_time, polar, polar_clock, polar_error = recorded_stream(
+        streams, "PolarControl", OUTLET_LABELS, tolerance, polar_id
+    )
+    display_time, shown, display_clock, display_error = recorded_stream(
+        streams, "PolarDisplay", DISPLAY_CHANNELS, tolerance, display_id
+    )
+    if np.isinf(force).any() or np.isinf(polar[:, 0]).any():
+        raise ValueError("Force and Polar levels must be finite or missing")
+    vernier, anchors, windows = reference_level(
+        vernier_time, force[:, 0], setup["windows_lsl_s"], polar_clock
+    )
+    swap_age = check_display(
+        polar_time, polar[:, 0], display_time, shown, display_clock, scale, tolerance
+    )
+    with destination.open("x", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(("time_s", "source", "level", "clipped"))
+        for source, timestamps, levels in (
+            ("vernier", vernier_time, vernier),
+            ("polar", polar_time, polar[:, 0]),
+            ("display", display_time, shown[:, 0]),
+        ):
+            for index, (stamp, level) in enumerate(
+                zip(timestamps, levels, strict=True)
+            ):
+                valid = np.isfinite(level)
+                clipped = int(shown[index, 1]) if valid and source == "display" else ""
+                writer.writerow((stamp, source, level if valid else "", clipped))
+    return {
+        "samples": {
+            "vernier": len(vernier_time),
+            "polar": len(polar_time),
+            "display": len(display_time),
+        },
+        "linked_display_frames": len(swap_age),
+        "max_polar_emission_to_swap_s": float(max(swap_age)) if len(swap_age) else None,
+        "vernier_force_anchors": dict(zip(ANCHORS, anchors, strict=True)),
+        "setup_windows_s": dict(zip(ANCHORS, windows.tolist(), strict=True)),
+        "max_clock_fit_residual_s": {
+            "vernier": vernier_error,
+            "polar": polar_error,
+            "display": display_error,
+        },
+        "clock_tolerance_s": tolerance,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for argument in ("xdf", "setup", "display", "samples"):
+        parser.add_argument(argument, type=Path)
+    parser.add_argument("--clock-tolerance-s", required=True, type=float)
+    args = parser.parse_args()
+    try:
+        report = export_xdf(
+            args.xdf, args.setup, args.display, args.samples, args.clock_tolerance_s
+        )
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"{error}\n")
+    print(json.dumps(report, indent=2, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
