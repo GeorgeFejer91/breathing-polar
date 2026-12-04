@@ -1062,6 +1062,15 @@ answer different questions. Wearer-directed box breathing with this
 display awaits a recording.
 [Archived performance, setup calculation and replay](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#does-resting-posture-help-during-setup)
 
+To show the pause-trained estimate, use the same physical setup. The tracker adds four-second pauses to a copy of the two setup breaths in memory, then fits the timing adjustment using both versions. During tracking it calculates the level from incoming Polar packets. The comparison stream records the original paced-midpoint estimate first and the pause-trained estimate second. The latter is the default display mapping for this option.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --pause-augmented-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --csv .for-ai-local/pause-polar.csv
+uv run analysis/polar_control_display.py --source-id pause-polar --csv .for-ai-local/pause-display.csv
+```
+
+Run `uv run analysis/benchmark_setup_tempo.py` to reproduce the reserved trial table and known-angle four-second holds at three simulated rates. In a separate wall-clock test, synthetic OSC packets drove the participant display to 1.255 during the high hold and −0.280 during the low hold. The display blanked during packet loss and recovered at the middle level (0.488). Both live readouts matched their archived calculations within 10⁻¹⁴ across 62,421 post-setup ticks from the two pilots. Signed r against Vernier reached 0.757 with a PLV of 0.925. The wearer recordings still showed movement during all 18 low, quiet belt intervals. [Setup comparison and plotted readout](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#does-adding-pauses-to-the-setup-help)
+
 The packet log records device endpoints, host receipts and input quality.
 The host receipt serves as the latest-sample availability proxy. The
 display records its own redraws and clipping. For a wearer run, record the
@@ -2497,7 +2506,7 @@ direction within each pilot and to examine differences in Vernier height
 and movement afterward. `uv run analysis/plot_tilt_neighbors.py` regenerates
 both closest-pair plots from the native pilot recordings. The control replay
 export also scores the direction and gain of small and larger Vernier changes
-across the later breaks and final rests for all 14 plotted methods.
+across the later breaks and final rests for all 15 plotted methods.
 [Recorded examples](../docs/polar-tracking/control/index.md#when-two-h10-tilt-histories-look-alike)
 
 For the three additional rest-adjusted comparisons, run

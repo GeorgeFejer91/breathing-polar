@@ -141,7 +141,7 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
-            if mode in ("projection_matched", "stage_centers"):
+            if mode in ("projection_matched", "stage_centers", "pause_augmented"):
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
             if mode not in OSC_MODES:
                 setup[f"{mode}_check"]["corrected_calibration"] = (
@@ -302,19 +302,28 @@ class WearerExportTest(unittest.TestCase):
     def test_rest_adjusted_levels_score_the_same_holds_as_the_selected_midpoint(self):
         self.assert_comparison_scores_holds("stage_centers")
 
+    def test_pause_adjusted_levels_score_holds_as_the_selected_timing_output(self):
+        self.assert_comparison_scores_holds("pause_augmented")
+
     def test_rest_adjusted_export_requires_the_recorded_midpoint_order(self):
-        labels = COMPARISON_MODES["stage_centers"]
-        self.make_recording(feedback=labels[0], mode="stage_centers")
+        self.check_required_channel_order("stage_centers")
+
+    def test_pause_augmented_export_requires_the_recorded_peer_order(self):
+        self.check_required_channel_order("pause_augmented")
+
+    def check_required_channel_order(self, mode):
+        labels = COMPARISON_MODES[mode]
+        self.make_recording(feedback=labels[0], mode=mode)
         original = json.loads(self.setup.read_bytes())
         for channels in (None, list(reversed(labels))):
             with self.subTest(channels=channels):
                 setup = original.copy()
-                fields = original["stage_centers_check"].copy()
+                fields = original[f"{mode}_check"].copy()
                 if channels is None:
                     del fields["comparison_channels"]
                 else:
                     fields["comparison_channels"] = channels
-                setup["stage_centers_check"] = fields
+                setup[f"{mode}_check"] = fields
                 self.setup.write_text(json.dumps(setup))
                 with self.assertRaisesRegex(ValueError, "sidecar comparison channels"):
                     self.export()

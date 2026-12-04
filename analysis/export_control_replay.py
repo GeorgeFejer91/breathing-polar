@@ -25,7 +25,11 @@ from benchmark_volitional_posture import posture_bank
 from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from export_replay_winners import REPEATS, trial_rows, write_json
 from polar_repeat_setup import MATCHED_TIMING
-from polar_stage_centers import pre_baseline_period, stage_center_readouts
+from polar_stage_centers import (
+    pause_setup_readout,
+    pre_baseline_period,
+    stage_center_readouts,
+)
 from reconstruct_pilot_feedback import read_recording
 from threadpoolctl import threadpool_limits
 
@@ -44,7 +48,7 @@ MOTION_COLUMNS = {
 COLUMNS = (
     *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
-    "control_stage_range", "control_stage_cue",
+    "control_stage_range", "control_stage_cue", "control_stage_pause",
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -90,9 +94,8 @@ def control_values(packet, xyz, setup, windows, clock, folder, acceleration, *, 
         packet, xyz, setup[30], clock, windows[0][-2], None,
         projection_matched=True, cycle_axis=True,
     )
-    stage_levels = stage_center_readouts(
-        packet, xyz, setup[30], clock, pre_baseline_period(folder), windows[0][-2]
-    )
+    stage_inputs = (packet, xyz, setup[30], clock, pre_baseline_period(folder), windows[0][-2])
+    stage_levels = (*stage_center_readouts(*stage_inputs), pause_setup_readout(*stage_inputs))
     # Reserve the entire first paced trial for setup, as for the other replayed readouts.
     after_setup_trial = clock >= windows[0][-1]
     return np.column_stack(

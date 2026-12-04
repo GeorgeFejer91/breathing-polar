@@ -2,14 +2,18 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 from benchmark_pilot_baselines import prepare_baselines, score_reserved
 from benchmark_polar_correlation import load_trials
 from export_replay_winners import trial_rows
 from polar_stage_centers import (
+    PAUSE_LEVELS,
     STAGE_LEVELS,
+    PauseSetupTracker,
     StageCenterTracker,
+    pause_setup_readout,
     pre_baseline_period,
     stage_center_readouts,
 )
@@ -39,7 +43,21 @@ def fixture():
 
 class StageCentersTests(unittest.TestCase):
     def test_live_steps_preserve_small_commands_and_reset_on_missing_input(self):
-        tracker = StageCenterTracker.fit(*fixture())
+        self.check_levels(StageCenterTracker.fit(*fixture()), STAGE_LEVELS)
+
+    def test_pause_fitted_steps_preserve_small_commands_and_reset_on_missing_input(self):
+        tracker = PauseSetupTracker.fit(*fixture())
+        self.check_levels(tracker, PAUSE_LEVELS)
+        self.assertAlmostEqual(tracker.pause_gain, 0.8264535161780046)
+
+    def test_pause_setup_requires_both_frozen_gains_to_be_positive(self):
+        for gains, reason in (((None, None), "rest-adjusted"), ((1.0, -0.5), "pause-trained")):
+            with self.subTest(gains=gains), patch(
+                "polar_stage_centers.two_cycle_scale", side_effect=[(v, 0.0) for v in gains]
+            ), self.assertRaisesRegex(ValueError, "positive " + reason):
+                PauseSetupTracker.fit(*fixture())
+
+    def check_levels(self, tracker, labels):
         before = tracker.parameters()
         steady = []
         # 0.007 rad is one tenth of the synthetic 0.07 rad peak-to-peak setup
@@ -68,11 +86,34 @@ class StageCentersTests(unittest.TestCase):
         ordered = tracker.check_marked_levels(
             [[np.sin(angle), 0.0, np.cos(angle)] for angle in (-0.007, 0, 0.007)]
         )
-        for i, name in enumerate(STAGE_LEVELS):
+        for i, name in enumerate(labels):
             self.assertEqual(ordered[name]["ordering"], "increasing")
             np.testing.assert_allclose(
                 list(ordered[name]["levels"].values()), steady[[3, 0, 1], i], atol=1e-10
             )
+
+    def test_pause_archive_and_bounded_steps_match_through_a_gap_and_future_truncation(self):
+        packet, xyz, anchors, clock, rest, start = fixture()
+        keep = (packet < 40) | (packet >= 42)
+        packet, xyz = packet[keep], xyz[keep]
+        inputs = packet, xyz, anchors, clock, rest, start
+        wave = pause_setup_readout(*inputs)
+        tracker = PauseSetupTracker.fit(*inputs)
+        mask = clock >= start + 20
+        latest = np.searchsorted(packet, clock[mask], side="right") - 1
+        levels = np.asarray([
+            tracker.step(xyz[j] if t - packet[j] <= 0.75 else None)
+            for t, j in zip(clock[mask], latest, strict=True)
+        ])
+        self.assertTrue(np.isnan(wave[~mask]).all())
+        self.assertTrue(np.isnan(wave[(clock >= 40.8) & (clock < 42)]).all())
+        self.assertTrue(np.isfinite(wave[clock >= 42]).all())
+        np.testing.assert_allclose(levels[:, 1], wave[mask], rtol=0, atol=1e-12)
+        np.testing.assert_allclose(levels[:, 0], stage_center_readouts(*inputs)[1][mask], rtol=0, atol=1e-12)
+        cutoff = 45
+        early = pause_setup_readout(packet[packet < cutoff], xyz[packet < cutoff], anchors,
+                                    clock[clock < cutoff], rest, start)
+        np.testing.assert_allclose(early, wave[clock < cutoff], rtol=0, atol=1e-12)
 
     def test_marker_pair_clock_correction_and_ambiguous_marker_rejection(self):
         with TemporaryDirectory() as work:

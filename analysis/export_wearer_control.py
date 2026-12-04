@@ -132,7 +132,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     ):
         raise ValueError("Polar comparison must share every original emission tick")
     labels = COMPARISON_MODES[mode]
-    check_labels = mode in ("projection_matched", "stage_centers") or "comparison_channels" in setup
+    check_labels = mode in ("projection_matched", "stage_centers", "pause_augmented") or "comparison_channels" in setup
     if check_labels and setup.get("comparison_channels") != list(labels):
         raise ValueError(
             "The sidecar comparison channels disagree with the recorded mode"

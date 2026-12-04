@@ -12,6 +12,7 @@ from polar_packet_readout import Packet
 from polar_repeat_live import (
     CUES,
     MATCHED_LEVELS,
+    PAUSE_LEVELS,
     STAGE_LEVELS,
     PacketInput,
     capture_setup,
@@ -60,15 +61,21 @@ class RepeatLiveTests(unittest.TestCase):
     def test_rest_adjusted_acquisition_records_windows_origins_and_emits_chosen_peer(
         self,
     ):
-        for chosen, request in ((0, "setup-choice"), (1, STAGE_LEVELS[1])):
-            with self.subTest(mapping=request), tempfile.TemporaryDirectory() as folder:
+        cases = (
+            ("--rest-adjusted-setup", "stage_centers", STAGE_LEVELS, 0, "setup-choice"),
+            ("--rest-adjusted-setup", "stage_centers", STAGE_LEVELS, 1, STAGE_LEVELS[1]),
+            ("--pause-augmented-setup", "pause_augmented", PAUSE_LEVELS, 1, "setup-choice"),
+            ("--pause-augmented-setup", "pause_augmented", PAUSE_LEVELS, 0, PAUSE_LEVELS[0]),
+        )
+        for flag, mode, labels, chosen, request in cases:
+            with self.subTest(mode=mode, mapping=request), tempfile.TemporaryDirectory() as folder:
                 args = arguments(
                     [
                         "--osc-acc-address",
                         "/H10_ACC",
                         "--osc-acc-rate",
                         "100",
-                        "--rest-adjusted-setup",
+                        flag,
                         "--csv",
                         str(Path(folder) / "run.csv"),
                         "--feedback-mapping",
@@ -118,12 +125,16 @@ class RepeatLiveTests(unittest.TestCase):
                     ],
                     [30, 180, 20],
                 )
-                details = meta["stage_centers_check"]
-                self.assertEqual(details["feedback_mapping"], STAGE_LEVELS[chosen])
-                self.assertEqual(details["comparison_channels"], list(STAGE_LEVELS))
-                self.assertEqual(set(details["marked_level_check"]), set(STAGE_LEVELS))
+                details = meta[f"{mode}_check"]
+                self.assertEqual(details["feedback_mapping"], labels[chosen])
+                self.assertEqual(details["comparison_channels"], list(labels))
+                self.assertEqual(set(details["marked_level_check"]), set(labels))
                 self.assertGreater(details["parameters"]["gain"], 0)
                 self.assertEqual(len(details["parameters"]["coefficients"]), 10)
+                if labels == PAUSE_LEVELS:
+                    self.assertGreater(details["parameters"]["pause_gain"], 0)
+                    self.assertEqual(len(details["parameters"]["pause_coefficients"]), 10)
+                    self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
                 for transition in details["cue_transitions"]:
                     self.assertAlmostEqual(
                         transition["scheduled_lsl_s"], transition["announced_lsl_s"]
@@ -247,8 +258,10 @@ class RepeatLiveTests(unittest.TestCase):
                 *,
                 projection_matched,
                 rest_adjusted=False,
+                pause_augmented=False,
             ):
                 self.assertTrue(projection_matched)
+                self.assertFalse(rest_adjusted or pause_augmented)
                 # First tracking tick is missing; the second notification confirms cadence.
                 for packet in inlet.pull_packets(timeout=0.36):
                     source.observe(packet)

@@ -731,6 +731,13 @@ def arguments(argv=None):
         help="use 30 s of range, 180 s of uncued rest and two paced breaths to compare range and paced midpoints",
     )
     modes.add_argument(
+        "--pause-augmented-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const="pause_augmented",
+        help="use the same 30 s range, 180 s rest and two paced breaths to compare timing fits with and without simulated setup pauses",
+    )
+    modes.add_argument(
         "--projection-matched-timing",
         dest="comparison_mode",
         action="store_const",

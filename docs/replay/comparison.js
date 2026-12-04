@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=quiet-rest';
+import {createQuietReplay} from './quiet-windows.js?v=pause-timing';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -58,8 +58,10 @@ export const CONTROL_CHANNELS = [
     color: '#805214', shape: 'M.5 6L4 1H8L11.5 6 8 11H4Z M3 6L5 9H7L9 6 7 3H5Z'},
   {id: 'control_stage_cue', label: 'Rest-adjusted tilt · paced midpoint', method: 'control-stage-cue',
     color: '#684485', shape: 'M1 1H11V4H7.5V11H4.5V4H1Z'},
+  {id: 'control_stage_pause', label: 'Rest-adjusted tilt · pause-trained timing', method: 'control-stage-pause',
+    color: '#92374b', shape: 'M1 1H4.5V11H1Z M7.5 1H11V11H7.5Z'},
 ];
-const CONTROL_VERSION = 'repeated-axis';
+const CONTROL_VERSION = 'pause-timing';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];
 const CUE_CONTROL = {id: 'recorded_cue', label: 'Recorded cue alone', method: 'control-cue-only'};
@@ -578,7 +580,7 @@ export function createComparison(onChange) {
   }
   function loadControlScores() {
     if (scoreLoad) return;
-    scoreLoad = fetch(new URL('pilot-control-scores.json?v=uncued-changes', import.meta.url)).then(response => {
+    scoreLoad = fetch(new URL('pilot-control-scores.json?v=pause-timing', import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Control scores unavailable');
       return response.json();
     }).then(showControlScores).catch(() => {

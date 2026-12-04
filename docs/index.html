@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=similar-tilt">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=uncued-changes"></script>
+  <script type="module" src="replay/replay.js?v=pause-timing"></script>
 </head>
 <body>
   <main>
@@ -196,6 +196,7 @@
       <p class="note">A rise or fall gain of 1 means the estimate moves as far as the belt. Level error is RMSE in setup spans. Plot the two-breath setup against Vernier with <a href="?plot=control&amp;readout=control_repeat_setup#waveform-comparison">fixed gain</a>, <a href="?plot=control&amp;readout=control_repeat_setup_gain#waveform-comparison">calibrated gain</a> or <a href="?plot=control&amp;readout=control_projection_matched#waveform-comparison">matched timing</a>. <a href="#uncued-breath-depth">See how it tracked individual breaths without a cue.</a></p>
       <p class="note">Adding quiet rest to the setup raised reserved-trial correlation to 0.752, with larger errors in absolute height. Plot <a href="?plot=control&amp;readout=control_stage_range#waveform-comparison">rest-adjusted tilt with the range midpoint</a>, <a href="?plot=control&amp;readout=control_stage_cue#waveform-comparison">the paced midpoint</a> or <a href="?plot=control&amp;readout=control_repeated_axis#waveform-comparison">the repeated tilt direction</a>. <a href="#quiet-vernier-levels">See what happened when Vernier stayed steady for four seconds.</a></p>
       <p class="note" id="control-cue-only">Replaying the cue alone reached r = 0.938 against Vernier. Both wearers followed it. When the same cue was repeated, the cue tracked very little of the difference between attempts (r = 0.008). <a href="polar-tracking/control/#what-can-the-cue-predict-on-its-own">Cue comparison and timing</a></p>
+      <p class="note">A further Polar method trains its timing correction with four simulated pauses during setup. <a href="?plot=control&amp;readout=control_stage_pause#waveform-comparison">Plot pause-trained timing with Vernier</a> · <a href="#control-stage-pause">How the setup works</a></p>
       <p class="note" id="control-scores-status" role="status">Loading bio-responsiveness scores.</p>
       <p class="note benchmark-scroll-hint" id="control-scroll-hint">Scroll for movement gain, quiet windows and individual trial counts.</p>
       <div class="benchmark-scroll" id="control-scores" role="region" aria-labelledby="control-benchmark-title" aria-describedby="control-scroll-hint" tabindex="0" hidden>
@@ -421,6 +422,11 @@
       <p><strong>Plain language.</strong> This version moves the same distance on each breath. It sets the starting height from the two paced setup breaths. We tested this change after seeing that the range midpoint left the Polar trace too high for one wearer.</p>
       <p><strong>Technical calculation.</strong> Keep the rest-adjusted projection, finite timing weights and positive gain. Center the readout using the two paced breaths’ 10th and 90th percentiles, as in matched timing. This fixed shift can change height error and leaves correlation and breath excursion unchanged. Vernier enters the evaluation only.</p>
       <p><strong>Sources.</strong> <a href="polar-tracking/control/#does-resting-posture-help-during-setup">Midpoint comparison and implementation</a> · <a href="?plot=control&amp;readout=control_stage_cue#waveform-comparison">Plot the paced midpoint with Vernier</a></p>
+
+      <h4 id="control-stage-pause">Rest-adjusted tilt · pause-trained timing</h4>
+      <p><strong>Plain language.</strong> The Polar H10 records chest tilt during two setup breaths. The software makes a second copy of those breaths and holds each tilt reading steady for four extra seconds at each cue peak and trough. It uses both copies to learn how much recent movement should affect the height. During feedback, the wearer’s measured tilt drives the signal. Vernier supplies the scores.</p>
+      <p><strong>Technical calculation.</strong> Keep the rest-adjusted tilt direction learned from the 30-second range capture, three-minute rest and 20-second paced setup. In the copy, repeat the two tilt coordinates and cue at each of the four extrema for 40 additional 10 Hz ticks. Fit the timing correction from tilt changes over 0.4, 0.8, 1.2, 1.6 and 2.0 seconds. Discard the first two seconds of each training copy, give each copy equal weight and use a ridge penalty of 0.03 times the covariance trace. Fix the positive gain and midpoint from the original breaths’ 10th and 90th percentiles.</p>
+      <p><strong>Sources.</strong> <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_setup_tempo.py">Pause-training calculation</a> · <a href="polar-tracking/control/#does-adding-pauses-to-the-setup-help">Measured results and hold simulation</a> · <a href="?plot=control&amp;readout=control_stage_pause#waveform-comparison">Plot with Vernier</a> · <a href="#control-benchmark-title">Compare leaderboard scores</a></p>
 
       <h4 id="control-packet-history">Completed-packet history</h4>
       <p><strong>Plain language.</strong> The H10 sends several chest-strap readings together. When a packet arrives, this method looks inside it to see which way the strap tipped and how it got there. Two ten-second setup breaths teach it which movements go with breathing in and out. After setup, the three Polar accelerometer axes drive the trace. Vernier measures how closely it follows the belt.</p>

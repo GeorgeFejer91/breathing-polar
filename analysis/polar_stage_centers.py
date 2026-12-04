@@ -17,9 +17,11 @@ from polar_repeat_setup import (
     two_cycle_scale,
     unit,
 )
+from polar_setup_tempo import HOLD, tempo_fits
 from reconstruct_pilot_feedback import correct_clock, read_clock_offsets
 
 STAGE_LEVELS = ("polar_stage_range", "polar_stage_cue")
+PAUSE_LEVELS = ("polar_stage_cue", "polar_stage_pause")
 
 
 def pre_baseline_period(folder):
@@ -121,21 +123,19 @@ class StageCenterTracker(RepeatSetupTracker):
         # Equal weight for between-stage positions and between-cycle matched phases.
         scatter = (covariance(second - first) + covariance(centers)) / 2
         sideways = -scatter[0, 1] / max(1e-10, scatter[1, 1] + 0.03 * np.trace(scatter))
-        direction = np.array([1.0, sideways])
+        tracker.direction = np.array([1.0, sideways])
         expected = 0.25 * np.sin(2 * np.pi * 0.1 * (clock[cued] - cue_start))
-        settled = slice(max(DELAYS), None)
-        direct = setup @ direction
-        training = history[cued]
-        taps = corrections(training[settled], expected[settled], direct[settled], 0.03)
-        gain, cue_center = two_cycle_scale(direct + training @ taps, expected)
-        range_levels = range_points @ direction + lag_deltas(range_points) @ taps
+        tracker._fit_timing(setup, history[cued], expected)
+        range_levels = range_points @ tracker.direction + lag_deltas(range_points) @ tracker.coefficients
         tracker.range_center = float(np.mean(np.quantile(range_levels, (0.05, 0.95))))
-        tracker.cue_center = cue_center
-        tracker.gain = gain
-        tracker.direction = direction
-        tracker.coefficients = taps
         tracker.stage_centers = centers
         return tracker
+
+    def _fit_timing(self, setup, history, expected):
+        settled = slice(max(DELAYS), None)
+        direct = setup @ self.direction
+        self.coefficients = corrections(history[settled], expected[settled], direct[settled], 0.03)
+        self.gain, self.cue_center = two_cycle_scale(direct + history @ self.coefficients, expected)
 
     def _levels(self, values):
         if self.gain is None:
@@ -181,3 +181,47 @@ def stage_center_readouts(packet, xyz, range_setup, clock, rest_period, cue_star
     levels = points @ tracker.direction + history @ tracker.coefficients
     levels[clock < cue_start + 20] = np.nan
     return tracker._levels(levels)
+
+
+class PauseSetupTracker(StageCenterTracker):
+    """Track ordinary and pause-trained lag corrections on the same bounded tilt history."""
+
+    LEVEL_KEYS = PAUSE_LEVELS
+
+    def _fit_timing(self, setup, history, expected):
+        super()._fit_timing(setup, history, expected)
+        if self.gain is None or not np.isfinite(self.gain) or self.gain <= 0:
+            raise ValueError("The paced setup did not resolve a positive rest-adjusted gain")
+        self.pause_taps = tempo_fits(setup, expected, self.direction)[HOLD]
+        measured = setup @ self.direction + history @ self.pause_taps
+        self.pause_gain, self.pause_center = two_cycle_scale(measured, expected)
+        if self.pause_gain is None or not np.isfinite(self.pause_gain) or self.pause_gain <= 0:
+            raise ValueError("The paced setup did not resolve a positive pause-trained gain")
+
+    def _selected_levels(self, point, motion, pause_motion=0.0):
+        # A marked static posture is evaluated with both history corrections at zero.
+        direct = point @ self.direction
+        return (0.5 + self.gain * (direct + motion - self.cue_center),
+                0.5 + self.pause_gain * (direct + pause_motion - self.pause_center))
+
+    def step(self, xyz_g):
+        point, motion = self.step_components(xyz_g)
+        recent = self._recent
+        if not recent:
+            return np.nan, np.nan
+        prior = np.array([recent[max(0, len(recent) - lag - 1)] for lag in DELAYS])
+        pause_motion = (prior - point).ravel() @ self.pause_taps
+        return self._selected_levels(point, motion, pause_motion)
+
+    def parameters(self):
+        return {**super().parameters(), "pause_coefficients": self.pause_taps.tolist(),
+                "pause_gain": self.pause_gain, "pause_center": self.pause_center,
+                "added_pause_seconds": 4, "added_pause_count": 4}
+
+
+def pause_setup_readout(packet, xyz, range_setup, clock, rest_period, cue_start):
+    """Accelerated, causal archive replay of only the pause-trained level."""
+    tracker = PauseSetupTracker.fit(packet, xyz, range_setup, clock, rest_period, cue_start)
+    points, history = components(tracker, packet, xyz, clock)
+    raw = points @ tracker.direction + history @ tracker.pause_taps
+    return np.where(clock >= cue_start + 20, 0.5 + tracker.pause_gain * (raw - tracker.pause_center), np.nan)

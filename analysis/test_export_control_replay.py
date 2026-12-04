@@ -13,6 +13,7 @@ from benchmark_polar_correlation import ROOT, balanced, load_trials
 from benchmark_quiet_levels import TICKS, Window, level_windows
 from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
 from benchmark_rest_breaks import rest_breaks
+from benchmark_setup_tempo import readouts as tempo_readouts
 from benchmark_volitional_feedback import OUTCOMES, pilot_inputs, vernier_scores
 from export_control_replay import (
     COLUMNS,
@@ -26,6 +27,7 @@ from export_control_replay import (
     rest_change_scores,
 )
 from polar_repeat_setup import MATCHED_TIMING, RepeatSetupTracker
+from polar_setup_tempo import HOLD
 from polar_stage_centers import pre_baseline_period, stage_center_readouts
 from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
@@ -86,11 +88,14 @@ class ControlReplayTest(unittest.TestCase):
         self.assertEqual(asset, quiet_plot_asset(asset["windows"], score))
         published = {(w["pilot"], w["after"], w["start_s"]): w for w in asset["windows"]}
         matched = COLUMNS.index("control_projection_matched")
+        pause = COLUMNS.index("control_stage_pause")
         for pilot, file in enumerate(sorted((ROOT / "data/xdf-csv").glob("*/metadata.json")), 1):
             streams = read_recording(file.parent)
             t, reference = prepare_baselines(streams)
             waves, _ = repeat_setup_inputs(t.packet, t.xyz, t.range_setup, t.clock, t.windows[0][-2],
                                            None, projection_matched=True)
+            held = tempo_readouts(t.packet, t.xyz, t.range_setup, t.clock,
+                                  t.periods["pre_baseline"], t.windows[0][-2])[HOLD]
             blocks = [(n, a, b) for n, a, b, _ in
                       rest_breaks(*streams["markers"][:2], t.windows, streams["stim"][0])]
             for block, first, last in [*blocks, ("final", *t.periods["post_baseline"])]:
@@ -110,6 +115,7 @@ class ControlReplayTest(unittest.TestCase):
                     np.testing.assert_array_equal(w["t"], (time[select] - r.start_s).round(4))
                     np.testing.assert_array_equal(w["vernier"], y[select].round(4))
                     np.testing.assert_array_equal(w["polar"][matched], x[select].round(4))
+                    np.testing.assert_array_equal(w["polar"][pause], held[use][select].round(4))
                     self.assertAlmostEqual(w["spread"][matched], r.polar_motion)
                     self.assertAlmostEqual(w["mae"][matched], r.mae)
                     polar = np.asarray(w["polar"])
@@ -171,10 +177,10 @@ class ControlReplayTest(unittest.TestCase):
         published, labels = released_estimates(replay, trials)
         columns = [labels.index(key) for key in (
             "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched",
-            *MOTION_COLUMNS, "control_repeated_axis", "control_stage_range", "control_stage_cue",
+            *MOTION_COLUMNS, "control_repeated_axis", "control_stage_range", "control_stage_cue", "control_stage_pause",
         )]
         recipes = (PRIMARY, "repeat setup 0.03 cue anchors", MATCHED_TIMING,
-                   *MOTION_COLUMNS.values(), "repeated axis", "stage range", "stage cue")
+                   *MOTION_COLUMNS.values(), "repeated axis", "stage range", "stage cue", HOLD)
 
         def altered_references(folder):
             streams = read_recording(folder)
@@ -210,8 +216,9 @@ class ControlReplayTest(unittest.TestCase):
                     bank["stage range"], bank["stage cue"] = stage_center_readouts(
                         times, points, setup[30], ticks, rest, paced_start,
                     )
+                    bank[HOLD] = tempo_readouts(times, points, setup[30], ticks, rest, paced_start)[HOLD]
                 for recipe in recipes:
-                    if recipe in (*MOTION_COLUMNS.values(), "stage range", "stage cue"):
+                    if recipe in (*MOTION_COLUMNS.values(), "stage range", "stage cue", HOLD):
                         # Matrix reductions for the last, shorter block can change the last bit.
                         np.testing.assert_allclose(prefix[recipe], all_waves[recipe][prior], rtol=0, atol=1e-10)
                     else:

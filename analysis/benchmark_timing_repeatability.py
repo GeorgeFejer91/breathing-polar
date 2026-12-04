@@ -9,12 +9,14 @@ import json
 from pathlib import Path
 
 import numpy as np
+from benchmark_curved_setup import block_changes, summarize
 from benchmark_motion_agreement import paced_scores
 from benchmark_paired_deviations import evaluate
 from benchmark_pilot_baselines import measure, prepare_baselines
 from benchmark_polar_correlation import load_trials
 from benchmark_quiet_levels import PRIMARY, TICKS, group_quiet, level_windows
 from benchmark_rest_breaks import rest_breaks
+from benchmark_uncued_breaths import score as score_uncued
 from polar_repeat_setup import (
     DELAYS,
     HZ,
@@ -98,7 +100,8 @@ def timing_readouts(packet, xyz, range_setup, clock, rest_period, cue_start):
     return waves
 
 
-def benchmark(data, replay):
+def benchmark(data, replay, readouts=timing_readouts, methods=METHODS):
+    """Score frozen readouts on the original paced repetitions, uncued breaks and final rest."""
     trials = load_trials(replay)
     splits = {"development": (3, 4), "reserved": (5, 6)}
     parts = {k: [t for t in trials if t.repeat in reps] for k, reps in splits.items()}
@@ -106,11 +109,12 @@ def benchmark(data, replay):
     if len(files) != 2 or any(len(part) != 24 for part in parts.values()):
         raise ValueError("Expected 24 trials in each split across two pilot recordings")
     windows = {split: {} for split in splits}
-    attempts, final_rest = {}, {}
+    changes = {split: [] for split in splits}
+    attempts, final_rest, free_pace = {}, {}, {}
     for pilot, file in enumerate(files, 1):
         streams = read_recording(file.parent)
         tl, belt = prepare_baselines(streams)
-        waves = timing_readouts(
+        waves = readouts(
             tl.packet,
             tl.xyz,
             tl.range_setup,
@@ -124,9 +128,23 @@ def benchmark(data, replay):
             attempts[pilot, n] = {name: wave[ix] for name, wave in waves.items()}
         breaks = rest_breaks(*streams["markers"][:2], tl.windows, streams["stim"][0])
         periods = [(n, a, b) for n, a, b, _ in breaks]
+        bank = np.column_stack([waves[k] for k in methods])
         for marker, start, end in [*periods, ("final", *tl.periods["post_baseline"])]:
             use = (tl.clock >= start) & (tl.clock < end)
             split = "development" if marker == 9 else "reserved"
+            changes[split].extend(
+                block_changes(
+                    pilot,
+                    marker,
+                    start,
+                    end,
+                    tl.clock,
+                    belt,
+                    bank,
+                    streams["Respiration"][0],
+                    tl.packet,
+                )
+            )
             for name, wave in waves.items():
                 rows = level_windows(
                     str(marker),
@@ -140,32 +158,37 @@ def benchmark(data, replay):
                 )
                 windows[split].setdefault((pilot, name), []).extend(rows)
             if marker == "final":
-                _, scores = measure(
-                    belt[use], np.column_stack([waves[k][use] for k in METHODS])
-                )
+                _, scores = measure(belt[use], bank[use])
                 final_rest[pilot] = {
-                    name: row["r"] for name, row in zip(METHODS, scores, strict=True)
+                    name: row["r"] for name, row in zip(methods, scores, strict=True)
+                }
+                free_pace[pilot] = {
+                    name: score_uncued(
+                        tl.clock[use] - start, belt[use], waves[name][use]
+                    )["pace_changes"]
+                    for name in methods
                 }
 
     banks = {
-        key: np.column_stack([waves[k] for k in METHODS])
+        key: np.column_stack([waves[k] for k in methods])
         for key, waves in attempts.items()
     }
-    report = {"final_rest_r": final_rest}
+    report = {"final_rest_r": final_rest, "final_pace_changes": free_pace}
     for split, subset in parts.items():
-        pairs = evaluate(subset, banks, METHODS, splits[split])
+        pairs = evaluate(subset, banks, methods, splits[split])
         quiet = {}
         for label, pilots in (("1", (1,)), ("2", (2,)), ("both", (1, 2))):
             quiet[label] = {
                 name: group_quiet(
                     [r for p in pilots for r in windows[split][p, name]], PRIMARY
                 )["low"]
-                for name in METHODS
+                for name in methods
             }
         report[split] = {
             "repeats": splits[split],
             "ticks": sum(len(t.elapsed_ms[t.score_span]) for t in subset),
-            "paced": paced_scores(subset, attempts, METHODS),
+            "paced": paced_scores(subset, attempts, methods),
+            "uncued_changes": summarize(changes[split], methods)["changes"],
             "same_cue": {k: pairs[k] for k in ("balanced", "pilots")},
             "low_quiet": quiet,
         }

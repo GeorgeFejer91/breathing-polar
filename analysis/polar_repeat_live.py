@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 from polar_packet_readout import AVERAGE_S, MAX_AGE_S, PacketCadence
-from polar_stage_centers import STAGE_LEVELS
+from polar_stage_centers import PAUSE_LEVELS, STAGE_LEVELS
 
 TWO_BREATH_LEVELS = ("polar_repeat_setup", "polar_repeat_setup_gain")
 MATCHED_LEVELS = ("polar_repeat_setup_gain", "polar_projection_matched")
@@ -14,6 +14,7 @@ TWO_BREATH_MODES = {
     "two_breath": TWO_BREATH_LEVELS,
     "projection_matched": MATCHED_LEVELS,
     "stage_centers": STAGE_LEVELS,
+    "pause_augmented": PAUSE_LEVELS,
 }
 HZ = 10
 PERIOD_S = 1 / HZ
@@ -78,10 +79,12 @@ def capture_setup(
     *,
     projection_matched=False,
     rest_adjusted=False,
+    pause_augmented=False,
 ):
     """Run cues on the acquisition clock and reconstruct setup ticks from actual arrivals."""
     from polar_repeat_setup import STRONG, RepeatSetupTracker
 
+    rest_adjusted = rest_adjusted or pause_augmented
     input(
         "Press Enter to begin 30 seconds of unpaced Polar range setup. "
         "Breathe through your comfortable range at your own pace. "
@@ -156,9 +159,10 @@ def capture_setup(
             "A setup inference tick lacked a fresh, completed Polar packet"
         )
     if rest_adjusted:
-        from polar_stage_centers import StageCenterTracker
+        from polar_stage_centers import PauseSetupTracker, StageCenterTracker
 
-        tracker = StageCenterTracker.fit(
+        tracker_class = PauseSetupTracker if pause_augmented else StageCenterTracker
+        tracker = tracker_class.fit(
             receipts,
             xyz,
             xyz[idx[: RANGE_S * HZ]],
@@ -252,9 +256,10 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
     mode = args.comparison_mode
     labels = TWO_BREATH_MODES[mode]
     matched = mode == "projection_matched"
-    rest_adjusted = mode == "stage_centers"
+    pause_augmented = mode == "pause_augmented"
+    rest_adjusted = mode == "stage_centers" or pause_augmented
     active = (
-        labels[1 if matched else 0]
+        labels[1 if matched or pause_augmented else 0]
         if args.feedback_mapping == "setup-choice"
         else args.feedback_mapping
     )
@@ -298,10 +303,11 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                 "uncued_rest": REST_S,
                 "paced_setup": CUE_S,
             }
+            paced_midpoint = "mean of paced cycle P10/P90 midpoints"
             summary["midpoint_rules"] = dict(
                 zip(
                     labels,
-                    ("range P05/P95 midpoint", "mean of paced cycle P10/P90 midpoints"),
+                    (paced_midpoint if pause_augmented else "range P05/P95 midpoint", paced_midpoint),
                     strict=True,
                 )
             )
@@ -328,6 +334,7 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                 announcements,
                 projection_matched=matched,
                 rest_adjusted=rest_adjusted,
+                pause_augmented=pause_augmented,
             )
         except (ValueError, SystemExit, OSError) as exc:
             emit(None, chosen, None, clock(), outlet, peer, clock, writer)
