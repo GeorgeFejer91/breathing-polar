@@ -8,6 +8,11 @@ import numpy as np
 from polar_packet_readout import AVERAGE_S, MAX_AGE_S, PacketCadence
 
 TWO_BREATH_LEVELS = ("polar_repeat_setup", "polar_repeat_setup_gain")
+MATCHED_LEVELS = ("polar_repeat_setup_gain", "polar_projection_matched")
+TWO_BREATH_MODES = {
+    "two_breath": TWO_BREATH_LEVELS,
+    "projection_matched": MATCHED_LEVELS,
+}
 HZ = 10
 PERIOD_S = 1 / HZ
 RANGE_S = 30
@@ -61,7 +66,9 @@ class PacketInput:
         return self.xyz
 
 
-def capture_setup(inlet, source, clock, windows, announcements):
+def capture_setup(
+    inlet, source, clock, windows, announcements, *, projection_matched=False
+):
     """Run cues on the acquisition clock and reconstruct setup ticks from actual arrivals."""
     from polar_repeat_setup import STRONG, RepeatSetupTracker
 
@@ -124,11 +131,22 @@ def capture_setup(inlet, source, clock, windows, announcements):
             "A setup inference tick lacked a fresh, completed Polar packet"
         )
     tracker = RepeatSetupTracker.fit(
-        receipts, xyz, xyz[idx[: RANGE_S * HZ]], ticks, cue_start
+        receipts,
+        xyz,
+        xyz[idx[: RANGE_S * HZ]],
+        ticks,
+        cue_start,
+        projection_matched=projection_matched,
     )
     gain = tracker.weights[STRONG + " cue gain"]
     if gain is None or not np.isfinite(gain) or gain <= 0:
         raise ValueError("The paced setup did not resolve a positive cue gain")
+    if projection_matched:
+        gain = tracker.projection_matched_parameters()["gain"]
+        if gain is None or not np.isfinite(gain) or gain <= 0:
+            raise ValueError(
+                "The paced setup did not resolve a positive projection-matched gain"
+            )
     return tracker, ticks[-1]
 
 
@@ -159,6 +177,7 @@ def track(
     duration,
     *,
     sleep=time.sleep,
+    projection_matched=False,
 ):
     """Emit once per scheduled tick. A missed tick breaks the estimator's finite history."""
     start = clock()
@@ -176,6 +195,8 @@ def track(
         skipped = inference - previous >= 2 * PERIOD_S
         reading = None if skipped or lost else source.current(inference)
         levels = tracker.step(reading)
+        if projection_matched:
+            levels = (levels[1], tracker.projection_matched_level())
         emit(levels, chosen, source.received, inference, outlet, peer, clock, writer)
         previous = inference
         # Never backdate a sample or emit bursts to catch up with the old schedule.
@@ -183,13 +204,17 @@ def track(
 
 
 def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_id):
-    from polar_repeat_setup import PRIMARY, STRONG
+    from polar_repeat_setup import MATCHED_TIMING, PRIMARY, STRONG
 
     path = args.csv
     windows, announcements = {}, []
-    labels = TWO_BREATH_LEVELS
+    mode = args.comparison_mode
+    labels = TWO_BREATH_MODES[mode]
+    matched = mode == "projection_matched"
     active = (
-        labels[0] if args.feedback_mapping == "setup-choice" else args.feedback_mapping
+        labels[1 if matched else 0]
+        if args.feedback_mapping == "setup-choice"
+        else args.feedback_mapping
     )
     chosen = labels.index(active)
     packet_path = path.with_suffix(".packets.csv")
@@ -216,6 +241,7 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             "transport": "Polar Stream Mini raw ACC OSC on loopback",
             "udp_port": args.osc_port,
             "feedback_mapping": active,
+            "comparison_channels": list(labels),
             "packet_log": packet_path.name,
             "max_age_s": MAX_AGE_S,
             "output_hz": HZ,
@@ -229,7 +255,7 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             "sample_rate_hz": args.osc_acc_rate,
             "windows_lsl_s": windows,
             "comparison_source_id": comparison_id,
-            "two_breath_check": summary,
+            f"{mode}_check": summary,
         }
         marked_levels = []
         try:
@@ -240,7 +266,7 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                 )
                 marked_levels.append(np.asarray(rows_mg, dtype=float) / 1000)
             tracker, previous = capture_setup(
-                inlet, source, clock, windows, announcements
+                inlet, source, clock, windows, announcements, projection_matched=matched
             )
         except (ValueError, SystemExit, OSError) as exc:
             emit(None, chosen, None, clock(), outlet, peer, clock, writer)
@@ -249,10 +275,18 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                 json.dump(meta, file, indent=2, allow_nan=False)
             raise SystemExit(f"Two-breath setup failed. {exc}") from exc
         summary["parameters"] = tracker.parameters()
+        if matched:
+            summary["projection_matched_parameters"] = (
+                tracker.projection_matched_parameters()
+            )
         ordering = tracker.check_marked_levels(marked_levels)
+        anchor_keys = (
+            (STRONG + " cue anchors", MATCHED_TIMING)
+            if matched
+            else (PRIMARY, STRONG + " cue anchors")
+        )
         summary["marked_level_check"] = {
-            labels[0]: ordering[PRIMARY],
-            labels[1]: ordering[STRONG + " cue anchors"],
+            label: ordering[key] for label, key in zip(labels, anchor_keys, strict=True)
         }
         meta["status"] = "tracking"
         with setup_path.open("x", encoding="utf-8") as file:
@@ -275,4 +309,5 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             clock,
             writer,
             args.duration_s,
+            projection_matched=matched,
         )

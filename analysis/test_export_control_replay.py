@@ -12,6 +12,7 @@ from benchmark_polar_correlation import ROOT, balanced, load_trials
 from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
 from benchmark_volitional_feedback import OUTCOMES, pilot_inputs, vernier_scores
 from export_control_replay import COLUMNS
+from polar_repeat_setup import MATCHED_TIMING
 from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
 
@@ -20,8 +21,8 @@ class ControlReplayTest(unittest.TestCase):
         replay = ROOT / "docs/replay"
         trials = load_trials(replay, include_setup=True)
         published, labels = released_estimates(replay, trials)
-        columns = [labels.index(key) for key in ("control_repeat_setup", "control_repeat_setup_gain")]
-        recipes = (PRIMARY, "repeat setup 0.03 cue anchors")
+        columns = [labels.index(key) for key in ("control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched")]
+        recipes = (PRIMARY, "repeat setup 0.03 cue anchors", MATCHED_TIMING)
 
         def altered_references(folder):
             streams = read_recording(folder)
@@ -34,13 +35,13 @@ class ControlReplayTest(unittest.TestCase):
             for inputs, scored in pilot_inputs(ROOT / "data", trials, with_raw=True):
                 packet, xyz, setup, windows, clock, _, (_, raw, _) = inputs
                 paced_start = windows[0][-2]
-                all_waves, _ = repeat_setup_inputs(packet, xyz, setup[30], clock, paced_start, raw)
+                all_waves, _ = repeat_setup_inputs(packet, xyz, setup[30], clock, paced_start, raw, projection_matched=True)
                 cutoff = windows[24][-2] + 10.37
                 cut_packets = np.searchsorted(packet, cutoff, side="right")
                 prior = clock <= cutoff
                 prefix, _ = repeat_setup_inputs(
                     packet[:cut_packets], xyz[:cut_packets], setup[30], clock[prior],
-                    paced_start, raw[:cut_packets * PACKET_SAMPLES],
+                    paced_start, raw[:cut_packets * PACKET_SAMPLES], projection_matched=True,
                 )
                 for recipe in recipes:
                     np.testing.assert_array_equal(prefix[recipe], all_waves[recipe][prior])
@@ -130,6 +131,11 @@ class ControlReplayTest(unittest.TestCase):
                 )
         self.assertEqual(len(reserved), metadata["reserved_trials"])
         aggregates = balanced(np.asarray(scores), reserved, range(len(reserved)))
+        cue = balanced(np.asarray([
+            vernier_scores(t.references[t.score_span, 1], t.references[t.score_span, :1])
+            for t in reserved
+        ]), reserved, range(len(reserved)))[0]
+        np.testing.assert_allclose([metadata["cue_scores"][k] for k in OUTCOMES], cue)
         # The browser traces are rounded to six decimal places after scoring.
         score_keys = (
             "r",

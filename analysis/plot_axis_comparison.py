@@ -5,6 +5,7 @@
 """Draw two complete resting baselines with Vernier and four causal Polar readouts."""
 
 import argparse
+import csv
 from pathlib import Path
 
 import numpy as np
@@ -137,16 +138,116 @@ def draw(pilots, output, *, mobile):
     )
 
 
+def draw_breath_depth(pilots, output):
+    """Plot every complete Vernier-defined rise at its recorded times for both sensors."""
+    fig = Figure(figsize=(3.85, 3.8))
+    ax = fig.subplots()
+    fig.subplots_adjust(left=0.19, right=0.96, top=0.86, bottom=0.17)
+    bounds = [0, 1]
+    for (pilot, cycles), marker, color in zip(
+        pilots, ("o", "^"), ("#005c79", "#a6412b"), strict=True
+    ):
+        x = [cycle["belt_rise"] for cycle in cycles]
+        y = [cycle["polar_rise"] for cycle in cycles]
+        ax.scatter(
+            x,
+            y,
+            marker=marker,
+            s=24,
+            facecolors="none",
+            edgecolors=color,
+            linewidths=1.1,
+            label=f"Pilot {pilot} ({len(x)} breaths)",
+            gid=f"pilot{pilot}-breaths",
+        )
+        bounds.extend([*x, *y])
+    lower = np.floor(min(bounds) * 4) / 4
+    upper = np.ceil(max(bounds) * 4) / 4
+    ax.plot([lower, upper], [lower, upper], "--", color="#6b7477", zorder=0)
+    ax.set(
+        xlim=(lower - 0.045, upper + 0.045),
+        ylim=(lower - 0.045, upper + 0.045),
+        aspect="equal",
+        xticks=np.arange(lower, upper + 0.01, 0.5),
+        yticks=np.arange(lower, upper + 0.01, 0.5),
+        xlabel="Vernier rise (setup spans)",
+        ylabel="Polar rise (setup spans)",
+    )
+    ax.tick_params(labelsize=12)
+    ax.xaxis.label.set_size(14)
+    ax.yaxis.label.set_size(14)
+    ax.grid(color="#dce1e0", linewidth=0.5)
+    ax.set_axisbelow(True)
+    fig.legend(
+        loc="upper center",
+        ncols=2,
+        frameon=False,
+        handletextpad=0.2,
+        columnspacing=0.7,
+        handlelength=0.9,
+        fontsize=12,
+    )
+    save_svg(
+        fig,
+        output,
+        "Chest movement during uncued breathing",
+        "Each point compares one complete Vernier trough-to-peak rise with matched-timing Polar "
+        "at the same times. The dashed diagonal is equal rise in the two sensors.",
+    )
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data/xdf-csv")
     cli.add_argument("--output", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument(
+        "--breath-depth",
+        action="store_true",
+        help="Draw the uncued breath-depth comparison",
+    )
     args = cli.parse_args()
     files = sorted(args.data.glob("*/metadata.json"))
     if len(files) != 2:
         raise ValueError("Expected the two original H10 pilot exports")
     args.output.mkdir(parents=True, exist_ok=True)
     with threadpool_limits(1), figure_style("respyra-axis-comparison"):
+        if args.breath_depth:
+            from benchmark_uncued_breaths import analyze
+
+            pilots = [
+                (
+                    pilot,
+                    analyze(read_recording(file.parent))["methods"]["matched"][
+                        "primary"
+                    ]["cycles"],
+                )
+                for pilot, file in enumerate(files, 1)
+            ]
+            draw_breath_depth(pilots, args.output / "pilot-uncued-depth.svg")
+            fields = (
+                "pilot",
+                "start_s",
+                "peak_s",
+                "end_s",
+                "belt_rise",
+                "polar_rise",
+                "belt_fall",
+                "polar_fall",
+            )
+            with (args.output / "pilot-uncued-depth.csv").open(
+                "w", newline="", encoding="utf-8"
+            ) as file:
+                writer = csv.DictWriter(file, fieldnames=fields, lineterminator="\n")
+                writer.writeheader()
+                for pilot, cycles in pilots:
+                    for cycle in cycles:
+                        writer.writerow(
+                            {
+                                "pilot": pilot,
+                                **{k: round(cycle[k], 6) for k in fields[1:]},
+                            }
+                        )
+            return
         pilots = [baseline_traces(read_recording(file.parent)) for file in files]
         draw(pilots, args.output / "pilot-axis-comparison.svg", mobile=False)
         draw(pilots, args.output / "pilot-axis-comparison-mobile.svg", mobile=True)

@@ -12,6 +12,7 @@ from polar_voluntary_tracker import (
     COMPARISON_LEVELS,
     COMPARISON_MODES,
     COMPARISON_TYPE,
+    OSC_MODES,
     OUTLET_LABELS,
 )
 from score_wearer_control import load_samples, score
@@ -139,7 +140,9 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
-            if mode not in ("packet", "two_breath"):
+            if mode == "projection_matched":
+                setup[f"{mode}_check"]["comparison_channels"] = list(labels)
+            if mode not in OSC_MODES:
                 setup[f"{mode}_check"]["corrected_calibration"] = (
                     {} if corrected_available else None
                 )
@@ -249,6 +252,18 @@ class WearerExportTest(unittest.TestCase):
 
     def test_two_breath_levels_score_the_same_holds_as_the_selected_gain(self):
         self.assert_comparison_scores_holds("two_breath")
+
+    def test_projection_matched_levels_score_holds_as_the_selected_timing_output(self):
+        self.assert_comparison_scores_holds("projection_matched")
+
+    def test_projection_matched_export_rejects_reversed_sidecar_channel_order(self):
+        labels = COMPARISON_MODES["projection_matched"]
+        self.make_recording(feedback=labels[0], mode="projection_matched")
+        setup = json.loads(self.setup.read_bytes())
+        setup["projection_matched_check"]["comparison_channels"].reverse()
+        self.setup.write_text(json.dumps(setup))
+        with self.assertRaisesRegex(ValueError, "sidecar comparison channels"):
+            self.export()
 
     def test_failed_setup_cannot_supply_a_reference_for_export(self):
         self.make_recording()

@@ -1,0 +1,189 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy==2.4.2", "scipy==1.17.1", "scikit-learn==1.8.0", "matplotlib==3.10.8"]
+# ///
+"""Compare the pacing cue and Polar readouts with measured Vernier movement and timing."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from benchmark_paired_deviations import (
+    CYCLE_MS,
+    correlation,
+    released_estimates,
+    repeat_pairs,
+)
+from benchmark_pilot_baselines import score_reserved
+from benchmark_polar_correlation import ROOT, load_trials
+
+METHODS = (
+    "recorded_cue",
+    "harmonic_guarded",
+    "control_gravity_fast",
+    "control_repeat_setup",
+    "control_repeat_setup_gain",
+    "control_projection_matched",
+)
+CYCLE_S = CYCLE_MS / 1000
+MIN_TICKS = 90
+REFERENCE_SHIFT_S = 0.30
+INFERENCE_TICK_S = 0.10
+ZERO_S = 1e-9
+
+
+def cycle_delays(seconds, signals):
+    """Peak delay of each signal's 0.1 Hz fundamental on its native ticks, relative to the cue schedule."""
+    phase = seconds * (2 * np.pi / CYCLE_S)
+    if len(seconds) < MIN_TICKS:
+        return np.full(signals.shape[1], np.nan)
+    valid = np.isfinite(signals).all(axis=0)
+    delays = np.full(signals.shape[1], np.nan)
+    if valid.any():
+        design = np.column_stack((np.ones(len(seconds)), np.sin(phase), np.cos(phase)))
+        _, sine, cosine = np.linalg.lstsq(design, signals[:, valid], rcond=None)[0]
+        amplitude = np.hypot(sine, cosine)
+        # A constant level has no phase, including roundoff from the least-squares fit.
+        resolved = amplitude > 1e-10 * np.maximum(
+            1, np.max(np.abs(signals[:, valid]), axis=0)
+        )
+        delays[valid] = np.where(
+            resolved, -np.arctan2(cosine, sine) * CYCLE_S / (2 * np.pi), np.nan
+        )
+    return delays
+
+
+def cycle_difference(first, second):
+    """Return first minus second on the shorter arc of the ten-second cycle."""
+    delta = (first - second + CYCLE_S / 2) % CYCLE_S - CYCLE_S / 2
+    return np.where(np.abs(delta) <= ZERO_S, 0.0, delta)
+
+
+def timing_records(trials, estimates):
+    """Score only; the phase fit never changes the estimate or shifts an input waveform."""
+    records = []
+    for a, b in repeat_pairs(trials, (5, 6)):
+        per_trial = []
+        for trial in (a, b):
+            elapsed = trial.elapsed_ms[trial.score_span]
+            measured = trial.references[trial.score_span, 1]
+            estimates_here = estimates[trial.pilot, trial.number][trial.score_span]
+            waves = np.column_stack((measured, estimates_here))
+            cycles = []
+            for cycle in range(4):
+                use = elapsed // CYCLE_MS == cycle
+                cycles.append(cycle_delays(elapsed[use] / 1000, waves[use]))
+            per_trial.append(np.stack(cycles))
+        records.append((a.pilot, a.condition, cycle_difference(*per_trial)))
+    return records
+
+
+def timing_summary(data):
+    reference, prediction = data.T
+    valid = np.isfinite(reference) & np.isfinite(prediction)
+    belt = reference[valid]
+    wave = prediction[valid]
+    usable_reference = np.isfinite(reference) & (np.abs(reference) >= REFERENCE_SHIFT_S)
+    qualifying = np.abs(belt) >= REFERENCE_SHIFT_S
+    moves = np.abs(wave[qualifying])
+    correct = np.sign(wave[qualifying]) == np.sign(belt[qualifying])
+    # Keep ties and unavailable predictions in the reference-opportunity denominator.
+    direction = {
+        "reference_cycles": int(usable_reference.sum()),
+        "available": int(qualifying.sum()),
+        "correct_any_resolved_sign": int(correct.sum()),
+        "correct_at_least_one_tick": int((correct & (moves >= INFERENCE_TICK_S)).sum()),
+        "predicted_less_than_one_tick": int((moves < INFERENCE_TICK_S).sum()),
+    }
+    summary = {
+        "cycles": len(reference),
+        "reference_phase_available": int(np.isfinite(reference).sum()),
+        "both_phases_available": len(belt),
+        "direction_for_reference_shift": direction,
+        "first_earlier_or_later": {
+            label: {
+                "reference_cycles": int(
+                    np.count_nonzero(sign * reference >= REFERENCE_SHIFT_S)
+                ),
+                "correct_at_least_one_tick": int(
+                    np.count_nonzero(
+                        (sign * belt >= REFERENCE_SHIFT_S)
+                        & (sign * wave >= INFERENCE_TICK_S)
+                    )
+                ),
+            }
+            for label, sign in (("earlier", -1), ("later", 1))
+        },
+        "mean_absolute_timing_error_s": None,
+        "r": None,
+        "gain": None,
+        "predicted_difference_rms_s": None,
+    }
+    if len(belt):
+        error = cycle_difference(wave, belt)
+        summary["mean_absolute_timing_error_s"] = float(np.mean(np.abs(error)))
+        summary["predicted_difference_rms_s"] = float(np.sqrt(np.mean(wave**2)))
+        summary["r"] = correlation(belt, wave)
+        centered = belt - belt.mean()
+        if centered @ centered > ZERO_S**2:
+            summary["gain"] = float(
+                centered @ (wave - wave.mean()) / (centered @ centered)
+            )
+    return summary
+
+
+def report(replay):
+    trials = [t for t in load_trials(replay) if t.repeat in (5, 6)]
+    source, labels = released_estimates(replay, trials)
+    indices = [labels.index(m) for m in METHODS]
+    estimates = {key: values[:, indices] for key, values in source.items()}
+    absolute, paired = score_reserved(trials, estimates, METHODS)
+    records = timing_records(trials, estimates)
+    outputs = {}
+    for pilot, group in [(None, "both"), (1, "pilot1"), (2, "pilot2")]:
+        wave = absolute["balanced" if pilot is None else group]
+        repeat = paired["balanced"] if pilot is None else paired["pilots"][str(pilot)]
+        selected = [rows for p, _, rows in records if pilot is None or pilot == p]
+        differences = np.concatenate(selected)
+        outputs[group] = {
+            "trials": wave["trials"],
+            "pairs": repeat["pairs"],
+            "paired_ticks": repeat["scored_ticks"],
+            "methods": {
+                name: {
+                    "whole": {
+                        k: wave["methods"][name][k]
+                        for k in (
+                            "r",
+                            "plv",
+                            "depth_ratio_at_vernier_turns",
+                            "return_ratio_at_vernier_turns",
+                            "level_rmse",
+                        )
+                    },
+                    "between_attempts": {
+                        k: repeat["methods"][name][k]
+                        for k in ("delta_r", "delta_slope")
+                    },
+                    "cycle_timing": timing_summary(differences[:, [0, i + 1]]),
+                }
+                for i, name in enumerate(METHODS)
+            },
+        }
+    return {
+        "cycle_seconds": CYCLE_S,
+        "minimum_ticks_per_cycle": MIN_TICKS,
+        "reference_timing_threshold_s": REFERENCE_SHIFT_S,
+        "inference_tick_s": INFERENCE_TICK_S,
+        "subtraction": "repetition 5 minus repetition 6; positive timing difference means the first attempt peaked later",
+        "aggregation": "Whole waveform and between-attempt scores weight wearers and conditions equally. Timing statistics pool corresponding cycles within each group.",
+        "timing_measure": "Delay of the fitted ten-second fundamental relative to the cue schedule. This scoring-only fit uses one complete eligible cycle at a time.",
+        "groups": outputs,
+    }
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    print(json.dumps(report(cli.parse_args().replay), indent=2, allow_nan=False))

@@ -6,7 +6,7 @@ import unittest
 
 import numpy as np
 from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
-from polar_repeat_setup import RepeatSetupTracker
+from polar_repeat_setup import MATCHED_TIMING, RepeatSetupTracker
 
 STRONG = "repeat setup 0.03"
 METHODS = tuple(
@@ -76,6 +76,53 @@ def window(wave, clock, begin, end):
 
 
 class RepeatSetupPhysicsTests(unittest.TestCase):
+    def test_matched_projection_preserves_legacy_pair_and_held_marks(self):
+        packet, xyz, anchors, clock, start, _ = gravity_fixture(noisy=True)
+        default = RepeatSetupTracker.fit(packet, xyz, anchors, clock, start)
+        setup = packet < start + 20
+        tracker = RepeatSetupTracker.fit(
+            packet[setup],
+            xyz[setup],
+            anchors,
+            clock[clock < start + 20],
+            start,
+            projection_matched=True,
+        )
+        self.assertEqual(default.parameters(), tracker.parameters())
+        with self.assertRaisesRegex(ValueError, "projection_matched=True"):
+            default.projection_matched_level()
+        params = tracker.projection_matched_parameters()
+        self.assertGreater(params["gain"], 0)
+        self.assertFalse(np.allclose(params["coefficients"], default.coefficients))
+        self.assertTrue(np.isnan(tracker.projection_matched_level()))
+
+        pitch = np.array([-0.095, 0.0, 0.095])
+        marks = np.column_stack((np.sin(pitch), np.zeros(3), np.cos(pitch)))
+        report = tracker.check_marked_levels(marks)
+        expected = report.pop(MATCHED_TIMING)
+        self.assertEqual(report, default.check_marked_levels(marks))
+        self.assertEqual(expected["ordering"], "increasing")
+        self.assertLess(expected["levels"]["low"], 0)
+        self.assertGreater(expected["levels"]["high"], 1)
+        for label, mark in zip(("low", "middle", "high"), marks, strict=True):
+            held = []
+            for _ in range(120):
+                np.testing.assert_array_equal(tracker.step(mark), default.step(mark))
+                held.append(tracker.projection_matched_level())
+                self.assertEqual(held[-1], tracker.projection_matched_level())
+            # Four consecutive seconds after settling at each independently marked level.
+            np.testing.assert_allclose(
+                held[-40:], expected["levels"][label], atol=1e-12, rtol=0
+            )
+        for absent in (None, np.full(3, np.nan)):
+            self.assertTrue(np.isnan(tracker.step(absent)).all())
+            self.assertTrue(np.isnan(tracker.projection_matched_level()))
+            tracker.step(marks[1])
+            self.assertAlmostEqual(
+                tracker.projection_matched_level(), expected["levels"]["middle"]
+            )
+        self.assertEqual(params, tracker.projection_matched_parameters())
+
     def test_independent_marked_levels_detect_reversed_setup_without_changing_tracking(
         self,
     ):
@@ -228,8 +275,8 @@ class RepeatSetupPhysicsTests(unittest.TestCase):
     def test_four_second_box_and_graded_levels(self):
         inputs = gravity_fixture()
         clock = inputs[3]
-        waves, _ = repeat_setup_inputs(*inputs)
-        for name in METHODS:
+        waves, _ = repeat_setup_inputs(*inputs, projection_matched=True)
+        for name in (*METHODS, MATCHED_TIMING):
             with self.subTest(method=name):
                 wave = waves[name]
                 self.assertTrue(np.all(np.isnan(wave[clock < 20])))
@@ -298,7 +345,13 @@ class RepeatSetupPhysicsTests(unittest.TestCase):
         packet, xyz, anchors, clock, start, raw = gravity_fixture(noisy=True)
         raw = raw.reshape(-1, 36, 3)
         full, fits = repeat_setup_inputs(
-            packet, xyz, anchors, clock, start, raw.reshape(-1, 3)
+            packet,
+            xyz,
+            anchors,
+            clock,
+            start,
+            raw.reshape(-1, 3),
+            projection_matched=True,
         )
         prefix = clock <= 58
         past = packet <= clock[prefix][-1]
@@ -308,16 +361,23 @@ class RepeatSetupPhysicsTests(unittest.TestCase):
             anchors,
             clock[prefix],
             start,
-            raw[past].reshape(-1, 3),
+            None,  # Native rows are redundant once the completed packet means are known.
+            projection_matched=True,
         )
         self.assertEqual(fits, before)
         keep = (packet < 38) | (packet >= 42)
         gapped, after = repeat_setup_inputs(
-            packet[keep], xyz[keep], anchors, clock, start, raw[keep].reshape(-1, 3)
+            packet[keep],
+            xyz[keep],
+            anchors,
+            clock,
+            start,
+            raw[keep].reshape(-1, 3),
+            projection_matched=True,
         )
         self.assertEqual(fits, after)
         resume = np.flatnonzero(clock >= packet[packet >= 42][0])[0]
-        for name in METHODS:
+        for name in (*METHODS, MATCHED_TIMING):
             with self.subTest(method=name):
                 np.testing.assert_allclose(
                     full[name][prefix], partial[name], rtol=0, atol=1e-12

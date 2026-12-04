@@ -5,11 +5,12 @@ layout: default
 
 # Can Polar follow changes in breathing depth?
 
-Learning from two paced setup breaths improved how closely Polar followed
-the Vernier belt during later paced breathing. The calibrated-gain version
-reproduced 72% of the belt’s rise and 73% of its fall. It still missed
-many differences in how deeply a person breathed from one attempt to the
-next. [Plot the calibrated-gain trace against Vernier](../../?plot=control&readout=control_repeat_setup_gain#waveform-comparison)
+During two setup breaths, the Polar H10 learns how chest tilt changes as
+the wearer breathes. Matching its timing correction to that tilt produced
+77% of the Vernier belt’s rise and 78% of its fall during later paced
+breathing. With the cue off, deeper breaths usually produced larger Polar
+movements, though the scale differed between wearers.
+[Plot matched timing against Vernier](../../?plot=control&readout=control_projection_matched#waveform-comparison)
 
 ## What the two pilots measured
 
@@ -20,13 +21,15 @@ the estimated change between attempts grew one setup unit per unit of
 measured belt change. The two wearers saw Vernier-driven feedback during the
 original paced experiment.
 
-| Polar readout | Vernier r | Phase locking | Rise / fall gain | Difference r | Difference gain |
+| Waveform | Vernier r | Phase locking | Rise / fall gain | Difference r | Difference gain |
 |---|---:|---:|---:|---:|---:|
 | Fast Polar | 0.700 | 0.905 | 0.417 / 0.436 | 0.182 | 0.195 |
 | Two-breath setup | 0.700 | 0.912 | 0.427 / 0.447 | 0.194 | 0.225 |
-| Two-breath setup · calibrated gain | **0.731** | 0.900 | **0.721 / 0.731** | **0.232** | **0.418** |
+| Two-breath setup · calibrated gain | 0.731 | 0.900 | 0.721 / 0.731 | 0.232 | 0.418 |
+| Two-breath setup · matched timing | 0.743 | 0.923 | 0.774 / 0.783 | 0.228 | 0.434 |
 | Radial correction | 0.663 | 0.858 | 0.457 / 0.466 | 0.179 | 0.222 |
 | SOBI tilt | 0.441 | 0.911 | 0.426 / 0.438 | 0.140 | 0.229 |
+| Recorded cue alone | 0.938 | 0.986 | 0.699 / 0.726 | 0.008 | 0.006 |
 
 During the final three-minute baselines, the target stream was silent. In
 Pilot 1, the radial correction reproduced 1.003 times the Vernier rise and
@@ -98,6 +101,87 @@ each test pair raised the average to 0.301. These are retrospective
 checks. A single fixed delay explains little of the missing agreement.
 [Timing diagnostic](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_deviations.py)
 
+## Matched timing
+
+**Plain language.** Two setup breaths tell Polar how much forward and sideways
+tilt to combine into a single signal. The earlier calibrated-gain version
+learned its timing adjustment from forward tilt before adding the sideways
+contribution. The new version learns the adjustment after combining both.
+Once setup ends, only recent H10 measurements move the trace. Deeper
+movements can take it past the setup range. A steady tilt keeps its level
+once the two-second motion history settles.
+[Open this waveform in the replay](../../?plot=control&readout=control_projection_matched#waveform-comparison)
+
+**Technical calculation.** Keep the two-breath projection with sideways
+shrinkage 0.03. Fit the ten lagged-coordinate differences to the setup
+cue residual after subtracting the combined static projection. Use the
+same ridge penalty of 0.03, then recompute the two fixed scale anchors
+using this adjusted signal. Vernier scores the output afterward. Paced
+waveform r increased from 0.731 to 0.743 and PLV from 0.900 to 0.923.
+Absolute level RMSE went from 0.672 to 0.678 setup spans. Between
+attempts at the same cue, correlation went from 0.232 to 0.228 and gain
+from 0.418 to 0.434. Both versions identified the deeper attempt in 13
+of 20 qualifying paired breaths.
+
+**Sources.** This variant arose during development on the two archived
+pilots. In their final uncued baselines its waveform r was 0.537 and 0.616,
+and its mean level was 1.021 spans above and 0.121 spans below Vernier,
+respectively. [Streaming calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_repeat_setup.py) · [Benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_repeat_setup.py)
+
+## Does Polar recognize deeper uncued breaths?
+
+**Plain language.** During each wearer’s final three-minute rest, a
+larger Vernier breath usually produced a larger Polar rise. The table
+compares the two sensors at the belt’s trough and following peak.
+Depth rank correlation measures whether breaths appear in the same order
+from shallowest to deepest. A median rise gain of 1 means equal movement.
+[Plot all 44 breaths](../../?plot=control#uncued-breath-depth)
+
+| Polar readout | Depth rank correlation, Pilot 1 / 2 | Median rise gain, Pilot 1 / 2 |
+|---|---:|---:|
+| Fast Polar | 0.650 / 0.659 | 0.882 / 0.358 |
+| Two-breath calibrated gain | 0.815 / 0.608 | 1.333 / 0.598 |
+| Two-breath matched timing | 0.817 / 0.642 | 1.251 / 0.707 |
+
+**Technical calculation.** Detect turns for scoring after Gaussian smoothing
+with a 0.15 s standard deviation. Require 1.5 s between peaks of the same
+kind and 10% of the channel’s 5th–95th percentile span as prominence. Score
+unsmoothed rises and falls on complete belt trough–peak–trough cycles.
+Matched timing moved in the belt’s direction on all 27 cycles in Pilot 1
+and 17 in Pilot 2. Compared with the preceding breath, it agreed whether
+depth increased or decreased on 21 of 26 and 12 of 16 transitions.
+
+Finding the turns from Polar alone was harder. Within one second, 27 of 30
+Polar peaks matched 29 belt peaks in Pilot 1. In Pilot 2 only 15 of 30
+matched 19 belt peaks. Each turn could match once. Only 9 complete cycles
+in Pilot 1 and none in Pilot 2 had both troughs and the intervening peak
+independently matched. The baselines show natural changes in chest movement.
+Neither contained an instructed hold or a record of the wearer’s intended depth.
+
+**Sources.** The scoring script includes detector and timing-tolerance
+sensitivity checks. [Uncued-breath analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_uncued_breaths.py) · [Per-breath measurements](../../replay/pilot-uncued-depth.csv)
+
+## What can the cue predict on its own?
+
+**Plain language.** Even a trace made entirely from the pacing cue scored
+r = 0.938 against Vernier. When a person followed the same cue differently
+on the next attempt, the cue was nearly identical. Its correlation with
+those measured differences was only 0.008.
+
+**Technical calculation.** Score the actual recorded cue on the same
+24 paced windows and 12 matched pairs as each Polar trace. To measure
+a change in timing, fit the ten-second fundamental to each eligible cycle
+at its recorded times, then subtract the second attempt’s phase delay from
+the first. Of 48 matched cycle pairs, 14 differed by at least 0.30 s on
+Vernier, all in Pilot 1. The calibrated-gain Polar trace identified the
+direction of 11 of those shifts with a change of at least one 0.1 s
+inference tick. Matched timing identified 10 of 14. The recorded cue
+produced zero such responses.
+
+**Sources.** These phase fits are retrospective timing measurements.
+The tracker receives no cue during these trials.
+[Cue and timing comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_cue_control.py)
+
 ## Radial correction
 
 **Plain language.** The fast Polar estimate uses the way the strap tilts.
@@ -168,6 +252,12 @@ content and repeated the same fit. The six within-pair 95th percentiles
 averaged 0.658 and 0.477. Pilot 1’s measured value was above this descriptive
 comparison and Pilot 2’s was below it.
 [Timing splits, features and diagnostic scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_axis_information.py)
+
+Using each wearer’s first uncued baseline to learn the belt relationship
+from the same six XYZ time points reached r = 0.779 and 0.725 on their final
+uncued baseline. Even fitting the linear weights to the final interval itself
+gave at most 0.854 and 0.762 with those inputs. These are diagnostics for
+this particular input set, computed with access to the wearer’s Vernier data.
 
 ## What happened on holds?
 

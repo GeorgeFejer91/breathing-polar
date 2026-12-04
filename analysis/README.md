@@ -969,6 +969,14 @@ overlays the fixed-scale estimates with Vernier on both final baselines.
   same-cue difference agreement at 31 time shifts on identical ticks.
   The earlier-trial selection uses repetitions 2 and 3. Test-trial optima
   show how much a choice informed by the evaluation belts would gain.
+- Add `--projection-matched` to the two-breath benchmark to fit the timing
+  correction to the combined forward and sideways tilt used during feedback.
+  Run `uv run analysis/benchmark_cue_control.py` to score the recorded cue on
+  the same 24 trials and compare phase shifts between matched breath cycles.
+- Run `uv run analysis/benchmark_uncued_breaths.py` to compare independently
+  detected peaks and troughs with depth measured at Vernier turn times in
+  both final baselines. `uv run analysis/plot_axis_comparison.py --breath-depth`
+  regenerates the [44-breath figure and CSV](https://georgefejer91.github.io/breathing-polar/?plot=control#uncued-breath-depth).
 - Run `uv run analysis/benchmark_axis_information.py` to measure the
   predictive information in raw XYZ, tilt, magnitude and six causal taps
   through 2 s. The same-wearer Vernier fits and in-window maxima are
@@ -1010,6 +1018,15 @@ the settings are frozen. Select `polar_repeat_setup` for the fixed-gain
 mapping or `polar_repeat_setup_gain` for the stronger sideways adjustment
 with its midpoint and gain fixed from the two breaths. Both are emitted
 on the comparison stream. The participant sees the selected one.
+
+To compare the calibrated-gain and matched-timing readouts in the same session,
+run the same acquisition command with `--projection-matched-timing` in place
+of `--two-breath-setup`. Set `--feedback-mapping polar_projection_matched` to
+show matched timing, or `--feedback-mapping polar_repeat_setup_gain` to show
+the earlier calibrated-gain readout. Both emissions share each timestamp.
+A synthetic H10 packet run held high, middle and low outputs at 1.263,
+0.507 and −0.249 in their final seconds and the display blanked during a
+dropout. [Archived wearer results and timing calculation](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#matched-timing)
 
 The packet log records device endpoints, host receipts and input quality.
 The host receipt serves as the latest-sample availability proxy. The

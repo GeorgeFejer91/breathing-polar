@@ -199,10 +199,7 @@ representation.
   one and still had large absolute level error. Earlier same-wearer
   belt labels gave r up to 0.788 and 0.686. Simulated steady levels
   stayed fixed once the motion history settled.
-- [x] Add an [unclipped Vernier comparison to the replay](../analysis/README.md#bio-responsiveness-view-in-the-replay).
-  Preserve levels beyond the setup range on one fixed axis and show
-  Vernier correlation, phase locking, separate rise/fall gains and
-  absolute level error for the two fixed-gain Polar traces.
+- [x] Add an [unclipped Vernier comparison to the replay](../analysis/README.md#bio-responsiveness-view-in-the-replay) with levels beyond the setup range on one fixed axis. The table shows Vernier correlation, phase locking, separate rise/fall gains and absolute level error.
 - [x] Add a [real-time Polar-only three-level setup and LSL bridge](../analysis/README.md#live-three-level-polar-calibration).
   Local loopback verified out-of-range levels, explicit absence on
   dropout, recovery at the fixed middle, and output timestamps. The
@@ -311,6 +308,7 @@ representation.
 - [x] [Plot both final three-minute baselines](../analysis/README.md#three-minute-relaxation-baselines) with the previously frozen fast settings. Vernier r was 0.570 and 0.630 and mean level error was +0.927 and +0.105 setup units.
 - [x] [Fit a fixed Polar projection and gain from two paced setup breaths](../docs/polar-tracking/control/index.md#repeat-setup-tilt). The calibrated-gain replay reached Vernier r = 0.731, rise/fall gain = 0.721/0.731 and same-cue difference r = 0.232. At the final uncued baselines r was 0.543/0.572. The old pilots did not receive this feedback. A delay optimized on the test data made little difference.
 - [x] [Run both two-breath estimates through the live display](../analysis/README.md#run-the-two-breath-setup-as-live-polar-feedback). The common online model reproduced the two pilots' replay. Synthetic packet input produced distinct four-second high, middle and low outputs and blanked the display during a dropout. The separate marked levels expose an inverted setup direction. Human closed-loop evidence is still pending.
+- [x] [Match the timing correction to the final two-axis projection](../docs/polar-tracking/control/index.md#matched-timing) and compare it with calibrated gain in the replay and live OSC tracker. On 24 paced trials it reached Vernier r = 0.743, PLV = 0.923 and rise/fall gains of 0.774/0.783. Repeat-difference r was 0.228, while the cue alone gave 0.938 for whole waveforms and 0.008 for differences. Across 27 and 17 uncued breaths, matched-timing depth rank correlations were 0.817/0.642, with 15 extra detected peaks in the second pilot. Use the paired wearer-directed block below to test actual control.
 - [x] [Compare rest-trained axes, radial acceleration, and labeled high and low plateaus](../docs/polar-tracking/control/index.md). Paced r was 0.441 and 0.663 for the two alternatives. A belt-trained diagnostic reached repeat-difference r = 0.494 and 0.032. The wearer scorer now measures high–low gain separately at emission and display, with explicit missing-data reasons.
 - [ ] Compare H10 placement, posture, peak and trough fidelity in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
 - [ ] Validate depth changes, four-second and longer holds at multiple levels, and self-chosen pace with isolated cues and independent airflow for hold labels.

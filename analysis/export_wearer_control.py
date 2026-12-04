@@ -12,7 +12,12 @@ from pathlib import Path
 import numpy as np
 from convert_xdf_to_csv import channel_labels
 from polar_control_display import DISPLAY_CHANNELS, DisplayScale
-from polar_voluntary_tracker import COMPARISON_MODES, COMPARISON_TYPE, OUTLET_LABELS
+from polar_voluntary_tracker import (
+    COMPARISON_MODES,
+    COMPARISON_TYPE,
+    OSC_MODES,
+    OUTLET_LABELS,
+)
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
 
@@ -125,11 +130,15 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     ):
         raise ValueError("Polar comparison must share every original emission tick")
     labels = COMPARISON_MODES[mode]
+    if (mode == "projection_matched" or "comparison_channels" in setup) and setup.get(
+        "comparison_channels"
+    ) != list(labels):
+        raise ValueError(
+            "The sidecar comparison channels disagree with the recorded mode"
+        )
     chosen = setup["feedback_mapping"]
     # These modes publish two complete branches or mark the same tick missing in both.
-    corrected = (
-        mode in ("packet", "two_breath") or setup["corrected_calibration"] is not None
-    )
+    corrected = mode in OSC_MODES or setup["corrected_calibration"] is not None
     expected = np.isfinite(polar)
     if (
         chosen not in labels

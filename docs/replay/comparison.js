@@ -45,13 +45,16 @@ export const CONTROL_CHANNELS = [
     color: '#006778', shape: WINNER_STYLES[1][1]},
   {id: 'control_repeat_setup_gain', label: 'Two-breath setup · calibrated gain', method: 'control-repeat-setup-gain',
     color: '#aa394c', shape: WINNER_STYLES[0][1]},
+  {id: 'control_projection_matched', label: 'Two-breath setup · matched timing', method: 'control-projection-matched',
+    color: '#603a91', shape: WINNER_STYLES[5][1]},
 ];
-const CONTROL_VERSION = 'two-breath-setup';
+const CONTROL_VERSION = 'matched-timing';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];
+const CUE_CONTROL = {id: 'recorded_cue', label: 'Recorded cue alone', method: 'control-cue-only'};
 const REPEAT_CHANNELS = [...CONTROL_CHANNELS,
   {id: 'harmonic_guarded', label: 'Paced harmonic with motion guard', method: 'control-harmonic-guard'},
-  {id: 'recorded_cue', label: 'Recorded cue'},
+  CUE_CONTROL,
 ];
 const VISIBLE_WINNERS = 6;
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
@@ -378,7 +381,7 @@ export function createComparison(onChange) {
   function showControlScores(payload) {
     const [low, high] = payload.scale ?? [];
     if (!Number.isFinite(low) || !Number.isFinite(high) || low >= 0 || high <= 1
-        || !Number.isInteger(payload.reserved_trials)
+        || !Number.isInteger(payload.reserved_trials) || CONTROL_SCORES.some(key => !Number.isFinite(payload.cue_scores?.[key]))
         || CONTROL_CHANNELS.some(({id}) => CONTROL_SCORES.some(key => !Number.isFinite(payload.scores?.[id]?.[key])))) {
       throw new Error('Invalid control scores');
     }
@@ -401,7 +404,8 @@ export function createComparison(onChange) {
     }
     document.getElementById('control-scores-caption').textContent = payload.reserved_trials + ' reserved paced trials';
     controlScale = [low, high];
-    controlRows.replaceChildren(...scoreRows(CONTROL_CHANNELS, payload.scores, CONTROL_SCORES));
+    controlRows.replaceChildren(...scoreRows(CONTROL_CHANNELS, payload.scores, CONTROL_SCORES),
+      ...scoreRows([CUE_CONTROL], {recorded_cue: payload.cue_scores}, CONTROL_SCORES));
     document.getElementById('control-scores').hidden = false;
     const repeats = payload.repeat_differences;
     if (!Number.isInteger(repeats?.pairs) || !Number.isInteger(repeats.scored_ticks)

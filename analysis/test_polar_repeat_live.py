@@ -9,7 +9,14 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 from polar_packet_readout import Packet
-from polar_repeat_live import CUES, PacketInput, capture_setup, run_two_breath, track
+from polar_repeat_live import (
+    CUES,
+    MATCHED_LEVELS,
+    PacketInput,
+    capture_setup,
+    run_two_breath,
+    track,
+)
 from polar_voluntary_tracker import arguments
 
 
@@ -49,6 +56,126 @@ class SimulatedMini:
 
 
 class RepeatLiveTests(unittest.TestCase):
+    def test_independent_projection_gain_failure_stops_paced_setup(self):
+        from polar_repeat_setup import STRONG
+
+        model = Mock()
+        model.weights = {STRONG + " cue gain": 1.0}
+        model.projection_matched_parameters.return_value = {"gain": None}
+        windows = {}
+        feed = SimulatedMini(windows)
+        with (
+            patch("polar_repeat_setup.RepeatSetupTracker.fit", return_value=model),
+            patch("builtins.input", return_value=""),
+            redirect_stdout(io.StringIO()),
+            self.assertRaisesRegex(ValueError, "positive projection-matched gain"),
+        ):
+            capture_setup(
+                feed,
+                PacketInput(100, Mock()),
+                feed.clock,
+                windows,
+                [],
+                projection_matched=True,
+            )
+
+    def test_projection_matched_captures_two_named_branches_and_shares_missing_ticks(
+        self,
+    ):
+        from polar_repeat_setup import MATCHED_TIMING, STRONG
+
+        with tempfile.TemporaryDirectory() as folder:
+            args = arguments(
+                [
+                    "--osc-acc-address",
+                    "/H10_ACC",
+                    "--osc-acc-rate",
+                    "100",
+                    "--projection-matched-timing",
+                    "--csv",
+                    str(Path(folder) / "session.csv"),
+                    "--duration-s",
+                    "0.5",
+                ]
+            )
+            self.assertEqual(args.comparison_mode, "projection_matched")
+            model = Mock()
+            marked = {"levels": {}, "steps": {}, "ordering": "increasing"}
+            model.check_marked_levels.return_value = {
+                STRONG + " cue anchors": marked,
+                MATCHED_TIMING: marked,
+            }
+            model.parameters.return_value = {}
+            model.projection_matched_parameters.return_value = {
+                "gain": 1.0,
+                "center": 0.1,
+            }
+            last_seen = []
+
+            def read(xyz):
+                last_seen.append(xyz)
+                return (0.25, 1.25) if xyz is not None else (np.nan, np.nan)
+
+            model.step.side_effect = read
+            model.projection_matched_level.side_effect = lambda: (
+                -0.5 if last_seen[-1] is not None else np.nan
+            )
+            feed = SimulatedMini({})
+            peer, main = Mock(), Mock()
+
+            def setup(
+                inlet, source, clock, windows, announcements, *, projection_matched
+            ):
+                self.assertTrue(projection_matched)
+                # First tracking tick is missing; the second notification confirms cadence.
+                for packet in inlet.pull_packets(timeout=0.36):
+                    source.observe(packet)
+                return model, clock() - 0.1
+
+            def drive(*a, **kw):
+                return track(
+                    *a, sleep=lambda dt: setattr(feed, "now", feed.now + dt), **kw
+                )
+
+            with (
+                patch("builtins.input", return_value=""),
+                redirect_stdout(io.StringIO()),
+                patch("polar_repeat_live.capture_setup", side_effect=setup),
+                patch("polar_repeat_live.track", side_effect=drive),
+            ):
+                run_two_breath(
+                    args,
+                    feed,
+                    main,
+                    peer,
+                    feed.clock,
+                    lambda *a, **kw: ([[0, 0, 1000]], (1, 2)),
+                    "session-comparison",
+                )
+            sidecar = json.loads(args.csv.with_suffix(".setup.json").read_bytes())[
+                "projection_matched_check"
+            ]
+            self.assertEqual(sidecar["feedback_mapping"], MATCHED_LEVELS[1])
+            self.assertEqual(sidecar["comparison_channels"], list(MATCHED_LEVELS))
+            self.assertEqual(set(sidecar["marked_level_check"]), set(MATCHED_LEVELS))
+            self.assertEqual(
+                sidecar["projection_matched_parameters"], {"gain": 1.0, "center": 0.1}
+            )
+            observed = np.asarray(
+                [call.args[0] for call in peer.push_sample.call_args_list]
+            )
+            self.assertTrue(np.isnan(observed[0]).all())
+            np.testing.assert_array_equal(observed[-1], [1.25, -0.5])
+            for primary, other in zip(
+                main.push_sample.call_args_list,
+                peer.push_sample.call_args_list,
+                strict=True,
+            ):
+                np.testing.assert_equal(primary.args[0][0], other.args[0][1])
+                self.assertEqual(primary.kwargs["timestamp"], other.kwargs["timestamp"])
+            self.assertEqual(model.step.call_count, len(observed))
+            self.assertEqual(model.projection_matched_level.call_count, len(observed))
+
     def test_setup_marks_real_cue_transitions_and_extrapolates_held_motion(self):
         windows, cues = {}, []
         feed = SimulatedMini(windows)

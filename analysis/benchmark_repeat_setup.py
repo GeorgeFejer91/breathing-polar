@@ -19,6 +19,7 @@ from benchmark_pilot_baselines import (
 from benchmark_polar_correlation import load_trials
 from benchmark_polar_only import packet_grid
 from polar_repeat_setup import (
+    MATCHED_TIMING,
     PRIMARY,
     REGULARIZATIONS,
     STRONG,
@@ -29,20 +30,26 @@ from reconstruct_pilot_feedback import ROOT, read_recording
 from threadpoolctl import threadpool_limits
 
 
-def repeat_setup_inputs(packet, xyz, range_setup, clock, start, raw_mg):
+def repeat_setup_inputs(
+    packet, xyz, range_setup, clock, start, raw_mg, *, projection_matched=False
+):
     """Run each offline comparison on the same fitted state and ticks as the live pair.
 
     The native raw_mg argument is retained for existing replay callers; the fitted
     between-packet correction requires only the completed packet means in g.
     """
-    tracker = RepeatSetupTracker.fit(packet, xyz, range_setup, clock, start)
+    tracker = RepeatSetupTracker.fit(
+        packet, xyz, range_setup, clock, start, projection_matched=projection_matched
+    )
     grid, fresh, _ = packet_grid(packet, xyz, clock)
     points = np.full((len(clock), 2), np.nan)
     motion = np.full(len(clock), np.nan)
+    waves = {MATCHED_TIMING: np.full(len(clock), np.nan)} if projection_matched else {}
     for i in np.flatnonzero(clock - start >= 20):
         points[i], motion[i] = tracker.step_components(grid[i] if fresh[i] else None)
+        if projection_matched:
+            waves[MATCHED_TIMING][i] = tracker.projection_matched_level()
     weights = tracker.weights
-    waves = {}
     for name, _ in REGULARIZATIONS:
         sideways = weights[name]
         waves[name] = output_level(points, motion, sideways)
@@ -56,10 +63,12 @@ def repeat_setup_inputs(packet, xyz, range_setup, clock, start, raw_mg):
                     if gain is None
                     else output_level(points, motion, sideways, gain, offset)
                 )
+    if projection_matched:
+        weights = {**weights, MATCHED_TIMING: tracker.projection_matched_parameters()}
     return waves, weights
 
 
-def repeat_setup_readouts(timeline, raw_mg):
+def repeat_setup_readouts(timeline, raw_mg, *, projection_matched=False):
     return repeat_setup_inputs(
         timeline.packet,
         timeline.xyz,
@@ -67,10 +76,11 @@ def repeat_setup_readouts(timeline, raw_mg):
         timeline.clock,
         timeline.windows[0][-2],
         raw_mg,
+        projection_matched=projection_matched,
     )
 
 
-def report(data, replay):
+def report(data, replay, *, projection_matched=False):
     trials = [t for t in load_trials(replay) if t.repeat in (5, 6)]
     files = sorted(data.glob("*/metadata.json"))
     if len(files) != 2 or len(trials) != 24:
@@ -80,7 +90,9 @@ def report(data, replay):
         streams = read_recording(file.parent)
         t, belt = prepare_baselines(streams)
         raw = streams["Accelerometer"][1]
-        waves, weights[pilot] = repeat_setup_readouts(t, raw)
+        waves, weights[pilot] = repeat_setup_readouts(
+            t, raw, projection_matched=projection_matched
+        )
         begin, stop = t.periods["post_baseline"]
         waves[FAST] = final_readouts(
             t.packet, t.xyz, {30: t.range_setup}, t.windows, t.clock, raw, stop
@@ -105,6 +117,19 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data/xdf-csv")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument(
+        "--projection-matched",
+        action="store_true",
+        help="also score the experimental projection-matched timing readout",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
-        print(json.dumps(report(args.data, args.replay), indent=2, allow_nan=False))
+        print(
+            json.dumps(
+                report(
+                    args.data, args.replay, projection_matched=args.projection_matched
+                ),
+                indent=2,
+                allow_nan=False,
+            )
+        )

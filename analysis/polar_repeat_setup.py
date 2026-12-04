@@ -10,6 +10,7 @@ SMOOTH_S = 0.12
 MAX_AGE = 0.75
 PRIMARY = "repeat setup 0.25"
 STRONG = "repeat setup 0.03"
+MATCHED_TIMING = "projection-matched timing"
 ALPHA = -np.expm1(-1 / (HZ * SMOOTH_S))
 DELAYS = (4, 8, 12, 16, 20)
 SCALE_PADDING = 1.4
@@ -102,9 +103,20 @@ class RepeatSetupTracker:
         self.weights = weights
         self._smooth = None
         self._recent = deque(maxlen=max(DELAYS) + 1)
+        self._matched = None
+        self._matched_level = np.nan
 
     @classmethod
-    def fit(cls, packet_times, packet_xyz_g, range_setup_xyz_g, clock, cue_start):
+    def fit(
+        cls,
+        packet_times,
+        packet_xyz_g,
+        range_setup_xyz_g,
+        clock,
+        cue_start,
+        *,
+        projection_matched=False,
+    ):
         """Fit once from completed packets and two 10 s cycles of the six-breath/min setup cue.
 
         range_setup_xyz_g is the preceding dedicated range capture sampled at 10 Hz.
@@ -199,6 +211,14 @@ class RepeatSetupTracker:
                 weights[name + " cue gain"] = gain
                 weights[name + " cue center"] = offset
         tracker = cls(radius, axis, tangent, center, scale, coefficients, weights)
+        if projection_matched:
+            # Fit the timing residual *after* freezing the final two-axis projection.
+            static = setup @ np.array([1.0, weights[STRONG]])
+            matched = corrections(
+                history[within], 0.25 * cue[within], static[within], 0.03
+            )
+            gain, offset = two_cycle_scale(static + history @ matched, 0.25 * cue)
+            tracker._matched = (matched, gain, offset)
         tracker._smooth = smooth[-1].copy()
         tracker._recent.extend(points[-tracker._recent.maxlen :].copy())
         return tracker
@@ -220,6 +240,29 @@ class RepeatSetupTracker:
             "weights": self.weights.copy(),
         }
 
+    def projection_matched_parameters(self):
+        """Frozen parameters unique to the opt-in readout, separate from the live pair."""
+        if self._matched is None:
+            raise ValueError(
+                "Fit with projection_matched=True to enable the experimental readout"
+            )
+        coefficients, gain, center = self._matched
+        return {
+            "sideways_weight": self.weights[STRONG],
+            "lag_ticks": list(DELAYS),
+            "coefficients": coefficients.tolist(),
+            "gain": gain,
+            "center": center,
+        }
+
+    def projection_matched_level(self):
+        """Read the experimental estimate after step()/step_components(), without advancing it."""
+        if self._matched is None:
+            raise ValueError(
+                "Fit with projection_matched=True to enable the experimental readout"
+            )
+        return float(self._matched_level)
+
     def step_components(self, xyz_g):
         """Advance the common filter once. Return (two tilt coordinates, history correction)."""
         if xyz_g is not None:
@@ -229,6 +272,7 @@ class RepeatSetupTracker:
         if xyz_g is None or not np.isfinite(xyz_g).all():
             self._smooth = None
             self._recent.clear()
+            self._matched_level = np.nan
             return np.full(2, np.nan), np.nan
         corrected = remove_direction(xyz_g, self.axis, self.radius, 1)
         if self._smooth is None:
@@ -239,7 +283,14 @@ class RepeatSetupTracker:
         self._recent.append(point)
         recent = self._recent
         prior = np.array([recent[max(0, len(recent) - lag - 1)] for lag in DELAYS])
-        motion = float((prior - point).ravel() @ self.coefficients)
+        deltas = (prior - point).ravel()
+        motion = float(deltas @ self.coefficients)
+        if self._matched is not None:
+            coefficients, gain, center = self._matched
+            if gain is not None:
+                self._matched_level = output_level(
+                    point, deltas @ coefficients, self.weights[STRONG], gain, center
+                )
         return point, motion
 
     def _selected_levels(self, point, motion):
@@ -285,12 +336,22 @@ class RepeatSetupTracker:
                 for k, v in zip(names, values, strict=True)
             }
 
+        steady = dict(
+            zip(
+                (PRIMARY, STRONG + " cue anchors"),
+                self._selected_levels(points, 0.0),
+                strict=True,
+            )
+        )
+        if self._matched is not None:
+            _, gain, center = self._matched
+            steady[MATCHED_TIMING] = (
+                np.full(len(points), np.nan)
+                if gain is None
+                else output_level(points, 0.0, self.weights[STRONG], gain, center)
+            )
         result = {}
-        for name, levels in zip(
-            (PRIMARY, STRONG + " cue anchors"),
-            self._selected_levels(points, 0.0),
-            strict=True,
-        ):
+        for name, levels in steady.items():
             steps = np.diff(levels)
             if not np.isfinite(steps).all():
                 ordering = "unavailable"

@@ -20,6 +20,7 @@ from benchmark_volitional_gravity import calibrate, corrected_inputs
 from benchmark_volitional_posture import posture_bank
 from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from export_replay_winners import REPEATS, trial_rows, write_json
+from polar_repeat_setup import MATCHED_TIMING
 from threadpoolctl import threadpool_limits
 
 TILT_COLUMNS = (
@@ -30,7 +31,7 @@ TILT_COLUMNS = (
     "control_tilt_high",
     "control_gravity_fast",
 )
-COLUMNS = (*TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain")
+COLUMNS = (*TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain", "control_projection_matched")
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
 
@@ -55,7 +56,9 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
         penalties=[FAST_CORRECTED[3]],
         gains=[FAST_CORRECTED[4]],
     )[FAST_CORRECTED]
-    repeat, _ = repeat_setup_inputs(packet, xyz, setup[30], clock, windows[0][-2], raw_mg)
+    repeat, _ = repeat_setup_inputs(
+        packet, xyz, setup[30], clock, windows[0][-2], raw_mg, projection_matched=True
+    )
     # Reserve the entire first paced trial for setup, as for the other replayed readouts.
     after_setup_trial = clock >= windows[0][-1]
     return np.column_stack(
@@ -67,6 +70,7 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
             fast,
             np.where(after_setup_trial, repeat[PRIMARY], np.nan),
             np.where(after_setup_trial, repeat["repeat setup 0.03 cue anchors"], np.nan),
+            np.where(after_setup_trial, repeat[MATCHED_TIMING], np.nan),
         )
     )
 
@@ -106,9 +110,15 @@ def build(data, replay):
                 # Preserve the original bank's floating-point reduction order.
                 score_rows.append(np.vstack((
                     vernier_scores(reference, waves[:, :len(TILT_COLUMNS)]),
-                    vernier_scores(reference, waves[:, len(TILT_COLUMNS):]),
+                    vernier_scores(reference, waves[:, len(TILT_COLUMNS):-1]),
+                    vernier_scores(reference, waves[:, -1:]),
                 )))
     levels = balanced(np.asarray(score_rows), held_out, range(len(held_out)))
+    cue_rows = [
+        vernier_scores(t.references[t.score_span, 1], t.references[t.score_span, :1])
+        for t in held_out
+    ]
+    cue = balanced(np.asarray(cue_rows), held_out, range(len(held_out)))[0]
     projection = {
         "format": "respyra-winner-traces-v1",
         "columns": list(COLUMNS),
@@ -117,6 +127,7 @@ def build(data, replay):
             float(np.ceil((high + 0.1) * 2) / 2),
         ],
         "reserved_trials": len(held_out),
+        "cue_scores": dict(zip(OUTCOMES, cue.tolist(), strict=True)),
         "scores": dict(
             zip(
                 COLUMNS,
@@ -157,7 +168,7 @@ if __name__ == "__main__":
         payload = build(args.data, args.replay)
         metadata = {
             key: payload.pop(key)
-            for key in ("scale", "reserved_trials", "scores", "repeat_differences")
+            for key in ("scale", "reserved_trials", "scores", "cue_scores", "repeat_differences")
         }
         write_json(args.replay / "pilot-control-scores.json", metadata)
         write_json(args.replay / "pilot-winners-control.json", payload)
