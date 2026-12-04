@@ -11,11 +11,14 @@ from pathlib import Path
 import numpy as np
 from benchmark_curved_setup import block_changes, summarize
 from benchmark_motion_agreement import paced_scores
+from benchmark_paired_breaths import reserved_depth_by_pilot
 from benchmark_paired_deviations import released_estimates
 from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import balanced, load_trials
 from benchmark_rest_breaks import rest_breaks
 from benchmark_turn_levels import DIRECT, assess_trial, decompose
+from benchmark_setup_tempo import HEIGHT_METRICS
+from benchmark_timing_repeatability import score_timelines
 from polar_repeat_setup import HZ
 from polar_setup_tempo import normal_center_shift
 from polar_stage_centers import PauseSetupTracker, components
@@ -27,6 +30,9 @@ ORIGINAL, OFFSET, REFIT = METHODS = (
     "normal midpoint only",
     "normal full refit",
 )
+POOLED = "two normal pairs, midpoint only"
+REPEAT_AXIS = "two normal pairs, repeat-adjusted sideways weight"
+REPEATED = (OFFSET, POOLED, REPEAT_AXIS)
 
 
 def cycle_endpoints(values):
@@ -34,6 +40,127 @@ def cycle_endpoints(values):
     if values.shape != (20 * HZ,) or not np.isfinite(values).all():
         raise ValueError("Both ten-second setup cycles require 200 finite Polar ticks")
     return np.quantile(values.reshape(2, 10 * HZ), [0.10, 0.90], axis=1).mean(axis=1)
+
+
+def repeat_sideways_weight(first, second, phases, prior):
+    """Reduce movement between matched normal-breath phases using one frozen slope."""
+    time_a, time_b = phases
+    phase = time_a if time_a[0] >= time_b[0] else time_b
+    phase = phase[
+        (phase >= max(time_a[0], time_b[0])) & (phase <= min(time_a[-1], time_b[-1]))
+    ]
+    if len(phase) < 198:
+        raise ValueError("The two 20-second setup pairs must cover the same cue phases")
+
+    def at_phase(t, points):
+        return np.column_stack([np.interp(phase, t, coord) for coord in points.T])
+
+    dx, dy = (at_phase(time_b, second) - at_phase(time_a, first)).T
+    penalty = 0.1 * (dx @ dx + dy @ dy)
+    if penalty <= 1e-14:
+        return prior
+    return float((penalty * prior - dx @ dy) / (dy @ dy + penalty))
+
+
+def repeat_waves(packet, xyz, anchors, clock, rest_period, cue_start, normals, ready):
+    """Use two separate normal-depth setups. Fit no quantity to tracking samples."""
+    if len(normals) != 2 or not (
+        cue_start <= normals[0]
+        and normals[0] + 20 <= normals[1]
+        and normals[1] + 20 <= ready
+    ):
+        raise ValueError("Expected two disjoint normal setup pairs before tracking")
+    tracker = PauseSetupTracker.fit(packet, xyz, anchors, clock, rest_period, cue_start)
+    points, history = components(tracker, packet, xyz, clock)
+    pairs = [(clock >= start) & (clock < start + 20) for start in normals]
+    phases = [clock[use] - start for use, start in zip(pairs, normals, strict=True)]
+    if any(
+        len(times) != 200 or not np.isfinite(points[use]).all()
+        for use, times in zip(pairs, phases, strict=True)
+    ):
+        raise ValueError("Both normal pairs need 200 fresh ticks")
+    cues = [0.25 * np.sin(0.2 * np.pi * t) for t in phases]
+    prior = float(tracker.direction[1])
+    slope = repeat_sideways_weight(points[pairs[0]], points[pairs[1]], phases, prior)
+    dynamic = history @ tracker.pause_taps
+
+    def calibrated(weight):
+        raw = points @ [1.0, weight] + dynamic
+        level = 0.5 + tracker.pause_gain * (raw - tracker.pause_center)
+        shifts = [
+            normal_center_shift(level[use], cue)
+            for use, cue in zip(pairs, cues, strict=True)
+        ]
+        return level, shifts
+
+    parent, shifts = calibrated(prior)
+    adjusted, new_shifts = calibrated(slope)
+    values = (
+        parent + shifts[0],
+        parent + np.mean(shifts),
+        adjusted + np.mean(new_shifts),
+    )
+    waves = {
+        name: np.where(clock >= ready, wave, np.nan)
+        for name, wave in zip(REPEATED, values, strict=True)
+    }
+    return waves, {
+        "original_sideways_weight": prior,
+        "two_repeat_weight": slope,
+        "original_axis_shifts": shifts,
+        "adjusted_axis_shifts": new_shifts,
+    }
+
+
+def repeated_report(data, replay):
+    reserved = [t for t in load_trials(replay) if t.repeat in (5, 6)]
+    released, columns = released_estimates(replay, reserved)
+    params, attempts = {}, {}
+
+    def from_timeline(t, pilot):
+        normals = [w for w in t.windows if w[1] == "normal"][:2]
+        if len(normals) != 2:
+            raise ValueError("Expected two normal/color setup trials")
+        waves, params[pilot] = repeat_waves(
+            t.packet,
+            t.xyz,
+            t.range_setup,
+            t.clock,
+            t.periods["pre_baseline"],
+            t.windows[0][-2],
+            [w[-2] for w in normals],
+            normals[-1][-1],
+        )
+        params[pilot]["setup_trial_numbers"] = [w[0] for w in normals]
+        for n, ix in t.trial_indices(r for r in reserved if r.pilot == pilot).items():
+            if n <= normals[-1][0]:
+                raise ValueError("Reserved trial overlaps setup")
+            attempts[pilot, n] = {m: w[ix] for m, w in waves.items()}
+            if not np.allclose(
+                attempts[pilot, n][OFFSET],
+                released[pilot, n][:, columns.index("control_stage_normal_center")],
+                atol=5.1e-7,
+                rtol=0,
+                equal_nan=True,
+            ):
+                raise ValueError(
+                    "Initial normal midpoint disagrees with the released readout"
+                )
+        return waves
+
+    result = score_timelines(
+        data,
+        replay,
+        from_timeline,
+        REPEATED,
+        metrics=HEIGHT_METRICS,
+        reserved_only=True,
+    )
+    result.update(
+        setup=params,
+        paired_depth=reserved_depth_by_pilot(reserved, attempts, REPEATED)["both"],
+    )
+    return result
 
 
 def readouts(
@@ -222,6 +349,12 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data/xdf-csv")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument(
+        "--two-normal-pairs",
+        action="store_true",
+        help="Fit a sideways correction across two separate normal-depth setups",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
-        print(json.dumps(report(args.data, args.replay), indent=2, allow_nan=False))
+        compare = repeated_report if args.two_normal_pairs else report
+        print(json.dumps(compare(args.data, args.replay), indent=2, allow_nan=False))

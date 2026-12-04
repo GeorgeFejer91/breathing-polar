@@ -269,6 +269,25 @@ def representative_depth_pair(keys, records):
     return result
 
 
+def reserved_depth_by_pilot(trials, attempts, methods):
+    """Compare trial-aligned estimates on the same recorded repeat-5/6 breaths."""
+    rows = {(pilot, method): [] for pilot in (1, 2) for method in methods}
+    for pair in repeat_pairs(trials, (5, 6)):
+        times = [t.elapsed_ms[t.score_span] / 1000 for t in pair]
+        belts = [t.references[t.score_span, 1] for t in pair]
+        for method in methods:
+            outputs = [attempts[t.pilot, t.number][method][t.score_span] for t in pair]
+            rows[pair[0].pilot, method].extend(
+                paired_observations(times, belts, outputs)
+            )
+    return {
+        label: {
+            m: summary([row for p in pilots for row in rows[p, m]]) for m in methods
+        }
+        for label, pilots in (("pilot1", (1,)), ("pilot2", (2,)), ("both", (1, 2)))
+    }
+
+
 def report(replay):
     trials = [t for t in load_trials(replay) if t.repeat in (5, 6)]
     waves, labels = released_estimates(replay, trials)

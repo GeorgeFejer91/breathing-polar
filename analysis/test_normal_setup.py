@@ -1,13 +1,73 @@
 import unittest
 
 import numpy as np
-from benchmark_normal_setup import OFFSET, ORIGINAL, REFIT, readouts
+from benchmark_normal_setup import (
+    OFFSET,
+    ORIGINAL,
+    REFIT,
+    readouts,
+    repeat_sideways_weight,
+    repeat_waves,
+)
 from polar_setup_tempo import normal_center_shift
 from polar_stage_centers import pause_setup_readout
 from test_stage_centers import fixture
 
 
 class NormalSetupTest(unittest.TestCase):
+    def test_repeat_axis_uses_only_common_setup_phases(self):
+        a = np.arange(200) / 10 + 0.01
+        b = a + 0.04
+        # A linear trajectory makes interpolation exact. The repeat displaces
+        # both coordinates by (2,1) at every matched phase.
+        pair_a = np.column_stack((3 * a, 0.5 * a))
+        pair_b = np.column_stack((3 * b + 2, 0.5 * b + 1))
+        self.assertAlmostEqual(
+            repeat_sideways_weight(pair_a, pair_b, (a, b), 0.0), -2 / 1.5
+        )
+        self.assertEqual(repeat_sideways_weight(pair_a, pair_a, (a, a), -0.5), -0.5)
+
+    def test_repeat_axis_holds_graded_levels_and_prefixes_match(self):
+        p0, xyz0, anchors, _, rest, start = fixture()
+        packet = np.arange(-1101, 551) / 5
+        clock = np.arange(-2200, 1100) / 10
+        angle = 0.045 * np.sin(2 * np.pi * packet / 10)
+        roll = np.zeros_like(angle)
+        roll[(packet >= 40) & (packet < 60)] = 0.03
+        angle[packet >= 65] = -0.12
+        angle[packet >= 73] = -0.006
+        angle[packet >= 81] = 0
+        angle[packet >= 89] = 0.006
+        angle[packet >= 97] = 0.12
+        xyz = np.column_stack(
+            (np.sin(angle) * np.cos(roll), np.sin(roll), np.cos(angle) * np.cos(roll))
+        )
+        xyz[packet < 20] = xyz0[p0 < 20]
+        # A real packet gap separates the first plateau from the others.
+        keep = (packet < 72) | (packet >= 73)
+        packet, xyz = packet[keep], xyz[keep]
+
+        def fit(p, x, t):
+            return repeat_waves(p, x, anchors, t, rest, start, (0.0, 40.0), 60.0)
+
+        waves, params = fit(packet, xyz, clock)
+        early = clock < 88
+        before = packet < 88
+        prefix, early_params = fit(packet[before], xyz[before], clock[early])
+        self.assertEqual(params, early_params)
+        for key, wave in waves.items():
+            np.testing.assert_allclose(prefix[key], wave[early], atol=1e-12, rtol=0)
+            self.assertTrue(np.isnan(wave[clock < 60]).all())
+            self.assertTrue(np.isnan(wave[clock == 72.9]).all())
+            holds = [
+                wave[(clock >= t + 5) & (clock < t + 6)] for t in (65, 73, 81, 89, 97)
+            ]
+            self.assertLess(max(np.ptp(h) for h in holds), 1e-7)
+            levels = np.array([h.mean() for h in holds])
+            self.assertTrue((np.diff(levels) > 0).all())
+            self.assertLess(levels[0], 0)
+            self.assertGreater(levels[-1], 1)
+
     def test_offset_uses_each_cycles_midpoint_and_preserves_every_original_increment(
         self,
     ):

@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=normal-midpoint';
+import {createQuietReplay} from './quiet-windows.js?v=quiet-direct';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -237,7 +237,7 @@ function pathFor(points, yAt, maxAge = MAX_AGE_MS, duration = DURATION) {
   return path.join('');
 }
 
-function drawPanel(series, gain, controlScale, {duration = DURATION, playback = true} = {}) {
+function drawPanel(series, gain, controlScale, {duration = DURATION, playback = true, scaleLabel = 'Fixed level scale'} = {}) {
   const panel = html('div', 'comparison-panel');
   let [low, high] = controlScale ?? [0, 1];
   for (const {points} of controlScale ? [] : series) {
@@ -248,7 +248,7 @@ function drawPanel(series, gain, controlScale, {duration = DURATION, playback = 
     }
   }
   const yAt = value => 5 + (high - value) / (high - low) * (HEIGHT - 10);
-  const scale = controlScale ? 'Fixed level scale' : gain === null
+  const scale = controlScale ? scaleLabel : gain === null
     ? 'Calibration-scaled level' : 'Participant display level (' + gain + '× gain)';
   const unitLine = html('p', 'comparison-unit', scale + ' · ' + Number(low.toPrecision(3)) + ' to ' + Number(high.toPrecision(3)));
   const label = series.some(trace => trace.id === TARGET.id) ? 'Target, belt, and Polar waveforms' : 'Belt and Polar waveforms';
@@ -262,6 +262,7 @@ function drawPanel(series, gain, controlScale, {duration = DURATION, playback = 
   }
   if (controlScale) {
     for (const level of [0, 1]) {
+      if (level < low || level > high) continue;
       const y = yAt(level);
       graph.append(svg('line', {x1: 0, x2: WIDTH, y1: y, y2: y, class: 'comparison-setup-line', 'data-level': level}));
     }

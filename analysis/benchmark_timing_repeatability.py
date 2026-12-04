@@ -103,6 +103,22 @@ def timing_readouts(packet, xyz, range_setup, clock, rest_period, cue_start):
 def benchmark(
     data, replay, readouts=timing_readouts, methods=METHODS, *, metrics=METRICS
 ):
+    def timeline_waves(tl, pilot):
+        return readouts(
+            tl.packet,
+            tl.xyz,
+            tl.range_setup,
+            tl.clock,
+            tl.periods["pre_baseline"],
+            tl.windows[0][-2],
+        )
+
+    return score_timelines(data, replay, timeline_waves, methods, metrics=metrics)
+
+
+def score_timelines(
+    data, replay, timeline_waves, methods, *, metrics, reserved_only=False
+):
     """Score frozen readouts on the original paced repetitions, uncued breaks and final rest."""
     trials = load_trials(replay)
     splits = {"development": (3, 4), "reserved": (5, 6)}
@@ -116,14 +132,7 @@ def benchmark(
     for pilot, file in enumerate(files, 1):
         streams = read_recording(file.parent)
         tl, belt = prepare_baselines(streams)
-        waves = readouts(
-            tl.packet,
-            tl.xyz,
-            tl.range_setup,
-            tl.clock,
-            tl.periods["pre_baseline"],
-            tl.windows[0][-2],
-        )
+        waves = timeline_waves(tl, pilot)
         for n, ix in tl.trial_indices(
             t for t in trials if t.pilot == pilot and t.repeat >= 3
         ).items():
@@ -177,6 +186,10 @@ def benchmark(
     }
     report = {"final_rest_r": final_rest, "final_pace_changes": free_pace}
     for split, subset in parts.items():
+        if reserved_only and split == "development":
+            # A later setup may overlap repetitions 3 and 4. Keep all post-setup
+            # quiet windows and leave those paced comparisons unscored.
+            continue
         pairs = evaluate(subset, banks, methods, splits[split])
         quiet = {}
         for label, pilots in (("1", (1,)), ("2", (2,)), ("both", (1, 2))):
@@ -193,6 +206,14 @@ def benchmark(
             "uncued_changes": summarize(changes[split], methods)["changes"],
             "same_cue": {k: pairs[k] for k in ("balanced", "pilots")},
             "low_quiet": quiet,
+        }
+    if reserved_only:
+        report["all_low_quiet"] = {
+            name: group_quiet(
+                [r for s in splits for p in (1, 2) for r in windows[s][p, name]],
+                PRIMARY,
+            )["low"]
+            for name in methods
         }
     return report
 

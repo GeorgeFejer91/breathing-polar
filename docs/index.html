@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=similar-tilt">
+  <link rel="stylesheet" href="replay/replay.css?v=quiet-direct">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=normal-midpoint"></script>
+  <script type="module" src="replay/replay.js?v=quiet-direct"></script>
 </head>
 <body>
   <main>
@@ -210,12 +210,14 @@
         </table>
       </div>
       <p class="note">Peak and trough height errors measure the average absolute distance between each waveform and Vernier at the times the belt reached its highs and lows. All traces use the same height scale. An error of 0.10 is one tenth of the distance between the low and high setup guides. <a href="polar-tracking/control/#how-close-are-the-highs-and-lows">How close are the highs and lows?</a></p>
-      <p class="note">Quiet windows count how often Polar also stayed steady during four seconds of low, steady Vernier force in uncued rest. Select a count to plot that method against Vernier. Quiet level error is the median of the windows’ mean absolute differences in height, in setup spans. <a href="#quiet-vernier-levels">View two recorded windows</a> · <a href="polar-tracking/control/#when-vernier-was-steady-for-four-seconds">Scoring criteria</a></p>
+      <p class="note">Quiet windows count how often Polar also stayed steady during four seconds of low, steady Vernier force in uncued rest. Select a count to plot that method against Vernier. Quiet level error is the median of the windows’ mean absolute differences in height, in setup spans. <a href="?plot=control&amp;quiet=control_stage_normal_center&amp;direct=1&amp;quietZoom=1&amp;quietWindow=2-final-108#quiet-window-replay">Compare tilt with and without timing correction in Pilot 2</a> · <a href="#quiet-vernier-levels">View two recorded windows</a> · <a href="polar-tracking/control/#when-vernier-was-steady-for-four-seconds">Scoring criteria</a></p>
       <details id="quiet-window-replay">
         <summary>Plot a four-second quiet window</summary>
         <div class="benchmark-controls" id="quiet-window-controls" hidden>
           <label>Polar waveform<select id="quiet-method"></select></label>
           <label>Recorded interval<select id="quiet-interval"></select></label>
+          <label class="bench-all" id="quiet-direct-option" hidden><input type="checkbox" id="quiet-direct" aria-controls="quiet-window-chart"><span id="quiet-direct-label">Show tilt without timing correction</span></label>
+          <label class="bench-all"><input type="checkbox" id="quiet-zoom" aria-controls="quiet-window-chart"><span id="quiet-zoom-label">Zoom to interval</span></label>
         </div>
         <p class="note" role="status" id="quiet-window-status"></p>
         <div id="quiet-window-chart"></div>
@@ -433,7 +435,7 @@
       <p><strong>Sources.</strong> <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_setup_tempo.py">Pause-training calculation</a> · <a href="polar-tracking/control/#does-adding-pauses-to-the-setup-help">Measured results and hold simulation</a> · <a href="?plot=control&amp;readout=control_stage_pause#waveform-comparison">Plot with Vernier</a> · <a href="#control-benchmark-title">Compare leaderboard scores</a></p>
 
       <h4 id="control-stage-normal-center">Pause-trained tilt · normal-breath midpoint</h4>
-      <p><strong>Plain language.</strong> The Polar H10 uses two breaths at the wearer’s normal depth to set the middle of the feedback scale. This moved Pilot 1’s whole trace down by 0.343 setup spans. Pilot 2 already used normal breaths for the first setup, so that trace stays at its original height. The size of a rise or fall stays the same, and a steady tilt keeps its height.</p>
+      <p><strong>Plain language.</strong> The Polar H10 uses two breaths at the wearer’s normal depth to set the middle of the feedback scale. This moved Pilot 1’s whole trace down by 0.343 setup spans. Pilot 2 already used normal breaths for the first setup, so that trace stays at its original height. The size of a rise or fall stays the same. When the measured tilt settles in both directions, the feedback holds its height.</p>
       <p><strong>Technical calculation.</strong> Use the first two ten-second breaths from the normal-depth, color-cued trial. For each breath, take the midpoint of the pause-trained Polar levels at its 10th and 90th percentiles. Add a constant to every later reading so the average of these midpoints equals the corresponding setup-cue midpoint. The positive gain and timing weights stay fixed. Replay starts after the setup trial ends, trial 7 for Pilot 1 and trial 1 for Pilot 2. Vernier supplies the scoring reference.</p>
       <p><strong>Sources.</strong> <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_normal_setup.py">Normal-breath midpoint calculation</a> · <a href="polar-tracking/control/#can-a-second-normal-breath-setup-correct-the-height">Measured changes in height</a> · <a href="?plot=control&amp;readout=control_stage_normal_center&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot Pilot 1 after setup</a> · <a href="#control-benchmark-title">Compare leaderboard scores</a></p>
 
