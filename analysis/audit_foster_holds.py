@@ -102,7 +102,7 @@ def hold_summary(wave, belt, pair):
     }
 
 
-def evaluate(recordings):
+def evaluate(recordings, readouts=estimates):
     # Fix one axis polarity from the two donor hardware recordings.
     donor_r = []
     for time, acc, belt in recordings[:2]:
@@ -137,7 +137,7 @@ def evaluate(recordings):
                 }
                 for name, span in zip(("upper", "lower"), pair, strict=True)
             }
-        for name, wave in estimates(acc).items():
+        for name, wave in readouts(acc).items():
             row["comparison"][name] = {
                 "quiet_signed_r": float(np.corrcoef(wave[quiet], belt[quiet])[0, 1]),
                 "plateaus": hold_summary(wave, belt, pair) if pair else None,

@@ -306,8 +306,8 @@ representation.
   Seated-to-lying reuse shifted the median center by 34 setup spans.
 - [x] [Test Polar-only directional interference correction](../analysis/README.md#use-acceleration-magnitude-to-correct-directional-interference).
   The [replay](../analysis/README.md#bio-responsiveness-view-in-the-replay) compares r = 0.691 with matched r = 0.662 and shows the higher-gain option.
-- [x] [Compare magnitude correction on live Polar ticks](../analysis/README.md#compare-magnitude-correction-during-live-tracking).
-  Synthetic LSL and XDF checks cover paired emissions, four-second holds and dropouts.
+- [x] [Pair magnitude correction live](../analysis/README.md#compare-magnitude-correction-during-live-tracking) with synthetic LSL and XDF checks.
+- [x] [Screen movement-dependent smoothing](../analysis/README.md#compare-fixed-and-movement-dependent-smoothing). Short fixed smoothing reached r = 0.700 with slightly weaker gains.
 - [ ] Compare placement, posture and calibration for peak and trough fidelity.
 - [ ] Validate variable depth, four-second and longer holds at multiple levels,
   and self-chosen pace in the [paired wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)

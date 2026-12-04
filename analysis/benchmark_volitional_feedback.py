@@ -199,7 +199,9 @@ def pilot_inputs(data, trials, *, with_raw=False):
         yield inputs, aligned
 
 
-def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None, *, with_raw=False):
+def pilot_screen(
+    data, replay, candidate_bank=frozen_bank, comparisons=None, *, with_raw=False, families=None
+):
     """Evaluate every candidate on both pilots and freeze selection before repeats 5–6."""
     trials = load_trials(replay)
     catalog = json.loads((replay / "pilot-winners.json").read_bytes())["entries"]
@@ -255,6 +257,10 @@ def pilot_screen(data, replay, candidate_bank=frozen_bank, comparisons=None, *, 
         "previous 10-second paced tilt": labels.index("Paced tilt · 10 s"),
         "harmonic control": labels.index("Harmonic guard"),
     }
+    for family, includes in (families or {}).items():
+        candidates = [i for i, recipe in enumerate(bank) if includes(recipe)]
+        named[f"{family}: best Vernier correlation"] = max(candidates, key=lambda i: dev[i, 0])
+        named[f"{family}: balanced shape phase and extrema"] = min(candidates, key=equal_outcomes)
     if comparisons:
         named.update({name: labels.index(str(recipe)) for name, recipe in comparisons.items()})
     held = balanced(scores, trials, reserved)

@@ -788,6 +788,59 @@ matches the calibrated gravity magnitude. Separating linear
 acceleration from tilt still depends on the assumed direction, and the
 two paced pilots do not establish its validity during voluntary holds.
 
+### Compare fixed and movement-dependent smoothing
+
+Run `uv run analysis/benchmark_volitional_smoothing.py`. Add
+`--foster <directory-with-original-FOSTER-CSVs>` for the external
+recorded plateau check. [FOSTER data and protocol](https://pmc.ncbi.nlm.nih.gov/articles/PMC12328590/)
+
+Compare 207 settings and the published magnitude correction. Use the same
+between-packet magnitude correction, breathing plane, setup scale and
+pretrial posture weights for every setting. At 10 Hz, apply a fixed
+exponential smoother, a trailing three-frame median followed by smoothing,
+or an exponential smoother that reacts more quickly when Polar measures
+faster motion. The two adaptive versions smooth the speed directly or
+smooth signed motion before taking its magnitude. The latter responds less
+to alternating changes. The smoother's time constant ranges from 0.06 s
+to its configured maximum. The cutoff changes how quickly the output
+approaches a measurement. The estimate can still settle at any input level.
+[Speed-based adaptive filtering](https://gery.casiez.net/publications/CHI2012-casiez.pdf)
+
+For each smoother, test gain 0.8, 1.1 and 1.4 with timing correction off or
+with penalties 0.03 and 0.15. Fit the timing coefficients using the first
+20 seconds of Polar setup and its cue. No cue or belt enters the tracking
+estimate. Score the same 24 reserved trials after selecting on 46
+development trials. The 0.12 s comparison uses the published filter's
+penalty and gain. These pilots have been reused across method screens.
+
+| Comparison | Vernier r | PLV | Level RMSE | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Published 0.65 s smoothing, penalty 0.03 | 0.691 | 0.883 | 0.492 | 0.430 / 0.448 |
+| Shorter 0.12 s smoothing, penalty 0.03 | 0.700 | 0.905 | 0.488 | 0.417 / 0.436 |
+| Lowest development level error, 0.08 s and penalty 0.15 | 0.692 | 0.919 | 0.488 | 0.411 / 0.422 |
+| Best development correlation among adaptive filters, signed motion with 1.1 s maximum and sensitivity 1.5 | 0.669 | 0.871 | 0.497 | 0.420 / 0.440 |
+
+With simulated packets every 0.36 s, irregular ramps and noisy holds,
+adapting to absolute speed with a 0.65 s maximum and sensitivity 1.5
+reduced full-trace RMSE from 0.253 to 0.147 and hold RMSE from 0.058
+to 0.053 versus fixed 0.65 s. Fixed 0.12 s reached full-trace RMSE
+0.132 and hold RMSE 0.075. This simulation isolates smoothing before
+the learned timing correction. The plateaus last 4.3 to 10.8 seconds.
+The hold score excludes the first second of each plateau.
+
+In the six FOSTER evaluation recordings, three had qualifying pairs of
+four-second belt plateaus. The accelerometer polarity comes from the
+first two recordings as in the original plateau check. Fixed 0.65 s,
+fixed 0.12 s and the development-selected adaptive smoother gave median high-to-low gains of
+1.83, 1.84 and 1.82. Median absolute plateau drift was 0.137, 0.136
+and 0.133 setup spans. The median absolute lower-level errors all exceeded
+2.55 setup spans. These are measurements from a different accelerometer
+and belt. The modest timing gains in the Polar pilots and the simulated
+hold improvements support carrying only the fixed comparison into the
+next screening protocol. The existing live mode still needs a paired
+wearer experiment to qualify peaks, troughs, holds and self-chosen pace.
+[External plateau selection](#compare-fixed-readouts-on-independent-human-plateaus)
+
 ### Score a wearer-directed recording
 
 Run the [wearer-control scorer](score_wearer_control.py) on one recording at
