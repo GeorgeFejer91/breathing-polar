@@ -182,6 +182,11 @@ representation.
   accelerometer variation even with a guard. A median improved the
   hold readout on one external sensor. Clean simulations alone
   understated this sensitivity to real measured movement.
+- [x] Add [scoring for wearer-directed recordings](../analysis/README.md#score-a-wearer-directed-recording).
+  Compare emitted Polar and measured display levels on the Vernier
+  clock. Score holds, release timing, pace changes, movement gain,
+  depth ordering, clipping and coverage. Exercise the scoring contract
+  on the existing paced replay and known-input cases.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

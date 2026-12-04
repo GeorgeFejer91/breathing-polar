@@ -1,0 +1,356 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy==2.4.2", "scipy==1.17.0"]
+# ///
+"""Score recorded Polar and display control against simultaneous Vernier effort."""
+
+import argparse
+import csv
+import json
+from functools import partial
+from itertools import combinations, pairwise
+from pathlib import Path
+
+import numpy as np
+from scipy.signal import find_peaks
+
+SOURCES = ("vernier", "polar", "display")
+REFERENCE_GAP_S = 0.25
+FLOAT_TOLERANCE = 1e-9
+ARRIVAL_FRACTION = 0.25
+
+
+def load_samples(path):
+    rows = {name: [] for name in SOURCES}
+    with path.open(newline="", encoding="utf-8-sig") as file:
+        reader = csv.DictReader(file)
+        if reader.fieldnames != ["time_s", "source", "level", "clipped"]:
+            raise ValueError("Expected time_s,source,level,clipped")
+        for row in reader:
+            time = float(row["time_s"])
+            level = float(row["level"]) if row["level"] else np.nan
+            source, clipped = row["source"], row["clipped"]
+            if (
+                not np.isfinite(time)
+                or (row["level"] and not np.isfinite(level))
+                or source not in rows
+            ):
+                raise ValueError(f"Invalid observation at line {reader.line_num}")
+            allowed = {"0", "1"} if source == "display" and np.isfinite(level) else {""}
+            if clipped not in allowed:
+                raise ValueError(f"Invalid clipping flag at line {reader.line_num}")
+            rows[source].append((time, level, clipped == "1"))
+    result = {}
+    for source, data in rows.items():
+        array = np.asarray(data, dtype=float).reshape(-1, 3)
+        if np.any(np.diff(array[:, 0]) <= 0):
+            raise ValueError(f"{source} timestamps must increase")
+        result[source] = array
+    return result
+
+
+def observed_at(samples, time, max_age):
+    """Use only the last recorded output that had already appeared on the shared clock."""
+    if not len(samples):
+        return np.full(len(time), np.nan)
+    previous = np.searchsorted(samples[:, 0], time, side="right") - 1
+    sample = samples[np.maximum(previous, 0)]
+    fresh = (previous >= 0) & (time - sample[:, 0] <= max_age + FLOAT_TOLERANCE)
+    return np.where(fresh, sample[:, 1], np.nan)
+
+
+def waveform(reference, estimate):
+    usable = np.isfinite(reference)
+    paired = usable & np.isfinite(estimate)
+    ref, pred = reference[paired], estimate[paired]
+    r = None
+    if len(ref) >= 3 and np.ptp(ref) > 1e-10 and np.ptp(pred) > 1e-10:
+        r = float(np.corrcoef(ref, pred)[0, 1])
+    return {
+        "reference_samples": int(usable.sum()),
+        "matched_samples": int(paired.sum()),
+        "coverage": float(paired.sum() / usable.sum()) if usable.any() else None,
+        "signed_r": r,
+        "level_rmse": float(np.sqrt(np.mean((pred - ref) ** 2))) if len(ref) else None,
+    }
+
+
+def cycle_landmarks(time, waveform, min_excursion, max_gap):
+    """Derive phase only inside full trough–peak–trough cycles."""
+    phase = np.full(len(time), np.nan)
+    peaks, troughs, periods = [], [], []
+    good = np.flatnonzero(np.isfinite(waveform))
+    cuts = np.flatnonzero((np.diff(good) != 1) | (np.diff(time[good]) > max_gap)) + 1
+    for region in np.split(good, cuts):
+        if len(region) < 3:
+            continue
+        clock = time[region]
+        trace = waveform[region]
+        maxima = find_peaks(trace, prominence=min_excursion)[0]
+        minima = find_peaks(-trace, prominence=min_excursion)[0]
+        for left, right in pairwise(minima):
+            inner = maxima[(maxima > left) & (maxima < right)]
+            if len(inner) != 1:
+                continue
+            middle = inner[0]
+            phase[region[left : right + 1]] = np.interp(
+                clock[left : right + 1],
+                clock[[left, middle, right]],
+                [0, np.pi, 2 * np.pi],
+            )
+            peaks.append(region[middle])
+            troughs.append(region[left])
+            periods.append(clock[right] - clock[left])
+    return phase, periods, np.asarray(peaks, dtype=int), np.asarray(troughs, dtype=int)
+
+
+def cycle_score(time, reference, estimate, min_excursion):
+    """Pair independent phase estimates on the original clock without filling gaps."""
+    ref_phase, ref_periods, peaks, troughs = cycle_landmarks(
+        time, reference, min_excursion, REFERENCE_GAP_S
+    )
+    phase, periods, _, _ = cycle_landmarks(
+        time, estimate, min_excursion, REFERENCE_GAP_S
+    )
+    valid_ref = np.isfinite(ref_phase)
+    common = valid_ref & np.isfinite(phase)
+    mean_angle = (
+        np.exp(1j * (phase[common] - ref_phase[common])).mean()
+        if common.any()
+        else None
+    )
+    error = np.abs(estimate - reference)
+    peaks_error = error[peaks[np.isfinite(error[peaks])]]
+    troughs_error = error[troughs[np.isfinite(error[troughs])]]
+    return {
+        "reference_cycles": len(ref_periods),
+        "estimated_cycles": len(periods),
+        "phase_samples": int(common.sum()),
+        "phase_coverage": float(common.sum() / valid_ref.sum())
+        if valid_ref.any()
+        else None,
+        "phase_locking": float(np.abs(mean_angle)) if mean_angle is not None else None,
+        "mean_phase_offset_degrees": float(np.angle(mean_angle, deg=True))
+        if mean_angle is not None
+        else None,
+        "reference_median_bpm": float(60 / np.median(ref_periods))
+        if ref_periods
+        else None,
+        "estimated_median_bpm": float(60 / np.median(periods)) if periods else None,
+        "peak_mae": float(np.mean(peaks_error)) if len(peaks_error) else None,
+        "trough_mae": float(np.mean(troughs_error)) if len(troughs_error) else None,
+    }
+
+
+def transition(time, reference, estimate, min_excursion):
+    """Measure same-time endpoint gain and arrival at 25% of the measured Vernier movement."""
+    result = waveform(reference, estimate)
+    if len(time) < 3 or not np.isfinite(reference[[0, -1]]).all():
+        return {**result, "outcome": "reference_unavailable"}
+    delta = reference[-1] - reference[0]
+    if abs(delta) < min_excursion:
+        return {
+            **result,
+            "outcome": "reference_change_below_minimum",
+            "reference_change": float(delta),
+        }
+    result.update(
+        direction="rise" if delta > 0 else "fall", reference_change=float(delta)
+    )
+    if not np.isfinite(estimate[[0, -1]]).all():
+        return {**result, "outcome": "output_unavailable"}
+
+    gain = (estimate[-1] - estimate[0]) / delta
+    status = (
+        "reversed"
+        if gain < 0
+        else "missed"
+        if gain < ARRIVAL_FRACTION - FLOAT_TOLERANCE
+        else "same_direction"
+    )
+    delay = None
+    if (
+        np.isfinite(reference).all()
+        and np.isfinite(estimate).all()
+        and np.max(np.diff(time)) <= REFERENCE_GAP_S
+    ):
+        fraction = ARRIVAL_FRACTION - FLOAT_TOLERANCE
+        ref_cross = np.flatnonzero((reference - reference[0]) / delta >= fraction)
+        pred_cross = np.flatnonzero((estimate - estimate[0]) / delta >= fraction)
+        if len(pred_cross):
+            delay = float(time[pred_cross[0]] - time[ref_cross[0]])
+    return {
+        **result,
+        "outcome": status,
+        "control_gain": float(gain),
+        "arrival_delay_s": delay,
+    }
+
+
+def hold(time, reference, estimate):
+    result = waveform(reference, estimate)
+    pair = np.isfinite(reference) & np.isfinite(estimate)
+    ref, pred = reference[pair], estimate[pair]
+    if len(pred) < 3:
+        return result
+    clock = time[pair]
+    early = clock <= time[0] + 0.5
+    late = clock >= time[-1] - 0.5
+    drift = {}
+    if early.any() and late.any():
+        drift = {
+            "signed_drift": float(np.median(pred[late]) - np.median(pred[early])),
+            "reference_signed_drift": float(
+                np.median(ref[late]) - np.median(ref[early])
+            ),
+        }
+    errors = pred - ref
+    return {
+        **result,
+        "mean_signed_level_error": float(np.mean(errors)),
+        "level_mae": float(np.mean(np.abs(errors))),
+        **drift,
+        "reference_motion_range": float(np.ptp(np.quantile(ref, [0.05, 0.95]))),
+        "output_motion_range": float(np.ptp(np.quantile(pred, [0.05, 0.95]))),
+        "tracking_error_range": float(np.ptp(np.quantile(errors, [0.05, 0.95]))),
+    }
+
+
+def interval(record, time, within=None):
+    start, end = float(record["start_s"]), float(record["end_s"])
+    if not np.isfinite([start, end]).all() or start >= end:
+        raise ValueError("Each interval needs finite, increasing bounds")
+    if within and (start < within[0] or end > within[1]):
+        raise ValueError("Event lies outside its block")
+    return (start, end), (time >= start - FLOAT_TOLERANCE) & (
+        time <= end + FLOAT_TOLERANCE
+    )
+
+
+def depth_order(events, source, min_excursion):
+    """Count when a larger belt move produces a larger same-direction output."""
+    groups = {"rise": [], "fall": []}
+    for event in events:
+        measurement = event["outputs"][source]
+        if event["kind"] == "transition" and "direction" in measurement:
+            groups[measurement["direction"]].append(measurement)
+    summary = {}
+    for direction, moves in groups.items():
+        counts = {"eligible_pairs": 0, "ordered_pairs": 0, "unavailable_pairs": 0}
+        moves.sort(key=lambda row: abs(row["reference_change"]))
+        for small, large in combinations(moves, 2):
+            low, high = abs(small["reference_change"]), abs(large["reference_change"])
+            if high - low < min_excursion:
+                continue
+            counts["eligible_pairs"] += 1
+            if "control_gain" not in small or "control_gain" not in large:
+                counts["unavailable_pairs"] += 1
+            elif (
+                large["control_gain"] * high > small["control_gain"] * low
+                and small["control_gain"] > 0
+            ):
+                counts["ordered_pairs"] += 1
+        summary[direction] = counts
+    return summary
+
+
+def score(samples, blocks, *, settle, max_age, min_excursion):
+    if (
+        not np.isfinite([settle, max_age, min_excursion]).all()
+        or settle < 0
+        or max_age <= 0
+        or min_excursion <= 0
+    ):
+        raise ValueError("Invalid settling time, age limit or minimum excursion")
+    time, reference, _ = samples["vernier"].T
+    if len(time) < 3 or not blocks:
+        raise ValueError(
+            "Expected Vernier observations and at least one annotated block"
+        )
+    output = {
+        source: observed_at(samples[source], time, max_age) for source in SOURCES[1:]
+    }
+    results = []
+    for block in blocks:
+        bounds, within = interval(block, time)
+        result = {
+            "name": block["name"],
+            "condition": block["condition"],
+            "waveforms": {},
+            "events": [],
+        }
+        for source, estimate in output.items():
+            values = estimate[within]
+            summary = waveform(reference[within], values)
+            # Report what the actual output log emitted, even if a clipped display
+            # frame fell between two Vernier observations.
+            raw = samples[source]
+            logged = raw[(raw[:, 0] >= bounds[0]) & (raw[:, 0] <= bounds[1])]
+            summary["logged_samples_below_setup"] = int(
+                np.count_nonzero(logged[:, 1] < 0)
+            )
+            summary["logged_samples_above_setup"] = int(
+                np.count_nonzero(logged[:, 1] > 1)
+            )
+            if source == "display":
+                summary["logged_clipped_frames"] = int(np.count_nonzero(logged[:, 2]))
+            if block.get("score_cycles", False):
+                summary["cycle_scoring"] = cycle_score(
+                    time[within], reference[within], values, min_excursion
+                )
+            result["waveforms"][source] = summary
+        for event in block.get("events", []):
+            event_bounds, selected = interval(event, time, bounds)
+            kind = event["kind"]
+            detail = {
+                "kind": kind,
+                "label": event["label"],
+                "start_s": event_bounds[0],
+                "end_s": event_bounds[1],
+            }
+            if kind == "hold":
+                if not isinstance(event["airflow_verified"], bool):
+                    raise ValueError("airflow_verified must be boolean")
+                detail["airflow_verified"] = event["airflow_verified"]
+                selected &= time >= event_bounds[0] + settle
+                summarize = hold
+            elif kind == "transition":
+                detail["after_hold"] = event.get("after_hold", False)
+                summarize = partial(transition, min_excursion=min_excursion)
+            else:
+                raise ValueError(f"Unknown event kind {kind!r}")
+            detail["outputs"] = {
+                name: summarize(time[selected], reference[selected], values[selected])
+                for name, values in output.items()
+            }
+            result["events"].append(detail)
+        for source in output:
+            result["waveforms"][source]["depth_order"] = depth_order(
+                result["events"], source, min_excursion
+            )
+        results.append(result)
+    return {
+        "settle_s": settle,
+        "max_age_s": max_age,
+        "min_excursion": min_excursion,
+        "blocks": results,
+    }
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("samples", type=Path)
+    cli.add_argument("annotations", type=Path)
+    cli.add_argument("--settle-s", type=float, required=True)
+    cli.add_argument("--max-age-s", type=float, required=True)
+    cli.add_argument("--min-excursion", type=float, required=True)
+    args = cli.parse_args()
+    annotations = json.loads(args.annotations.read_bytes())
+    report = score(
+        load_samples(args.samples),
+        annotations["blocks"],
+        settle=args.settle_s,
+        max_age=args.max_age_s,
+        min_excursion=args.min_excursion,
+    )
+    print(json.dumps(report, indent=2, allow_nan=False))

@@ -641,3 +641,87 @@ WitMotion. These within-sensor comparisons show how clean simulated
 plateaus can hide movement during measured human holds. Validation of
 voluntary control, including fixed-level agreement, still requires
 synchronized Polar and Vernier recordings during wearer-directed tasks.
+
+### Score a wearer-directed recording
+
+Run the [wearer-control scorer](score_wearer_control.py) on one recording at
+a time. The thresholds in this command are examples for development.
+Freeze the output age, the minimum meaningful belt movement and settling
+time before collecting confirmation data.
+
+```powershell
+uv run analysis/score_wearer_control.py samples.csv events.json --settle-s 0.8 --max-age-s 0.25 --min-excursion 0.10
+```
+
+`samples.csv` has the header `time_s,source,level,clipped`. Each row is
+one observation. Use `vernier` at the measured sample time, `polar` at
+actual output emission, and `display` at the logged display time. Use the
+qualified shared clock from acquisition. Timestamps must increase within
+each source. Store levels on the independently fixed setup scales where
+0 and 1 mark the low and high anchors. Keep actual values outside that
+range. Use the same level units for the visible feedback. Record a
+clipping flag of 0 or 1 for each available display frame. Leave the flag
+blank on the other sources. Record intentional unavailable observations
+with a blank level and blank clipping flag. The scorer compares each
+Vernier sample to the most recently available estimate and leaves expired
+or explicitly missing output unscored as a waveform value. Coverage
+includes those times. It applies no lag optimization or fitted rescaling.
+
+`events.json` contains block windows and independently determined event
+times. Use one block per posture, refit or pace segment you intend to
+compare. The reviewer determines hold and transition bounds from the
+reference streams while blinded to Polar. The cue can locate a block.
+
+```json
+{
+  "blocks": [
+    {
+      "name": "box-1",
+      "condition": "seated",
+      "start_s": 120,
+      "end_s": 136,
+      "events": [
+        {"kind": "transition", "label": "large", "start_s": 120, "end_s": 124},
+        {"kind": "hold", "label": "high", "start_s": 124, "end_s": 128, "airflow_verified": true},
+        {"kind": "transition", "label": "large", "start_s": 128, "end_s": 132, "after_hold": true},
+        {"kind": "hold", "label": "low", "start_s": 132, "end_s": 136, "airflow_verified": true}
+      ]
+    },
+    {
+      "name": "free-pace-1",
+      "condition": "seated",
+      "start_s": 146,
+      "end_s": 196,
+      "score_cycles": true
+    }
+  ]
+}
+```
+
+For each Polar or display output, the report includes signed correlation,
+level error, sample coverage, observed levels beyond the setup range,
+and display clipping. Transitions record the same-time gain, a failure
+status and the delay to reaching 25% of the measured Vernier movement.
+Use `after_hold` to identify release transitions. The 25% cutoff
+defines a missed change for the development report. A larger gain is
+required for comparable control. Report the full gains and prespecify
+acceptable gain before confirmation. Depth ordering counts whether
+larger measured moves produced larger output in each direction.
+Holds report error against the belt, signed drift, variability and
+coverage after the chosen settling time. Treat a hold as physiologically
+confirmed only when the independent airflow review verified it.
+
+Set `score_cycles` for free or otherwise cyclic segments. The scorer
+interpolates phase from trough to peak to trough independently in each
+stream, on the recorded clock, skipping explicit gaps and gaps longer
+than 0.25 s at the nominal 10 Hz reference rate. It reports phase
+locking and mean phase difference together, phase support, peak and
+trough error, cycle count and median pace. Compare successive
+wearer-chosen pace blocks directly. This scoring needs no metronome
+template. [Respiratory phase from waveform landmarks](https://journals.plos.org/ploscompbiol/article?id=10.1371%2Fjournal.pcbi.1014672)
+
+The CLI has been exercised on an existing paced replay export and on
+synthetic logs with known clipping, half-gain, reversals, pace changes
+and missing output. An actual wearer-directed recording with display
+timestamps and airflow annotations is still needed for the development
+block. [Wearer-directed protocol](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
