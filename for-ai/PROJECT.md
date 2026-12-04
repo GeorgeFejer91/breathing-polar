@@ -175,6 +175,13 @@ representation.
   ECG timing improved the absolute-power model's correlation, which
   still reached only about 0.53. Relative power reduced simulated
   nuisance displacement to about 0.01 of the setup scale.
+- [x] Screen [native packet timing and four-second level holds](../analysis/README.md#native-packet-timing-and-four-second-level-holds).
+  Packet slopes and median variants reached at most r = 0.514 on
+  the Polar pilot split. In 75 quiet four-second windows from the
+  independent strain-gauge dataset, extrapolation amplified typical
+  accelerometer variation even with a guard. A median improved the
+  hold readout on one external sensor. Clean simulations alone
+  understated this sensitivity to real measured movement.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

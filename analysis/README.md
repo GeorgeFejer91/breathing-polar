@@ -585,9 +585,59 @@ false movement during the synthetic burst from 0.111 and 0.180 to
 0.010 and 0.005 of the setup scale. This is sensitivity to the specified
 synthetic vibration and supplies no direct evidence about human holds.
 
-For an external hold stress test, the Gdańsk dataset contains labeled
-post-inhale and post-exhale retentions from different accelerometers and
-a strain-gauge reference. Its distributed traces use normalized scalar
-data, which can help check timing and hold behavior but cannot validate
-fixed-scale Polar-to-Vernier control gain.
-[Parallel Datasets for Classification of Respiratory Rhythm Phases](https://www.nature.com/articles/s41597-025-04625-5)
+### Native packet timing and four-second level holds
+
+Run `uv run analysis/benchmark_volitional_packet_trend.py`. Add
+`--external-holds <path-to-Breath_dataset_and_apps.zip>` to score
+the public comparison recordings. [Download the original archive](https://doi.org/10.34808/ray2-4g53)
+
+The tracking estimate uses the last Polar packet's measured level and
+a slope fitted to distinct past packets at their recorded times. It can
+project forward by the age of the latest packet and a fixed additional
+interval. The guarded version reduces the slope when the newest two
+packets disagree with the longer trend or the measured change falls.
+If two successive measurements agree, its timing correction is zero.
+An alternative blends the newest level with a trailing median as the
+measured speed increases. Both levels are in the same fixed setup
+scale. The median variants preserve a constant input after one window
+and allow input above and below the setup levels.
+
+The Polar screen compares 204 settings using the same 46 development
+and 24 reserved pilot trials. It sets breath direction, offset and
+scale during Polar-only setup. The development-selected correlation
+leader reached r = 0.514 and PLV = 0.895. For matched comparisons
+with fixed gain 1.2, packet sample hold reached r = 0.479, the 0.70 s
+projection reached 0.511, the guarded projection reached 0.498, and
+the adaptive median reached 0.452. The same guarded projection produced
+rise/fall gains of 0.68/0.70 and had worse absolute level error than
+the earlier posture tracker. The clean simulation recovered the exact
+user-chosen high, low and intermediate levels within 0.8 s with the
+guard. The unguarded projection still showed up to 0.345 absolute
+error after that point.
+
+For the independent stress test, read the archive's raw scalar signals
+from the iNode Nav and WitMotion accelerometers with the corresponding
+strain gauge. Use each stream's own first 20 s for its fixed scale
+(5th-to-95th percentile span). Select nonoverlapping four-second windows
+after setup where the gauge's 5th-to-95th percentile range is at most
+10% of its setup span. The archive's supplied phase labels include
+segments with substantial gauge motion. Window selection uses measured
+gauge stability. These are quiet chest-level windows during hold tasks.
+The files contain scalar data from different hardware and no airflow
+verification. [Study methods](https://www.nature.com/articles/s41597-025-04625-5)
+
+| Median four-second motion, as share of each stream's setup span | iNode Nav, 47 windows | WitMotion, 28 windows |
+| --- | ---: | ---: |
+| Strain gauge | 0.086 | 0.082 |
+| Latest sample | 0.225 | 0.247 |
+| Slope projection | 0.281 | 0.378 |
+| Guarded slope projection | 0.267 | 0.357 |
+| Trailing median | 0.072 | 0.325 |
+| Adaptive median | 0.073 | 0.288 |
+
+Both projections amplified typical movement relative to using the
+latest sample. The median reduced it on iNode Nav and increased it on
+WitMotion. These within-sensor comparisons show how clean simulated
+plateaus can hide movement during measured human holds. Validation of
+voluntary control, including fixed-level agreement, still requires
+synchronized Polar and Vernier recordings during wearer-directed tasks.

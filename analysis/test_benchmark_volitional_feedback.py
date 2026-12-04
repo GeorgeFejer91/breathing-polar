@@ -3,6 +3,12 @@ import unittest
 import numpy as np
 from benchmark_volitional_beats import acceleration_beat_grid, beat_windows
 from benchmark_volitional_feedback import extrema_scores, frozen_bank, synthetic_screen
+from benchmark_volitional_packet_trend import (
+    adaptive_level,
+    forecast,
+    slopes,
+    synthetic_hold_check,
+)
 from benchmark_volitional_posture import (
     adaptive_axis_bank,
     integrate_motion,
@@ -19,6 +25,32 @@ from reconstruct_pilot_feedback import PACKET_SAMPLES
 
 
 class VolitionalFeedbackTest(unittest.TestCase):
+    def test_native_packet_correction_uses_real_timestamps_and_restarts_at_gap(self):
+        packet = np.array([0.0, 0.31, 0.70, 1.07, 2.03, 2.34, 2.7])
+        values = 0.4 + 0.8 * packet
+        velocities = slopes(packet, values, 4, True)
+        # A constant ramp stays the same despite irregular packet cadence.
+        np.testing.assert_allclose(velocities, [0, 0.8, 0.8, 0.8, 0, 0.8, 0.8], atol=1e-12)
+        clock = np.arange(27) / 10
+        original = forecast(packet, values, velocities, clock, 0.7)
+        changed = values.copy()
+        changed[4:] = 999
+        modified = forecast(packet, changed, slopes(packet, changed, 4, True), clock, 0.7)
+        np.testing.assert_array_equal(original[clock < packet[4]], modified[clock < packet[4]])
+        self.assertTrue(np.isnan(original[19]))
+
+    def test_packet_smoother_preserves_held_and_over_range_levels(self):
+        stamp = np.arange(18) * 0.36
+        values = np.repeat([1.3, -0.5, 0.4], 6)
+        for motion_scale in (None, 0.30):
+            output = adaptive_level(stamp, values, 3, motion_scale)
+            np.testing.assert_array_equal(output[[5, 11, 17]], [1.3, -0.5, 0.4])
+            self.assertLessEqual(np.max(output), np.max(values))
+            self.assertGreaterEqual(np.min(output), np.min(values))
+        simulation = synthetic_hold_check()
+        self.assertEqual(simulation["bounded_slope"]["four_second_high"]["maximum_absolute_error_after_0.8s"], 0)
+        self.assertGreater(simulation["plain"]["four_second_high"]["maximum_absolute_error_after_0.8s"], 0.2)
+
     def test_extrema_scoring_keeps_level_and_depth_separate(self):
         belt = 0.5 + 0.4 * np.sin(np.arange(400) / 10 * 0.2 * np.pi)
         estimates = np.column_stack(

@@ -46,16 +46,19 @@ def corrections(design, expected, raw, penalty):
     )
 
 
+def setup_tangent(setup_samples, cued_axes, setup_phase):
+    gravity = unit(setup_samples.mean(axis=0))
+    respiratory = (cued_axes - cued_axes.mean(axis=0)).T @ setup_phase
+    axis = unit(respiratory - gravity * (respiratory @ gravity))
+    return np.column_stack((axis, np.cross(gravity, axis)))
+
+
 def tilt_coordinates(grid, fresh, setup_xyz, cued, setup_phase, seconds):
     orientations = np.full((len(grid), 3), np.nan)
     for segment in spans(fresh):
         orientations[segment] = unit(ema(grid[segment], seconds))
     setup_samples = unit(ema(setup_xyz, seconds))
-    gravity = unit(setup_samples.mean(axis=0))
-    cued_axes = orientations[cued]
-    respiratory = (cued_axes - cued_axes.mean(axis=0)).T @ setup_phase
-    axis = unit(respiratory - gravity * (respiratory @ gravity))
-    tangent = np.column_stack((axis, np.cross(gravity, axis)))
+    tangent = setup_tangent(setup_samples, orientations[cued], setup_phase)
     return orientations @ tangent, setup_samples @ tangent
 
 
