@@ -192,6 +192,8 @@ def pilot_data(streams, trials, settings, *, build_levels=smoothed_levels):
                 "name": name,
                 "motion": motion,
                 "errors": errors,
+                "quiet_samples": wave[ix[quiet]],
+                "quiet_reference": ref[ix[quiet]],
                 "change": change,
                 "ref_change": ref_change,
                 "time": time[time >= 10],

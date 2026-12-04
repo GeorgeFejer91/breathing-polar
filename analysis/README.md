@@ -2629,6 +2629,13 @@ height in each of 18 low, steady intervals. Add `--write-replay` to regenerate
 the shaded band from the native H10 packets on the published replay clock.
 [Results and examples](../docs/polar-tracking/control/index.md#what-could-any-trace-inside-the-shaded-band-recover)
 
+Run `uv run analysis/benchmark_quiet_discrimination.py` to fit stillness
+detectors on each wearer's first uncued break and transfer them to the
+other wearer's later breaks. The script also computes the smallest
+attainable percentile spread over every pointwise mixture of direct tilt
+and timing-adjusted feedback.
+[Cross-wearer results](../docs/polar-tracking/control/index.md#can-polar-tell-a-steady-hold-from-a-small-movement)
+
 ### Can gain and rest position recover measured peak and trough heights?
 
 Run `uv run analysis/benchmark_feedback_gain_curve.py` for fixed, uncapped

@@ -29,6 +29,25 @@ def quantile_width(values, axis=None):
     return high - low
 
 
+def minimum_width_trace(lo, hi):
+    """Find the narrowest middle-90% spread with one admissible interval per tick."""
+    lo, hi = np.asarray(lo, dtype=float), np.asarray(hi, dtype=float)
+    if (
+        lo.shape != (TICKS,)
+        or hi.shape != lo.shape
+        or not np.isfinite([lo, hi]).all()
+        or np.any(lo > hi)
+    ):
+        raise ValueError("Expected 40 finite and ordered interval endpoints")
+    # For any feasible trace, choose a center between its two inner percentile
+    # ranks. Its lower ranks can only rise when clamped toward the center,
+    # and its upper ranks can only fall. Between endpoints, the width is linear.
+    centers = np.unique(np.r_[lo, hi])
+    candidates = np.clip(centers[:, None], lo, hi)
+    i = np.argmin(quantile_width(candidates, axis=1))
+    return candidates[i], float(centers[i])
+
+
 def band_limits(static, entry, radius=HOLD_RADIUS):
     """Return exact minima and a witness attaining the interpolated P95−P05 minimum.
 
@@ -47,10 +66,7 @@ def band_limits(static, entry, radius=HOLD_RADIUS):
     lo, hi = static - radius, static + radius
     if not lo[0] - 1e-12 <= entry <= hi[0] + 1e-12:
         raise ValueError("The fixed entry must be admissible on the first tick")
-    centers = np.unique(np.r_[lo, hi])
-    candidates = np.clip(centers[:, None], lo, hi)
-    i = np.argmin(quantile_width(candidates, axis=1))
-    witness = candidates[i]
+    witness, center = minimum_width_trace(lo, hi)
     return (
         {
             "p95_minus_p05": float(quantile_width(witness)),
@@ -58,7 +74,7 @@ def band_limits(static, entry, radius=HOLD_RADIUS):
             "max_from_entry": float(np.max(abs(np.clip(entry, lo, hi) - entry))),
         },
         witness,
-        float(centers[i]),
+        center,
     )
 
 

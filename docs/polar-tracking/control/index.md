@@ -1091,6 +1091,22 @@ At recorded packet delivery, the second row multiplies the usual timing correcti
 
 **Sources.** [Reproduce the packet and motion comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_latency.py) · [Polar SDK sample timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can Polar tell a steady hold from a small movement?
+
+**Plain language.** We taught a detector what stillness looked like on one wearer’s first uncued break, then tested it on the other wearer’s later breaks. The best-performing two-second linear detector recognized **6 of 9** steady windows and mistook **10 of 51** small movements for stillness. Using it to soften the timing adjustment preserved paced agreement with Vernier and left **0 of 12** separate low, steady windows within the display’s steadiness threshold.
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Low, steady windows passed | Small movements with the right direction |
+|---|---:|---:|---:|---:|---:|
+| Live rest + gain | 0.757 | 0.925 | 0.929 / 0.932 | 0 / 12 | 21 / 51 |
+| Reduce timing with the two-second linear detector | 0.753 | 0.925 | 0.923 / 0.926 | 0 / 12 | 21 / 51 |
+| Direct Polar tilt | 0.568 | 0.912 | 0.617 / 0.595 | 2 / 12 | 32 / 51 |
+
+**Why better detection would only go so far.** We gave a retrospective calculation the exact low, steady windows and let it choose any value between the direct and timing-adjusted traces at each instant. Even with that freedom, only **2 of 12** windows could pass. They were the same two that passed with direct tilt alone. The best achievable typical excursion was **0.259** setup spans, compared with the limit of **0.10**. When both traces move together, changing how much weight each receives can leave the display moving. These windows came from uncued rests and measure steadiness against Vernier. Four-second breath holds while watching Polar feedback still await a wearer test.
+
+**Technical calculation.** The detector sees the preceding two or four seconds of Polar data. Its inputs describe motion along the Polar-only setup axes and changes in total acceleration. Each fit used belt labels from the other wearer’s first break. Test windows covered disjoint four-second intervals in later breaks. For the classification task, belt steadiness required a 5th-to-95th percentile spread of at most 0.10 setup spans and an absolute net change below 0.05. Small movements had absolute net changes from 0.05 to below 0.20. The two-second linear classifier averaged **0.868 AUC** across wearers, versus **0.763** for the nonlinear two-second classifier that the training-only selection chose in both directions. The table uses the established 24 paced trials and the separate registered set of 12 low, steady windows to score the resulting feedback.
+
+**Sources.** [Reproduce the cross-wearer classification and feedback bounds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_quiet_discrimination.py) · [See the measured quiet windows in Data Replay](../../?plot=control&quiet=polar_rest_gain&quietZoom=1#quiet-window-replay)
+
 ### Why does Polar move while Vernier is steady?
 
 **Plain language.** In Pilot 1, the direct tilt estimate moved during all eight low, steady Vernier intervals. In Pilot 2, the tilt alone would have stayed within the steadiness threshold in six of ten intervals. The timing correction carried some earlier movement into those intervals. At 108–112 seconds of Pilot 2’s final rest, movement fell from 0.302 setup spans to 0.047 when we removed that correction. Open the comparison to see the measured belt, the usual Polar feedback, and a dotted green line showing what Polar would have displayed using tilt alone. The linked examples zoom the vertical axis to the displayed traces. Clear “Zoom to interval” to restore the scale shared by all windows. These were naturally quiet intervals during rest. [Plot Pilot 1](../../?plot=control&quiet=control_stage_normal_center&direct=1&quietZoom=1&quietWindow=1-18-60#quiet-window-replay) · [Plot Pilot 2](../../?plot=control&quiet=control_stage_normal_center&direct=1&quietZoom=1&quietWindow=2-final-108#quiet-window-replay)
