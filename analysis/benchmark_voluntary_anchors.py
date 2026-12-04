@@ -52,7 +52,7 @@ def stream_replay(reader, packet, stamps, axes, clock, calibration_end):
     return wave
 
 
-def synthetic_posture_report():
+def synthetic_posture_report(*, depth_check=False):
     """Exercise the actual live tracker on paced, freely timed, and held movements."""
 
     def orientation(breath, side):
@@ -95,25 +95,52 @@ def synthetic_posture_report():
         ),
         "same_as_breath": np.array([[0.025, 0], [-0.025, 0], [0.012, 0], [-0.012, 0]]),
     }
+    if depth_check:
+        poses["depth_dependent_lean"] = poses["distinct_direction"]
+        poses["incompatible_depths"] = poses["distinct_direction"]
+
+    def at_depth(pose, depth, interaction):
+        return pose * (1 + interaction * np.tanh(np.asarray(depth)[..., None] / 0.025))
+
     results = {}
     for label, marks in poses.items():
+        interaction = {
+            "depth_dependent_lean": np.array([0.75, -0.3]),
+            "incompatible_depths": np.array([1.7, 0]),
+        }.get(label, np.zeros(2))
+
         capture = {
             str(index): orientation(np.full(30, forward), side)
             for index, (forward, side) in enumerate(marks)
         }
         selected, details = fit_posture_calibration(levels, capture)
+        fits = {"direct": direct, "selected": selected}
+        depth_details = None
+        if depth_check:
+            outer = {}
+            for target, depth in ((0, -0.025), (1, 0.025)):
+                outer[target] = {}
+                for index in (0, 2):
+                    forward, side = at_depth(marks[index], depth, interaction)
+                    outer[target][f"{target}_{index}"] = orientation(
+                        np.full(30, depth + forward), side
+                    )
+            fits["depth_checked"], depth_details = fit_posture_calibration(
+                levels, capture, outer_postures=outer
+            )
         fraction = np.interp(
             stamps, [0, 31, 33, 36, 41, 47, 49, 55], [0, 0, 1.2, 1.2, 0, 0, -0.8, -0.8]
         )
-        lean = (
-            np.maximum(0, fraction)[..., None] * marks[0]
-            + np.minimum(0, fraction)[..., None] * marks[2]
+        lean = np.maximum(0, fraction)[..., None] * at_depth(
+            marks[0], raw_breath, interaction
+        ) + np.minimum(0, fraction)[..., None] * at_depth(
+            marks[2], raw_breath, interaction
         )
         xyz = orientation(
             (raw_breath + lean[..., 0]).ravel(), lean[..., 1].ravel()
         ).reshape(*stamps.shape, 3)
         scores = {}
-        for name, calibration in (("direct", direct), ("selected", selected)):
+        for name, calibration in fits.items():
             feedback = stream_replay(
                 CausalReadout(calibration, sample_rate), packet, stamps, xyz, clock, 0
             )
@@ -138,6 +165,10 @@ def synthetic_posture_report():
             "correction_selected": details["correction_selected"],
             **scores,
         }
+        if depth_details is not None:
+            results[label]["depth_correction_selected"] = depth_details[
+                "correction_selected"
+            ]
     return results
 
 
@@ -206,4 +237,7 @@ if __name__ == "__main__":
         results = report(args.data, args.replay)
         if args.simulate_posture_setup:
             results["simulated_posture_setup"] = synthetic_posture_report()
+            results["simulated_depth_posture_setup"] = synthetic_posture_report(
+                depth_check=True
+            )
         print(json.dumps(results, indent=2, allow_nan=False))

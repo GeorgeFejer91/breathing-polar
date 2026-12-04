@@ -279,6 +279,12 @@ representation.
   opposing effects at high and low holds. The exporter checks the
   displayed mapping, tick alignment and dropout. Paired wearer recordings
   under each displayed mapping are still needed to test voluntary control.
+- [x] [Compare posture correction at all three setup levels](../analysis/README.md#check-posture-correction-at-low-and-high-levels).
+  Synthetic LSL verified the 11 captures and 60 paired emissions.
+  Checking each capture reduced the low-hold regression in the
+  two-direction simulation. Only 13 of 34 virtual optical trial/site
+  pairs selected a correction and the aggregate changes were small.
+  The paired human Polar/Vernier comparison is outstanding.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

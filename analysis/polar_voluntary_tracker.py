@@ -97,62 +97,119 @@ class ThreeLevelCalibration:
 
     def level(self, xyz):
         """Extrapolate from the same calibration slope outside either anchor."""
+        return float(self.levels(xyz))
+
+    def levels(self, xyz):
+        """Evaluate the same fixed scale over one or several acceleration readings."""
         vector = np.asarray(xyz, dtype=float)
         angle = np.arctan2(vector @ self.tangent, vector @ self.center)
-        span = self.high_angle if angle >= 0 else -self.low_angle
-        return 0.5 + float(angle) / (2 * span)
+        span = np.where(angle >= 0, self.high_angle, -self.low_angle)
+        return 0.5 + angle / (2 * span)
 
 
-def fit_posture_calibration(levels, posture):
-    """Compare frozen readouts on marked postures at the setup middle level."""
+def fit_posture_calibration(levels, posture, *, outer_postures=None):
+    """Compare frozen readouts on marked postures with known level instructions."""
     from polar_lean_projection import minimax_weights
 
     baseline = ThreeLevelCalibration.fit(*levels)
     captures = {name: anchor_rows(rows) for name, rows in posture.items()}
     if not captures:
         raise ValueError("At least one marked posture capture is needed")
+    targets = dict.fromkeys(captures, 0.5)
+    if outer_postures is not None:
+        if set(outer_postures) != {0, 1} or not all(outer_postures.values()):
+            raise ValueError("Depth setup needs both low and high posture captures")
+        for target, marked in outer_postures.items():
+            for name, rows in marked.items():
+                if name in captures:
+                    raise ValueError("Posture capture names must be distinct")
+                captures[name] = anchor_rows(rows)
+                targets[name] = target
     centers = {
         name: direction(np.median(rows, axis=0)) for name, rows in captures.items()
     }
     tangent = np.asarray(baseline.tangent)
     middle = np.asarray(baseline.center)
     plane = np.column_stack((tangent, np.cross(middle, tangent)))
-    changes = np.vstack(list(centers.values())) @ plane
-    upper, lower = [
-        direction(np.median(rows, axis=0)) for rows in (levels[2], levels[0])
-    ]
-    breath = (upper - lower) @ plane
-    corrected = None
-    setup_error = None
-    try:
-        weights = minimax_weights(breath, changes, POSTURE_NOISE_GAIN) * np.linalg.norm(
-            breath
-        )
-        corrected = ThreeLevelCalibration.fit(*levels, projection=plane @ weights)
-    except ValueError as error:
-        setup_error = str(error)
 
     def metrics(model):
         return {
             name: {
                 "center_level": model.level(centers[name]),
                 "level_quartiles": np.quantile(
-                    [model.level(row) for row in rows], (0.25, 0.75)
+                    model.levels(rows), (0.25, 0.75)
                 ).tolist(),
+                "target_level": targets[name],
             }
             for name, rows in captures.items()
         }
 
-    def worst_error(summary):
-        return max(
-            abs(q - 0.5) for row in summary.values() for q in row["level_quartiles"]
+    def capture_errors(summary):
+        return np.array(
+            [
+                max(abs(q - row["target_level"]) for q in row["level_quartiles"])
+                for row in summary.values()
+            ]
         )
 
     direct = metrics(baseline)
+    baseline_errors = capture_errors(direct)
+    corrected = None
+    setup_error = None
+    allowances = None
+    if outer_postures is None:
+        changes = np.vstack(list(centers.values())) @ plane
+        upper, lower = [
+            direction(np.median(rows, axis=0)) for rows in (levels[2], levels[0])
+        ]
+        breath = (upper - lower) @ plane
+        try:
+            weights = minimax_weights(
+                breath, changes, POSTURE_NOISE_GAIN
+            ) * np.linalg.norm(breath)
+            corrected = ThreeLevelCalibration.fit(*levels, projection=plane @ weights)
+        except ValueError as error:
+            setup_error = str(error)
+    else:
+        # Permit changes smaller than the observed half-interquartile width
+        # at the corresponding upright anchor.
+        upright_variation = {
+            target: 0.5
+            * float(np.ptp(np.quantile(baseline.levels(rows), (0.25, 0.75))))
+            for target, rows in zip((0, 0.5, 1), levels, strict=True)
+        }
+        allowances = {
+            name: upright_variation[target] for name, target in targets.items()
+        }
+        allowed = baseline_errors + np.array(list(allowances.values()))
+        limit = np.sqrt(POSTURE_NOISE_GAIN**2 - 1)
+        best = (float(np.max(baseline_errors)), float(np.mean(baseline_errors)), 0.0)
+        for cross_weight in np.linspace(-limit, limit, 121):
+            try:
+                candidate = ThreeLevelCalibration.fit(
+                    *levels, projection=plane @ [1, cross_weight]
+                )
+            except ValueError:
+                continue
+            errors = capture_errors(metrics(candidate))
+            if np.any(errors > allowed + 1e-8):
+                continue
+            key = (float(np.max(errors)), float(np.mean(errors)), abs(cross_weight))
+            if key < best and max(baseline_errors - errors) > 1e-8:
+                corrected, best = candidate, key
+        if corrected is None:
+            setup_error = (
+                "No tested projection improved the setup without worsening a held level"
+            )
+
     alternative = metrics(corrected) if corrected is not None else None
     accepted = bool(
         alternative is not None
-        and worst_error(alternative) < worst_error(direct) - 1e-8
+        and (
+            max(capture_errors(alternative)) < max(baseline_errors) - 1e-8
+            if outer_postures is None
+            else True
+        )
     )
     return (corrected if accepted else baseline), {
         "correction_selected": accepted,
@@ -162,6 +219,8 @@ def fit_posture_calibration(levels, posture):
         "corrected_postures": alternative,
         "corrected_setup_error": setup_error,
         "geometry_noise_gain_bound": POSTURE_NOISE_GAIN,
+        "posture_fit": "middle" if outer_postures is None else "low_middle_high",
+        "posture_setup_variation_allowances": allowances,
     }
 
 
@@ -354,7 +413,24 @@ def main(args):
                 posture[label], windows[label] = capture_anchor(
                     inlet, pylsl.local_clock, args.anchor_s
                 )
-            _, posture_summary = fit_posture_calibration(levels, posture)
+            outer_postures = None
+            if args.posture_depth_check:
+                outer_postures = {}
+                for target, depth in ((0, "low"), (1, "high")):
+                    outer_postures[target] = {}
+                    for label in ("lean_forward", "lean_left"):
+                        cue = POSTURE_PROMPTS[label]
+                        name = f"{depth}_{label}"
+                        input(
+                            f"Return upright, then lean {cue} at the comfortable {depth} chest level. "
+                            "When settled, press Enter to sample."
+                        )
+                        outer_postures[target][name], windows[name] = capture_anchor(
+                            inlet, pylsl.local_clock, args.anchor_s
+                        )
+            _, posture_summary = fit_posture_calibration(
+                levels, posture, outer_postures=outer_postures
+            )
             direct = ThreeLevelCalibration(**posture_summary["baseline_calibration"])
             corrected_meta = posture_summary["corrected_calibration"]
             corrected = (
@@ -424,6 +500,11 @@ if __name__ == "__main__":
         action="store_true",
         help="sample four marked leans during setup",
     )
+    cli.add_argument(
+        "--posture-depth-check",
+        action="store_true",
+        help="include low and high chest levels in the posture calibration",
+    )
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
@@ -434,6 +515,8 @@ if __name__ == "__main__":
     args = cli.parse_args()
     if args.feedback_mapping != "setup-choice" and not args.posture_setup:
         cli.error("--feedback-mapping requires --posture-setup")
+    if args.posture_depth_check and not args.posture_setup:
+        cli.error("--posture-depth-check requires --posture-setup")
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:
         cli.error("--anchor-s must be positive")
     if args.duration_s is not None and (

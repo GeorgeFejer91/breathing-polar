@@ -13,6 +13,7 @@ from zipfile import ZipFile
 import numpy as np
 from polar_lean_projection import minimax_weights
 from polar_signal_processing import HZ, ema
+from polar_voluntary_tracker import ThreeLevelCalibration, fit_posture_calibration
 from scipy.io import loadmat
 from scipy.signal import butter, sosfiltfilt
 from scipy.spatial.transform import Rotation
@@ -163,7 +164,60 @@ def measures(time, reference, readout, lean_effect, bouts):
     return rows
 
 
-def screen_trial(trial, data):
+def depth_setup_readouts(
+    frames, gravity, leaned, setup_lean, neutral, anchored, height
+):
+    """Approximate low/middle anchors using virtual tilt from the first setup interval."""
+    local = frames @ gravity
+    change = np.median(local[anchored], axis=0) - np.median(local[neutral], axis=0)
+    if np.linalg.norm(change) < MIN_TILT_SPAN:
+        raise ValueError("Insufficient setup tilt for three separate anchors")
+    projection = local @ change
+    low_cut, middle_low, middle_high = np.quantile(
+        projection[neutral], (0.30, 0.28, 0.72)
+    )
+    low_mask = neutral & (projection <= low_cut)
+    middle_mask = neutral & (projection >= middle_low) & (projection <= middle_high)
+    cues = (low_mask, middle_mask, anchored)
+    levels = [local[mask] for mask in cues]
+    reference_low, reference_middle, reference_high = [
+        np.median(height[mask]) for mask in cues
+    ]
+    high_change = reference_high - reference_middle
+    low_change = reference_middle - reference_low
+    if (
+        abs(high_change) < MIN_BELT_SPAN_MM
+        or low_change * high_change <= 0
+        or abs(low_change) < 0.125
+    ):
+        raise ValueError("Optical reference did not separate the three setup levels")
+    relative = height - reference_middle
+    reference = 0.5 + 0.5 * relative / np.where(
+        relative * high_change >= 0, high_change, low_change
+    )
+    upright = ThreeLevelCalibration.fit(*levels)
+    posture = {f"middle_{i}": frames[middle_mask] @ g for i, g in enumerate(setup_lean)}
+    outer = {
+        target: {f"{target}_{i}": frames[mask] @ setup_lean[i] for i in (0, 1)}
+        for target, mask in ((0, low_mask), (1, anchored))
+    }
+    middle_model, _ = fit_posture_calibration(levels, posture)
+    depth_model, summary = fit_posture_calibration(
+        levels, posture, outer_postures=outer
+    )
+    readings = {}
+    for label, model in (
+        ("upright_anchors", upright),
+        ("middle_posture_anchors", middle_model),
+        ("all_depth_posture_anchors", depth_model),
+    ):
+        base = model.levels(local)
+        perturbed = model.levels((frames @ leaned.T).transpose(0, 2, 1))
+        readings[label] = (base, np.abs(perturbed - base[:, None]))
+    return reference, readings, summary["correction_selected"]
+
+
+def screen_trial(trial, data, *, depth_setup=False):
     markers = data["vicon_s"]
     biopac = data["mp36_s"]
     report = {"trial": trial, "wearer": HOLD_WEARERS[trial - 1], "sites": {}}
@@ -228,6 +282,37 @@ def screen_trial(trial, data):
                             ),
                         }
                     )
+                if depth_setup and posture == "virtual_upright":
+                    names = (
+                        "upright_anchors",
+                        "middle_posture_anchors",
+                        "all_depth_posture_anchors",
+                    )
+                    try:
+                        ground, waveforms, adjusted = depth_setup_readouts(
+                            frame,
+                            gravity,
+                            leaned_gravity,
+                            setup_lean,
+                            neutral,
+                            anchored,
+                            height,
+                        )
+                    except ValueError as error:
+                        for label in names:
+                            report["sites"][
+                                f"{posture}/{label}/{row_name}_{col_name}"
+                            ] = {"reason": str(error)}
+                    else:
+                        for label, signals in waveforms.items():
+                            variant = {
+                                "holds": measures(time, ground, *signals, bouts[1:])
+                            }
+                            if label == "all_depth_posture_anchors":
+                                variant["depth_correction_selected"] = adjusted
+                            report["sites"][
+                                f"{posture}/{label}/{row_name}_{col_name}"
+                            ] = variant
     return report
 
 
@@ -280,7 +365,7 @@ def matched_variants(records, calibrations):
     return results
 
 
-def report(archive):
+def report(archive, *, depth_setup=False):
     trials = []
     with ZipFile(archive) as source:
         for member in sorted(source.namelist()):
@@ -289,8 +374,8 @@ def report(archive):
             number = int(Path(member).stem.removeprefix("Hold_T"))
             with source.open(member) as file:
                 signals = loadmat(file, variable_names=("vicon_s", "mp36_s"))
-            trials.append(screen_trial(number, signals))
-    return {
+            trials.append(screen_trial(number, signals, depth_setup=depth_setup))
+    results = {
         "trials": sorted(trials, key=lambda row: row["trial"]),
         "median_with_each_wearer_weighted_equally": aggregate(trials),
         "matched_calibration_comparisons": matched_variants(
@@ -300,10 +385,23 @@ def report(archive):
             trials, ("direct", "minimax_1p5", "minimax_3")
         ),
     }
+    if depth_setup:
+        results["matched_depth_setup_comparisons"] = matched_variants(
+            trials,
+            ("upright_anchors", "middle_posture_anchors", "all_depth_posture_anchors"),
+        )
+    return results
 
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("archive", type=Path)
+    cli.add_argument("--depth-setup", action="store_true")
     args = cli.parse_args()
-    print(json.dumps(report(args.archive), indent=2, allow_nan=False))
+    print(
+        json.dumps(
+            report(args.archive, depth_setup=args.depth_setup),
+            indent=2,
+            allow_nan=False,
+        )
+    )

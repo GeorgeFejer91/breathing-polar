@@ -70,6 +70,55 @@ class VoluntaryPolarTrackerTest(unittest.TestCase):
             result["same_as_breath"]["direct"], result["same_as_breath"]["selected"]
         )
 
+    def test_depth_checked_calibration_protects_each_capture_within_observed_variation(
+        self,
+    ):
+        def held(x, y):
+            drift = np.linspace(-0.001, 0.001, 30)
+            vectors = np.column_stack(
+                (x + drift, np.full(len(drift), y), np.ones(len(drift)))
+            )
+            return 1000 * vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+        levels = [held(-0.025, 0), held(0, 0), held(0.025, 0)]
+        posture = {"forward": held(0.027, 0.012), "left": held(0.004, 0.032)}
+        outer = {
+            0: {"low_left": held(-0.021, 0.032), "low_forward": held(0.002, 0.012)},
+            1: {"high_left": held(0.029, 0.032), "high_forward": held(0.052, 0.012)},
+        }
+        calibration, details = fit_posture_calibration(
+            levels, posture, outer_postures=outer
+        )
+        self.assertTrue(details["correction_selected"])
+        self.assertLessEqual(np.linalg.norm(calibration.tangent), 1.5 + 1e-10)
+        metric = lambda row: max(
+            abs(q - row["target_level"]) for q in row["level_quartiles"]
+        )
+        before, after = details["baseline_postures"], details["corrected_postures"]
+        allowed = details["posture_setup_variation_allowances"]
+        for key in before:
+            with self.subTest(capture=key):
+                self.assertLessEqual(
+                    metric(after[key]), metric(before[key]) + allowed[key] + 1e-8
+                )
+        for nominal, rows in zip((0, 0.5, 1), levels, strict=True):
+            self.assertAlmostEqual(calibration.level(np.median(rows, axis=0)), nominal)
+
+    def test_depth_check_preserves_the_direct_mapping_when_setup_depths_conflict(self):
+        report = synthetic_posture_report(depth_check=True)
+        conflicting = report["incompatible_depths"]
+        self.assertFalse(conflicting["depth_correction_selected"])
+        self.assertEqual(conflicting["direct"], conflicting["depth_checked"])
+        mixed = report["different_lean_directions"]
+        self.assertLess(
+            abs(mixed["depth_checked"]["lower_hold_level_error"]),
+            abs(mixed["selected"]["lower_hold_level_error"]),
+        )
+        self.assertLess(
+            abs(mixed["depth_checked"]["upper_hold_level_error"]),
+            abs(mixed["direct"]["upper_hold_level_error"]),
+        )
+
     def test_dropouts_never_move_the_anchor_or_hold_a_stale_level(self):
         reader = CausalReadout(self.calibration, 100)
         reader.observe(1.0, np.linspace(0.81, 1.0, 20), anchor(0.035))

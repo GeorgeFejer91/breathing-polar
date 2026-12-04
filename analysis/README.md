@@ -1318,6 +1318,57 @@ level went from 1.599 to 2.077 while the corrected level stayed at
 1.599. An XDF scoring fixture recovered a 0.20 improvement at a high
 hold and a 0.30 worsening at a low hold.
 
+### Check posture correction at low and high levels
+
+Add `--posture-depth-check` alongside `--posture-setup` to capture a
+forward and a left lean at each of the low and high setup levels. The
+development option uses those four extra captures alongside the
+original three upright levels and four middle-level leans. It favors the
+projection with the lowest worst capture error, then the lowest average
+error. A correction must improve at least one capture. For each capture,
+the worse quartile must stay within the direct estimate's error plus
+half the interquartile range observed at the corresponding upright
+level. This allows for the measured variation in that setup. The tilt
+projection retains the 1.5 weight bound, the three upright anchors,
+and their positive slopes. If the measured leans conflict, the tracker
+can keep the direct mapping. The sidecar includes each target level
+and its allowed variation.
+
+Run `uv run analysis/benchmark_voluntary_anchors.py --simulate-posture-setup`
+to compare settings on deliberate, over-range holds and leans of unseen
+size. The tests use the same causal packet readout as live tracking.
+
+| Simulated case | Direct high / low absolute error | Middle-only setup | Setup at all three levels |
+| --- | ---: | ---: | ---: |
+| Two different lean directions | 0.644 / 0.064 | 0.442 / 0.296 | 0.574 / 0.060 |
+| Lean effect changes with chest depth | 0.665 / 0.033 | 0.397 / 0.132 | 0.487 / 0.076 |
+| Opposing correction needed at low and high | 1.022 / 0.086 | 0.643 / 0.214 | 1.022 / 0.086 |
+
+In the last case the new procedure kept the direct mapping. In the
+depth-dependent case, the held-out low error still exceeded the direct
+error. The protection applies to the captured setup combinations.
+A synthetic live loopback verified 11 capture windows and 60 paired
+emissions. The corrected level settled at 1.858 and −0.699 with no
+added lean, showing room past both setup limits.
+
+The optical check uses measured chest motion with simulated sensor
+orientation and leans. Run
+`uv run analysis/benchmark_optical_placement.py "Breath Hold.zip" --depth-setup`.
+The first candidate hold supplies the virtual high capture. Use the
+low 30% and central 28th–72nd percentile of virtual tilt from the
+preceding quiet interval as the low and middle setup proxies. The
+separate belt markers use their own scale and must separate the three
+setup levels. Setup uses ±5° rotations at the middle level and +5°
+rotations about the two lean axes at low and high. The later holds
+use ±2° rotations about both axes to measure errors after calibration.
+The three-level fit was usable for 34 trial/site pairs and selected
+a correction in 13. At the middle-center site, across 12 matched holds,
+median absolute level error moved from 0.197 to 0.194 and modeled lean
+error from 1.022 to 1.026 display units. This supplied little improvement
+with measured optical motion. The recordings were supine and the
+upright sensor and leans were simulated. Actual Polar/Vernier wearer
+validation remains open. [Optical archive and acquisition](https://www.nature.com/articles/sdata201752)
+
 ### Live wearer-control display
 
 The [development display](polar_control_display.py) follows the live

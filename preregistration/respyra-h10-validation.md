@@ -140,6 +140,13 @@ airflow windows. A comparison of voluntary control under each display
 requires wearer sessions with both display assignments.
 [Paired mapping recording](../analysis/README.md#compare-the-two-posture-mappings-on-one-recording)
 
+For the optional depth check, also mark forward and lateral leans at
+the low and high setup levels. Verify the setup anchors and the intended
+level during each lean from the independent references. In later
+blocks, assess low and high errors separately and include leans of
+different sizes and in directions held out of the depth captures.
+[Low and high posture checks](../analysis/README.md#check-posture-correction-at-low-and-high-levels)
+
 Evaluate signed Pearson correlation and phase locking against the original
 Vernier time base. Report gains and level errors separately for rises and
 falls, large and small movements, and both recorded and displayed levels.
