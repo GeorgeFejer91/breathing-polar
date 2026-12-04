@@ -19,13 +19,19 @@ from reconstruct_pilot_feedback import correct_clock
 ANCHORS = ("low", "middle", "high")
 
 
-def recorded_stream(streams, kind, labels, tolerance, source_id=None):
+def recorded_stream(streams, kind, labels, tolerance, source_id=None, *, dtype=float):
     matches = [
         stream
         for stream in streams
         if stream["info"]["type"] == [kind]
         and (source_id is None or stream["info"]["source_id"] == [source_id])
     ]
+    if source_id is None and len(matches) > 1:
+        matches = [
+            stream
+            for stream in matches
+            if tuple(channel_labels(stream["info"])) == labels
+        ]
     if len(matches) != 1:
         raise ValueError(
             f"Expected one {kind} stream for {source_id or 'the reference'}"
@@ -34,7 +40,7 @@ def recorded_stream(streams, kind, labels, tolerance, source_id=None):
     if tuple(channel_labels(stream["info"])) != labels:
         raise ValueError(f"Unexpected {kind} channel labels")
     stamps = stream["time_stamps"]
-    values = np.asarray(stream["time_series"], dtype=float)
+    values = np.asarray(stream["time_series"], dtype=dtype)
     sample_count = (stream.get("footer") or {}).get("info", {}).get("sample_count")
     if (
         not len(stamps)

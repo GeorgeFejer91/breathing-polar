@@ -233,6 +233,11 @@ representation.
   posture error near one setup breath span. The fixed-scale Polar
   pilot screen reached at most r = 0.591 among the development-selected
   variants. Equal tilt from breathing and lean remains ambiguous.
+- [x] [Record independent opportunity marks and review events](../analysis/README.md#record-and-review-wearer-control-events).
+  Local LSL received all operator records through the completion marker.
+  A shared-clock XDF fixture verified that the reviewer receives Vernier
+  and airflow only, a reviewed time supersedes the operator mark, and
+  missing reviews, recorded markers or airflow cannot pass unnoticed.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

@@ -1,3 +1,4 @@
+import csv
 import json
 import unittest
 from pathlib import Path
@@ -9,6 +10,13 @@ from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
 from polar_voluntary_tracker import OUTLET_LABELS
 from score_wearer_control import load_samples, score
+from wearer_control_markers import (
+    CHANNEL,
+    STREAM_TYPE,
+    MarkerProtocol,
+    draft_review,
+    finalize,
+)
 
 
 def xdf_chunk(tag, payload, stream_id=None):
@@ -23,12 +31,15 @@ def native_clock(time, stream_id):
     return 40 * stream_id + time * (1 + 1e-6 * stream_id)
 
 
-def xdf_stream(stream_id, kind, source_id, labels, time, values, *, clocks=True):
+def xdf_stream(
+    stream_id, kind, source_id, labels, time, values, *, clocks=True, strings=False
+):
     channels = "".join(f"<channel><label>{label}</label></channel>" for label in labels)
+    sample_format = "string" if strings else "double64"
     header = (
         f"<info><name>{kind}</name><type>{kind}</type><source_id>{source_id}</source_id>"
         f"<channel_count>{len(labels)}</channel_count><nominal_srate>0</nominal_srate>"
-        f"<channel_format>double64</channel_format><desc><channels>{channels}</channels></desc></info>"
+        f"<channel_format>{sample_format}</channel_format><desc><channels>{channels}</channels></desc></info>"
     )
     chunks = [xdf_chunk(2, header.encode(), stream_id)]
     if clocks:
@@ -36,10 +47,14 @@ def xdf_stream(stream_id, kind, source_id, labels, time, values, *, clocks=True)
             local = native_clock(marker, stream_id)
             chunks.append(xdf_chunk(4, pack("<dd", local, marker - local), stream_id))
     data = pack("<BI", 4, len(time))
-    data += b"".join(
-        pack("<Bd" + "d" * len(labels), 8, native_clock(t, stream_id), *row)
-        for t, row in zip(time, values, strict=True)
-    )
+    for t, row in zip(time, values, strict=True):
+        data += pack("<Bd", 8, native_clock(t, stream_id))
+        if strings:
+            for value in row:
+                encoded = value.encode("utf-8")
+                data += pack("<BI", 4, len(encoded)) + encoded
+        else:
+            data += pack("<" + "d" * len(labels), *row)
     chunks.append(xdf_chunk(3, data, stream_id))
     footer = f"<info><sample_count>{len(time)}</sample_count></info>"
     chunks.append(xdf_chunk(6, footer.encode(), stream_id))
@@ -178,3 +193,147 @@ class WearerExportTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     export_xdf(self.xdf, self.setup, self.display, self.samples, 0.005)
                 self.assertFalse(self.samples.exists())
+
+    def add_review_streams(self, *, incomplete=False, sequence_gap=False):
+        times = [6.5, 6.7, 7.8, 12.1, 12.2, 15, 21, 21.1]
+        commands = [
+            "block voluntary box",
+            "cue choose upper hold",
+            "hold high",
+            "end",
+            "transition return",
+            "end",
+            "end",
+            "complete",
+        ]
+        if incomplete:
+            times, commands = times[:-1], commands[:-1]
+        sequence = [
+            index + 1 + (1 if sequence_gap and index >= 2 else 0)
+            for index in range(len(commands))
+        ]
+        events = [
+            [json.dumps({"sequence": index, "command": command})]
+            for index, command in zip(sequence, commands, strict=True)
+        ]
+        air_time = np.arange(221) / 10
+        airflow = np.where((air_time >= 8) & (air_time <= 12), 0.0, 0.15)
+        with self.xdf.open("ab") as file:
+            file.write(
+                xdf_stream(
+                    5,
+                    STREAM_TYPE,
+                    "session-markers",
+                    (CHANNEL,),
+                    times,
+                    events,
+                    strings=True,
+                )
+            )
+            file.write(
+                xdf_stream(
+                    6, "Flow", "session-airflow", ("L/s",), air_time, airflow[:, None]
+                )
+            )
+
+    def test_blinded_xdf_review_feeds_observed_events_into_the_scorer(self):
+        self.make_recording()
+        self.add_review_streams()
+        self.export()
+        root = self.xdf.with_name("review")
+        draft_review(self.xdf, "session-markers", root, 0.005, "session-airflow", "L/s")
+        with (root / "reference.csv").open(newline="", encoding="utf-8") as file:
+            self.assertEqual(
+                {row["source"] for row in csv.DictReader(file)},
+                {"airflow", "vernier_force_n"},
+            )
+        draft_path = root / "review.json"
+        events = root / "events.json"
+        with self.assertRaisesRegex(ValueError, "explicit review decision"):
+            finalize(root, events)
+        self.assertFalse(events.exists())
+        draft = json.loads(draft_path.read_bytes())
+        hold, release = draft["review_blocks"][0]["opportunities"]
+        self.assertAlmostEqual(hold["start_mark_s"], 7.8)
+        hold["review"] = {
+            "status": "accepted",
+            "start_s": 8,
+            "end_s": 12,
+            "airflow_verified": True,
+        }
+        release["review"] = {"status": "rejected"}
+        draft_path.write_text(json.dumps(draft), encoding="utf-8")
+        finalize(root, events)
+        blocks = json.loads(events.read_bytes())["blocks"]
+        self.assertEqual(len(blocks[0]["events"]), 1)
+        self.assertEqual(blocks[0]["events"][0]["start_s"], 8)
+        result = score(
+            load_samples(self.samples),
+            blocks,
+            settle=0.25,
+            max_age=0.2,
+            min_excursion=0.1,
+        )
+        tested_hold = result["blocks"][0]["events"][0]
+        self.assertTrue(tested_hold["airflow_verified"])
+        self.assertAlmostEqual(tested_hold["outputs"]["display"]["level_mae"], 0.2)
+
+    def test_review_refuses_a_truncated_or_missing_marker(self):
+        for defect, message in (
+            ({"incomplete": True}, "explicit session completion"),
+            ({"sequence_gap": True}, "missed, duplicated or reordered"),
+        ):
+            with self.subTest(defect=defect):
+                self.make_recording()
+                self.add_review_streams(**defect)
+                root = self.xdf.with_name("review")
+                with self.assertRaisesRegex(ValueError, message):
+                    draft_review(self.xdf, "session-markers", root, 0.005)
+                self.assertFalse(root.exists())
+
+    def test_blind_review_rejects_polar_as_airflow_and_preserves_unverified_plateaus(
+        self,
+    ):
+        self.make_recording()
+        self.add_review_streams()
+        root = self.xdf.with_name("review")
+        with self.assertRaisesRegex(ValueError, "independent airflow"):
+            draft_review(
+                self.xdf, "session-markers", root, 0.005, "session-polar", "polar_level"
+            )
+        self.assertFalse(root.exists())
+        draft_review(self.xdf, "session-markers", root, 0.005)
+        path = root / "review.json"
+        events = root / "events.json"
+        draft = json.loads(path.read_bytes())
+        hold, release = draft["review_blocks"][0]["opportunities"]
+        hold["review"] = {
+            "status": "accepted",
+            "start_s": 8,
+            "end_s": 12,
+            "airflow_verified": True,
+        }
+        release["review"] = {"status": "rejected"}
+        path.write_text(json.dumps(draft), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "needs recorded airflow"):
+            finalize(root, events)
+        self.assertFalse(events.exists())
+        hold["review"]["airflow_verified"] = False
+        path.write_text(json.dumps(draft), encoding="utf-8")
+        finalize(root, events)
+        self.assertFalse(
+            json.loads(events.read_bytes())["blocks"][0]["events"][0][
+                "airflow_verified"
+            ]
+        )
+
+    def test_operator_cannot_nest_two_candidate_intervals(self):
+        markers = MarkerProtocol()
+        markers.accept(10, "block ordinary posture")
+        markers.accept(11, "hold chosen high")
+        with self.assertRaisesRegex(ValueError, "End the current"):
+            markers.accept(12, "transition release")
+        markers.accept(13, "end")
+        markers.accept(14, "end")
+        markers.accept(15, "complete")
+        self.assertEqual(markers.finished()[0]["opportunities"][0]["end_mark_s"], 13)

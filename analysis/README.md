@@ -1098,6 +1098,65 @@ An XDF fixture with different clocks tested setup and synchronization,
 separate logged clipping and dropout, and a four-second plateau. The
 original paced pilots predate the live Polar and display streams.
 
+### Record and review wearer-control events
+
+Start the operator logger before LabRecorder, then select
+`respyra_wearer_markers` with the raw sensors and feedback streams. Keep
+the terminal with the experimenter. The wearer sees the independent
+Polar display and can change pace or choose when to move or hold.
+The logger records instructions and approximate observation times.
+
+```powershell
+uv run analysis/wearer_control_markers.py record session-markers.csv
+```
+
+In the terminal, enter `block seated Box breathing` for an ordinary
+block or `cycles seated Free pace` to score respiratory phase and pace.
+Use `cue` followed by the instruction text when it is given. Use
+`hold high-1` or `transition release-1` to open an approximate
+observation window. `end` closes the active window or block. Close
+all blocks and enter `quit` before stopping LabRecorder so it captures
+the final marker. The separate marker CSV stays with the private session.
+
+Generate a review directory from the same XDF. Supply the actual airflow
+stream source ID and channel label. The example uses a stream called
+`session-airflow` with a channel labeled `Flow`. Use the session's
+qualified clock tolerance.
+
+```powershell
+uv run analysis/wearer_control_markers.py draft session.xdf session-markers session-review --clock-tolerance-s 0.005 --airflow-source-id session-airflow --airflow-channel Flow
+```
+
+Give reviewers `session-review/reference.csv` and `review.json`. The
+CSV contains native, synchronized Vernier force and, when available,
+airflow. Polar, display, and paced target values stay outside the review.
+The JSON retains the operator times, including cues. For each
+opportunity, replace `"review": null` with an explicit decision. For an
+observed hold, enter the reviewed times on the recorder clock and set
+`airflow_verified` to true only after independent verification. Use
+`false` for a belt plateau with unverified airflow. The draft can be
+made without airflow, in which case airflow verification is unavailable.
+For a transition omit `airflow_verified` and optionally record
+`"after_hold": true`. For an unobserved opportunity, enter
+`{"status":"rejected"}`.
+
+```json
+{"status":"accepted","start_s":124.3,"end_s":128.5,"airflow_verified":true}
+```
+
+Keep the independent reviews and the adjudicated review according to
+the protocol. The following command builds the scorer's `events.json`
+from the adjudicated decisions and reviewed intervals. Unresolved
+opportunities, incomplete marker streams, and missing recorded airflow
+for an airflow-verified hold are all reported explicitly.
+
+```powershell
+uv run analysis/wearer_control_markers.py finalize session-review events.json
+```
+
+Pass `events.json` and the separate `samples.csv` for the same recording
+to the [wearer-control scorer](#score-a-wearer-directed-recording).
+
 ### Bio-responsiveness view in the replay
 
 The [replay’s bio-responsiveness view](https://georgefejer91.github.io/breathing-polar/?plot=control#screen-box)

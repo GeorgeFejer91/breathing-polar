@@ -1,0 +1,328 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy==2.4.2", "pylsl==1.18.2", "pyxdf==1.17.5"]
+# ///
+"""Mark wearer-directed opportunities and prepare a review without Polar outputs."""
+
+import argparse
+import csv
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from convert_xdf_to_csv import channel_labels
+from export_wearer_control import recorded_stream
+from pyxdf import load_xdf
+
+STREAM_NAME = "respyra_wearer_markers"
+STREAM_TYPE = "WearerMarkers"
+CHANNEL = "Marker"
+REVIEW_SCHEMA = "wearer-control-review-v1"
+COMMANDS = "block <condition> <name> | cycles <condition> <name> | cue <label> | hold <label> | transition <label> | end | quit"
+
+
+class MarkerProtocol:
+    """Keep blocks and opportunities disjoint and preserve the original operator times."""
+
+    def __init__(self):
+        self.blocks = []
+        self.block = None
+        self.opportunity = None
+        self.last_time = -np.inf
+        self.sequence = 0
+        self.complete = False
+
+    def accept(self, stamp, line):
+        if self.complete or not np.isfinite(stamp) or stamp <= self.last_time:
+            raise ValueError("Marker times must increase on the recording clock")
+        command, _, text = line.strip().partition(" ")
+        text = text.strip()
+        if command == "complete" and not text:
+            if self.block is not None or not self.blocks:
+                raise ValueError("End all blocks before closing the session")
+            self.complete = True
+        elif command in ("block", "cycles"):
+            condition, _, name = text.partition(" ")
+            if self.block is not None or not name.strip():
+                raise ValueError(
+                    "Start a new block with a condition and name after ending the current block"
+                )
+            self.block = {
+                "name": name.strip(),
+                "condition": condition,
+                "score_cycles": command == "cycles",
+                "start_s": stamp,
+                "cues": [],
+                "opportunities": [],
+            }
+        elif self.block is None:
+            raise ValueError("Start a block before marking an event or ending")
+        elif command == "cue" and text:
+            self.block["cues"].append({"time_s": stamp, "label": text})
+        elif command in ("hold", "transition") and text:
+            if self.opportunity is not None:
+                raise ValueError("End the current opportunity before opening another")
+            self.opportunity = {
+                "kind": command,
+                "label": text,
+                "start_mark_s": stamp,
+                "review": None,
+            }
+        elif command == "end" and not text:
+            if self.opportunity is not None:
+                self.opportunity["end_mark_s"] = stamp
+                self.block["opportunities"].append(self.opportunity)
+                self.opportunity = None
+            else:
+                self.block["end_s"] = stamp
+                self.blocks.append(self.block)
+                self.block = None
+        else:
+            raise ValueError(COMMANDS)
+        self.last_time = stamp
+        self.sequence += 1
+        return {"sequence": self.sequence, "command": line.strip()}
+
+    def finished(self):
+        if not self.complete:
+            raise ValueError(
+                "The recorder did not capture an explicit session completion marker"
+            )
+        return self.blocks
+
+
+def record(path):
+    import pylsl
+
+    with path.open("x", encoding="utf-8", newline="") as file:
+        info = pylsl.StreamInfo(
+            STREAM_NAME, STREAM_TYPE, 1, 0, pylsl.cf_string, path.stem
+        )
+        channel = info.desc().append_child("channels").append_child("channel")
+        channel.append_child_value("label", CHANNEL)
+        outlet = pylsl.StreamOutlet(info)
+        writer = csv.writer(file)
+        writer.writerow(("lsl_timestamp_s", "marker"))
+        file.flush()
+        print(
+            f"LSL output ready: {STREAM_NAME} ({path.stem}). Begin after LabRecorder is recording."
+        )
+        print(COMMANDS)
+        protocol = MarkerProtocol()
+        while True:
+            try:
+                line = input("> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                raise ValueError("Marker capture ended before quit") from None
+            stamp = pylsl.local_clock()
+            if not line:
+                continue
+            try:
+                marker = protocol.accept(stamp, "complete" if line == "quit" else line)
+            except ValueError as error:
+                print(error)
+                continue
+            payload = json.dumps(marker, ensure_ascii=False)
+            writer.writerow((stamp, payload))
+            file.flush()
+            outlet.push_sample([payload], timestamp=stamp)
+            if protocol.complete:
+                return
+
+
+def draft_review(
+    xdf, marker_id, destination, tolerance, airflow_id=None, airflow_channel=None
+):
+    if destination.exists():
+        raise FileExistsError("Use a new review directory")
+    selectors = [{"type": STREAM_TYPE, "source_id": marker_id}, {"type": "Respiration"}]
+    if airflow_id:
+        selectors.append({"source_id": airflow_id})
+    streams, _ = load_xdf(
+        str(xdf),
+        synchronize_clocks=False,
+        dejitter_timestamps=False,
+        select_streams=selectors,
+    )
+    marker_time, markers, _, _ = recorded_stream(
+        streams, STREAM_TYPE, (CHANNEL,), tolerance, marker_id, dtype=str
+    )
+    protocol = MarkerProtocol()
+    for stamp, payload in zip(marker_time, markers[:, 0], strict=True):
+        event = json.loads(payload)
+        if event["sequence"] != protocol.sequence + 1:
+            raise ValueError(
+                "Recorder missed, duplicated or reordered an operator marker"
+            )
+        protocol.accept(float(stamp), event["command"])
+    blocks = protocol.finished()
+    belt_time, force, _, _ = recorded_stream(
+        streams, "Respiration", ("Force",), tolerance
+    )
+    references = [("vernier_force_n", belt_time, force[:, 0])]
+    if airflow_id:
+        options = [
+            stream["info"]
+            for stream in streams
+            if stream["info"]["source_id"] == [airflow_id]
+        ]
+        if (
+            len(options) != 1
+            or options[0]["type"][0]
+            in {STREAM_TYPE, "PolarControl", "PolarDisplay", "stim"}
+            or (options[0]["type"] == ["Respiration"] and airflow_channel == "Force")
+        ):
+            raise ValueError(
+                "Choose one independent airflow source by its LSL source ID"
+            )
+        labels = tuple(channel_labels(options[0]))
+        if airflow_channel not in labels:
+            raise ValueError("The chosen airflow channel is absent")
+        flow_time, flow, _, _ = recorded_stream(
+            streams, options[0]["type"][0], labels, tolerance, airflow_id
+        )
+        references.append(
+            ("airflow", flow_time, flow[:, labels.index(airflow_channel)])
+        )
+    with TemporaryDirectory(dir=destination.parent) as temp:
+        staged = Path(temp) / "review"
+        staged.mkdir()
+        draft = {
+            "schema": REVIEW_SCHEMA,
+            "airflow": {"source_id": airflow_id, "channel": airflow_channel}
+            if airflow_id
+            else None,
+            "review_blocks": blocks,
+        }
+        (staged / "review.json").write_text(
+            json.dumps(draft, indent=2) + "\n", encoding="utf-8"
+        )
+        with (staged / "reference.csv").open("w", encoding="utf-8", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(("time_s", "source", "value"))
+            for name, time, values in references:
+                writer.writerows(
+                    (t, name, value if np.isfinite(value) else "")
+                    for t, value in zip(time, values, strict=True)
+                )
+        staged.rename(destination)
+
+
+def finalized_events(draft, airflow_times):
+    if draft.get("schema") != REVIEW_SCHEMA or not draft["review_blocks"]:
+        raise ValueError("Expected a wearer-control review with operator blocks")
+    output = []
+    for block in draft["review_blocks"]:
+        scored = {
+            key: block[key]
+            for key in ("name", "condition", "start_s", "end_s", "score_cycles")
+        }
+        scored["events"] = []
+        for opportunity in block["opportunities"]:
+            review = opportunity["review"]
+            if review is None or review.get("status") not in ("accepted", "rejected"):
+                raise ValueError(
+                    f"{opportunity['label']}: make an explicit review decision"
+                )
+            if review["status"] == "rejected":
+                continue
+            start, end = review["start_s"], review["end_s"]
+            if not (
+                np.isfinite([start, end]).all()
+                and block["start_s"] <= start < end <= block["end_s"]
+            ):
+                raise ValueError(
+                    f"{opportunity['label']}: observed interval lies outside its block"
+                )
+            event = {
+                "kind": opportunity["kind"],
+                "label": opportunity["label"],
+                "start_s": start,
+                "end_s": end,
+            }
+            if event["kind"] == "hold":
+                verified = review["airflow_verified"]
+                if not isinstance(verified, bool):
+                    raise ValueError("airflow_verified must be an explicit boolean")
+                if verified and (
+                    not draft["airflow"]
+                    or np.count_nonzero(
+                        (airflow_times >= start) & (airflow_times <= end)
+                    )
+                    < 2
+                ):
+                    raise ValueError(
+                        "An airflow-verified hold needs recorded airflow during the interval"
+                    )
+                event["airflow_verified"] = verified
+            elif event["kind"] == "transition":
+                after_hold = review.get("after_hold", False)
+                if not isinstance(after_hold, bool):
+                    raise ValueError("after_hold must be an explicit boolean")
+                event["after_hold"] = after_hold
+            else:
+                raise ValueError(f"Unknown opportunity kind {event['kind']!r}")
+            scored["events"].append(event)
+        output.append(scored)
+    return {"blocks": output}
+
+
+def finalize(directory, destination):
+    draft = json.loads((directory / "review.json").read_bytes())
+    with (directory / "reference.csv").open(encoding="utf-8", newline="") as file:
+        stamps = np.array(
+            [
+                float(row["time_s"])
+                for row in csv.DictReader(file)
+                if row["source"] == "airflow"
+                and row["value"]
+                and np.isfinite(float(row["value"]))
+            ]
+        )
+    result = finalized_events(draft, stamps)
+    with destination.open("x", encoding="utf-8") as file:
+        json.dump(result, file, indent=2, allow_nan=False)
+        file.write("\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_subparsers(dest="mode", required=True)
+    capture = mode.add_parser("record")
+    capture.add_argument("marker_log", type=Path)
+    draft = mode.add_parser("draft")
+    draft.add_argument("xdf", type=Path)
+    draft.add_argument("marker_source_id")
+    draft.add_argument("review_directory", type=Path)
+    draft.add_argument("--clock-tolerance-s", required=True, type=float)
+    draft.add_argument("--airflow-source-id")
+    draft.add_argument("--airflow-channel")
+    finish = mode.add_parser("finalize")
+    finish.add_argument("review_directory", type=Path)
+    finish.add_argument("events", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.mode == "record":
+            record(args.marker_log)
+        elif args.mode == "draft":
+            if not np.isfinite(args.clock_tolerance_s) or args.clock_tolerance_s <= 0:
+                raise ValueError("The clock tolerance must be positive and finite")
+            if bool(args.airflow_source_id) != bool(args.airflow_channel):
+                raise ValueError("Provide the airflow source ID and channel together")
+            draft_review(
+                args.xdf,
+                args.marker_source_id,
+                args.review_directory,
+                args.clock_tolerance_s,
+                args.airflow_source_id,
+                args.airflow_channel,
+            )
+        else:
+            finalize(args.review_directory, args.events)
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

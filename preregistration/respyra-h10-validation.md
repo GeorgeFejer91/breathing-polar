@@ -136,6 +136,7 @@ Vernier, emitted Polar and actual display observations from one LabRecorder
 XDF on the qualified shared clock. Score one recording with the documented
 samples and events format. Use transition marks for hold release and
 separate cyclic windows for changes in pace.
+[Operator markers and independent reference review](../analysis/README.md#record-and-review-wearer-control-events)
 [Synchronized XDF export](../analysis/README.md#prepare-a-wearer-control-xdf-for-scoring)
 [Wearer-control scoring](../analysis/README.md#score-a-wearer-directed-recording)
 
