@@ -169,6 +169,12 @@ representation.
   0.595 to 0.610. Control gains moved toward one for one wearer and away
   from one for the other. An independent vibration burst displaced the
   high hold by up to 0.090 of full scale in a controlled input test.
+- [x] Screen [beat-linked acceleration](../analysis/README.md#beat-linked-motion-as-a-timing-correction).
+  Relative beat power gave rise/fall gains of 0.94/0.93 and 0.72/0.68.
+  Vernier r was 0.519 and 0.565, with poor absolute level agreement.
+  ECG timing improved the absolute-power model's correlation, which
+  still reached only about 0.53. Relative power reduced simulated
+  nuisance displacement to about 0.01 of the setup scale.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

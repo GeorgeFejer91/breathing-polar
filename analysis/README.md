@@ -542,3 +542,52 @@ constant. A synthetic burst during a high hold then displaced the
 vibration-based readout by up to 0.090 and 0.055 of the normalized scale.
 This tests sensitivity to nuisance motion at a known stationary level.
 Human hold and free-pace performance remain unmeasured.
+
+### Beat-linked motion as a timing correction
+
+Run `uv run analysis/benchmark_volitional_beats.py`. The available Polar
+ECG lets us check whether a fast-motion detector finds heartbeats and
+whether better beat timing would improve the breathing estimate.
+Prior work used the strength and timing of beat-linked chest motion
+to estimate breathing. [Pandia et al.](https://pubmed.ncbi.nlm.nih.gov/22986375/)
+
+The accelerometer-only candidate band-passes 7–30 Hz in packet order,
+measures trailing motion energy, and confirms a local maximum after
+140 ms of samples. It releases the beat's features when the packet
+containing the confirmation sample arrives. Each axis contributes log
+power from three 100 ms windows around the maximum. Relative power
+subtracts each axis's mean log power across the three windows to describe
+the distribution within the beat. Both use a one-second trailing mean
+and feed differences into the same fixed-center cross-wearer transfer
+screen. Measured chest tilt still supplies the steady feedback level.
+
+For comparison, extract ECG marks offline and estimate one time offset
+per wearer from the 20 s setup segment. Within 160 ms on reserved trials,
+394 of 428 ECG marks matched the accelerometer detector for Pilot 1
+(92% recall, 88% precision). Pilot 2 matched 562 of 564 (99.6% recall,
+99.5% precision). The ECG-timed diagnostic uses those shifted ECG marks
+to choose the acceleration windows. It uses ECG and is ineligible as
+an acceleration-only feedback method. These are matches to an automated
+ECG detector on reconstructed timestamps.
+
+| Joint selection | Vernier r, pilots 1 / 2 | PLV, pilots 1 / 2 | Rise gain, pilots 1 / 2 | Fall gain, pilots 1 / 2 | Level RMSE, pilots 1 / 2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tilt alone | 0.338 / 0.595 | 0.817 / 0.884 | 0.59 / 1.26 | 0.58 / 1.20 | 0.513 / 0.350 |
+| Accelerometer-timed power | 0.502 / 0.504 | 0.836 / 0.908 | 0.47 / 0.62 | 0.46 / 0.59 | 0.423 / 0.485 |
+| Accelerometer-timed relative power | 0.519 / 0.565 | 0.861 / 0.911 | 0.94 / 0.72 | 0.93 / 0.68 | 0.689 / 0.487 |
+| ECG-timed power, diagnostic | 0.530 / 0.528 | 0.857 / 0.909 | 0.46 / 0.62 | 0.46 / 0.61 | 0.417 / 0.483 |
+
+Using ECG timing still left correlation near 0.53. Relative power
+improved both wearers' rise and fall gains compared with accelerometer-timed
+power. Its estimate of the absolute chest level was still inaccurate.
+In the fixed-angle simulation, relative power reduced the largest
+false movement during the synthetic burst from 0.111 and 0.180 to
+0.010 and 0.005 of the setup scale. This is sensitivity to the specified
+synthetic vibration and supplies no direct evidence about human holds.
+
+For an external hold stress test, the Gdańsk dataset contains labeled
+post-inhale and post-exhale retentions from different accelerometers and
+a strain-gauge reference. Its distributed traces use normalized scalar
+data, which can help check timing and hold behavior but cannot validate
+fixed-scale Polar-to-Vernier control gain.
+[Parallel Datasets for Classification of Respiratory Rhythm Phases](https://www.nature.com/articles/s41597-025-04625-5)

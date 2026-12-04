@@ -133,7 +133,7 @@ def score_recipes(trials, features, recipes, fits):
     return balanced(np.asarray(rows), trials, range(len(trials)))
 
 
-def held_level_check(fitted, feature_key, *, with_vibration=False):
+def held_level_check(fitted, feature_key, *, with_vibration=False, disturbance_grid=None):
     """Feed the donor model wearer-initiated high and low plateaus at new amplitudes."""
     _, delays, radial, _ = feature_key
     time = np.arange(600) / HZ
@@ -167,7 +167,10 @@ def held_level_check(fitted, feature_key, *, with_vibration=False):
         amplitude = np.where((stamp >= 40) & (stamp < 42), 16, 5)
         carrier = amplitude * np.sin(2 * np.pi * 13 * stamp) * (1 + np.cos(2 * np.pi * 1.13 * stamp))
         raw = carrier.ravel()[:, None] * np.array([1.0, 0.6, 0.4])
-        motion = vibration_grid(packet, packet_vibration(raw, rate), time)
+        if disturbance_grid is None:
+            motion = vibration_grid(packet, packet_vibration(raw, rate), time)
+        else:
+            motion = disturbance_grid(stamp.ravel(), raw, rate, time)
         disturbed = prediction(level, lag_deltas(np.column_stack((position, motion)), delays), fitted)
         burst_hold = (time >= 40) & (time < 46)
         result["largest_high_hold_displacement_from_simulated_vibration"] = float(
@@ -176,7 +179,7 @@ def held_level_check(fitted, feature_key, *, with_vibration=False):
     return result
 
 
-def evaluate_receivers(people, *, without_vibration=None):
+def evaluate_receivers(people, *, without_vibration=None, disturbance_grid=None, include_hold_check=True):
     results = {}
     for receiver in (1, 2):
         donor_trials, donor_features = people[3 - receiver]
@@ -210,8 +213,11 @@ def evaluate_receivers(people, *, without_vibration=None):
             details[label] = {
                 "recipe": recipe,
                 "reserved": dict(zip(OUTCOMES, measures.tolist(), strict=True)),
-                "known_input_check": held_level_check(fit, recipe[0], with_vibration=without_vibration is not None),
             }
+            if include_hold_check:
+                details[label]["known_input_check"] = held_level_check(
+                    fit, recipe[0], with_vibration=without_vibration is not None, disturbance_grid=disturbance_grid
+                )
             if without_vibration is not None:
                 # Refit the exact winning recipe with no vibration columns.
                 _, donor_tilt = without_vibration[3 - receiver]
@@ -232,14 +238,14 @@ def evaluate_receivers(people, *, without_vibration=None):
 def report(data, replay, *, with_vibration=False):
     trials = load_trials(replay)
     tilt_only, with_fast_motion = {}, {}
-    for raw, scored in pilot_inputs(data, trials, packet_features=packet_vibration if with_vibration else None):
+    for raw, scored in pilot_inputs(data, trials, with_raw=with_vibration):
         receiver = scored[0][0].pilot
         observed_trials = [t for t, _ in scored]
         inputs = raw[:5]
         tilt_only[receiver] = (observed_trials, portable_features(inputs, scored, fixed_center=with_vibration))
         if with_vibration:
             packet, _, _, _, time = inputs
-            fast_motion = vibration_grid(packet, raw[5], time)
+            fast_motion = vibration_grid(packet, packet_vibration(*raw[6][1:]), time)
             with_fast_motion[receiver] = (
                 observed_trials, portable_features(inputs, scored, fixed_center=True, vibration=fast_motion)
             )

@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+from benchmark_volitional_beats import acceleration_beat_grid, beat_windows
 from benchmark_volitional_feedback import extrema_scores, frozen_bank, synthetic_screen
 from benchmark_volitional_posture import (
     adaptive_axis_bank,
@@ -137,3 +138,20 @@ class VolitionalFeedbackTest(unittest.TestCase):
         stopped_early = vibration_grid(ends[:1], features[:1], time)
         np.testing.assert_array_equal(all_packets[:4], stopped_early[:4])
         self.assertGreater(all_packets[4, 6], 0)
+
+    def test_acceleration_only_beats_wait_for_packet_and_ignore_future_samples(self):
+        rate = 100
+        stamp = np.arange(60 * PACKET_SAMPLES) / rate
+        envelope = np.exp(-0.5 * ((np.mod(stamp, 0.94) - 0.4) / 0.035) ** 2)
+        pulse = np.sin(2 * np.pi * 17 * stamp) * envelope * 16
+        raw = np.column_stack((pulse, pulse * 0.4, 1000 + pulse * 0.2))
+        observed, ready, values = beat_windows(stamp, raw, rate)
+        self.assertGreater(len(values), 15)
+        self.assertTrue(np.all(ready - observed >= 0.14 - 1e-10))
+        self.assertTrue(np.all(np.isin(ready, stamp[PACKET_SAMPLES - 1::PACKET_SAMPLES])))
+        cutoff = 31 * PACKET_SAMPLES
+        time = np.arange(200) / 10
+        original = acceleration_beat_grid(stamp, raw, rate, time)
+        shortened = acceleration_beat_grid(stamp[:cutoff], raw[:cutoff], rate, time)
+        prefix = time < stamp[cutoff + PACKET_SAMPLES - 1]
+        np.testing.assert_array_equal(original[prefix], shortened[prefix])
