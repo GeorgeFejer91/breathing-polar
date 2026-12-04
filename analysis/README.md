@@ -771,6 +771,50 @@ exact stationary levels once their finite memory settled in simulation.
 Actual high, middle and low holds and voluntary pace changes still need
 the [wearer-directed recordings](#score-a-wearer-directed-recording).
 
+### Can a learned timing correction retain a held level?
+
+Run `uv run analysis/benchmark_volitional_neural.py`. The output starts
+from the existing fixed-center Polar-only tilt scale. An eight-unit neural
+network uses the signed changes in the previous two seconds and the current
+tilt. Subtract the network's output for zero movement at the same tilt.
+This makes the added correction exactly zero after two seconds of constant
+input, at any level. The direct level keeps its positive gain. Inside
+those two seconds the correction can still move a recently held level.
+
+The pilot screen evaluates 24 configurations per training wearer. It
+varies smoothing, inclusion of acceleration magnitude, fixed level gain
+and weight penalty. Fit on repetitions 1–3, choose on 4, refit on 1–4, and
+score 12 reserved trials per receiving wearer at repetitions 5–6. The
+receiving wearer's setup uses Polar and the setup cue. It uses no
+Vernier labels for the cross-wearer transfer. The paced trial cue remains
+outside the estimate. The idea is motivated by learned respiratory effort
+estimation during sleep, where published performance varied by movement
+and state. [Schipper and colleagues' waveform study](https://doi.org/10.1016/j.bspc.2023.104726)
+
+| Other-wearer fit selected on development trials | Vernier r, pilots 1 / 2 | PLV, pilots 1 / 2 | Rise gain, pilots 1 / 2 | Fall gain, pilots 1 / 2 | Level RMSE, pilots 1 / 2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vernier correlation | 0.146 / 0.559 | 0.754 / 0.809 | 0.40 / 1.17 | 0.45 / 1.13 | 0.595 / 0.384 |
+| Shape, phase and control | 0.200 / 0.525 | 0.786 / 0.808 | 0.43 / 0.89 | 0.39 / 0.90 | 0.492 / 0.366 |
+
+Across the two selection rules, earlier Vernier labels from the same
+wearer gave up to r = 0.654 and 0.603. That diagnostic uses belt labels
+from the receiving wearer. In the synthetic level changes each fitted
+model stayed at the commanded fixed-scale level once the two-second
+history had cleared. The simulated plateaus extended below 0 and
+above 1. During the first two seconds of the holds, the cross-wearer
+fits still deviated by up to 2.79 level units on the 0–1 setup scale.
+That transient and the transfer scores rule out these fits for feedback.
+
+A separate timing audit used the released fixed-center tilt and harmonic
+traces. Keep the same interior samples at every shift, from −1.5 s to
++1.5 s in 0.1 s steps. Select a single shift on the 46 development
+trials. Using present and past measurements, the best delay was zero
+for both methods. On the 24 reserved trials, a fixed look-ahead raised
+direct tilt correlation from 0.653 to 0.656. Choosing the best shift
+separately with each reserved trial's Vernier curve raised it to 0.756.
+These look-ahead comparisons are retrospective. The difference from
+the full-window replay scores reflects the common trimmed scoring window.
+
 ### Live three-level Polar calibration
 
 The [live Polar tracker](polar_voluntary_tracker.py) accepts the H10's

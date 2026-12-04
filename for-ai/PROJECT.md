@@ -211,6 +211,11 @@ representation.
   An XDF fixture with separate clocks verified independent Vernier setup
   scaling, display-to-emission linkage, clipping, dropout, and scoring an
   elevated four-second plateau. The old pilots lack both live output streams.
+- [x] Screen [a learned timing correction that preserves held levels](../analysis/README.md#can-a-learned-timing-correction-retain-a-held-level).
+  Cross-wearer transfer reached at most r = 0.559. An offline shift
+  selected separately with each reserved trial's Vernier gave fixed
+  direct tilt r = 0.756. The timing audit favors gathering new evidence
+  about level, placement, and posture over applying a constant delay.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

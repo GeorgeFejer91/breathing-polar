@@ -3,6 +3,8 @@ import unittest
 import numpy as np
 from benchmark_volitional_beats import acceleration_beat_grid, beat_windows
 from benchmark_volitional_feedback import extrema_scores, frozen_bank, synthetic_screen
+from benchmark_volitional_neural import fit_timing, known_input_check
+from benchmark_volitional_neural import predict as neural_prediction
 from benchmark_volitional_nonlinear import (
     history_columns,
     simulated_steps,
@@ -31,6 +33,23 @@ from reconstruct_pilot_feedback import PACKET_SAMPLES
 
 
 class VolitionalFeedbackTest(unittest.TestCase):
+    def test_learned_correction_is_causal_and_keeps_any_steady_input_level(self):
+        delays = (2, 4, 8, 12, 16, 20)
+        depth = np.sin(np.arange(241) / 9)
+        axes = np.column_stack((depth, np.roll(depth, 1)))
+        past = lag_deltas(axes, delays)
+        reference = 0.5 + depth * 0.8 - 0.2 * np.tanh(depth) * past[:, 0]
+        fit = fit_timing(depth, past, reference, 0.8, 0.001)
+        before = neural_prediction(depth, past, fit)
+        axes[100:] = 3
+        after = neural_prediction(axes[:, 0], lag_deltas(axes, delays), fit)
+        np.testing.assert_array_equal(after[:100], before[:100])
+        np.testing.assert_array_equal(after[120:], 0.5 + 0.8 * 3)
+        simulation = known_input_check(fit, (0.12, delays, False, None))
+        self.assertEqual(simulation["max_stationary_error_after_history_s"], 0)
+        self.assertLess(simulation["lowest_held_level"], 0)
+        self.assertGreater(simulation["highest_held_level"], 1)
+
     def test_curved_level_has_positive_gain_beyond_both_setup_ends(self):
         increasing = np.linspace(-4, 4, 161)
         for bend in (-0.55, 0.0, 0.55):
