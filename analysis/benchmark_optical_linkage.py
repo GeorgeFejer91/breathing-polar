@@ -26,11 +26,28 @@ from benchmark_optical_placement import (
 )
 from polar_signal_processing import ema
 from scipy.io import loadmat
+from scipy.signal import lfilter
 from score_wearer_control import cycle_score, waveform
 
 RADII_MM = (15, 30)
 SETUP_SENSITIVITY_DEGREES = 5
 TILT_SITES = {"direct_center": (1, 1), "direct_upper_right": (0, 2)}
+STRESS_SITES = ("along_1", "along_2")
+STRESS_RADIUS_MM = 15
+RELAX_S = 2.0
+STRESS_CASES = {
+    # Reversal travel in mm, lost sustained fraction, inverse's assumed lost fraction.
+    "ideal": (0.0, 0.0, 0.0),
+    "play_0.25": (0.25, 0.0, 0.0),
+    "play_0.5": (0.5, 0.0, 0.0),
+    "play_1": (1.0, 0.0, 0.0),
+    "relax_0.2": (0.0, 0.2, 0.0),
+    "relax_0.2_inverse": (0.0, 0.2, 0.2),
+    "relax_0.2_partial_inverse": (0.0, 0.2, 0.1),
+    "ideal_incorrect_inverse": (0.0, 0.0, 0.2),
+    "play_0.5_relax_0.2": (0.5, 0.2, 0.0),
+    "play_0.5_relax_0.2_inverse": (0.5, 0.2, 0.2),
+}
 
 
 def path_lengths(grid):
@@ -62,10 +79,65 @@ def relative_angle(angle, center):
     return (angle - center + np.pi) % (2 * np.pi) - np.pi
 
 
-def candidates(grid, neutral, anchored=None):
+def transmitted_travel(extension, play_mm, relaxation):
+    """Model the strip and drum before acceleration is observed."""
+    if play_mm:
+        travel = np.empty_like(extension, dtype=float)
+        half = play_mm / 2
+        travel[0] = extension[0]
+        for i in range(1, len(travel)):
+            position = extension[i]
+            travel[i] = min(max(travel[i - 1], position - half), position + half)
+    else:
+        travel = extension
+    return travel - relaxation * ema(travel, RELAX_S) if relaxation else travel
+
+
+def undo_relaxation(angle, relaxation):
+    """Invert only the assumed relaxation using present and earlier sensor angles."""
+    if not relaxation:
+        return angle
+    memory = np.exp(-1 / (HZ * RELAX_S))
+    instantaneous = 1 - relaxation * (1 - memory)
+    initial = angle[0]
+    restored = lfilter([1, -memory], [instantaneous, -memory], angle - initial, axis=0)
+    return restored + initial / (1 - relaxation)
+
+
+def linkage_readout(mount, gravity, leaned, travel, radius, axis, neutral, inverse):
+    observed = linkage_angles(mount, gravity, travel, radius, axis)[:, 0]
+    center = np.median(observed[neutral])
+    signal = undo_relaxation(relative_angle(observed, center), inverse)
+    perturbed = linkage_angles(mount, leaned, travel, radius, axis)
+    if inverse:
+        adjusted = undo_relaxation(relative_angle(perturbed, center), inverse)
+        error = np.abs(adjusted - signal[:, None])
+    else:
+        error = np.abs(relative_angle(perturbed, observed[:, None]))
+    return signal, error
+
+
+def stress_candidates(grid, neutral, gravity, leaned):
+    mount = shape_frame(grid[:, 1:3, 1:3])
+    lengths = path_lengths(grid)
+    for location in STRESS_SITES:
+        length = lengths[location]
+        extension = length - np.median(length[neutral])
+        for name, (play, relaxation, inverse) in STRESS_CASES.items():
+            travel = transmitted_travel(extension, play, relaxation)
+            signal, error = linkage_readout(
+                mount, gravity, leaned, travel, STRESS_RADIUS_MM, 0, neutral, inverse
+            )
+            yield f"{location}/{name}", signal, error, MIN_TILT_SPAN
+
+
+def candidates(grid, neutral, anchored=None, *, stress=False):
     """Generate virtual raw readouts without importing belt or cue values."""
     outer = grid[neutral][:, [0, 3]][:, :, [0, 3]]
     gravity, leaned, _ = axes_for_gravity(outer, "virtual_upright")
+    if stress:
+        yield from stress_candidates(grid, neutral, gravity, leaned)
+        return
     for label, (row, col) in TILT_SITES.items():
         frame = shape_frame(grid[:, row : row + 2, col : col + 2])
         if anchored is None:
@@ -92,15 +164,13 @@ def candidates(grid, neutral, anchored=None):
         yield f"{location}/path_only", extension, np.zeros((len(grid), 4)), 0.25
         for radius in RADII_MM:
             for name, axis in (("pitch", 2), ("in_plane", 0)):
-                observed = linkage_angles(mount, gravity, extension, radius, axis)[:, 0]
-                center = np.median(observed[neutral])
-                signal = relative_angle(observed, center)
-                perturbed = linkage_angles(mount, leaned, extension, radius, axis)
-                error = np.abs(relative_angle(perturbed, observed[:, None]))
+                signal, error = linkage_readout(
+                    mount, gravity, leaned, extension, radius, axis, neutral, 0.0
+                )
                 yield f"{location}/{name}_{radius}mm", signal, error, MIN_TILT_SPAN
 
 
-def hold_trial(number, grid, time, belt_height, biopac):
+def hold_trial(number, grid, time, belt_height, biopac, *, stress=False):
     record = {"trial": number, "wearer": HOLD_WEARERS[number - 1], "sites": {}}
     bouts = quiet_holds(biopac[0], biopac[3])
     if len(bouts) < 2:
@@ -113,7 +183,9 @@ def hold_trial(number, grid, time, belt_height, biopac):
     if abs(span) < MIN_BELT_SPAN_MM:
         return {**record, "reason": "insufficient optical belt travel in setup"}
     reference = (belt_height - center) / span
-    for label, signal, lean, minimum in candidates(grid, neutral, anchored):
+    for label, signal, lean, minimum in candidates(
+        grid, neutral, anchored, stress=stress
+    ):
         baseline = np.median(signal[neutral])
         excursion = np.median(signal[anchored]) - baseline
         if abs(excursion) < minimum:
@@ -121,7 +193,7 @@ def hold_trial(number, grid, time, belt_height, biopac):
         record["sites"][label] = {
             "setup_span": float(excursion),
             "max_angle_degrees": float(np.rad2deg(np.max(np.abs(signal))))
-            if label.endswith("mm")
+            if stress or label.endswith("mm")
             else None,
             "holds": measures(
                 time,
@@ -134,7 +206,7 @@ def hold_trial(number, grid, time, belt_height, biopac):
     return record
 
 
-def irregular_trial(number, grid, time, belt):
+def irregular_trial(number, grid, time, belt, *, stress=False):
     """Compare against the independent BIOPAC strain belt after a fixed setup."""
     setup = time < 30
     low, high = np.quantile(belt[setup], [0.1, 0.9])
@@ -142,7 +214,7 @@ def irregular_trial(number, grid, time, belt):
     if not np.isfinite(high - low) or high - low <= 1e-8:
         return {**record, "reason": "no usable strain-belt setup span"}
     reference = (belt[~setup] - low) / (high - low)
-    for label, signal, _, minimum in candidates(grid, setup):
+    for label, signal, _, minimum in candidates(grid, setup, stress=stress):
         low, high = np.quantile(signal[setup], [0.1, 0.9])
         if high - low < minimum:
             continue
@@ -154,7 +226,7 @@ def irregular_trial(number, grid, time, belt):
     return record
 
 
-def records(archive, *, irregular=False):
+def records(archive, *, irregular=False, stress=False):
     prefix = "Irregular_T" if irregular else "Hold_T"
     step = SOURCE_HZ // HZ
     with ZipFile(archive) as source:
@@ -181,10 +253,10 @@ def records(archive, *, irregular=False):
                 belt = ema(
                     biopac[1, : count * step].reshape(count, step).mean(axis=1), 0.25
                 )
-                yield irregular_trial(number, grid, time, belt)
+                yield irregular_trial(number, grid, time, belt, stress=stress)
             else:
                 belt_height = ema(xyz[:, 18:, 2].mean(axis=1), 0.25)
-                yield hold_trial(number, grid, time, belt_height, biopac)
+                yield hold_trial(number, grid, time, belt_height, biopac, stress=stress)
 
 
 def compare_to_center(rows, *, min_linkage_setup_degrees=0):
@@ -203,19 +275,76 @@ def compare_to_center(rows, *, min_linkage_setup_degrees=0):
     return result
 
 
+def summarize_stress(holds):
+    results = {}
+    for location in STRESS_SITES:
+        names = [f"{location}/{case}" for case in STRESS_CASES]
+        minimum_span = np.deg2rad(SETUP_SENSITIVITY_DEGREES)
+        accepted = [
+            row
+            for row in holds
+            if abs(row["sites"].get(names[0], {}).get("setup_span", 0)) >= minimum_span
+        ]
+        matched = [
+            {**row, "sites": {name: row["sites"][name] for name in names}}
+            for row in accepted
+            if all(name in row["sites"] for name in names)
+        ]
+        scores = aggregate(matched)
+        for name, score in scores.items():
+            by_wearer = {}
+            for row in matched:
+                values = by_wearer.setdefault(row["wearer"], [])
+                for event in row["sites"][name]["holds"]:
+                    values.append(
+                        abs(event["signed_drift"] - event["reference_signed_drift"])
+                    )
+            score["hold_drift_error"] = float(
+                np.median([np.median(values) for values in by_wearer.values()])
+            )
+            results[name] = score
+    return results
+
+
+def small_reversals():
+    """Measure retained gain for an isolated reversal after a larger engagement."""
+    results = {}
+    for name, (play, relaxation, inverse) in STRESS_CASES.items():
+        by_size = {}
+        fixed = np.repeat([0.0, 4.0], [80, 120])
+        unchanged = undo_relaxation(
+            transmitted_travel(fixed, play, relaxation), inverse
+        )
+        for size in (0.10, 0.25, 0.5, 1.0, 2.0):
+            # The mechanics are symmetric, so the opposite movement has equal gain.
+            command = fixed.copy()
+            command[-40:] -= size
+            measured = undo_relaxation(
+                transmitted_travel(command, play, relaxation), inverse
+            )
+            by_size[str(size)] = float(np.median(unchanged[-5:] - measured[-5:]) / size)
+        results[name] = by_size
+    return results
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("holds", type=Path)
     cli.add_argument("--irregular", type=Path)
+    cli.add_argument("--mechanical-stress", action="store_true")
     args = cli.parse_args()
-    holds = list(records(args.holds))
-    report = {
-        "holds": holds,
-        "matched_to_center": compare_to_center(holds),
-        "matched_with_five_degree_linkage_setup": compare_to_center(
+    holds = list(records(args.holds, stress=args.mechanical_stress))
+    report = {"holds": holds}
+    if args.mechanical_stress:
+        report["matched_stress_cases"] = summarize_stress(holds)
+        report["small_reversal_gain"] = small_reversals()
+    else:
+        report["matched_to_center"] = compare_to_center(holds)
+        report["matched_with_five_degree_linkage_setup"] = compare_to_center(
             holds, min_linkage_setup_degrees=SETUP_SENSITIVITY_DEGREES
-        ),
-    }
+        )
     if args.irregular:
-        report["irregular"] = list(records(args.irregular, irregular=True))
+        report["irregular"] = list(
+            records(args.irregular, irregular=True, stress=args.mechanical_stress)
+        )
     print(json.dumps(report, indent=2, allow_nan=False))

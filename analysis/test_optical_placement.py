@@ -1,7 +1,14 @@
 import unittest
 
 import numpy as np
-from benchmark_optical_linkage import candidates, linkage_angles, path_lengths
+from benchmark_optical_linkage import (
+    candidates,
+    linkage_angles,
+    path_lengths,
+    small_reversals,
+    transmitted_travel,
+    undo_relaxation,
+)
 from benchmark_optical_placement import (
     SOURCE_HZ,
     held_readout,
@@ -13,6 +20,30 @@ from scipy.spatial.transform import Rotation
 
 
 class OpticalPlacementTest(unittest.TestCase):
+    def test_exact_causal_relaxation_inverse_recovers_long_and_over_range_holds(self):
+        length = np.repeat([2.0, 5.0, -4.0, 0.1], [20, 200, 101, 46])
+        sensed = transmitted_travel(length, 0.0, 0.2)
+        self.assertGreater(sensed[20] - sensed[219], 0.5)
+        np.testing.assert_allclose(undo_relaxation(sensed, 0.2), length, atol=1e-12)
+        np.testing.assert_allclose(
+            undo_relaxation(sensed[:130], 0.2), length[:130], atol=1e-12
+        )
+        self.assertGreater(
+            undo_relaxation(length, 0.2)[219] - undo_relaxation(length, 0.2)[20], 0.65
+        )
+
+    def test_play_erases_small_reversals_even_with_perfect_relaxation_inverse(self):
+        fixed = np.r_[np.zeros(20), np.full(120, 4.0), np.full(40, 4.0)]
+        reversal = fixed.copy()
+        reversal[-40:] -= 0.25
+        fixed_sensor = transmitted_travel(fixed, 0.5, 0.2)
+        reversed_sensor = transmitted_travel(reversal, 0.5, 0.2)
+        np.testing.assert_array_equal(fixed_sensor, reversed_sensor)
+        gains = small_reversals()["play_0.5_relax_0.2_inverse"]
+        self.assertAlmostEqual(gains["0.25"], 0)
+        self.assertAlmostEqual(gains["1.0"], 0.5)
+        self.assertAlmostEqual(gains["2.0"], 0.75)
+
     def test_expansion_length_ignores_rigid_translation_and_rotation(self):
         x, y = np.meshgrid(np.arange(4), np.arange(4))
         grid = np.stack((x, y, x * 0), axis=-1)[None, ...]

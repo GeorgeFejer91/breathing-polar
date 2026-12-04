@@ -294,15 +294,14 @@ representation.
   At matched gain, Vernier r stayed at 0.66 and PLV rose from 0.913 to 0.919.
   Separate offsets corrected simulated delays and amplified hold noise.
 - [x] [Model a passive expansion-to-tilt mount](../analysis/README.md#convert-chest-expansion-into-polar-tilt).
-  On 22 optical holds, r = 0.952 and entry/release gains were 0.95/0.97.
-  Near-flat setup caused severe errors. Across five irregular recordings,
-  the best median strain-belt r was 0.681.
+  Optical holds reached r = 0.952 and entry/release gains of 0.95/0.97.
+  Near-flat setup caused severe errors. Irregular strain-belt r reached 0.681.
 - [x] [Prepare a displacement and hold check for the physical mount](../analysis/README.md#check-a-physical-expansion-to-tilt-mount).
-  The scored XDF fixture recovered unit gain and out-of-setup holds,
-  and identified imposed lost travel, hold drift, hysteresis and dropout.
-  The synthetic LSL check received 60 emitted ticks after adequate setup
-  and rejected a 0.57° upper gap when both gaps had to reach 2.5°.
-  The bench still needs a physical H10 and independent displacement gauge.
+  Synthetic XDF and live LSL verified gain, drift, hysteresis, dropout and
+  setup-gap rejection. A physical recording with a gauge is outstanding.
+- [x] [Stress-test small movements through the linkage](../analysis/README.md#test-how-mount-play-and-relaxation-affect-wearer-control).
+  Modeled 0.5 mm play erased 0.5 mm reversals while optical hold r
+  stayed at 0.976. An exact causal inverse recovered modeled relaxation.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

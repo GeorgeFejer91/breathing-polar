@@ -1177,6 +1177,58 @@ The optical hold results justify testing this geometry with an actual H10.
 Agreement across irregular breaths and physical Polar–Vernier validation
 are still outstanding. [Recording and marker layout](https://doi.org/10.1038/sdata.2017.52)
 
+### Test how mount play and relaxation affect wearer control
+
+```powershell
+uv run analysis/benchmark_optical_linkage.py "Breath Hold.zip" --irregular "Irregular Breathing.zip" --mechanical-stress
+```
+
+Keep the two longitudinal strip positions and the 15 mm in-plane drum
+from the placement screen. Simulate 0.25, 0.5 or 1.0 mm of mechanical
+play. At a reversal, the drum stays still until the strip takes up that
+travel. Also test a separate relaxation model in which 20% of a step in
+transmitted travel fades toward a new steady level with a two-second
+time constant. These are engineering test inputs. Their values still
+need physical measurement. [Backlash model](https://www.mathworks.com/help/simulink/slref/backlash.html) · [Relaxation model](https://ocw.mit.edu/courses/3-11-mechanics-of-materials-fall-1999/d173f95347f59d59dd9b7387ab4303e7_MIT3_11F99_visco.pdf)
+
+The optional correction reconstructs travel from the present measured
+angle and its own earlier state. It uses a supplied relaxation fraction
+and time constant. The exact-parameter condition gives the correction
+the same values used to simulate the mount. A partial correction assumes
+10% relaxation. A separate sensitivity check applies a 20% correction
+where the mount has no relaxation. Each condition freezes its own
+Polar-only scale after setup. Hold comparisons use the same later
+intervals with at least 5° of travel in the ideal setup and data across
+all modeled conditions.
+
+| Virtual outer strip | Optical r | Entry / release gain | Hold drift error | Irregular strain-belt r / PLV |
+| --- | ---: | ---: | ---: | ---: |
+| Ideal linkage | 0.976 | 0.93 / 0.89 | 0.031 | 0.471 / 0.623 |
+| 0.5 mm play | 0.976 | 1.00 / 0.92 | 0.040 | 0.369 / 0.532 |
+| 20% relaxation | 0.950 | 0.82 / 1.05 | 0.046 | 0.545 / 0.661 |
+| 20% relaxation with exact correction | 0.976 | 0.93 / 0.89 | 0.031 | 0.469 / 0.623 |
+| Both effects with exact relaxation correction | 0.976 | 0.99 / 0.92 | 0.040 | 0.369 / 0.530 |
+
+Hold metrics cover 15 later holds from five wearers. Drift error is
+the absolute difference in first-to-last half-second level change, in
+setup-span units. The irregular comparison covers five recordings.
+On the next strip, modeled relaxation raised irregular correlation
+from 0.681 to 0.730 and lowered hold correlation from 0.908 to 0.844
+across 17 matched holds. Exact correction restored hold r to 0.908.
+Applying the correction to an ideal linkage created motion during
+controlled steady inputs.
+
+The small-step simulation compares each reversal with an identical
+history whose final level stays fixed. At 0.5 mm of play, a 0.5 mm
+reversal produced zero response, a 1 mm reversal preserved 50% of the
+movement, and a 2 mm reversal preserved 75%. Those results held with
+perfect relaxation correction. The ideal play model preserves a
+fraction of `max(0, 1 - play / reversal_size)`. For example, an
+engineering check targeting 80% response to a 0.5 mm reversal would
+require no more than 0.1 mm of play. A physical gauge can check that
+requirement. The small-reversal size and acceptable gain for actual
+wearers still need to be established. [Benchmark](benchmark_optical_linkage.py)
+
 ### Check a physical expansion-to-tilt mount
 
 Clamp the mount to a fixture so a linear slide can pull its strip. Use
@@ -1192,11 +1244,14 @@ Record raw `Accelerometer` and the generated `PolarControl` stream in
 LabRecorder, then preserve the tracker CSV's `.setup.json` beside the
 recording. Measure smaller and larger steps in both directions, including
 positions below the setup low and above the setup high. Approach the same
-mid-position from each direction without overshooting. Allow the chosen
-settling time plus at least four seconds at each position. Repeat the
-sequence after rotating or refitting the fixture, using the same running
-tracker and a new condition label. Choose tolerances using the gauge
-resolution and clock qualification before measuring outcomes.
+mid-position from each direction without overshooting. Include reversals
+near the smallest movement the fixture and gauge can reproduce so a
+large-step calibration cannot hide lost motion at the start of a reversal.
+Allow the chosen settling time plus at least four seconds at each
+position. Repeat the sequence after rotating or refitting the fixture,
+using the same running tracker and a new condition label. Choose
+tolerances using the gauge resolution and clock qualification before
+measuring outcomes.
 
 Provide JSON with `drum_radius_mm`, `setup_mm` in low/middle/high order,
 and `plateaus`. Each plateau has `start_s` and `end_s` on the corrected
