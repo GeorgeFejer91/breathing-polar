@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=turn-stops';
+import {createQuietReplay} from './quiet-windows.js?v=packet-band';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -239,7 +239,7 @@ function pathFor(points, yAt, maxAge = MAX_AGE_MS, duration = DURATION) {
   return path.join('');
 }
 
-function drawPanel(series, gain, controlScale, {duration = DURATION, playback = true, scaleLabel = 'Fixed level scale'} = {}) {
+function drawPanel(series, gain, controlScale, {duration = DURATION, playback = true, scaleLabel = 'Fixed level scale', allowedBand} = {}) {
   const panel = html('div', 'comparison-panel');
   let [low, high] = controlScale ?? [0, 1];
   for (const {points} of controlScale ? [] : series) {
@@ -257,6 +257,12 @@ function drawPanel(series, gain, controlScale, {duration = DURATION, playback = 
   const graph = svg('svg', {viewBox: '0 0 ' + WIDTH + ' ' + HEIGHT, preserveAspectRatio: 'none',
     role: 'img', 'aria-label': label + ' over ' + duration + ' seconds. ' + unitLine.textContent});
   graph.classList.add('comparison-graph');
+  if (allowedBand) {
+    const vertex = (time, value) => xAt(time, duration).toFixed(2) + ',' + yAt(value).toFixed(2);
+    const upper = allowedBand.map(([time, , high]) => vertex(time, high));
+    const lower = allowedBand.map(([time, low]) => vertex(time, low)).reverse();
+    graph.append(svg('polygon', {class: 'quiet-packet-band', points: upper.concat(lower).join(' '), 'aria-hidden': 'true'}));
+  }
   const axisSeconds = [0, 1, 2, 3, 4].map(quarter => quarter * duration / 4);
   for (const time of axisSeconds) {
     const x = xAt(time * 1000, duration);

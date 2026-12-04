@@ -80,8 +80,8 @@ def normal_center_readout(pause, windows, clock):
     return np.where(clock >= normal[-1], pause + shift, np.nan)
 
 
-def hold_stable_readout(stage_inputs, pause, parent):
-    """Keep the live timing estimate within 0.05 of the latest packet's settled level."""
+def static_packet_readout(stage_inputs, pause, parent):
+    """Settled level of the latest fresh packet on the parent's frozen scale and clock."""
     ready = np.flatnonzero(np.isfinite(parent))
     if not len(ready):
         return np.full_like(parent, np.nan)
@@ -95,8 +95,13 @@ def hold_stable_readout(stage_inputs, pause, parent):
     if np.any(indices < 0):
         raise ValueError("A published level precedes its first H10 packet")
     values = np.full_like(parent, np.nan)
-    values[ready] = limit_timing_to_packet(parent[ready], static[indices])
+    values[ready] = static[indices]
     return values
+
+
+def hold_stable_readout(stage_inputs, pause, parent):
+    """Keep the live timing estimate within 0.05 of the latest packet's settled level."""
+    return limit_timing_to_packet(parent, static_packet_readout(stage_inputs, pause, parent))
 
 
 def control_values(packet, xyz, setup, windows, clock, folder, acceleration, *, rest_end=None):

@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=turn-stops">
+  <link rel="stylesheet" href="replay/replay.css?v=packet-band">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=turn-stops"></script>
+  <script type="module" src="replay/replay.js?v=packet-band"></script>
 </head>
 <body>
   <main>
@@ -210,6 +210,30 @@
         </table>
       </div>
       <p class="note">Peak and trough height errors measure the average absolute distance between each waveform and Vernier at the times the belt reached its highs and lows. All traces use the same height scale. An error of 0.10 is one tenth of the distance between the low and high setup guides. <a href="polar-tracking/control/#how-close-are-the-highs-and-lows">How close are the highs and lows?</a></p>
+      <p class="note">Changing the display gain reproduced 93% of Vernier’s rise and fall, while peak and trough height errors increased to 0.621 and 0.651 setup spans. Applying both the gain and a resting-height adjustment kept that 93% and reduced those errors to 0.358 and 0.332. Overall level error improved in 12 of 12 paced trials for Pilot 1 and 2 of 12 for Pilot 2. It worsened during uncued rest. <a href="polar-tracking/control/#does-changing-the-display-gain-recover-breath-depth">Compare gain alone and both adjustments</a> · <a href="polar-tracking/control/#what-could-any-trace-inside-the-shaded-band-recover">How closely could any trace inside the allowed heights follow Vernier?</a></p>
+      <details id="height-adjustment-replay">
+        <summary><span id="height-adjustment-label">Plot gain and resting height</span></summary>
+        <figure class="breathing-figure axis-traces">
+          <picture>
+            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-height-adjustments-mobile.svg">
+            <img src="replay/pilot-feedback-height-adjustments.svg" loading="lazy" alt="Measured Vernier and Polar on the first reserved normal-depth trial in each wearer. Shifting the resting height reduced error in both examples. Changing the setup gain and midpoint increased error in Pilot 2.">
+          </picture>
+          <figcaption class="note">Each panel shows measured Vernier, the original normal-midpoint Polar estimate and one adjustment alone. The setup-breath adjustment changes gain and midpoint. The adjustment from the preceding marked rest shifts the entire trace vertically. All four panels share the same height and time scales. <a href="polar-tracking/control/#does-changing-the-display-gain-recover-breath-depth">How the heights were adjusted</a> · <a href="replay/pilot-feedback-height-adjustments.svg">Open full-size height comparison</a></figcaption>
+        </figure>
+        <p class="note benchmark-scroll-hint" id="height-adjustment-scroll-hint">Scroll across the table to compare gain and height errors.</p>
+        <div class="benchmark-scroll" id="height-adjustment-scores" role="region" aria-labelledby="height-adjustment-caption" aria-describedby="height-adjustment-scroll-hint" tabindex="0">
+          <table class="benchmark-table control-scores-table">
+            <caption class="benchmark-caption" id="height-adjustment-caption"><span>All four readouts had Vernier r = 0.757 and PLV = 0.925 across the 24 reserved paced trials. Height errors are in setup spans.</span></caption>
+            <thead><tr><th scope="col">Polar readout</th><th scope="col">Rise / fall gain</th><th scope="col">Absolute peak / trough error</th><th scope="col">Level RMSE</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Original normal-breath midpoint</th><td>0.790 / 0.794</td><td>0.562 / 0.606</td><td>0.618</td></tr>
+              <tr><th scope="row">Setup gain and midpoint</th><td>0.929 / 0.932</td><td>0.621 / 0.651</td><td>0.664</td></tr>
+              <tr><th scope="row">Rest adjustment</th><td>0.790 / 0.794</td><td>0.292 / 0.340</td><td>0.360</td></tr>
+              <tr><th scope="row">Setup gain and rest adjustment</th><td>0.929 / 0.932</td><td>0.358 / 0.332</td><td>0.398</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
       <p class="note"><a id="feedback-span-link" href="#feedback-span">See which trials reached r ≥ 0.90 for the Polar readout and the hindsight fit.</a></p>
       <details id="feedback-span">
         <summary><span id="feedback-span-label">Did Polar reach the 0.90 goal?</span></summary>
@@ -231,8 +255,10 @@
           <label class="bench-all"><input type="checkbox" id="quiet-zoom" aria-controls="quiet-window-chart"><span id="quiet-zoom-label">Zoom to interval</span></label>
         </div>
         <p class="note" role="status" id="quiet-window-status"></p>
+        <p class="note" role="status" id="quiet-band-status" hidden></p>
         <div id="quiet-window-chart"></div>
       </details>
+      <p class="note">With limited timing adjustment, a steady trace could fit inside the allowed heights in 7 of the 18 quiet windows. The recorded Polar estimate stayed steady in 2. Compare <a href="?plot=control&amp;quiet=control_hold_stable&amp;quietZoom=1&amp;quietWindow=2-final-168#quiet-window-replay">a window where a flat trace could fit</a> and <a href="?plot=control&amp;quiet=control_hold_stable&amp;quietZoom=1&amp;quietWindow=1-18-36#quiet-window-replay">one where every allowed trace had to move</a>.</p>
       <details id="turn-stop-simulation">
         <summary><span id="turn-stop-label">What if the Polar strap stopped moving for four seconds?</span></summary>
         <figure class="breathing-figure">

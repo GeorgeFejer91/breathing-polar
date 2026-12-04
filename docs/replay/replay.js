@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=turn-stops';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=packet-band';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -463,14 +463,14 @@ document.fonts.ready.then(() => {
   }
   fit(get('gain-label'));
   const quietLabels = new ResizeObserver(entries => entries.forEach(entry => fit(entry.target, entry.contentRect.width)));
-  for (const id of ['quiet-direct-label', 'quiet-zoom-label', 'feedback-span-label', 'turn-stop-label']) quietLabels.observe(get(id));
+  for (const id of ['quiet-direct-label', 'quiet-zoom-label', 'feedback-span-label', 'turn-stop-label', 'height-adjustment-label']) quietLabels.observe(get(id));
   const controlLabel = get('control-view-label');
   new ResizeObserver(([entry]) => fit(controlLabel, entry.contentRect.width)).observe(controlLabel);
   const controlLabels = new ResizeObserver(entries => {
     for (const {target, contentRect} of entries) fit(target, contentRect.width);
   });
   document.querySelectorAll('#control-waveforms .comparison-label, #control-chart-key .comparison-label').forEach(label => controlLabels.observe(label));
-  for (const id of ['control-scores', 'uncued-change-table', 'control-repeat-scores', 'paired-depth-scores', 'axis-scores']) {
+  for (const id of ['control-scores', 'uncued-change-table', 'control-repeat-scores', 'paired-depth-scores', 'axis-scores', 'height-adjustment-scores']) {
     const table = get(id);
     for (const header of table.querySelectorAll('thead th:not(:first-child)')) {
       header.style.setProperty('--control-score-width', `${widestLabel([header]) + 20}px`);

@@ -28,11 +28,13 @@ function intervalLabel(w) {
 }
 
 const NORMAL = 'control_stage_normal_center';
+const LIMITED = 'control_hold_stable';
 const DIRECT = {id: 'control_normal_direct', label: 'Tilt without timing correction', color: '#075e49'};
 const windowKey = w => [w.pilot, w.after, w.start_s].join('-');
 
-function intervalScale(waves, fallback) {
+function intervalScale(waves, fallback, allowedBand) {
   const levels = waves.flatMap(w => w.points.map(([, value]) => value).filter(Number.isFinite));
+  if (allowedBand) for (const [, low, high] of allowedBand) levels.push(low, high);
   if (!levels.length) return fallback;
   // Keep the original setup units. Round outward to 0.05 spans with 0.025 spans of margin.
   return [Math.floor(Math.min(...levels) * 20 - 0.5) / 20, Math.ceil(Math.max(...levels) * 20 + 0.5) / 20];
@@ -44,6 +46,7 @@ export function createQuietReplay(methods, belt, drawPanel) {
   const interval = document.getElementById('quiet-interval');
   const chart = document.getElementById('quiet-window-chart');
   const status = document.getElementById('quiet-window-status');
+  const bandStatus = document.getElementById('quiet-band-status');
   const direct = document.getElementById('quiet-direct');
   const directOption = document.getElementById('quiet-direct-option');
   const zoom = document.getElementById('quiet-zoom');
@@ -55,6 +58,7 @@ export function createQuietReplay(methods, belt, drawPanel) {
   zoom.checked = query.get('quietZoom') === '1';
   let windows, scale, loading = false;
   let directRows, directLoading = false, directFailed = false;
+  let bandRows, bandRadius, bandLoading = false, bandFailed = false;
 
   function draw() {
     if (!windows) return;
@@ -68,10 +72,13 @@ export function createQuietReplay(methods, belt, drawPanel) {
     const waves = [trace(belt, w.vernier, 0), trace(signal, w.polar[col], 1)];
     const extra = showDirect && directRows?.get(windowKey(w));
     if (extra) waves.push(trace(DIRECT, extra.direct, 2));
-    const bounds = zoom.checked ? intervalScale(waves, scale) : scale;
+    const band = signal.id === LIMITED && bandRows?.get(windowKey(w));
+    const allowedBand = band ? band.static.map((v, i) => [1000 * w.t[i], v - bandRadius, v + bandRadius]) : undefined;
+    const bounds = zoom.checked ? intervalScale(waves, scale, allowedBand) : scale;
     const {panel, yAt} = drawPanel(waves, null, bounds, {duration: 4, playback: false,
-      scaleLabel: zoom.checked ? 'Zoomed level scale' : 'Fixed level scale'});
-    panel.querySelector('svg').setAttribute('aria-describedby', status.id);
+      scaleLabel: zoom.checked ? 'Zoomed level scale' : 'Fixed level scale', allowedBand});
+    bandStatus.hidden = signal.id !== LIMITED;
+    panel.querySelector('svg').setAttribute('aria-describedby', bandStatus.hidden ? status.id : status.id + ' ' + bandStatus.id);
     const levels = document.createElement('div');
     levels.className = 'quiet-level-axis';
     levels.setAttribute('aria-hidden', 'true');
@@ -93,11 +100,43 @@ export function createQuietReplay(methods, belt, drawPanel) {
       ? ` Dotted green shows tilt without timing correction. Its movement was ${extra.spread.toFixed(3)} spans (${extra.spread <= 0.1 ? 'steady' : 'above the 0.10 limit'}).`
       : showDirect ? (directFailed ? ' The direct tilt trace could not load. Clear and reselect the comparison to retry.' : ' Loading direct tilt…') : '';
     status.textContent = `${intervalLabel(w)}. Solid blue shows Vernier. The dashed line shows ${signal.label}. ${outcome}${directNote}`;
+    if (band) {
+      const minimum = document.createElement('data');
+      minimum.value = band.min_spread;
+      minimum.textContent = band.min_spread.toFixed(3);
+      minimum.title = 'The full-precision minimum is ' + band.min_spread + ' setup spans.';
+      const possible = band.min_spread <= 0.10 ? 'A steady trace could fit.' : 'Every trace in this band exceeds the 0.10-span steady limit.';
+      bandStatus.replaceChildren(`Amber shading shows the allowed heights, ±${bandRadius} setup spans from each Polar reading’s settled level. The smallest possible 5th–95th percentile spread was `, minimum, ' spans. ' + possible);
+    } else if (!bandStatus.hidden) {
+      bandStatus.textContent = bandFailed ? 'The allowed-height band could not load. Close and reopen the plot to retry.' : 'Loading allowed heights…';
+    }
+  }
+
+  async function loadBand() {
+    if (bandRows || bandLoading) return;
+    bandLoading = true;
+    try {
+      const response = await fetch(new URL('pilot-quiet-packet-band.json?v=1', import.meta.url));
+      if (!response.ok) throw new Error('Allowed heights unavailable');
+      const data = await response.json();
+      if (data.radius !== 0.05 || data.windows?.length !== windows.length) throw new Error('Invalid band data');
+      const rows = new Map(data.windows.map(w => [windowKey(w), w]));
+      for (const w of windows) {
+        const row = rows.get(windowKey(w));
+        if (row?.static?.length !== w.t.length || !Number.isFinite(row.min_spread) || row.min_spread < 0 ||
+            row.static.some(v => !Number.isFinite(v) || v - data.radius < scale[0] || v + data.radius > scale[1])) throw new Error('Invalid allowed heights');
+      }
+      bandRows = rows;
+      bandRadius = data.radius;
+    } catch { bandFailed = true; }
+    finally { bandLoading = false; draw(); }
   }
 
   async function drawSelection() {
     directFailed = false;
+    bandFailed = false;
     draw();
+    if (windows && method.value === LIMITED) return loadBand();
     if (!windows || method.value !== NORMAL || !direct.checked || directRows || directLoading) return;
     directLoading = true;
     try {
@@ -117,7 +156,8 @@ export function createQuietReplay(methods, belt, drawPanel) {
   }
 
   async function load() {
-    if (!details.open || windows || loading) return;
+    if (!details.open || loading) return;
+    if (windows) return drawSelection();
     loading = true;
     status.textContent = 'Loading recorded quiet windows…';
     try {

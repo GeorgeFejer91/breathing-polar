@@ -2570,3 +2570,32 @@ turn and its later confirmation separately. `uv run analysis/benchmark_polar_qua
 tests whether motion outside the wearer's setup range identifies high
 absolute error during the reserved trials and inter-block breaks.
 [Event timing and error detection](../docs/polar-tracking/control/index.md#can-a-live-detector-confirm-a-turn)
+
+### Can the latest packet support a quiet hold or 0.90 correlation?
+
+Run `uv run analysis/benchmark_packet_band.py` to fit the highest attainable
+positive signed correlation inside the limited-timing tracker's ±0.05-span
+range on each of the 24 reserved trials. The retrospective fit uses the whole
+Vernier waveform. The script checks that each optimum lies in the band and
+verifies the residual against the optimality conditions. It also reports
+the smallest common half-width at which the balanced mean can reach 0.90.
+
+Run `uv run analysis/benchmark_quiet_packet_band.py` for the minimum possible
+percentile spread, full range and largest departure from the actual entry
+height in each of 18 low, steady intervals. Add `--write-replay` to regenerate
+the shaded band from the native H10 packets on the published replay clock.
+[Results and examples](../docs/polar-tracking/control/index.md#what-could-any-trace-inside-the-shaded-band-recover)
+
+### Can gain and rest position recover measured peak and trough heights?
+
+Run `uv run analysis/benchmark_feedback_gain_curve.py` for fixed, uncapped
+gain settings learned from two normal setup breaths. It also reports the
+best per-trial order-preserving height adjustment using the whole Vernier
+recording, calculated by weighted isotonic projection with tied Polar levels.
+Run `uv run analysis/benchmark_marked_rest_offset.py` for a single height
+shift from each preceding rest, on its own and combined with the frozen gain.
+Offsets use only earlier Polar data. The archive supplies scheduled rest
+markers as proxies for a deliberate recentering action. Run
+`uv run analysis/plot_feedback_height_adjustments.py` to regenerate the two
+wearers’ normal-depth, fifth-repeat examples.
+[Peak, trough and uncued results](../docs/polar-tracking/control/index.md#does-changing-the-display-gain-recover-breath-depth)
