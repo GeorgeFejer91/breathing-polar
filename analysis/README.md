@@ -2241,10 +2241,22 @@ are needed to measure voluntary control.
 The [development display](polar_control_display.py) follows the live
 Polar level. It gives the wearer a stationary set of setup guides,
 room above and below them, and a dot they can move at their own pace.
-Choose the display bounds before a recording and keep them fixed for
-the whole session. The defaults are −1 and 2. At either viewport edge
-the dot stops, the text still shows the full Polar value, and the
-display marks the frame as clipped. The Polar outlet remains unclipped.
+Choose the linear interval before a recording and keep it fixed for
+the whole session. It defaults to −1 to 2. The default `--mapping compressed`
+extends the dot’s travel in two margins beyond that interval. Beyond
+an edge the dot moves an additional `m × d / (m + d)`, where `d` is the
+distance past the edge and `m` is half the width of the linear interval.
+The numeric readout continues to show the raw level. The adjacent Polar
+ruler has six raw setup spans over the height of the meter. Read the
+value where the dot meets the ruler. Tick spacing stays fixed, and the
+graduations move through the outer range so small level changes remain
+visible there. The low, middle and high guides stay in place.
+Use `--mapping clip`
+to reproduce the old meter, whose dot stops at the interval’s edges.
+Run `uv run analysis/benchmark_display_range.py` for the two meter
+mappings on the recorded matched-timing pilot signals. Regenerate the
+[replay figure](../docs/replay/pilot-display-range.svg) with
+`uv run analysis/plot_display_range.py`.
 
 After the tracker advertises its stream, start the display in another
 terminal on the acquisition computer. Match `--source-id` to the stem
@@ -2258,8 +2270,9 @@ In LabRecorder select both `respyra_polar_control` and
 `respyra_polar_display` alongside the independent Vernier and
 airflow sources. The display writes its own CSV rows with displayed
 level and clipping, ready for the [wearer-control scorer](#score-a-wearer-directed-recording).
-Its sidecar records the fixed bounds and input stream ID. On each
-Qt buffer swap the outlet stamps the displayed level, the clipping
+Its sidecar records the mapping, ruler span, fixed bounds, linear interval
+and input stream ID. Older sidecars without a mapping use the original
+clipped meter. On each Qt buffer swap the outlet stamps the dot level, the clipping
 flag, and the Polar emission time used for that frame. Stale or missing
 levels remove the dot and produce blank display observations. The
 display follows the Polar signal. The buffer swap timestamp measures
@@ -2267,7 +2280,14 @@ software presentation. Use the protocol's physical timing check for
 claims about when pixels appeared.
 [Qt buffer swap timing](https://doc.qt.io/qtforpython-6.11/PySide6/QtOpenGL/QOpenGLWindow.html)
 
-In a Windows loopback from synthetic XYZ through both executables,
+In the extended view, live Qt loopbacks with synthetic input exercised
+four-second low, middle and high holds and a dropout. Increasing 5.0
+to 5.1 and decreasing −4.0 to −4.1 shifted the ruler relative to the dot
+by eight device pixels at the default window size and five at the minimum
+size, on a Windows desktop at 125% scaling.
+[Native window at 5.10](../docs/replay/polar-live-meter.png)
+
+In a Windows loopback using the original clipped view, from synthetic XYZ through both executables,
 the display logged 344 swaps with a 16 ms median frame interval. It
 plotted levels on both sides of the setup range, flagged a deliberately
 oversized signal, removed the dot on data loss, and returned to the
@@ -2298,7 +2318,7 @@ recorded Polar values throughout. [LSL clock synchronization](https://labstreami
 
 The export preserves the display's explicitly missing frames and clipping
 flags. Each visible frame must identify one recorded Polar emission and
-agree with its displayed level at the declared viewport bounds. Keep the
+agree with the dot position under the session's declared mapping. Keep the
 printed audit with the private session files. It reports the reference
 anchors, timing fit residuals, linked frame count, and longest recorded
 emission-to-swap interval. Set all annotation times on the same corrected

@@ -105,6 +105,7 @@ class WearerExportTest(unittest.TestCase):
         corrected_available=True,
         comparison_shift=0,
         mode="posture",
+        compressed=False,
     ):
         time = np.arange(221) / 10
         effort = np.interp(
@@ -149,6 +150,11 @@ class WearerExportTest(unittest.TestCase):
             self.setup.write_text(json.dumps(setup), encoding="utf-8")
         shown = np.clip(polar, -1, 2)
         display_flags = (shown != polar).astype(float)
+        if compressed:
+            above = polar > 2
+            distance = polar[above] - 2
+            shown[above] = 2 + distance / (1 + distance / 1.5)
+            display_flags[:] = 0
         display_flags[-1] = np.nan
         linked = native_clock(polar_time, 3)
         linked[-1] = np.nan
@@ -229,6 +235,43 @@ class WearerExportTest(unittest.TestCase):
         self.assertLess(hold["polar"]["level_mae"], 1e-12)
         self.assertAlmostEqual(hold["display"]["level_mae"], 0.2)
         self.assertGreater(result["blocks"][0]["waveforms"]["polar"]["signed_r"], 0.99)
+
+    def test_compressed_session_scores_the_dot_displacement_separately_from_raw(self):
+        self.make_recording(compressed=True)
+        sidecar = json.loads(self.display.read_bytes())
+        sidecar.update(
+            display_range=[-2.5, 3.5],
+            linear_range=[-1, 2],
+            display_mapping="compressed",
+            raw_ruler_spans=6,
+        )
+        self.display.write_text(json.dumps(sidecar), encoding="utf-8")
+        report = self.export()
+        self.assertEqual(report["display_range"], [-2.5, 3.5])
+        self.assertEqual(report["raw_ruler_spans"], 6)
+        samples = load_samples(self.samples)
+        high = (samples["display"][:, 0] > 8.1) & (samples["display"][:, 0] < 12)
+        np.testing.assert_allclose(samples["polar"][high, 1], 2.2)
+        np.testing.assert_allclose(samples["display"][high, 1], 2.176470588235294)
+        self.assertFalse(samples["display"][high, 2].any())
+        self.assertTrue(np.isnan(samples["display"][-1, 1]))
+
+    def test_wrong_mapping_or_viewport_cannot_relabel_legacy_clipped_samples(self):
+        self.make_recording()
+        sidecar = json.loads(self.display.read_bytes())
+        sidecar.update(linear_range=[-1, 2], display_mapping="compressed")
+        self.display.write_text(json.dumps(sidecar), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "viewport"):
+            self.export()
+        sidecar.update(display_range=[-2.5, 3.5])
+        self.display.write_text(json.dumps(sidecar), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "ruler span"):
+            self.export()
+        sidecar.update(raw_ruler_spans=6)
+        self.display.write_text(json.dumps(sidecar), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "displayed frame disagrees"):
+            self.export()
+        self.assertFalse(self.samples.exists())
 
     def test_requires_clock_offsets_and_a_unique_link_from_display_to_polar(self):
         for problem, message in (

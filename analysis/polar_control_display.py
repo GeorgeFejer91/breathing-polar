@@ -16,6 +16,10 @@ from polar_voluntary_tracker import OUTLET_LABELS, OUTLET_NAME
 
 DISPLAY_STREAM = "respyra_polar_display"
 DISPLAY_CHANNELS = ("display_level", "display_clipped", "polar_emitted_time_s")
+WINDOW_HEIGHT = 680
+METER_TOP = 0.20
+METER_BOTTOM = 0.78
+RULER_SPANS = 6
 
 
 @dataclass(frozen=True)
@@ -23,10 +27,11 @@ class DisplayFrame:
     level: float | None = None
     raw: float | None = None
     emitted_at: float | None = None
+    clipped: bool = False
 
     @property
-    def clipped(self):
-        return self.level is not None and self.level != self.raw
+    def compressed(self):
+        return not self.clipped and self.level != self.raw
 
 
 @dataclass(frozen=True)
@@ -34,6 +39,7 @@ class DisplayScale:
     lower: float
     upper: float
     max_age_s: float
+    mapping: str = "clip"
 
     def __post_init__(self):
         if not (
@@ -45,15 +51,98 @@ class DisplayScale:
             raise ValueError(
                 "Choose finite display bounds below 0 and above 1, and a positive freshness limit"
             )
+        if self.mapping not in ("clip", "compressed"):
+            raise ValueError(f"Unknown display mapping: {self.mapping}")
+        low, high = self.viewport
+        if not math.isfinite(high - low):
+            raise ValueError("Display range exceeds the finite screen scale")
+
+    @property
+    def viewport(self):
+        if self.mapping == "clip":
+            return self.lower, self.upper
+        margin = (self.upper - self.lower) / 2
+        return self.lower - margin, self.upper + margin
 
     def fraction(self, level):
-        return (level - self.lower) / (self.upper - self.lower)
+        low, high = self.viewport
+        return (level - low) / (high - low)
+
+    def shown_level(self, raw):
+        """Dot displacement in the same units as the stationary setup guides."""
+        if raw < self.lower:
+            edge = self.lower
+        elif raw > self.upper:
+            edge = self.upper
+        else:
+            return raw
+        if self.mapping == "clip":
+            return edge
+        margin = (self.upper - self.lower) / 2
+        distance = abs(raw - edge)
+        # Equivalent to m*d/(m+d), with unit slope at the join and no overflow.
+        offset = (
+            distance / (1 + distance / margin)
+            if distance < margin
+            else margin / (1 + margin / distance)
+        )
+        return edge + math.copysign(offset, raw - edge)
 
     def frame(self, level, emitted_at, draw_time):
         if not (math.isfinite(level) and 0 <= draw_time - emitted_at <= self.max_age_s):
             return DisplayFrame()
-        displayed = min(self.upper, max(self.lower, level))
-        return DisplayFrame(displayed, level, emitted_at)
+        displayed = self.shown_level(level)
+        return DisplayFrame(
+            displayed, level, emitted_at, self.mapping == "clip" and displayed != level
+        )
+
+
+def paint_raw_ruler(painter, chart, raw, dot_y, color):
+    """Keep the original Polar level readable at the dot on a constant-gain ruler."""
+    from PySide6.QtCore import QPointF, QRectF, Qt
+    from PySide6.QtGui import QColor, QFontMetricsF, QPen
+
+    painter.save()
+    font = painter.font()
+    font.setPixelSize(min(font.pixelSize(), max(12, int(chart.left() * 0.18))))
+    painter.setFont(font)
+    metrics = QFontMetricsF(font)
+    label_height = metrics.height()
+    spine = chart.left() - 9
+    painter.setPen(QColor("#bbd9ed"))
+    painter.drawText(
+        QRectF(3, chart.top() - label_height - 4, chart.left() - 6, label_height),
+        Qt.AlignmentFlag.AlignCenter,
+        "Polar ruler",
+    )
+    painter.drawText(QPointF(chart.right() + 12, chart.top() - 7), "Setup guides")
+    pixels_per_span = chart.height() / RULER_SPANS
+    whole = math.floor(raw)
+    fraction = raw - whole
+    # Work in nearby quarters, even if the absolute level is very large.
+    first = math.ceil(4 * (fraction + (dot_y - chart.bottom()) / pixels_per_span))
+    last = math.floor(4 * (fraction + (dot_y - chart.top()) / pixels_per_span))
+    ruler_pen = QPen(QColor("#bbd9ed"), 1.5)
+    painter.setPen(ruler_pen)
+    painter.drawLine(QPointF(spine, chart.top()), QPointF(spine, chart.bottom()))
+    for quarter in range(first, last + 1):
+        major = quarter % 4 == 0
+        y = dot_y + (fraction - quarter / 4) * pixels_per_span
+        painter.drawLine(QPointF(spine - (13 if major else 6), y), QPointF(spine, y))
+        if (
+            major
+            and chart.top() + label_height / 2 <= y <= chart.bottom() - label_height / 2
+        ):
+            text = str(whole + quarter // 4)
+            if metrics.horizontalAdvance(text) <= spine - 19:
+                painter.drawText(
+                    QRectF(2, y - label_height / 2, spine - 19, label_height),
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                    text,
+                )
+    painter.setPen(QPen(color, 1.5))
+    painter.drawLine(QPointF(spine, dot_y), QPointF(chart.center().x(), dot_y))
+    painter.restore()
 
 
 def paint_meter(window, scale, frame):
@@ -73,7 +162,7 @@ def paint_meter(window, scale, frame):
         Qt.AlignmentFlag.AlignCenter,
         "Breathing feedback",
     )
-    top, bottom = h * 0.20, h * 0.78
+    top, bottom = h * METER_TOP, h * METER_BOTTOM
     left, right = w * 0.20, w * 0.72
     chart = QRectF(left, top, right - left, bottom - top)
     painter.setPen(QPen(QColor("#829693"), 1.25))
@@ -93,16 +182,22 @@ def paint_meter(window, scale, frame):
         painter.drawText(QPointF(right + 12, line_y + 5), text)
 
     if frame.level is not None:
-        marker_color = QColor("#ffc176" if frame.clipped else "#7ae3c8")
+        marker_color = QColor(
+            "#ffc176" if frame.clipped or frame.compressed else "#7ae3c8"
+        )
+        if scale.mapping == "compressed":
+            paint_raw_ruler(painter, chart, frame.raw, y(frame.level), marker_color)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(marker_color)
         radius = max(7, round(h * 0.019))
         painter.drawEllipse(QPointF((left + right) / 2, y(frame.level)), radius, radius)
         painter.setPen(marker_color)
-        level_text = f"{frame.raw:.2f}"
+        level_text = f"{frame.raw:.2f}" if abs(frame.raw) < 1e5 else f"{frame.raw:.3g}"
         if frame.clipped:
             limit = "Above" if frame.raw > frame.level else "Below"
             level_text = f"{limit} display range ({level_text})"
+        elif frame.compressed:
+            level_text = f"Polar {level_text} · reduced dot movement"
     else:
         painter.setPen(QColor("#eaf3f0"))
         level_text = "Signal unavailable"
@@ -188,7 +283,7 @@ def run_display(
     window = FeedbackWindow()
     window.setTitle("Respyra Polar feedback")
     window.setMinimumSize(QSize(420, 400))
-    window.resize(760, 680)
+    window.resize(760, WINDOW_HEIGHT)
     timer = QTimer(window)
     timer.setTimerType(Qt.TimerType.PreciseTimer)
     timer.timeout.connect(window.update)
@@ -242,11 +337,14 @@ def main(args):
     for label in DISPLAY_CHANNELS:
         channels.append_child("channel").append_child_value("label", label)
     outlet = pylsl.StreamOutlet(info)
-    scale = DisplayScale(args.lower, args.upper, args.max_age_s)
+    scale = DisplayScale(args.lower, args.upper, args.max_age_s, args.mapping)
     try:
         metadata = {
             "polar_source_id": source.source_id(),
-            "display_range": [scale.lower, scale.upper],
+            "display_range": list(scale.viewport),
+            "linear_range": [scale.lower, scale.upper],
+            "display_mapping": scale.mapping,
+            "raw_ruler_spans": RULER_SPANS if scale.mapping == "compressed" else None,
             "max_polar_age_s": scale.max_age_s,
             "software_timing": "QOpenGLWindow.frameSwapped on the local LSL clock",
         }
@@ -277,8 +375,24 @@ if __name__ == "__main__":
         "--source-id",
         help="tracker session source ID, which is the stem of its Polar CSV filename",
     )
-    cli.add_argument("--lower", type=float, default=-1.0)
-    cli.add_argument("--upper", type=float, default=2.0)
+    cli.add_argument(
+        "--lower",
+        type=float,
+        default=-1.0,
+        help="lower end of the linear display interval",
+    )
+    cli.add_argument(
+        "--upper",
+        type=float,
+        default=2.0,
+        help="upper end of the linear display interval",
+    )
+    cli.add_argument(
+        "--mapping",
+        choices=("compressed", "clip"),
+        default="compressed",
+        help="use fixed outer margins beyond the linear interval (default), or stop the dot at its ends",
+    )
     cli.add_argument("--max-age-s", type=float, default=0.25)
     cli.add_argument("--duration-s", type=float)
     cli.add_argument("--fullscreen", action="store_true")
@@ -288,7 +402,7 @@ if __name__ == "__main__":
     ):
         cli.error("--duration-s must be positive")
     try:
-        DisplayScale(args.lower, args.upper, args.max_age_s)
+        DisplayScale(args.lower, args.upper, args.max_age_s, args.mapping)
     except ValueError as error:
         cli.error(str(error))
     sys.exit(main(args))

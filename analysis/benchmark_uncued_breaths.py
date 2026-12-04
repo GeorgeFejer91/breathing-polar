@@ -157,6 +157,60 @@ def cycle_scores(belt, polar, ref_cycles, output_cycles):
     }
 
 
+def pace_changes(time, reference, matched, troughs, polar_troughs, common):
+    """Compare successive cycle lengths. The denominator depends only on the belt."""
+    cycles = set(map(tuple, matched))
+    trough_order = {value: i for i, value in enumerate(polar_troughs)}
+    changes = []
+    for first, second in pairwise(reference):
+        a, b = first[0], first[2]
+        c = second[2]
+        if b != second[0]:
+            continue
+        # Round to the recorded precision before applying the one-second threshold.
+        delta = round(float(time[c] - 2 * time[b] + time[a]), 8)
+        if abs(delta) < 1:
+            continue
+        output = [troughs.get(i) for i in (a, b, c)]
+        polar_delta = None
+        full = False
+        if all(i is not None for i in output):
+            i, j, k = output
+            consecutive = trough_order[i] + 1 == trough_order[j] == trough_order[k] - 1
+            covered = any(
+                span.start <= min(a, i) and max(c, k) < span.stop for span in common
+            )
+            if consecutive and covered:
+                polar_delta = round(float(time[k] - 2 * time[j] + time[i]), 8)
+                full = tuple(first) in cycles and tuple(second) in cycles
+        changes.append(
+            {
+                "end_s": round(float(time[c]), 4),
+                "belt_period_change_s": delta,
+                "polar_period_change_s": polar_delta,
+                "both_peaks_matched": full,
+            }
+        )
+    result = {"minimum_change_s": 1.0, "eligible": len(changes)}
+    for name in ("full_cycles", "troughs_only"):
+        rows = [
+            r
+            for r in changes
+            if r["polar_period_change_s"] is not None
+            and (name == "troughs_only" or r["both_peaks_matched"])
+        ]
+        result[name] = {
+            "measurable": len(rows),
+            "recovered": sum(
+                1
+                for r in rows
+                if abs(r["polar_period_change_s"]) >= 1
+                and r["belt_period_change_s"] * r["polar_period_change_s"] > 0
+            ),
+        }
+    return {**result, "changes": changes}
+
+
 def robust_span(x, finite):
     return float(np.ptp(np.quantile(x[finite], [0.05, 0.95]))) if finite.any() else 0.0
 
@@ -172,6 +226,7 @@ def score(
     tolerance_s=1.0,
     shared_prominence=False,
     raw_polar=False,
+    polar_smooth_s=None,
     include_cycles=False,
 ):
     time, belt, polar = (np.asarray(x, dtype=float) for x in (time, belt, polar))
@@ -193,11 +248,13 @@ def score(
     high, low, ref = turns(
         belt, segments(time, fb), belt_threshold, smooth_s, distance_s
     )
+    if polar_smooth_s is None:
+        polar_smooth_s = smooth_s
     phigh, plow, out = turns(
         polar,
         segments(time, fp),
         polar_threshold,
-        0 if raw_polar else smooth_s,
+        0 if raw_polar else polar_smooth_s,
         distance_s,
     )
     common = segments(time, fb & fp)
@@ -230,6 +287,7 @@ def score(
         "belt_cycles": len(ref),
         "polar_cycles": len(out),
         "covered_belt_cycles": len(supported),
+        "pace_changes": pace_changes(time, ref, match, troughs, plow, common),
         "at_belt_turns": cycle_scores(belt, polar, supported, supported),
         "at_matched_turns": cycle_scores(belt, polar, match, mapped),
     }
@@ -261,6 +319,7 @@ SENSITIVITIES = {
     "same_absolute_prominence": {"shared_prominence": True},
     "unsmoothed_polar_turns": {"raw_polar": True},
     "unsmoothed_both": {"smooth_s": 0.0},
+    "polar_smooth_1s": {"polar_smooth_s": 1.0},
 }
 
 
@@ -276,6 +335,9 @@ def comparison(time, belt, polar):
             "n_cycles": depth["n"],
             "depth_spearman": depth["spearman"],
             "median_rise_gain": depth["median_signed_gain"],
+            "pace_changes": {
+                k: v for k, v in alt["pace_changes"].items() if k != "changes"
+            },
         }
         for event in ("peaks", "troughs"):
             group = alt[event]

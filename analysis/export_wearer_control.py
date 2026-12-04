@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from convert_xdf_to_csv import channel_labels
-from polar_control_display import DISPLAY_CHANNELS, DisplayScale
+from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
     COMPARISON_TYPE,
@@ -114,11 +114,13 @@ def check_display(
     if np.any(high - low != 1):
         raise ValueError("Display frame did not link to one recorded Polar emission")
     age = display_time[finite] - polar_time[low]
-    expected = np.clip(polar[low], scale.lower, scale.upper)
+    # Compare to the screen displacement in guide units, retaining any compression.
+    expected = np.array([scale.shown_level(value) for value in polar])[low]
+    hard_clipped = (expected != polar[low]) & (scale.mapping == "clip")
     if (
         np.any(age < -tolerance)
         or np.any(levels[finite] != expected)
-        or np.any(clipped[finite] != (expected != polar[low]))
+        or np.any(clipped[finite] != hard_clipped)
     ):
         raise ValueError("A displayed frame disagrees with the linked Polar emission")
     return age
@@ -172,8 +174,17 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
             "The Polar setup and display sidecars identify different sources"
         )
     scale = DisplayScale(
-        *display_meta["display_range"], display_meta["max_polar_age_s"]
+        *display_meta.get("linear_range", display_meta["display_range"]),
+        display_meta["max_polar_age_s"],
+        display_meta.get("display_mapping", "clip"),
     )
+    if list(scale.viewport) != display_meta["display_range"]:
+        raise ValueError(
+            "Display viewport disagrees with its linear interval and mapping"
+        )
+    ruler = display_meta.get("raw_ruler_spans")
+    if ruler != (RULER_SPANS if scale.mapping == "compressed" else None):
+        raise ValueError("Raw ruler span disagrees with the declared display mapping")
     compare_id = setup.get("comparison_source_id")
     modes = [
         mode
@@ -264,6 +275,10 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
         "setup_windows_s": dict(zip(ANCHORS, windows.tolist(), strict=True)),
         "max_clock_fit_residual_s": clock_residuals,
         "clock_tolerance_s": tolerance,
+        "display_mapping": scale.mapping,
+        "display_range": list(scale.viewport),
+        "linear_range": [scale.lower, scale.upper],
+        "raw_ruler_spans": ruler,
     }
     if comparison is not None:
         report[f"{mode}_comparison"] = comparison

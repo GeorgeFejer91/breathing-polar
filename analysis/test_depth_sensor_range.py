@@ -1,10 +1,42 @@
 import unittest
 
 import numpy as np
-from benchmark_depth_sensor_range import angular_range_degrees, setup_axes, trial_slots
+from benchmark_depth_sensor_range import (
+    angular_range_degrees,
+    native_motion,
+    setup_axes,
+    trial_slots,
+)
 
 
 class DepthSensorRangeTests(unittest.TestCase):
+    def test_native_magnitude_and_motion_have_distinct_physical_controls(self):
+        pitch = np.deg2rad(np.tile([-4.0, 4.0], 18))
+        rotation = 1000 * np.column_stack(
+            (np.sin(pitch), np.zeros_like(pitch), np.cos(pitch))
+        )
+        # Rotating gravity within the packet creates residual XYZ motion at constant |a|.
+        radial, dynamic, pooled, center_range = native_motion(
+            np.stack([rotation, rotation])
+        )
+        self.assertAlmostEqual(radial, 0)
+        self.assertAlmostEqual(center_range, 0)
+        self.assertAlmostEqual(dynamic, 1000 * np.sin(np.deg2rad(4)))
+        self.assertAlmostEqual(dynamic, pooled)
+        # Pure vertical changes at fixed orientation have raw radial range in mg;
+        # steady changes between packets cannot yield within-packet dynamic RMS.
+        xyz = np.zeros((24, 36, 3))
+        xyz[:, :, 2] = np.tile([997, 1003], 12)[:, None]
+        np.testing.assert_array_equal(native_motion(xyz), (6, 0, 0, 6))
+        # Identical additive sensor noise at a fixed level produces motion but no
+        # depth contrast. The metrics are invariant to a fixed device rotation.
+        noisy = xyz[:1] + np.random.default_rng(180).normal(0, 2, (20, 36, 3))
+        self.assertGreater(native_motion(noisy)[1], 0)
+        rotated = noisy[:, :, [2, 0, 1]] * np.array([-1, 1, -1])
+        np.testing.assert_allclose(
+            native_motion(noisy), native_motion(rotated), atol=1e-10
+        )
+
     def test_angles_ignore_fixed_mount_rotation_and_positive_magnitude(self):
         pitch = np.deg2rad([0, 0, 0, 20, 20, 20])
         xyz = np.column_stack((np.sin(pitch), np.zeros_like(pitch), np.cos(pitch)))

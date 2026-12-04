@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from benchmark_pilot_baselines import measure, prepare_baselines
 from benchmark_repeat_setup import repeat_setup_readouts
+from benchmark_uncued_breaths import score as score_breaths
 from polar_repeat_setup import HZ, MATCHED_TIMING
 from reconstruct_pilot_feedback import ROOT, read_recording
 from threadpoolctl import threadpool_limits
@@ -66,6 +67,10 @@ def block_scores(time, belt, waves):
         "methods": {
             name: {
                 "polar_ticks": int(np.isfinite(wave).sum()),
+                "pace_changes": score_breaths(time, belt, wave)["pace_changes"],
+                "pace_changes_polar_smooth_1s": score_breaths(
+                    time, belt, wave, polar_smooth_s=1.0
+                )["pace_changes"],
                 **{key: row[key] if np.isfinite(row[key]) else None for key in METRICS},
             }
             for name, wave, row in zip(METHODS, bank.T, rows, strict=True)

@@ -2,7 +2,7 @@ import json
 import unittest
 
 import numpy as np
-from benchmark_uncued_breaths import ROOT, analyze, ordered_pairs, score
+from benchmark_uncued_breaths import ROOT, analyze, ordered_pairs, pace_changes, score
 from reconstruct_pilot_feedback import read_recording
 
 
@@ -109,6 +109,47 @@ class UncuedBreathTests(unittest.TestCase):
         self.assertEqual(missing["covered_belt_cycles"], 0)
         self.assertEqual(missing["peaks"]["missed_belt"], quiet["peaks"]["belt"])
         json.dumps(missing, allow_nan=False)
+
+    def test_pace_changes_require_consecutive_breaths_and_keep_misses_in_denominator(
+        self,
+    ):
+        time = np.arange(302) / 10
+        lows = np.array([0.5, 3.5, 8.5, 11.5, 17.5, 20.5, 25.5, 28.5])
+        knots = np.sort(np.r_[lows, (lows[1:] + lows[:-1]) / 2])
+        levels = np.arange(len(knots)) % 2
+        belt = np.interp(time, knots, levels, left=0.25, right=0.25)
+
+        def summarize(wave):
+            return score(time, belt, wave, smooth_s=0)["pace_changes"]
+
+        perfect = summarize(belt)
+        self.assertGreaterEqual(perfect["eligible"], 5)
+        self.assertEqual(perfect["full_cycles"]["recovered"], perfect["eligible"])
+        for wave in (np.zeros_like(belt), np.full_like(belt, np.nan)):
+            report = summarize(wave)
+            self.assertEqual(report["eligible"], perfect["eligible"])
+            self.assertEqual(report["troughs_only"]["measurable"], 0)
+        # A 4 s clock supplies no period changes, even when some events align.
+        fixed = summarize(-np.cos(2 * np.pi * (time - 0.5) / 4))
+        self.assertEqual(fixed["eligible"], perfect["eligible"])
+        self.assertEqual(fixed["troughs_only"]["recovered"], 0)
+        gap = belt.copy()
+        gap[(time >= 9) & (time <= 10)] = np.nan
+        partial = summarize(gap)
+        self.assertEqual(partial["eligible"], perfect["eligible"])
+        self.assertLess(partial["full_cycles"]["measurable"], perfect["eligible"])
+
+    def test_pace_changes_distinguish_an_extra_turn_from_a_small_duration_change(self):
+        time = np.arange(120) / 10
+        ref = np.array([(10, 30, 50), (50, 80, 110)])  # four then six seconds
+        common = [slice(0, len(time))]
+        paired = {10: 12, 50: 55, 110: 105}  # four-point-three then five
+        out = pace_changes(time, ref, ref, paired, [12, 55, 105], common)
+        self.assertEqual(out["eligible"], 1)
+        self.assertEqual(out["full_cycles"], {"measurable": 1, "recovered": 0})
+        self.assertAlmostEqual(out["changes"][0]["polar_period_change_s"], 0.7)
+        out = pace_changes(time, ref, [], paired, [12, 30, 55, 105], common)
+        self.assertEqual(out["troughs_only"], {"measurable": 0, "recovered": 0})
 
     def test_one_to_one_matching_takes_best_ordered_maximum_and_never_reuses_a_turn(
         self,

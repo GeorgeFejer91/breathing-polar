@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy==2.4.2", "scipy==1.17.1", "scikit-learn==1.8.0", "matplotlib==3.10.8"]
 # ///
-"""Compare raw H10 angular excursion and Vernier force range across reserved depth conditions."""
+"""Compare H10 orientation and motion with Vernier force range across reserved depth conditions."""
 
 import argparse
 import json
@@ -21,6 +21,27 @@ from reconstruct_pilot_feedback import (
     parse_markers,
     read_recording,
 )
+
+NATIVE_FEATURES = (
+    "native_magnitude_range_mg",
+    "median_packet_dynamic_rms_mg",
+    "pooled_dynamic_rms_mg",
+    "packet_mean_magnitude_range_mg",
+)
+AXIS_DEGREES = np.arange(180)
+
+
+def native_motion(rows):
+    """Motion intensity in mg, with each row staying in its original complete packet."""
+    centers = rows.mean(axis=1)
+    centered = rows - centers[:, None]
+    rms = np.sqrt(np.mean(np.sum(centered**2, axis=2), axis=1))
+    return (
+        float(np.ptp(np.quantile(np.linalg.norm(rows, axis=2), [0.1, 0.9]))),
+        float(np.median(rms)),
+        float(np.sqrt(np.mean(rms**2))),
+        float(np.ptp(np.quantile(np.linalg.norm(centers, axis=1), [0.1, 0.9]))),
+    )
 
 
 def directions(xyz):
@@ -49,7 +70,7 @@ def setup_axes(setup_xyz):
     first = anchor - (anchor @ gravity) * gravity
     first /= np.linalg.norm(first)
     second = np.cross(gravity, first)
-    radians = np.deg2rad(np.arange(180))[:, None]
+    radians = np.deg2rad(AXIS_DEGREES)[:, None]
     return np.cos(radians) * first + np.sin(radians) * second
 
 
@@ -61,8 +82,13 @@ def covered_slice(times, start, stop, max_gap):
     return slice(left, right)
 
 
-def trial_slots(packet, xyz, stamps, force, start, stop, scored_ms, axes=()):
-    values = np.full((4, 2 + len(axes)), np.nan)
+def trial_slots(
+    packet, xyz, stamps, force, start, stop, scored_ms, axes=(), native=None
+):
+    end_axes = 2 + len(axes)
+    # Two primary motion features also get an even/odd native-row sensitivity.
+    width = end_axes if native is None else end_axes + len(NATIVE_FEATURES) + 4
+    values = np.full((4, width), np.nan)
     counts = []
     for cycle in range(4):
         slot = scored_ms[scored_ms // CYCLE_MS == cycle]
@@ -88,8 +114,15 @@ def trial_slots(packet, xyz, stamps, force, start, stop, scored_ms, axes=()):
             inclination = np.rad2deg(
                 np.arcsin(np.clip(directions(xyz[p]) @ axes.T, -1, 1))
             )
-            values[cycle, 2:] = np.ptp(
+            values[cycle, 2:end_axes] = np.ptp(
                 np.quantile(inclination, [0.1, 0.9], axis=0), axis=0
+            )
+        if native is not None:
+            rows = native[p]
+            values[cycle, end_axes:] = (
+                *native_motion(rows),
+                *native_motion(rows[:, 0::2])[:2],
+                *native_motion(rows[:, 1::2])[:2],
             )
         counts.append([int(p.stop - p.start), int(v.stop - v.start)])
     return values, counts
@@ -105,7 +138,8 @@ def report(data, replay):
         streams = read_recording(file.parent)
         times, raw, rate = streams["Accelerometer"]
         packet, _ = align_packets(times, raw, rate)
-        xyz = raw.reshape(-1, PACKET_SAMPLES, 3).mean(axis=1)
+        native = raw.reshape(-1, PACKET_SAMPLES, 3)
+        xyz = native.mean(axis=1)
         stamps, force, _ = streams["Respiration"]
         _, start, end, _, _, tracking = parse_markers(*streams["markers"][:2])
         windows = {n: (a, b) for n, _, _, a, b in tracking}
@@ -133,6 +167,7 @@ def report(data, replay):
                 *windows[t.number],
                 t.elapsed_ms[t.score_span],
                 axes,
+                native,
             )
             counts.append({"pilot": pilot, "trial": t.number, "slot_counts": n})
     if len(groups) != 8 or any(set(g) != set(CONDITIONS) for g in groups.values()):
@@ -153,9 +188,41 @@ def report(data, replay):
                 **dict(zip(CONDITIONS, column.tolist(), strict=True)),
                 "deep_minus_shallow": float(column[0] - column[2]),
             }
+        end_axes = 2 + len(AXIS_DEGREES)
         row["directional_deep_minus_shallow_deg"] = (
-            depth[0, 2:] - depth[2, 2:]
+            depth[0, 2:end_axes] - depth[2, 2:end_axes]
         ).tolist()
+        motion_depth = depth[:, end_axes:]
+        delta = motion_depth[0] - motion_depth[2]
+        row["native_motion"] = {}
+        for i, key in enumerate(NATIVE_FEATURES):
+            entry = {
+                **dict(zip(CONDITIONS, motion_depth[:, i].tolist(), strict=True)),
+                "deep_minus_shallow": float(delta[i]),
+            }
+            if i < 2:
+                # Alternate rows see the same breaths; dropping a slot tests sensitivity
+                # to which of the four observed cycles contributed to a trial median.
+                col = end_axes + i
+                deep, shallow = (
+                    group["deep"][common, col],
+                    group["shallow"][common, col],
+                )
+                leave_one_out = [
+                    float(
+                        np.median(np.delete(deep, j)) - np.median(np.delete(shallow, j))
+                    )
+                    for j in range(len(deep))
+                ]
+                entry.update(
+                    alternate_row_differences=[
+                        float(delta[len(NATIVE_FEATURES) + i]),
+                        float(delta[len(NATIVE_FEATURES) + 2 + i]),
+                    ],
+                    positive_slot_contrasts=int(np.sum(deep > shallow)),
+                    leave_one_slot_out_differences=leave_one_out,
+                )
+            row["native_motion"][key] = entry
         rows.append(row)
     for pilot, summary in sweep.items():
         contrast = np.array(

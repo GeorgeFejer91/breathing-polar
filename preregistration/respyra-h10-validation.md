@@ -105,8 +105,13 @@ control-gain tolerances before recording the confirmation cohort.
    Include a box-breathing block to make the two plateaus directly comparable.
    Display requested levels or phase labels only as instructions. The
    [development display](../analysis/README.md#live-wearer-control-display)
-   records presentation timestamps, movement beyond setup and viewport
-   clipping on the same LSL clock. Qualify its physical display timing.
+   records presentation timestamps, dot position and viewport clipping
+   on the same LSL clock. Specify the meter mapping for the block. The
+   extended view preserves the raw Polar reading on a graduated ruler
+   and reduces the dot’s movement at the edges. Score the actual dot
+   displacement separately from the emitted level, and record which
+   visual cue the wearer was instructed to follow. Qualify its physical
+   display timing.
 3. Record a repeated block after the planned refit or a controlled change
    in torso position. Mark the change independently of breath phase. Record
    the Polar level before rendering, the displayed level, the fixed gain

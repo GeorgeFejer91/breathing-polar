@@ -226,6 +226,17 @@ Pilot 1. **All 180** did for Pilot 2. This tests static projections on
 these recordings. The grouped trial order, unmeasured posture and
 absence of an independent chest-displacement channel leave the cause open.
 
+We also checked the 36 original acceleration samples inside each packet.
+In Pilot 2, both the spread of acceleration magnitude and the amount of
+movement within a packet increased in all four deep trials. In Pilot 1,
+magnitude spread increased in three comparisons and within-packet movement
+in two. The smallest differences (0.018 and −0.020 mg) changed sign when
+calculated from odd versus even samples. Magnitude spread uses the
+90th minus 10th percentile of the native vector lengths within each slot.
+Within-packet movement uses the median packet RMS distance from its own
+mean XYZ vector. Both measure movement intensity. Steady high and low
+positions can each have zero within-packet movement.
+
 **Sources.** [Condition scoring and all three trial depths](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_depth_conditions.py) · [Native force, angles and axis sweep](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_depth_sensor_range.py)
 
 ### Can deep and shallow setup trials resolve the reversal?
@@ -363,6 +374,74 @@ Neither contained an instructed hold or a record of the wearer’s intended dept
 
 **Sources.** The scoring script includes detector and timing-tolerance
 sensitivity checks. [Uncued-breath analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_uncued_breaths.py) · [Per-breath measurements](../../replay/pilot-uncued-depth.csv)
+
+### Did Polar follow changes in breathing pace without a cue?
+
+**Plain language.** We looked for two neighboring breaths where Vernier
+showed that the second was at least one second shorter or longer than the
+first. Across the six breaks and both final rests, matched-timing Polar
+showed a change of at least one second in the same direction in **4 of 79**
+cases. Often the Polar trace had extra turns or missed one, so two
+corresponding breaths could not be identified. These are naturally
+occurring changes. The wearers’ intended pace was unrecorded.
+
+| Recording | Belt changes of ≥1 s | Both breaths identified from Polar | Same direction and ≥1 s on Polar |
+|---|---:|---:|---:|
+| Pilot 1, three breaks | 30 | 2 | 2 |
+| Pilot 1, final rest | 13 | 2 | 2 |
+| Pilot 2, three breaks | 27 | 1 | 0 |
+| Pilot 2, final rest | 9 | 0 | 0 |
+
+**Technical calculation.** Time each complete breath from trough to
+trough with one intervening peak. Compare consecutive breath durations
+that share the middle trough, within each uninterrupted Vernier interval.
+Mark each waveform's turns independently using the settings above.
+All three troughs and both peaks must match one-to-one within one second,
+with complete consecutive Polar cycles and continuous coverage.
+Every qualifying belt change stays in the denominator. Requiring only
+three consecutive matched Polar troughs recovered 6 of 79. Smoothing
+only the Polar trace more heavily for marking (1 s Gaussian standard
+deviation) recovered 2 of 79 using all five turns. These marks were
+calculated offline on the original feedback waveform.
+
+**Sources.** [Breath periods, matching and final rests](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_uncued_breaths.py) · [Six recorded breaks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_rest_breaks.py)
+
+### Can the wearer see movement past the display range?
+
+**Plain language.** The previous live meter stopped its dot at −1 and 2,
+even while the Polar number kept changing. In one 90-second break, the
+dot would have stayed at the top for **44.7 seconds**. The Polar signal
+actually moved between 2.16 and 4.65 during that stretch. The new
+meter gives these levels distinct positions, from 77% to 91% of its
+height. These are reconstructed display positions. Both pilots in the
+original experiment received Vernier feedback.
+[Compare the two meter positions in the replay](../../?plot=control#live-display-range)
+
+**Technical calculation.** Apply both live display mappings to the
+matched-timing Polar output on the same 10 Hz ticks, with the original
+setup scale. Across 24 reserved trials, 485 of 9,579 Polar readings lay
+outside the old linear display bounds. Across the six breaks the count
+was 1,252 of 5,402. During the longest pinned interval (Pilot 1, after
+trial 27), 447 consecutive ticks mapped to the upper edge. They span
+44.6 seconds from first sample to last, or 44.7 seconds of 10 Hz updates.
+
+The new dot keeps its linear response from −1 to 2. Beyond those levels
+it enters a fixed margin on either side. Each margin uses `m = 1.5`
+setup spans. At distance `d` outside the linear interval, the dot moves
+another `m × d / (m + d)` into the margin. A steady input gives a
+steady position. This allocates less screen space to each unit of
+movement. At the default 680-pixel window height, the distance from the
+low to high setup guide is about 66 logical pixels, down from 131.
+Alongside the stationary guides, a graduated ruler shows the original
+Polar value at the dot. Its tick spacing stays fixed even in the outer
+margins. At the default size a 0.1-unit change moves the reading by
+6.6 logical pixels relative to the graduations. Both the ruler and dot
+stop moving when the sensor level is steady.
+The scorer records the dot’s displayed displacement in setup-guide units
+and the original sensor output separately.
+[See the live meter at a simulated Polar level of 5.10](../../replay/polar-live-meter.png)
+
+**Sources.** [Meter mapping and participant display](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_control_display.py) · [Archived signals on both meter scales](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_display_range.py) · [Plotted samples](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/plot_display_range.py)
 
 ### Can finer motion history improve feedback?
 
