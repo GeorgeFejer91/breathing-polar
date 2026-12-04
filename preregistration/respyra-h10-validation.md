@@ -114,6 +114,15 @@ control-gain tolerances before recording the confirmation cohort.
    instruction changes on the shared recording clock. The measured belt
    and airflow determine what happened and when.
 
+In the separate development block, compare the ordinary lower-sternum
+placement with a reproducible lateral placement if it can be fitted without
+moving the Vernier belt. At each position, record a fresh Polar-only setup.
+Observe short forward/backward and sideways position changes separately,
+with both chest level and breathing activity documented by the independent
+sensors. Keep the model and gain fixed for the subsequent control blocks.
+Include a position with and without a natural back support if available.
+[Optical placement screen](../analysis/README.md#screen-strap-placement-with-optical-chest-motion)
+
 Evaluate signed Pearson correlation and phase locking against the original
 Vernier time base. Report gains and level errors separately for rises and
 falls, large and small movements, and both recorded and displayed levels.

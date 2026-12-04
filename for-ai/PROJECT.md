@@ -222,6 +222,12 @@ representation.
   an absolute hold reference. Add a raw Vernier static-load check and
   qualify the acquisition chain on the physical fixture before scoring
   sustained levels.
+- [x] [Compare simulated placements on measured human chest motion](../analysis/README.md#screen-strap-placement-with-optical-chest-motion).
+  Nine optical placements showed a trade-off between shape agreement
+  and sensitivity to small torso rotations. A forward-lean calibration
+  reached optical r = 0.892 across 18 matched holds, while sideways lean
+  produced an error over ten times the setup span. Test forward and
+  sideways changes separately in a physical placement comparison.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

@@ -868,6 +868,58 @@ step gain, retained fraction of the early step, missing samples, and
 the longest gap. This check is separate from the live Polar setup.
 The qualification still needs a physical fixture recording.
 
+### Screen strap placement with optical chest motion
+
+Run `uv run analysis/benchmark_optical_placement.py "Breath Hold.zip"`
+on the [Shafiq and Veluvolu archive](https://doi.org/10.6084/m9.figshare.c.3258022).
+The recordings contain 100 Hz optical trajectories from a 4×4 grid
+of torso markers, two markers on the breathing belt, and a synchronized
+nasal thermal sensor and hand switch. The source protocol was supine.
+[Recording and marker layout](https://doi.org/10.1038/sdata.2017.52)
+
+The archive lacks the separate hold indices described in the paper. Pair
+consecutive hand-switch presses at least seven seconds apart. Remove
+1.5 s at each edge and keep intervals whose median nasal variation is no
+more than 75% of each adjacent six-second comparison window. These are
+likely holds. A nasal thermal sensor does not measure oral airflow.
+
+Model the orientation of a device bridging each of nine four-marker
+patches. Project gravity into its axes, once in the recorded supine
+orientation and once with the gravity direction rotated along the torso
+to approximate upright. This second case preserves the measured supine
+chest mechanics. It models gravity projection only. Report errors caused
+by imposing separate forward and sideways rotations of ±2° during the
+holds. Map the first candidate hold to 1 and the preceding neutral
+interval to 0 for each signal independently. The optical reference is the mean
+vertical displacement of two separate belt markers with its own setup
+scale. Neither estimate uses the other's levels during setup or tracking.
+
+One calibration uses the observed virtual tilt from neutral to the first
+hold. Two variants subtract half or all of its component along forward
+lean. That direction is estimated from separately simulated ±5° leans
+during setup. The methods then freeze orientation and gain. Compare each
+variant on the same supported holds at that site. Nine recordings from
+eight wearers contributed 22 later candidate holds to the best-supported
+placements. One trial had a nonstandard marker count and another had
+only one eligible interval. Weak setup contrasts can reduce coverage
+further. Reduce to a median per wearer before taking the group median.
+
+| Virtual upright site and calibration | Matched holds | Optical r | Entry / release gain | Hold MAE | Max forward / side lean error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Upper right, direct | 18 | 0.840 | 0.73 / 0.60 | 0.334 | 2.910 / 3.247 |
+| Upper right, half forward subtraction | 18 | 0.844 | 0.79 / 0.63 | 0.287 | 2.055 / 4.505 |
+| Upper right, full forward subtraction | 18 | 0.892 | 0.87 / 0.98 | 0.170 | 0.039 / 10.275 |
+| Lower left, direct | 18 | 0.550 | 0.55 / 0.83 | 0.202 | 0.683 / 0.248 |
+
+Level errors are in units of the change measured in setup. The reported
+lean errors are the maximum within each hold, then aggregated by wearer.
+Full forward subtraction left the upper-right estimate highly sensitive
+to a small sideways lean. Maximal shape agreement selected a different
+location from reducing sensitivity to simulated posture. This is a
+placement and calibration screen using measured surface motion from
+supine participants. It supplies neither a Polar H10–Vernier score nor
+seated wearer-directed feedback evidence.
+
 ### Live three-level Polar calibration
 
 The [live Polar tracker](polar_voluntary_tracker.py) accepts the H10's
