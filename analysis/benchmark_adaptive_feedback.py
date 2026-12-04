@@ -97,25 +97,30 @@ def zero_phase_diagnostic(parent):
     return filtered
 
 
-def pilot_data(streams, trials, settings):
-    timeline, belt = prepare_baselines(streams)
-    clock = timeline.clock
-    parent, tracker = incremental_parent(timeline)
+def smoothed_levels(streams, timeline, parent, tracker, settings):
     latest, fresh, _ = packet_grid(
-        timeline.packet, timeline.xyz, clock, max_age=MAX_AGE
+        timeline.packet, timeline.xyz, timeline.clock, max_age=MAX_AGE
     )
     direct = np.where(
         fresh & np.isfinite(parent), packet_static_level(tracker, latest), np.nan
     )
-    fixed, gain = settings["first_rest"], settings["gain"]
+    gain = settings["gain"]
     # Apply the positive gain before filtering so speed cutoffs use feedback units.
     # Rest offsets below are constant per block and commute with these filters.
-    bank = np.column_stack(
+    return np.column_stack(
         (
             filter_bank(gain * parent, gain * direct),
             zero_phase_diagnostic(gain * parent),
         )
     )
+
+
+def pilot_data(streams, trials, settings, *, build_levels=smoothed_levels):
+    timeline, belt = prepare_baselines(streams)
+    clock = timeline.clock
+    parent, tracker = incremental_parent(timeline)
+    fixed, gain = settings["first_rest"], settings["gain"]
+    bank = build_levels(streams, timeline, parent, tracker, settings)
     marks, labels, _ = streams["markers"]
     labels = np.asarray(labels)
     starts, stops = (marks[labels == k] for k in ("baseline_start", "baseline_end"))
@@ -197,7 +202,7 @@ def pilot_data(streams, trials, settings):
     return paced, rests
 
 
-def summarize(pilots, development):
+def summarize(pilots, development, *, names=(*NAMES, *OFFLINE_NAMES)):
     per_pilot = [
         np.mean(
             [score for repeat, score in paced if (repeat < 5) == development], axis=0
@@ -216,7 +221,7 @@ def summarize(pilots, development):
     refs = np.concatenate([r["ref_change"] for r in rests])
     changes = np.concatenate([r["change"] for r in rests])
     out = {}
-    for j, (name, row) in enumerate(zip((*NAMES, *OFFLINE_NAMES), paced, strict=True)):
+    for j, (name, row) in enumerate(zip(names, paced, strict=True)):
         bands = {}
         for band, least, most in (("small", 0.05, 0.20), ("large", 0.20, np.inf)):
             ok = (abs(refs) >= least) & (abs(refs) < most)
@@ -236,11 +241,11 @@ def summarize(pilots, development):
     return out, rests
 
 
-def choose(development):
+def choose(development, *, names=NAMES):
     baseline = development[BASE]
     b = baseline["paced"]
     eligible = []
-    for name in NAMES:
+    for name in names:
         result = development[name]
         s = result["paced"]
         allowed = (
@@ -296,20 +301,48 @@ def simulations(columns):
     return result
 
 
-def report(data, replay):
+def read_pilots(data, replay, build_levels, *, chronological=False):
     setup = json.loads((replay / "pilot-rest-gain.json").read_bytes())
     paths = sorted(data.glob("*/metadata.json"))
     if len(paths) != 2:
         raise ValueError("Expected both pilot recordings")
     trials = [t for t in load_trials(replay) if t.repeat >= 2]
-    pilots = [
+    if chronological:
+        first_reserved = {
+            p: min(t.number for t in trials if t.pilot == p and t.repeat >= 5)
+            for p in (1, 2)
+        }
+        trials = [
+            t for t in trials if t.repeat >= 5 or t.number < first_reserved[t.pilot]
+        ]
+    return [
         pilot_data(
             read_recording(path.parent),
             [t for t in trials if t.pilot == p],
             setup["pilots"][str(p)],
+            build_levels=build_levels,
         )
         for p, path in enumerate(paths, 1)
     ]
+
+
+def uncued_pace(rests, col):
+    counts = [
+        score_breaths(r["time"], r["belt"], r["wave"][:, col], raw_polar=True)
+        for r in rests
+    ]
+    return {
+        "opportunities": sum(c["pace_changes"]["eligible"] for c in counts),
+        "recovered_complete_cycle_changes": sum(
+            c["pace_changes"]["full_cycles"]["recovered"] for c in counts
+        ),
+        "complete_polar_cycles": sum(c["polar_cycles"] for c in counts),
+        "matched_belt_cycles": sum(c["at_matched_turns"]["rise"]["n"] for c in counts),
+    }
+
+
+def report(data, replay, *, chronological=False):
+    pilots = read_pilots(data, replay, smoothed_levels, chronological=chronological)
     development, _ = summarize(pilots, development=True)
     selected, eligible = choose(development)
     reserved, rests = summarize(pilots, development=False)
@@ -322,20 +355,7 @@ def report(data, replay):
     shown = dict.fromkeys((BASE, selected, best_r, quietest))
     columns = {n: NAMES.index(n) for n in shown}
     for name, col in columns.items():
-        counts = [
-            score_breaths(r["time"], r["belt"], r["wave"][:, col], raw_polar=True)
-            for r in rests
-        ]
-        reserved[name]["uncued_pace"] = {
-            "opportunities": sum(c["pace_changes"]["eligible"] for c in counts),
-            "recovered_complete_cycle_changes": sum(
-                c["pace_changes"]["full_cycles"]["recovered"] for c in counts
-            ),
-            "complete_polar_cycles": sum(c["polar_cycles"] for c in counts),
-            "matched_belt_cycles": sum(
-                c["at_matched_turns"]["rise"]["n"] for c in counts
-            ),
-        }
+        reserved[name]["uncued_pace"] = uncued_pace(rests, col)
     return {
         "development_paced_trials": sum(
             repeat < 5 for paced, _ in pilots for repeat, _ in paced
@@ -358,6 +378,17 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data/xdf-csv")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument(
+        "--chronological",
+        action="store_true",
+        help="Exclude development trials recorded after any reserved trial",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
-        print(json.dumps(report(args.data, args.replay), indent=2, allow_nan=False))
+        print(
+            json.dumps(
+                report(args.data, args.replay, chronological=args.chronological),
+                indent=2,
+                allow_nan=False,
+            )
+        )
