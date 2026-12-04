@@ -1231,8 +1231,10 @@ wearers still need to be established. [Benchmark](benchmark_optical_linkage.py)
 
 ### Check a physical expansion-to-tilt mount
 
-Clamp the mount to a fixture so a linear slide can pull its strip. Use
-an independent displacement gauge to set and record strip position.
+Clamp the mount to a fixture so a linear slide can pull its strip. The
+[printable bench fixture](../experiment/polar-linkage-bench/README.md)
+provides a 15 mm cord drum, a return line and a carrier for the H10.
+Use an independent displacement gauge to set and record strip position.
 Run the existing [live three-level setup](#live-three-level-polar-calibration)
 at three known positions, from short to long. The tracker sees only the
 Polar axes. For a first bench run, `--min-anchor-gap-deg 2.5` requires

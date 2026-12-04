@@ -297,13 +297,13 @@ representation.
   Optical holds reached r = 0.952 and entry/release gains of 0.95/0.97.
   Near-flat setup caused severe errors. Irregular strain-belt r reached 0.681.
 - [x] [Prepare a displacement and hold check for the physical mount](../analysis/README.md#check-a-physical-expansion-to-tilt-mount).
-  Synthetic XDF and live LSL verified gain, drift, hysteresis, dropout and
-  setup-gap rejection. A physical recording with a gauge is outstanding.
+  Synthetic XDF and LSL verified the scorer. The [bench fixture](../experiment/polar-linkage-bench/README.md)
+  has four printable parts for measured travel, holds and reversals.
+- [ ] Record the assembled fixture with an H10 and independent displacement gauge.
 - [x] [Stress-test small movements through the linkage](../analysis/README.md#test-how-mount-play-and-relaxation-affect-wearer-control).
   Modeled 0.5 mm play erased 0.5 mm reversals despite optical hold r = 0.976.
 - [x] [Test fixed tilt against radar across postures](../analysis/README.md#test-frozen-chest-tilt-against-radar-across-postures).
   Seated-to-lying reuse shifted the median center by 34 setup spans.
-  Per-posture setup reached median absolute r = 0.514 lying and 0.246 seated.
 - [ ] Improve peaks and troughs with a fixed Polar scale by comparing
   strap placement, posture and calibration in new paired recordings.
 - [ ] Validate variable depth, high and low four-second holds, longer and
