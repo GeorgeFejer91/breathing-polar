@@ -107,6 +107,14 @@ class ThreeLevelCalibration:
         return 0.5 + angle / (2 * span)
 
 
+def upright_level_variation(calibration, levels):
+    """Half the interquartile output width at each upright level."""
+    return [
+        0.5 * float(np.ptp(np.quantile(calibration.levels(rows), (0.25, 0.75))))
+        for rows in levels
+    ]
+
+
 def fit_posture_calibration(levels, posture, *, outer_postures=None):
     """Compare frozen readouts on marked postures with known level instructions."""
     from polar_lean_projection import minimax_weights
@@ -173,11 +181,9 @@ def fit_posture_calibration(levels, posture, *, outer_postures=None):
     else:
         # Permit changes smaller than the observed half-interquartile width
         # at the corresponding upright anchor.
-        upright_variation = {
-            target: 0.5
-            * float(np.ptp(np.quantile(baseline.levels(rows), (0.25, 0.75))))
-            for target, rows in zip((0, 0.5, 1), levels, strict=True)
-        }
+        upright_variation = dict(
+            zip((0, 0.5, 1), upright_level_variation(baseline, levels), strict=True)
+        )
         allowances = {
             name: upright_variation[target] for name, target in targets.items()
         }

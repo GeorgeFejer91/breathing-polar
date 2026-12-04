@@ -285,6 +285,11 @@ representation.
   two-direction simulation. Only 13 of 34 virtual optical trial/site
   pairs selected a correction and the aggregate changes were small.
   The paired human Polar/Vernier comparison is outstanding.
+- [x] [Fit separate posture adjustments at low, middle and high levels](../analysis/README.md#let-posture-shift-the-low-and-high-anchors-independently).
+  The ordered anchor lines preserved positive gain and improved
+  depth-dependent lean simulations. Optical recordings with virtual
+  leans showed small benefits and regressions by site. Keep this
+  candidate in the benchmark until physical paired validation.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

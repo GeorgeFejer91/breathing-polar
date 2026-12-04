@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from benchmark_polar_correlation import balanced, load_trials
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
+from polar_depth_posture import fit_depth_dependent_posture
 from polar_voluntary_tracker import (
     CausalReadout,
     ThreeLevelCalibration,
@@ -128,6 +129,13 @@ def synthetic_posture_report(*, depth_check=False):
             fits["depth_checked"], depth_details = fit_posture_calibration(
                 levels, capture, outer_postures=outer
             )
+            posture_dependent = None
+            posture_fit_error = None
+            try:
+                posture_dependent = fit_depth_dependent_posture(levels, capture, outer)
+            except ValueError as error:
+                posture_fit_error = str(error)
+            fits["posture_dependent_anchors"] = posture_dependent or direct
         fraction = np.interp(
             stamps, [0, 31, 33, 36, 41, 47, 49, 55], [0, 0, 1.2, 1.2, 0, 0, -0.8, -0.8]
         )
@@ -169,6 +177,11 @@ def synthetic_posture_report(*, depth_check=False):
             results[label]["depth_correction_selected"] = depth_details[
                 "correction_selected"
             ]
+            results[label]["posture_dependent_anchors_fit"] = (
+                posture_dependent is not None
+            )
+            if posture_fit_error is not None:
+                results[label]["posture_dependent_anchors_error"] = posture_fit_error
     return results
 
 

@@ -1369,6 +1369,47 @@ with measured optical motion. The recordings were supine and the
 upright sensor and leans were simulated. Actual Polar/Vernier wearer
 validation remains open. [Optical archive and acquisition](https://www.nature.com/articles/sdata201752)
 
+### Let posture shift the low and high anchors independently
+
+This benchmark candidate gives each of the low, middle and high anchors
+its own adjustment for measured sideways tilt. At a fixed sideways
+tilt the anchors stay ordered and the two positive slopes continue beyond
+the setup levels. The fit bounds both anchor spacings across the
+calibrated sideways range and holds the anchor adjustments at the edges
+of that range. The breathing level itself can continue to rise or fall.
+The map uses the current smoothed Polar vector and stays fixed during
+tracking. The fit uses labeled Polar setup captures only.
+
+The fit minimizes the largest normalized tilt error at the marked lean
+captures. It respects each capture median's direct feedback error plus
+the variation already measured at its upright setup level. Identical
+breathing and lean directions offer too little independent sideways
+tilt for this fit. The benchmark uses the direct map in that case.
+
+Run `uv run analysis/benchmark_voluntary_anchors.py --simulate-posture-setup`.
+The tests pass the models through the same causal packet readout used
+by the live tracker. The simulated hold depths and some lean sizes
+extend beyond the setup captures.
+
+| Simulated scenario | Direct high / low absolute error | One projection fitted at all depths | Posture-dependent anchors |
+| --- | ---: | ---: | ---: |
+| Distinct breathing and lean directions | 0.382 / 0.128 | 0.005 / 0.002 | 0.063 / <0.001 |
+| Two different lean directions | 0.644 / 0.064 | 0.574 / 0.060 | 0.575 / 0.064 |
+| Lean effect changes with chest depth | 0.665 / 0.033 | 0.487 / 0.076 | 0.015 / 0.067 |
+| Opposing correction needed at low and high | 1.022 / 0.086 | 1.022 / 0.086 | 0.290 / 0.001 |
+
+With `--depth-setup`, the optical benchmark compares the same models
+on measured chest motion with virtual posture changes. The model fit in
+all 34 eligible trial/site pairs. At the middle-center site, the worst
+modeled lean error moved from 1.022 to 1.019 across 12 matched holds.
+At the lower-left site it increased from 0.666 to 0.701 across 11
+matched holds. The optical recordings supply measured chest motion
+with simulated leans and a virtual sensor. Together with the synthetic
+tests, they justify keeping this option in the benchmark for now.
+The marked low/high lean setup remains unavailable in the paced Polar
+pilots, so there is no new Polar-to-Vernier correlation estimate.
+[Optical recording protocol](https://www.nature.com/articles/sdata201752)
+
 ### Live wearer-control display
 
 The [development display](polar_control_display.py) follows the live

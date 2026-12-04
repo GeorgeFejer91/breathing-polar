@@ -11,6 +11,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
+from polar_depth_posture import fit_depth_dependent_posture
 from polar_lean_projection import minimax_weights
 from polar_signal_processing import HZ, ema
 from polar_voluntary_tracker import ThreeLevelCalibration, fit_posture_calibration
@@ -26,6 +27,12 @@ MIN_TILT_SPAN = 0.002
 SITE_ROWS = ("upper", "middle", "lower")
 SITE_COLUMNS = ("left_side", "center", "right_side")
 HOLD_WEARERS = (1, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11)
+DEPTH_COMPARISONS = (
+    "upright_anchors",
+    "middle_posture_anchors",
+    "all_depth_posture_anchors",
+    "posture_dependent_anchors",
+)
 
 
 def unit(vectors):
@@ -205,16 +212,23 @@ def depth_setup_readouts(
     depth_model, summary = fit_posture_calibration(
         levels, posture, outer_postures=outer
     )
+    posture_model = None
+    try:
+        posture_model = fit_depth_dependent_posture(levels, posture, outer)
+    except ValueError:
+        pass
+    models = (upright, middle_model, depth_model, posture_model or upright)
     readings = {}
-    for label, model in (
-        ("upright_anchors", upright),
-        ("middle_posture_anchors", middle_model),
-        ("all_depth_posture_anchors", depth_model),
-    ):
+    for label, model in zip(DEPTH_COMPARISONS, models, strict=True):
         base = model.levels(local)
         perturbed = model.levels((frames @ leaned.T).transpose(0, 2, 1))
         readings[label] = (base, np.abs(perturbed - base[:, None]))
-    return reference, readings, summary["correction_selected"]
+    return (
+        reference,
+        readings,
+        summary["correction_selected"],
+        posture_model is not None,
+    )
 
 
 def screen_trial(trial, data, *, depth_setup=False):
@@ -283,13 +297,8 @@ def screen_trial(trial, data, *, depth_setup=False):
                         }
                     )
                 if depth_setup and posture == "virtual_upright":
-                    names = (
-                        "upright_anchors",
-                        "middle_posture_anchors",
-                        "all_depth_posture_anchors",
-                    )
                     try:
-                        ground, waveforms, adjusted = depth_setup_readouts(
+                        ground, waveforms, adjusted, posture_fit = depth_setup_readouts(
                             frame,
                             gravity,
                             leaned_gravity,
@@ -299,7 +308,7 @@ def screen_trial(trial, data, *, depth_setup=False):
                             height,
                         )
                     except ValueError as error:
-                        for label in names:
+                        for label in DEPTH_COMPARISONS:
                             report["sites"][
                                 f"{posture}/{label}/{row_name}_{col_name}"
                             ] = {"reason": str(error)}
@@ -310,6 +319,8 @@ def screen_trial(trial, data, *, depth_setup=False):
                             }
                             if label == "all_depth_posture_anchors":
                                 variant["depth_correction_selected"] = adjusted
+                            if label == "posture_dependent_anchors":
+                                variant["posture_dependent_anchors_fit"] = posture_fit
                             report["sites"][
                                 f"{posture}/{label}/{row_name}_{col_name}"
                             ] = variant
@@ -387,8 +398,7 @@ def report(archive, *, depth_setup=False):
     }
     if depth_setup:
         results["matched_depth_setup_comparisons"] = matched_variants(
-            trials,
-            ("upright_anchors", "middle_posture_anchors", "all_depth_posture_anchors"),
+            trials, DEPTH_COMPARISONS
         )
     return results
 
