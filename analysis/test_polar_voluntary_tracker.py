@@ -1,7 +1,12 @@
 import unittest
 
 import numpy as np
-from polar_voluntary_tracker import CausalReadout, ThreeLevelCalibration
+from benchmark_voluntary_anchors import synthetic_posture_report
+from polar_voluntary_tracker import (
+    CausalReadout,
+    ThreeLevelCalibration,
+    fit_posture_calibration,
+)
 
 
 def axes(angle):
@@ -36,7 +41,34 @@ class VoluntaryPolarTrackerTest(unittest.TestCase):
     def test_setup_fails_when_noise_makes_the_three_levels_overlap(self):
         noise = np.linspace(-0.04, 0.04, 45)
         with self.assertRaisesRegex(ValueError, "overlap"):
-            ThreeLevelCalibration.fit(axes(-0.02 + noise), axes(noise), axes(0.03 + noise))
+            ThreeLevelCalibration.fit(
+                axes(-0.02 + noise), axes(noise), axes(0.03 + noise)
+            )
+
+    def test_posture_setup_keeps_direct_mapping_when_motion_is_indistinguishable(self):
+        levels = [anchor(-0.02), anchor(0.005), anchor(0.035)]
+        calibration, details = fit_posture_calibration(
+            levels, {"forward": anchor(0.035), "back": anchor(-0.025)}
+        )
+        self.assertEqual(calibration, self.calibration)
+        self.assertFalse(details["correction_selected"])
+        self.assertAlmostEqual(
+            details["baseline_postures"]["forward"]["center_level"], 1
+        )
+
+    def test_corrected_live_readout_preserves_hold_levels_beyond_its_anchors(self):
+        result = synthetic_posture_report()
+        separable = result["distinct_direction"]
+        self.assertTrue(separable["correction_selected"])
+        self.assertGreater(abs(separable["direct"]["high_hold_false_change"]), 0.25)
+        self.assertLess(abs(separable["selected"]["high_hold_false_change"]), 0.01)
+        self.assertGreater(separable["selected"]["highest_level"], 1)
+        self.assertLess(separable["selected"]["lowest_level"], 0)
+        self.assertGreater(separable["selected"]["r"], 0.98)
+        self.assertFalse(result["same_as_breath"]["correction_selected"])
+        self.assertEqual(
+            result["same_as_breath"]["direct"], result["same_as_breath"]["selected"]
+        )
 
     def test_dropouts_never_move_the_anchor_or_hold_a_stale_level(self):
         reader = CausalReadout(self.calibration, 100)

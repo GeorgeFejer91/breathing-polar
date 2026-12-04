@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy==2.4.2", "pylsl==1.18.2"]
+# dependencies = ["numpy==2.4.2", "pylsl==1.18.2", "scipy==1.17.0"]
 # ///
 """Polar-only three-level calibration, causal readout and LSL acquisition bridge."""
 
@@ -18,6 +18,13 @@ MAX_INPUT_AGE_S = 0.75
 ANGLE_SEPARATION = 0.002
 OUTLET_NAME = "respyra_polar_control"
 OUTLET_LABELS = ("polar_level", "sample_time_s", "receipt_time_s", "inference_time_s")
+POSTURE_PROMPTS = {
+    "lean_forward": "slightly forward",
+    "lean_backward": "slightly back",
+    "lean_left": "slightly left",
+    "lean_right": "slightly right",
+}
+POSTURE_NOISE_GAIN = 1.5
 
 
 def direction(vector):
@@ -25,6 +32,18 @@ def direction(vector):
     if not np.isfinite(length) or length <= 1e-8:
         raise ValueError("A finite nonzero gravity vector is required")
     return vector / length
+
+
+def anchor_rows(samples):
+    rows = np.asarray(samples, dtype=float)
+    if (
+        rows.ndim != 2
+        or rows.shape[1] != 3
+        or len(rows) < 12
+        or not np.isfinite(rows).all()
+    ):
+        raise ValueError("Each setup capture needs at least 12 finite XYZ samples")
+    return rows
 
 
 @dataclass(frozen=True)
@@ -37,25 +56,22 @@ class ThreeLevelCalibration:
     high_angle: float
 
     @classmethod
-    def fit(cls, low, middle, high):
-        readings = []
-        captures = []
-        for samples in (low, middle, high):
-            samples = np.asarray(samples, dtype=float)
-            if (
-                samples.ndim != 2
-                or samples.shape[1] != 3
-                or len(samples) < 12
-                or not np.isfinite(samples).all()
-            ):
-                raise ValueError(
-                    "Each setup level needs at least 12 finite XYZ samples"
-                )
-            readings.append(direction(np.median(samples, axis=0)))
-            captures.append(samples)
-        low_point, center, high_point = readings
+    def fit(cls, low, middle, high, *, projection=None):
+        captures = [anchor_rows(samples) for samples in (low, middle, high)]
+        low_point, center, high_point = [
+            direction(np.median(samples, axis=0)) for samples in captures
+        ]
         delta = high_point - low_point
-        tangent = direction(delta - (delta @ center) * center)
+        if projection is None:
+            tangent = direction(delta - (delta @ center) * center)
+        else:
+            proposed = np.asarray(projection, dtype=float)
+            if proposed.shape != (3,) or not np.isfinite(proposed).all():
+                raise ValueError(
+                    "A finite three-axis correction projection is required"
+                )
+            tangent = proposed - (proposed @ center) * center
+
         def tilt(vector):
             return np.arctan2(vector @ tangent, vector @ center)
 
@@ -69,7 +85,9 @@ class ThreeLevelCalibration:
             raise ValueError(
                 "The setup needs distinct low and high tilt on either side of the middle"
             )
-        quartiles = np.array([np.quantile(tilt(marked), [0.25, 0.75]) for marked in captures])
+        quartiles = np.array(
+            [np.quantile(tilt(marked), [0.25, 0.75]) for marked in captures]
+        )
         if np.any(quartiles[:-1, 1] >= quartiles[1:, 0]):
             raise ValueError("Polar tilt levels overlap during setup")
         return cls(tuple(center.tolist()), tuple(tangent.tolist()), lower, upper)
@@ -80,6 +98,68 @@ class ThreeLevelCalibration:
         angle = np.arctan2(vector @ self.tangent, vector @ self.center)
         span = self.high_angle if angle >= 0 else -self.low_angle
         return 0.5 + float(angle) / (2 * span)
+
+
+def fit_posture_calibration(levels, posture):
+    """Compare frozen readouts on marked postures at the setup middle level."""
+    from polar_lean_projection import minimax_weights
+
+    baseline = ThreeLevelCalibration.fit(*levels)
+    captures = {name: anchor_rows(rows) for name, rows in posture.items()}
+    if not captures:
+        raise ValueError("At least one marked posture capture is needed")
+    centers = {
+        name: direction(np.median(rows, axis=0)) for name, rows in captures.items()
+    }
+    tangent = np.asarray(baseline.tangent)
+    middle = np.asarray(baseline.center)
+    plane = np.column_stack((tangent, np.cross(middle, tangent)))
+    changes = np.vstack(list(centers.values())) @ plane
+    upper, lower = [
+        direction(np.median(rows, axis=0)) for rows in (levels[2], levels[0])
+    ]
+    breath = (upper - lower) @ plane
+    corrected = None
+    setup_error = None
+    try:
+        weights = minimax_weights(breath, changes, POSTURE_NOISE_GAIN) * np.linalg.norm(
+            breath
+        )
+        corrected = ThreeLevelCalibration.fit(*levels, projection=plane @ weights)
+    except ValueError as error:
+        setup_error = str(error)
+
+    def metrics(model):
+        return {
+            name: {
+                "center_level": model.level(centers[name]),
+                "level_quartiles": np.quantile(
+                    [model.level(row) for row in rows], (0.25, 0.75)
+                ).tolist(),
+            }
+            for name, rows in captures.items()
+        }
+
+    def worst_error(summary):
+        return max(
+            abs(q - 0.5) for row in summary.values() for q in row["level_quartiles"]
+        )
+
+    direct = metrics(baseline)
+    alternative = metrics(corrected) if corrected is not None else None
+    accepted = bool(
+        alternative is not None
+        and worst_error(alternative) < worst_error(direct) - 1e-8
+    )
+    return (corrected if accepted else baseline), {
+        "correction_selected": accepted,
+        "baseline_calibration": asdict(baseline),
+        "corrected_calibration": asdict(corrected) if corrected is not None else None,
+        "baseline_postures": direct,
+        "corrected_postures": alternative,
+        "corrected_setup_error": setup_error,
+        "geometry_noise_gain_bound": POSTURE_NOISE_GAIN,
+    }
 
 
 class CausalReadout:
@@ -243,13 +323,33 @@ def main(args):
                 inlet, pylsl.local_clock, args.anchor_s
             )
             levels.append(readings)
-        calibration = ThreeLevelCalibration.fit(*levels)
+        posture_summary = None
+        if args.posture_setup:
+            posture = {}
+            for label, cue in POSTURE_PROMPTS.items():
+                input(
+                    f"Return upright, then lean {cue} at the same comfortable middle chest level. "
+                    "When settled, press Enter to sample."
+                )
+                posture[label], windows[label] = capture_anchor(
+                    inlet, pylsl.local_clock, args.anchor_s
+                )
+            calibration, posture_summary = fit_posture_calibration(levels, posture)
+            print(
+                "Selected the posture-corrected mapping."
+                if posture_summary["correction_selected"]
+                else "Selected the direct mapping after checking the marked postures."
+            )
+        else:
+            calibration = ThreeLevelCalibration.fit(*levels)
         setup = {
             "axis_stream": spec.name(),
             "sample_rate_hz": spec.nominal_srate(),
             "windows_lsl_s": windows,
             "calibration": asdict(calibration),
         }
+        if posture_summary is not None:
+            setup["posture_check"] = posture_summary
         with setup_path.open("x", encoding="utf-8") as file:
             json.dump(setup, file, indent=2)
         with args.csv.open("x", newline="", encoding="utf-8", buffering=1) as file:
@@ -277,6 +377,11 @@ if __name__ == "__main__":
     )
     cli.add_argument("--csv", required=True, type=Path, help="new Polar emission CSV")
     cli.add_argument("--anchor-s", type=float, default=1.5)
+    cli.add_argument(
+        "--posture-setup",
+        action="store_true",
+        help="sample four marked leans during setup",
+    )
     cli.add_argument("--duration-s", type=float)
     args = cli.parse_args()
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:

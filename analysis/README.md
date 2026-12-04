@@ -1236,6 +1236,52 @@ anchor-separation checks on those recordings. They yield no eligible
 three-level Vernier comparison. Intended human setup and feedback remain
 to be tested in the [wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
 
+### Live setup with marked posture changes
+
+Add `--posture-setup` to the [live Polar tracker command](#live-three-level-polar-calibration)
+to compare two fixed mappings during development. After the upright
+low, middle and high captures, the tracker prompts for four small seated
+leans. Return upright before each lean and maintain the same comfortable
+middle chest level. Capture forward, backward, left and right separately.
+The tracker uses the three Polar accelerometer channels throughout.
+
+The fit seeks a direction that reduces the largest projected lean
+while preserving the response to the upright breathing anchors. The
+projection's norm is bounded at 1.5 times the direct projection's norm
+for the same breathing response. The corrected mapping still passes
+through the three levels and must pass the same anchor-separation check.
+Choose it only when it reduces the worst absolute quartile error across
+the four lean captures. If the geometry is ambiguous, the tracker can
+select the direct mapping and record the large remaining setup error.
+The sidecar stores both mappings, the capture windows and the level
+quartiles by lean under `posture_check`. Tracking freezes the selected
+mapping, so the lean captures cannot change the baseline during a hold.
+
+Run `uv run analysis/benchmark_voluntary_anchors.py --simulate-posture-setup`
+for a replay of the paced pilot setup proxies and an engineering test
+with known respiratory levels, varied timing and two leans during holds.
+The pipeline uses the same packet-average and causal smoothing path
+as live tracking.
+
+| Simulated calibration geometry | Direct false movement during the high hold | Selected mapping false movement |
+| --- | ---: | ---: |
+| Lean distinct from breathing, one nuisance direction | 0.382 | <0.001 |
+| Two different lean directions | 0.644 | 0.442 |
+| Lean in the same direction as breathing | 0.596 | 0.596 |
+
+With two different lean directions, the absolute error of the low hold
+increased from 0.064 to 0.296. Even the direct readout reached r above
+0.98 in all three simulations. The hold errors expose a failure that
+the waveform summary misses. On a synthetic LSL loopback, the option
+logged all seven setup intervals and delivered 60 LSL emissions matching
+the CSV in six seconds. It kept an elevated hold near 1.599 through an
+oblique lean, emitted gaps
+during dropout, and recovered at −0.499. The paced Polar/Vernier pilots
+lack the marked lean and chest-level captures. All 12 wearer/settings
+setup proxies still failed anchor separation. Compare the direct and
+corrected mappings on new paired, independently reviewed wearer trials
+before using this option for experimental feedback.
+
 ### Live wearer-control display
 
 The [development display](polar_control_display.py) follows the live

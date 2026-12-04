@@ -12,7 +12,11 @@ from pathlib import Path
 import numpy as np
 from benchmark_polar_correlation import balanced, load_trials
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
-from polar_voluntary_tracker import CausalReadout, ThreeLevelCalibration
+from polar_voluntary_tracker import (
+    CausalReadout,
+    ThreeLevelCalibration,
+    fit_posture_calibration,
+)
 from threadpoolctl import threadpool_limits
 
 SETTINGS = tuple(product((0.25, 0.75, 1.25), (0.12, 0.35)))
@@ -46,6 +50,95 @@ def stream_replay(reader, packet, stamps, axes, clock, calibration_end):
         if emitted is not None:
             wave[i] = emitted
     return wave
+
+
+def synthetic_posture_report():
+    """Exercise the actual live tracker on paced, freely timed, and held movements."""
+
+    def orientation(breath, side):
+        x, y = np.broadcast_arrays(breath, side)
+        vector = np.column_stack((x, y, np.ones_like(x)))
+        return 1000 * vector / np.linalg.norm(vector, axis=1, keepdims=True)
+
+    levels = [orientation(np.full(30, depth), 0) for depth in (-0.025, 0, 0.025)]
+    direct = ThreeLevelCalibration.fit(*levels)
+    sample_rate = 100
+    packet = np.arange(0, 55, 0.30)
+    stamps = packet[:, None] + np.arange(-29, 1) / sample_rate
+    clock = np.arange(0, 54.5, 0.10)
+    times = (0, 4, 8, 12, 16, 18, 19, 21, 22, 27, 38, 42, 54)
+    chosen = (
+        -0.02,
+        0.05,
+        0.05,
+        -0.035,
+        -0.035,
+        0.015,
+        0.015,
+        -0.015,
+        -0.015,
+        0.068,
+        0.068,
+        -0.06,
+        -0.06,
+    )
+    raw_breath = np.interp(stamps, times, chosen)
+    actual = np.asarray(
+        [direct.level(row) for row in orientation(np.interp(clock, times, chosen), 0)]
+    )
+    poses = {
+        "distinct_direction": np.array(
+            [[0.016, 0.030], [-0.016, -0.030], [0.008, 0.015], [-0.008, -0.015]]
+        ),
+        "different_lean_directions": np.array(
+            [[0.027, 0.012], [-0.027, -0.012], [0.004, 0.032], [-0.004, -0.032]]
+        ),
+        "same_as_breath": np.array([[0.025, 0], [-0.025, 0], [0.012, 0], [-0.012, 0]]),
+    }
+    results = {}
+    for label, marks in poses.items():
+        capture = {
+            str(index): orientation(np.full(30, forward), side)
+            for index, (forward, side) in enumerate(marks)
+        }
+        selected, details = fit_posture_calibration(levels, capture)
+        fraction = np.interp(
+            stamps, [0, 31, 33, 36, 41, 47, 49, 55], [0, 0, 1.2, 1.2, 0, 0, -0.8, -0.8]
+        )
+        lean = (
+            np.maximum(0, fraction)[..., None] * marks[0]
+            + np.minimum(0, fraction)[..., None] * marks[2]
+        )
+        xyz = orientation(
+            (raw_breath + lean[..., 0]).ravel(), lean[..., 1].ravel()
+        ).reshape(*stamps.shape, 3)
+        scores = {}
+        for name, calibration in (("direct", direct), ("selected", selected)):
+            feedback = stream_replay(
+                CausalReadout(calibration, sample_rate), packet, stamps, xyz, clock, 0
+            )
+            early = (clock >= 29) & (clock < 31)
+            high_lean = (clock >= 34) & (clock < 36)
+            late_low = (clock >= 50) & (clock < 54)
+            scores[name] = {
+                "r": float(np.corrcoef(actual, feedback)[0, 1]),
+                "high_hold_false_change": float(
+                    np.median(feedback[high_lean]) - np.median(feedback[early])
+                ),
+                "upper_hold_level_error": float(
+                    np.mean(feedback[high_lean] - actual[high_lean])
+                ),
+                "lower_hold_level_error": float(
+                    np.mean(feedback[late_low] - actual[late_low])
+                ),
+                "highest_level": float(np.max(feedback)),
+                "lowest_level": float(np.min(feedback)),
+            }
+        results[label] = {
+            "correction_selected": details["correction_selected"],
+            **scores,
+        }
+    return results
 
 
 def report(data, replay):
@@ -107,6 +200,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
+    cli.add_argument("--simulate-posture-setup", action="store_true")
     args = cli.parse_args()
     with threadpool_limits(1):
-        print(json.dumps(report(args.data, args.replay), indent=2, allow_nan=False))
+        results = report(args.data, args.replay)
+        if args.simulate_posture_setup:
+            results["simulated_posture_setup"] = synthetic_posture_report()
+        print(json.dumps(results, indent=2, allow_nan=False))

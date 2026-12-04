@@ -268,6 +268,12 @@ representation.
   with seated calibration displaced the external patch baseline by
   about two to three display units. Test known-motion calibration and
   physical placement on newly paired recordings.
+- [x] [Add a live development setup with marked posture changes](../analysis/README.md#live-setup-with-marked-posture-changes).
+  Synthetic LSL verified the seven capture windows, held over-range
+  level, dropout and low-level recovery. Simulated correction reduced
+  one distinct lean's false movement from 0.382 to under 0.001. With
+  two differing lean directions, it worsened error at the low hold.
+  Run the comparison on independently reviewed paired wearer data.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

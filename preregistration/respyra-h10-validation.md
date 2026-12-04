@@ -123,6 +123,16 @@ sensors. Keep the model and gain fixed for the subsequent control blocks.
 Include a position with and without a natural back support if available.
 [Optical placement screen](../analysis/README.md#screen-strap-placement-with-optical-chest-motion)
 
+For the development comparison, the optional posture setup records four
+lean captures at the instructed middle level. Review the parallel Vernier
+and airflow traces for changes in chest level during these captures.
+Compare the frozen direct and corrected maps on later lean-and-hold
+episodes, including directions and amounts beyond the setup captures.
+Record both hold-level error and calibration acceptance. The marked
+captures inform only a Polar-only fit, and the independent review checks
+whether the held chest level stayed comparable.
+[Live posture setup](../analysis/README.md#live-setup-with-marked-posture-changes)
+
 Evaluate signed Pearson correlation and phase locking against the original
 Vernier time base. Report gains and level errors separately for rises and
 falls, large and small movements, and both recorded and displayed levels.
