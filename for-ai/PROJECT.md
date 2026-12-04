@@ -216,6 +216,12 @@ representation.
   selected separately with each reserved trial's Vernier gave fixed
   direct tilt r = 0.756. The timing audit favors gathering new evidence
   about level, placement, and posture over applying a constant delay.
+- [x] [Audit the reference on open human hold recordings](../analysis/README.md#does-the-reference-preserve-a-held-level).
+  The Auricle BIOPAC belt retained a median 33% of the early change
+  after four seconds across 21 annotated bouts. It does not qualify as
+  an absolute hold reference. Add a raw Vernier static-load check and
+  qualify the acquisition chain on the physical fixture before scoring
+  sustained levels.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

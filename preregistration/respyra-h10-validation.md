@@ -31,6 +31,14 @@ Capture raw signals, numbered trial and block markers, target and feedback gain,
 
 Only sensor inputs available by each inference time can contribute to the Polar output. Use a one-second maximum packet age, make absences explicit, and log output times even if a class or waveform value is unavailable. Keep the visual target, markers, airflow, ECG and ongoing Vernier samples outside the deployed estimator after calibration. Markers delimit and describe evaluation periods. The comparison streams are logged in parallel with normal Respyra acquisition. The candidate waveform and phase estimators need to be integrated and qualified before enrollment. The [existing comparison patch](../experiment/mpi-feedback-comparison.patch) is the starting surface.
 
+Before scoring sustained levels, qualify the raw Vernier acquisition
+chain on independently applied constant tensile loads. Include rising
+and falling steps and both four-second and longer plateaus. Record the
+force error, drift, retained step fraction and sample gaps. Test the
+strap at fixed extension separately if measuring mechanical relaxation.
+Freeze acceptable reference drift and gain before confirmatory
+recording. [Static-load check](../analysis/README.md#check-the-vernier-force-reference-before-scoring-holds)
+
 ## Session sequence
 
 1. Explain and practice the task; fit the sensors. Run the Polar buffer for at least 20,000 valid samples before scoring so the long detrending window and prior state are comparable across recordings. Record 15 seconds of comfortable breath-range calibration with time-bounded `calibration_active_start` and `calibration_active_end` markers. The device axis, polarity, scale and any allowed person-specific mapping may use this interval only. Repeat a failed calibration once before scored trials using the same rule. Define failure as fewer than 20 usable synchronized force–Polar calibration pairs, nonfinite values, or a degenerate projection range at the live patch's threshold. Record the failure and proceed if safe and the reference remains usable. Polar calibration failure yields unavailable predictions.

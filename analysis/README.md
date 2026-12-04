@@ -815,6 +815,59 @@ separately with each reserved trial's Vernier curve raised it to 0.756.
 These look-ahead comparisons are retrospective. The difference from
 the full-window replay scores reflects the common trimmed scoring window.
 
+### Does the reference preserve a held level?
+
+Run `audit_auricle_reference.py` on local copies of the Auricle 1.0.1
+WFDB headers `NCC_2_1.hea` through `NCC_7_1.hea` and their companion
+`.dat` files. These are the first six numbered non-clinical session-one
+records with the activity annotation channel. Verify the files against
+the release's SHA-256 manifest. The records use BIOPAC chest
+accelerometry and a BIOPAC TSD201 respiratory force transducer. Keep their
+waveforms with the external dataset. [Auricle 1.0.1](https://doi.org/10.13026/pmet-th75)
+
+For each labeled breath-hold bout with at least 20 seconds of finite
+belt data, compare the median belt level in seconds 2–3 with the
+median in seconds 6–7. Measure the retained change relative to the
+bout's late level, from six to two seconds before its end. Also fit
+an exponential with a free baseline and time constant from seconds
+2–20, capped one second before the end. On all 21 annotated bouts,
+the median retained fraction after four seconds was 0.330 and the
+middle half ranged from 0.295 to 0.357. The median fitted decay
+time constant was 3.48 s and the median fit R² was 0.992.
+
+The consistent decay is compatible with high-pass filtering in the
+reference chain. The release does not establish the amplifier's DC
+setting or a constant chest load during each bout. BIOPAC describes
+this return toward zero during holds when high-pass filtering is active.
+These records do not supply a qualified absolute hold reference for
+testing the Polar candidates. [BIOPAC guidance on respiration holds](https://www.biopac.com/wp-content/uploads/Respiration-QA.pdf#page=5)
+
+### Check the Vernier force reference before scoring holds
+
+Record a benchtop XDF using the same raw Vernier `Respiration`/`Force`
+stream used for wearer validation. Independently document the constant
+tensile loads applied to the same strap-and-sensor setup. Include an
+increase and a decrease, both four-second and longer plateaus, and
+forces within the operating range. Record a separate fixed-extension
+trial if you need to measure relaxation of the strap itself. The
+Vernier Force channel is factory calibrated. [Vernier GDX-RB manual](https://www.vernier.com/manuals/gdx-rb/)
+
+Supply a JSON file with a `plateaus` array. Each entry contains
+`start_s`, `end_s`, and the independently applied `force_n`. Timestamp
+the boundaries on the corrected LabRecorder clock. Choose the settling
+time and clock tolerance before scoring the run. The figures in this
+command illustrate the input format.
+
+```powershell
+uv run analysis/check_vernier_static_load.py fixture.xdf fixture-loads.json --settle-s 0.25 --clock-tolerance-s 0.005
+```
+
+The report compares the first half-second after settling with the last
+half-second before release. It shows absolute force error, drift,
+step gain, retained fraction of the early step, missing samples, and
+the longest gap. This check is separate from the live Polar setup.
+The qualification still needs a physical fixture recording.
+
 ### Live three-level Polar calibration
 
 The [live Polar tracker](polar_voluntary_tracker.py) accepts the H10's
