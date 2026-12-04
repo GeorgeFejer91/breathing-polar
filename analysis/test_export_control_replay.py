@@ -4,15 +4,56 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 from benchmark_paired_deviations import evaluate, released_estimates
 from benchmark_polar_correlation import ROOT, balanced, load_trials
-from benchmark_volitional_feedback import OUTCOMES, vernier_scores
+from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
+from benchmark_volitional_feedback import OUTCOMES, pilot_inputs, vernier_scores
 from export_control_replay import COLUMNS
+from reconstruct_pilot_feedback import PACKET_SAMPLES, read_recording
 
 
 class ControlReplayTest(unittest.TestCase):
+    def test_two_breath_traces_match_polar_alone_after_removing_future_input(self):
+        replay = ROOT / "docs/replay"
+        trials = load_trials(replay, include_setup=True)
+        published, labels = released_estimates(replay, trials)
+        columns = [labels.index(key) for key in ("control_repeat_setup", "control_repeat_setup_gain")]
+        recipes = (PRIMARY, "repeat setup 0.03 cue anchors")
+
+        def altered_references(folder):
+            streams = read_recording(folder)
+            for kind in ("Respiration", "stim"):
+                time, data, rate = streams[kind]
+                streams[kind] = (time, np.full_like(data, -1234.0), rate)
+            return streams
+
+        with patch("benchmark_volitional_feedback.read_recording", side_effect=altered_references):
+            for inputs, scored in pilot_inputs(ROOT / "data", trials, with_raw=True):
+                packet, xyz, setup, windows, clock, _, (_, raw, _) = inputs
+                paced_start = windows[0][-2]
+                all_waves, _ = repeat_setup_inputs(packet, xyz, setup[30], clock, paced_start, raw)
+                cutoff = windows[24][-2] + 10.37
+                cut_packets = np.searchsorted(packet, cutoff, side="right")
+                prior = clock <= cutoff
+                prefix, _ = repeat_setup_inputs(
+                    packet[:cut_packets], xyz[:cut_packets], setup[30], clock[prior],
+                    paced_start, raw[:cut_packets * PACKET_SAMPLES],
+                )
+                for recipe in recipes:
+                    np.testing.assert_array_equal(prefix[recipe], all_waves[recipe][prior])
+                for trial, _ in scored:
+                    begin = windows[trial.number - 1][-2]
+                    ticks = np.rint((begin + trial.elapsed_ms / 1000 - clock[0]) * 10).astype(int)
+                    expected = np.column_stack([all_waves[key][ticks] for key in recipes]).round(6)
+                    if trial.number == 1:
+                        expected[:] = np.nan
+                    np.testing.assert_array_equal(
+                        published[trial.pilot, trial.number][:, columns], expected,
+                    )
+
     def test_in_memory_control_projection_can_be_scored_before_an_old_file_exists(self):
         trial = SimpleNamespace(
             condition="normal",

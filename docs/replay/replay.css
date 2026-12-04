@@ -177,6 +177,11 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 .comparison #comparison-status:empty { display:none; }
 .comparison-charts { display:grid; gap:.9rem; margin:.8rem 0; }
 .comparison-panel { min-width:0; }
+#control-chart-key { margin-block:.3rem .8rem; }
+#control-chart-key p { margin:0 0 .25rem; }
+#control-chart-key ul { display:flex; flex-wrap:wrap; gap:.3rem 1rem; margin:0; padding:0; list-style:none; }
+#control-chart-key li:not([hidden]) { display:flex; align-items:baseline; gap:.35rem; max-width:100%; min-width:0; font-size:.875rem; }
+#control-chart-key .comparison-label { min-width:0; overflow-wrap:break-word; }
 .comparison-unit { color:var(--muted); font-size:.875rem; margin-bottom:.2rem; }
 .comparison-graph { display:block; inline-size:100%; block-size:clamp(7.5rem,16vw,11rem); border:1px solid var(--line); background:#fcfdfc; }
 .comparison-graph path { fill:none; stroke-width:1.6px; vector-effect:non-scaling-stroke; }

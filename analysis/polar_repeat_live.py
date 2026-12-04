@@ -1,0 +1,278 @@
+"""Timed two-breath calibration and 10 Hz Polar Stream Mini OSC readout."""
+
+import csv
+import json
+import time
+
+import numpy as np
+from polar_packet_readout import AVERAGE_S, MAX_AGE_S, PacketCadence
+
+TWO_BREATH_LEVELS = ("polar_repeat_setup", "polar_repeat_setup_gain")
+HZ = 10
+PERIOD_S = 1 / HZ
+RANGE_S = 30
+CUE_S = 20
+CUES = (
+    (0, "Paced setup started: inhale from middle."),
+    (2.5, "Exhale from high."),
+    (7.5, "Inhale from low."),
+    (12.5, "Exhale from high."),
+    (17.5, "Inhale from low."),
+)
+
+
+class PacketInput:
+    """Reduce only complete, cadence-confirmed packets available at their local receipt."""
+
+    def __init__(self, sample_rate, log):
+        self.window = max(1, round(AVERAGE_S * sample_rate))
+        self.cadence = PacketCadence(sample_rate)
+        self.recent = np.empty((0, 3))
+        self.xyz = self.received = None
+        self.log = log
+
+    def observe(self, packet):
+        status = self.cadence.check(packet)
+        if status == "unconfirmed":
+            self.recent = np.empty((0, 3))
+            self.xyz = self.received = None
+        elif status == "confirmed":
+            self.recent = np.concatenate((self.recent, packet.xyz_mg))[-self.window :]
+            self.received = packet.received_s
+            self.xyz = (
+                self.recent.mean(axis=0) / 1000
+                if len(self.recent) == self.window
+                else None
+            )
+        xyz = (
+            self.xyz if status == "confirmed" and self.xyz is not None else ("", "", "")
+        )
+        self.log.writerow(
+            (packet.received_s, packet.sensor_ns, len(packet.xyz_mg), status, *xyz)
+        )
+        return status
+
+    def current(self, now):
+        if (
+            self.received is None
+            or not 0 <= now - self.received <= MAX_AGE_S - self.cadence.excess_delay
+        ):
+            return None
+        return self.xyz
+
+
+def capture_setup(inlet, source, clock, windows, announcements):
+    """Run cues on the acquisition clock and reconstruct setup ticks from actual arrivals."""
+    from polar_repeat_setup import STRONG, RepeatSetupTracker
+
+    input(
+        "Press Enter to begin 30 seconds of unpaced Polar range setup. "
+        "Breathe through your comfortable range at your own pace. "
+        "Then follow two paced breaths, starting at middle level. "
+    )
+    inlet.flush()
+    waiting = clock()
+    while source.current(clock()) is None:
+        for packet in inlet.pull_packets(timeout=0.05):
+            source.observe(packet)
+        if clock() - waiting > 5:
+            raise ValueError(
+                "No fresh cadence-confirmed OSC packets to begin the range capture"
+            )
+    start = clock()
+    cue_start = start + RANGE_S
+    stop = cue_start + CUE_S
+    windows.update(uncued_range=(start, cue_start), paced_setup=(cue_start, stop))
+    print("Range setup started.", flush=True)
+    receipts, xyz, delays = (
+        [source.received],
+        [source.xyz.copy()],
+        [source.cadence.excess_delay],
+    )
+    for offset, message in (*CUES, (CUE_S, "Paced setup complete.")):
+        deadline = cue_start + offset
+        now = clock()
+        while now < deadline:
+            for packet in inlet.pull_packets(timeout=min(0.05, deadline - now)):
+                status = source.observe(packet)
+                if packet.received_s >= stop:
+                    continue
+                if status == "unconfirmed":
+                    raise ValueError(
+                        "Lost packet cadence during the range or paced setup"
+                    )
+                if status == "confirmed" and source.xyz is not None:
+                    receipts.append(packet.received_s)
+                    xyz.append(source.xyz.copy())
+                    delays.append(source.cadence.excess_delay)
+            now = clock()
+            if source.current(now) is None:
+                raise ValueError("Stale Polar packet during the range or paced setup")
+        if now - deadline >= PERIOD_S:
+            raise ValueError("A paced cue missed its scheduled inference tick")
+        print(message, flush=True)
+        announcements.append(
+            {"cue": message, "scheduled_lsl_s": deadline, "announced_lsl_s": now}
+        )
+    ticks = start + np.arange((RANGE_S + CUE_S) * HZ) / HZ
+    receipts, xyz = np.asarray(receipts), np.asarray(xyz)
+    idx = np.searchsorted(receipts, ticks, side="right") - 1
+    if np.any(idx < 0) or np.any(
+        ticks - receipts[idx] + np.asarray(delays)[idx] > MAX_AGE_S
+    ):
+        raise ValueError(
+            "A setup inference tick lacked a fresh, completed Polar packet"
+        )
+    tracker = RepeatSetupTracker.fit(
+        receipts, xyz, xyz[idx[: RANGE_S * HZ]], ticks, cue_start
+    )
+    gain = tracker.weights[STRONG + " cue gain"]
+    if gain is None or not np.isfinite(gain) or gain <= 0:
+        raise ValueError("The paced setup did not resolve a positive cue gain")
+    return tracker, ticks[-1]
+
+
+def emit(levels, chosen, receipt, inference, outlet, peer, clock, writer):
+    missing = float("nan")
+    if levels is None or any(v is None or not np.isfinite(v) for v in levels):
+        levels = (missing, missing)
+    value = levels[chosen]
+    timestamp = clock()
+    local_proxy = missing if receipt is None else receipt
+    outlet.push_sample(
+        [value, local_proxy, local_proxy, inference], timestamp=timestamp
+    )
+    peer.push_sample(list(levels), timestamp=timestamp)
+    writer.writerow((timestamp, "polar", value if np.isfinite(value) else "", ""))
+
+
+def track(
+    inlet,
+    source,
+    tracker,
+    previous,
+    chosen,
+    outlet,
+    peer,
+    clock,
+    writer,
+    duration,
+    *,
+    sleep=time.sleep,
+):
+    """Emit once per scheduled tick. A missed tick breaks the estimator's finite history."""
+    start = clock()
+    deadline = max(start, previous + PERIOD_S)
+    while duration is None or deadline < start + duration:
+        sleep(max(0, deadline - clock()))
+        if duration is not None and clock() >= start + duration:
+            break
+        lost = False
+        for packet in inlet.pull_packets():
+            if source.observe(packet) == "unconfirmed":
+                lost = True
+        inference = clock()
+        # A long scheduler pause must not compress old taps into a new output.
+        skipped = inference - previous >= 2 * PERIOD_S
+        reading = None if skipped or lost else source.current(inference)
+        levels = tracker.step(reading)
+        emit(levels, chosen, source.received, inference, outlet, peer, clock, writer)
+        previous = inference
+        # Never backdate a sample or emit bursts to catch up with the old schedule.
+        deadline = inference + PERIOD_S
+
+
+def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_id):
+    from polar_repeat_setup import PRIMARY, STRONG
+
+    path = args.csv
+    windows, announcements = {}, []
+    labels = TWO_BREATH_LEVELS
+    active = (
+        labels[0] if args.feedback_mapping == "setup-choice" else args.feedback_mapping
+    )
+    chosen = labels.index(active)
+    packet_path = path.with_suffix(".packets.csv")
+    setup_path = path.with_suffix(".setup.json")
+    with (
+        path.open("x", newline="", encoding="utf-8", buffering=1) as values,
+        packet_path.open("x", newline="", encoding="utf-8", buffering=1) as packets,
+    ):
+        writer, packet_log = csv.writer(values), csv.writer(packets)
+        writer.writerow(("time_s", "source", "level", "clipped"))
+        packet_log.writerow(
+            (
+                "receipt_lsl_s",
+                "device_endpoint_ns",
+                "sample_count",
+                "cadence",
+                "x_g",
+                "y_g",
+                "z_g",
+            )
+        )
+        source = PacketInput(args.osc_acc_rate, packet_log)
+        summary = {
+            "transport": "Polar Stream Mini raw ACC OSC on loopback",
+            "udp_port": args.osc_port,
+            "feedback_mapping": active,
+            "packet_log": packet_path.name,
+            "max_age_s": MAX_AGE_S,
+            "output_hz": HZ,
+            "trailing_average_s": AVERAGE_S,
+            "sample_time_s": "local OSC receipt time proxy; device endpoint in packet log",
+            "anchor_use": "offline reference scaling and independent Polar ordering check only",
+            "cue_transitions": announcements,
+        }
+        meta = {
+            "axis_stream": args.osc_acc_address,
+            "sample_rate_hz": args.osc_acc_rate,
+            "windows_lsl_s": windows,
+            "comparison_source_id": comparison_id,
+            "two_breath_check": summary,
+        }
+        marked_levels = []
+        try:
+            for label in ("low", "middle", "high"):
+                input(f"At the comfortable {label} chest level, press Enter to sample.")
+                rows_mg, windows[label] = capture_anchor(
+                    inlet, clock, args.anchor_s, contiguous=True
+                )
+                marked_levels.append(np.asarray(rows_mg, dtype=float) / 1000)
+            tracker, previous = capture_setup(
+                inlet, source, clock, windows, announcements
+            )
+        except (ValueError, SystemExit, OSError) as exc:
+            emit(None, chosen, None, clock(), outlet, peer, clock, writer)
+            meta.update(status="setup_failed", reason=str(exc))
+            with setup_path.open("x", encoding="utf-8") as file:
+                json.dump(meta, file, indent=2, allow_nan=False)
+            raise SystemExit(f"Two-breath setup failed. {exc}") from exc
+        summary["parameters"] = tracker.parameters()
+        ordering = tracker.check_marked_levels(marked_levels)
+        summary["marked_level_check"] = {
+            labels[0]: ordering[PRIMARY],
+            labels[1]: ordering[STRONG + " cue anchors"],
+        }
+        meta["status"] = "tracking"
+        with setup_path.open("x", encoding="utf-8") as file:
+            json.dump(meta, file, indent=2, allow_nan=False)
+        print(f"Selected feedback mapping {active}.", flush=True)
+        print(
+            f"Marked low/middle/high Polar order for {active}: "
+            f"{summary['marked_level_check'][active]['ordering']}.",
+            flush=True,
+        )
+        print("Tracking. Press Ctrl+C to finish.", flush=True)
+        track(
+            inlet,
+            source,
+            tracker,
+            previous,
+            chosen,
+            outlet,
+            peer,
+            clock,
+            writer,
+            args.duration_s,
+        )

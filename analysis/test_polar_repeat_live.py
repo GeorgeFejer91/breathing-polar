@@ -1,0 +1,281 @@
+import csv
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import numpy as np
+from polar_packet_readout import Packet
+from polar_repeat_live import CUES, PacketInput, capture_setup, run_two_breath, track
+from polar_voluntary_tracker import arguments
+
+
+class SimulatedMini:
+    """A virtual receipt clock with one completed 36-sample OSC packet per 360 ms."""
+
+    def __init__(self, windows):
+        self.windows = windows
+        self.now = 180.0
+        self.start = self.now
+        self.count = 0
+
+    def clock(self):
+        return self.now
+
+    def flush(self):
+        pass
+
+    def pull_packets(self, timeout=0):
+        end = self.now + timeout
+        out = []
+        while self.start + 0.36 * (self.count + 1) <= end:
+            self.count += 1
+            stamp = self.start + self.count * 0.36
+            cue = self.windows.get("paced_setup", (stamp + 100,))[0]
+            angle = (
+                0.13 * np.sin(0.7 * stamp)
+                if stamp < cue
+                else 0.07 * np.sin(2 * np.pi * (stamp - cue) / 10)
+            )
+            xyz = np.array([np.sin(angle), 0.002 * np.cos(stamp), np.cos(angle)])
+            out.append(
+                Packet(int(self.count * 360000000), stamp, np.tile(xyz * 1000, (36, 1)))
+            )
+        self.now = end
+        return out
+
+
+class RepeatLiveTests(unittest.TestCase):
+    def test_setup_marks_real_cue_transitions_and_extrapolates_held_motion(self):
+        windows, cues = {}, []
+        feed = SimulatedMini(windows)
+        packet_log = Mock()
+        source = PacketInput(100, packet_log)
+        with patch("builtins.input", return_value=""), redirect_stdout(io.StringIO()):
+            tracker, last = capture_setup(feed, source, feed.clock, windows, cues)
+        start, stop = windows["paced_setup"]
+        self.assertAlmostEqual(start - windows["uncued_range"][0], 30)
+        self.assertAlmostEqual(stop - start, 20)
+        self.assertAlmostEqual(last, stop - 0.1)
+        for event, offset in zip(cues, [*[c[0] for c in CUES], 20], strict=True):
+            self.assertAlmostEqual(event["scheduled_lsl_s"], start + offset)
+            self.assertAlmostEqual(event["announced_lsl_s"], start + offset)
+        for angle, high in [(0.38, True), (-0.38, False)]:
+            xyz = np.array([np.sin(angle), 0, np.cos(angle)])
+            values = np.asarray([tracker.step(xyz) for _ in range(75)])
+            self.assertTrue(np.all(values[-1] > 1) if high else np.all(values[-1] < 0))
+            np.testing.assert_allclose(
+                values[-40:], np.broadcast_to(values[-1], (40, 2)), atol=2e-6
+            )
+
+    def test_scheduler_stall_blanks_both_streams_then_emits_current_values_at_real_times(
+        self,
+    ):
+        feed = SimulatedMini({})
+        source = PacketInput(100, Mock())
+        for _ in range(2):
+            for packet in feed.pull_packets(timeout=0.37):
+                source.observe(packet)
+        tracker = Mock()
+        tracker.step.side_effect = lambda xyz: (
+            (np.nan, np.nan) if xyz is None else (-0.25, 1.30)
+        )
+        main, peer = Mock(), Mock()
+        records = io.StringIO()
+        start = feed.clock()
+
+        def sleep(delay):
+            feed.now += delay
+            if 0.19 <= feed.now - start <= 0.21:
+                feed.now += 0.40
+
+        track(
+            feed,
+            source,
+            tracker,
+            start - 0.1,
+            1,
+            main,
+            peer,
+            feed.clock,
+            csv.writer(records),
+            1.0,
+            sleep=sleep,
+        )
+        rows = list(csv.reader(io.StringIO(records.getvalue())))
+        self.assertEqual(len(rows), len(peer.push_sample.call_args_list))
+        stamps = [float(row[0]) for row in rows]
+        self.assertTrue(np.all(np.diff(stamps) > 0.099))
+        self.assertGreater(max(np.diff(stamps)), 0.45)
+        missing = []
+        for index, (row, s, p) in enumerate(
+            zip(
+                rows,
+                main.push_sample.call_args_list,
+                peer.push_sample.call_args_list,
+                strict=True,
+            )
+        ):
+            self.assertEqual(s.kwargs["timestamp"], p.kwargs["timestamp"])
+            v, receipt, proxy, inference = s.args[0]
+            self.assertEqual(receipt, proxy)
+            self.assertLessEqual(receipt, inference)
+            self.assertGreaterEqual(float(row[0]), inference)
+            if row[2]:
+                self.assertEqual(v, p.args[0][1])
+                self.assertEqual(p.args[0], [-0.25, 1.3])
+            else:
+                missing.append(index)
+                self.assertTrue(np.isnan(p.args[0]).all() and np.isnan(v))
+        self.assertEqual(missing, [2])
+
+    def test_invalid_gain_fails_capture_and_emits_only_a_paired_blank(self):
+        with tempfile.TemporaryDirectory() as folder:
+            args = arguments(
+                [
+                    "--osc-acc-address",
+                    "/H10_ACC",
+                    "--osc-acc-rate",
+                    "100",
+                    "--two-breath-setup",
+                    "--csv",
+                    str(Path(folder) / "session.csv"),
+                ]
+            )
+            main, peer = Mock(), Mock()
+            feed = SimulatedMini({})
+
+            def anchor(*args, **kwargs):
+                return [], (feed.now - 1, feed.now)
+
+            fit = Mock()
+            fit.weights = {"repeat setup 0.03 cue gain": 0.0}
+            with (
+                patch("polar_repeat_setup.RepeatSetupTracker.fit", return_value=fit),
+                patch("builtins.input", return_value=""),
+                redirect_stdout(io.StringIO()),
+                self.assertRaisesRegex(SystemExit, "positive cue gain"),
+            ):
+                run_two_breath(
+                    args, feed, main, peer, feed.clock, anchor, "session-comparison"
+                )
+            self.assertEqual(peer.push_sample.call_count, 1)
+            self.assertTrue(np.isnan(peer.push_sample.call_args.args[0]).all())
+            self.assertTrue(np.isnan(main.push_sample.call_args.args[0][0]))
+            sidecar = json.loads(args.csv.with_suffix(".setup.json").read_bytes())
+            self.assertEqual(sidecar["status"], "setup_failed")
+            self.assertEqual(
+                set(sidecar["windows_lsl_s"]),
+                {"low", "middle", "high", "uncued_range", "paced_setup"},
+            )
+
+    def test_arguments_reject_incompatible_calibration_or_transport(self):
+        osc = ["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "100"]
+        base = ["--csv", "new.csv", "--two-breath-setup"]
+        self.assertEqual(
+            arguments(
+                [*base, *osc, "--feedback-mapping", "polar_repeat_setup_gain"]
+            ).comparison_mode,
+            "two_breath",
+        )
+        for bad in (
+            ["--stream", "Polar"],
+            [*osc, "--magnitude-setup"],
+            [*osc, "--posture-depth-check"],
+            [*osc, "--min-anchor-gap-deg", "2"],
+            [*osc, "--feedback-mapping", "polar_direct"],
+        ):
+            with (
+                self.subTest(bad=bad),
+                redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                arguments([*base, *bad])
+
+    def test_device_gap_drops_packet_window_and_stale_receipt_cannot_drive_readout(
+        self,
+    ):
+        state = PacketInput(100, Mock())
+
+        def packet(endpoint, received):
+            return Packet(
+                round(endpoint * 1e9), received, np.tile([0, 0, 1000], (36, 1))
+            )
+
+        self.assertEqual(state.observe(packet(0.36, 1)), "unconfirmed")
+        self.assertEqual(state.observe(packet(0.72, 1.36)), "confirmed")
+        np.testing.assert_array_equal(state.current(1.37), [0, 0, 1])
+        self.assertIsNone(state.current(2.12))
+        self.assertEqual(state.observe(packet(1.44, 2.08)), "unconfirmed")
+        self.assertIsNone(state.current(2.08))
+        self.assertEqual(state.observe(packet(1.80, 2.44)), "confirmed")
+        np.testing.assert_array_equal(state.current(2.44), [0, 0, 1])
+
+    def test_marked_order_records_both_branches_and_never_gates_tracking(self):
+        from polar_repeat_setup import PRIMARY, STRONG
+
+        with tempfile.TemporaryDirectory() as folder:
+            args = arguments(
+                [
+                    "--osc-acc-address",
+                    "/H10_ACC",
+                    "--osc-acc-rate",
+                    "100",
+                    "--two-breath-setup",
+                    "--csv",
+                    str(Path(folder) / "session.csv"),
+                ]
+            )
+            captures = [np.tile([x, 3, 1000], (20, 1)) for x in (100, 0, -100)]
+            anchors = Mock(
+                side_effect=[(v, (3 * i, 3 * i + 1)) for i, v in enumerate(captures)]
+            )
+            model = Mock()
+            fail_sign = {
+                "ordering": "reversed",
+                "levels": {"low": 1.1, "middle": 0.5, "high": -0.1},
+                "steps": {"low_to_middle": -0.6, "middle_to_high": -0.6},
+            }
+            model.check_marked_levels.return_value = {
+                PRIMARY: fail_sign,
+                STRONG + " cue anchors": fail_sign,
+            }
+            model.parameters.return_value = {"fixed_gain": 0.8}
+            output = io.StringIO()
+            with (
+                patch("builtins.input", return_value=""),
+                redirect_stdout(output),
+                patch("polar_repeat_live.capture_setup", return_value=(model, 70.0)),
+                patch("polar_repeat_live.track") as track_model,
+            ):
+                run_two_breath(
+                    args,
+                    Mock(),
+                    Mock(),
+                    Mock(),
+                    lambda: 75.0,
+                    anchors,
+                    "session-comparison",
+                )
+            for got, raw in zip(
+                model.check_marked_levels.call_args.args[0], captures, strict=True
+            ):
+                np.testing.assert_array_equal(got, raw / 1000)
+            metadata = json.loads(args.csv.with_suffix(".setup.json").read_bytes())
+            checks = metadata["two_breath_check"]["marked_level_check"]
+            self.assertEqual(
+                checks,
+                dict.fromkeys(
+                    ("polar_repeat_setup", "polar_repeat_setup_gain"), fail_sign
+                ),
+            )
+            self.assertIn("polar_repeat_setup: reversed", output.getvalue())
+            self.assertIs(track_model.call_args.args[2], model)
+            self.assertEqual(metadata["status"], "tracking")
+
+
+if __name__ == "__main__":
+    unittest.main()

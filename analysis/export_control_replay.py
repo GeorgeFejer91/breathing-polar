@@ -13,6 +13,7 @@ import numpy as np
 from benchmark_feedback_agreement import CONDITIONS
 from benchmark_paired_deviations import evaluate, released_estimates
 from benchmark_polar_correlation import balanced, load_trials
+from benchmark_repeat_setup import PRIMARY, repeat_setup_inputs
 from benchmark_volitional_asymmetric import FIXED_CENTER_RECIPES
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
 from benchmark_volitional_gravity import calibrate, corrected_inputs
@@ -21,7 +22,7 @@ from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from export_replay_winners import REPEATS, trial_rows, write_json
 from threadpoolctl import threadpool_limits
 
-COLUMNS = (
+TILT_COLUMNS = (
     "control_gravity_base",
     "control_gravity",
     "control_gravity_high",
@@ -29,6 +30,7 @@ COLUMNS = (
     "control_tilt_high",
     "control_gravity_fast",
 )
+COLUMNS = (*TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain")
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
 
@@ -53,6 +55,9 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
         penalties=[FAST_CORRECTED[3]],
         gains=[FAST_CORRECTED[4]],
     )[FAST_CORRECTED]
+    repeat, _ = repeat_setup_inputs(packet, xyz, setup[30], clock, windows[0][-2], raw_mg)
+    # Reserve the entire first paced trial for setup, as for the other replayed readouts.
+    after_setup_trial = clock >= windows[0][-1]
     return np.column_stack(
         (
             baseline[GRAVITY_RECIPE],
@@ -60,6 +65,8 @@ def control_values(packet, xyz, setup, windows, clock, _folder, acceleration):
             high,
             *(baseline[key] for key in RECIPES),
             fast,
+            np.where(after_setup_trial, repeat[PRIMARY], np.nan),
+            np.where(after_setup_trial, repeat["repeat setup 0.03 cue anchors"], np.nan),
         )
     )
 
@@ -81,8 +88,6 @@ def build(data, replay):
         windows, clock = inputs[3:5]
         by_number = {number: (start, end) for number, _, _, start, end in windows}
         values = control_values(*inputs)
-        low = min(low, float(np.nanmin(values)))
-        high = max(high, float(np.nanmax(values)))
         for trial, indices in scored:
             begin, end = by_number[trial.number]
             rows = trial_rows(
@@ -91,13 +96,18 @@ def build(data, replay):
             if not np.array_equal([row[0] for row in rows], trial.elapsed_ms):
                 raise ValueError("Control replay changed the original inference clock")
             tracks[trial.condition, trial.repeat, trial.pilot] = rows
+            plotted = np.asarray(rows, dtype=float)[:, 1:]
+            low = float(np.fmin.reduce(plotted, axis=None, initial=low))
+            high = float(np.fmax.reduce(plotted, axis=None, initial=high))
             if trial.repeat >= 5:
                 held_out.append(trial)
-                score_rows.append(
-                    vernier_scores(
-                        trial.references[trial.score_span, 1], values[indices]
-                    )
-                )
+                reference = trial.references[trial.score_span, 1]
+                waves = values[indices]
+                # Preserve the original bank's floating-point reduction order.
+                score_rows.append(np.vstack((
+                    vernier_scores(reference, waves[:, :len(TILT_COLUMNS)]),
+                    vernier_scores(reference, waves[:, len(TILT_COLUMNS):]),
+                )))
     levels = balanced(np.asarray(score_rows), held_out, range(len(held_out)))
     projection = {
         "format": "respyra-winner-traces-v1",

@@ -14,45 +14,16 @@ import numpy as np
 from benchmark_polar_only import HZ, packet_grid, spans, unit
 from benchmark_volitional_feedback import ROOT, level, pilot_screen
 from polar_lean_projection import minimax_weights
+from polar_repeat_setup import (
+    DELAYS,
+    SCALE_PADDING,
+    corrections,
+    lag_deltas,
+    posture_weight,
+    setup_tangent,
+)
 from polar_signal_processing import ema
 from threadpoolctl import threadpool_limits
-
-DELAYS = (4, 8, 12, 16, 20)
-SCALE_PADDING = 1.4
-
-
-def posture_weight(positions, shrink):
-    """Keep unit response along the setup breathing axis while minimizing pose motion."""
-    if len(positions) < 3 or shrink is None:
-        return np.array([1.0, 0.0])
-    centered = positions - np.median(positions, axis=0)
-    cov = centered.T @ centered / len(positions)
-    # In a two-axis tangent plane the constrained covariance solution has this closed form.
-    cross = -cov[0, 1] / max(1e-10, cov[1, 1] + shrink * np.trace(cov))
-    return np.array([1.0, cross])
-
-
-def lag_deltas(samples, delays=DELAYS):
-    """Stable input has exactly zero contribution after the last lag."""
-    idx = np.arange(len(samples))
-    return np.column_stack([samples[np.maximum(0, idx - lag)] - samples for lag in delays])
-
-
-def corrections(design, expected, raw, penalty):
-    centered = design - design.mean(axis=0)
-    covariance = centered.T @ centered
-    residual = expected - raw
-    residual -= residual.mean()
-    return np.linalg.solve(
-        covariance + max(1e-10, penalty * np.trace(covariance)) * np.eye(len(covariance)), centered.T @ residual
-    )
-
-
-def setup_tangent(setup_samples, cued_axes, setup_phase):
-    gravity = unit(setup_samples.mean(axis=0))
-    respiratory = (cued_axes - cued_axes.mean(axis=0)).T @ setup_phase
-    axis = unit(respiratory - gravity * (respiratory @ gravity))
-    return np.column_stack((axis, np.cross(gravity, axis)))
 
 
 def tilt_coordinates(grid, fresh, setup_xyz, cued, setup_phase, seconds):

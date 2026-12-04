@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy==2.4.2", "scipy==1.17.0", "scikit-learn==1.8.0", "matplotlib==3.10.8"]
 # ///
-"""Draw two complete resting baselines with Vernier and three causal Polar readouts."""
+"""Draw two complete resting baselines with Vernier and four causal Polar readouts."""
 
 import argparse
 from pathlib import Path
@@ -11,7 +11,10 @@ import numpy as np
 from benchmark_blind_axes import blind_readouts
 from benchmark_pilot_baselines import FAST, final_readouts, prepare_baselines
 from benchmark_polar_only import packet_grid
-from benchmark_translation import PRIMARY, readouts
+from benchmark_repeat_setup import PRIMARY as REPEAT_PRIMARY
+from benchmark_repeat_setup import repeat_setup_readouts
+from benchmark_translation import PRIMARY as RADIAL_PRIMARY
+from benchmark_translation import readouts
 from matplotlib.figure import Figure
 from reconstruct_pilot_feedback import ROOT, read_recording
 from replay_figures import figure_style, save_svg
@@ -22,6 +25,7 @@ SERIES = (
     ("fast", "Polar fast", "#347139", (0, (5, 2)), 1.35),
     ("sobi", "SOBI tilt", "#754078", (0, (5, 2, 1, 2)), 1.15),
     ("radial", "Radial correction", "#a13e06", (0, (1, 2.4)), 1.15),
+    ("repeat", "Repeat-setup tilt", "#343b41", (0, (7, 2, 1, 2, 1, 2)), 1.15),
 )
 
 
@@ -41,12 +45,19 @@ def baseline_traces(streams):
     blind, _ = blind_readouts(
         packet, xyz, timeline.range_setup, clock, timeline.periods["pre_baseline"][0]
     )
+    repeat, _ = repeat_setup_readouts(timeline, streams["Accelerometer"][1])
     raw, fresh, _ = packet_grid(packet, xyz, clock)
     norm = np.where(fresh, np.linalg.norm(raw, axis=1), np.nan)
     corrected, _ = readouts(fast, norm, clock, timeline.windows[0][-2])
     use = (clock >= begin) & (clock < stop)
     return clock[use] - begin, np.column_stack(
-        (belt, fast, blind["sobi_tilt_1"], corrected[PRIMARY])
+        (
+            belt,
+            fast,
+            blind["sobi_tilt_1"],
+            corrected[RADIAL_PRIMARY],
+            repeat[REPEAT_PRIMARY],
+        )
     )[use]
 
 
@@ -61,12 +72,12 @@ def draw(pilots, output, *, mobile):
     seconds = 180 // segments
     lower, upper = bounds(pilots)
     right_edge = max(180, *(clock[-1] for clock, _ in pilots))
-    fig = Figure(figsize=(3.05, 9.6) if mobile else (8.5, 5.25))
+    fig = Figure(figsize=(3.05, 9.9) if mobile else (8.5, 5.25))
     axes = fig.subplots(2 * segments, 1, sharey=True)
     fig.subplots_adjust(
         left=0.105 if mobile else 0.055,
         right=0.95 if mobile else 0.98,
-        top=0.88 if mobile else 0.825,
+        top=0.865 if mobile else 0.825,
         bottom=0.055 if mobile else 0.11,
         hspace=0.6 if mobile else 0.44,
     )
@@ -90,6 +101,7 @@ def draw(pilots, output, *, mobile):
                     color=color,
                     linestyle=line,
                     linewidth=width,
+                    zorder=4 if name == "vernier" else 2,
                     gid=f"pilot{pilot}-{segment}-{name}",
                 )
             ax.set(
@@ -107,7 +119,7 @@ def draw(pilots, output, *, mobile):
         frameon=False,
         loc="upper left",
         bbox_to_anchor=(0, 0.964 if mobile else 0.95),
-        ncols=2 if mobile else 4,
+        ncols=2 if mobile else 5,
         fontsize=9.5 if mobile else 10,
         handlelength=2.2,
         columnspacing=1.35,
@@ -116,10 +128,11 @@ def draw(pilots, output, *, mobile):
     save_svg(
         fig,
         output,
-        "Measured resting levels and three Polar estimates",
+        "Measured resting levels and four Polar estimates",
         "Both pilots' complete final three-minute baselines. Solid blue shows the Vernier belt, "
         "dashed green the fast Polar readout, dash-dot purple the gain-one SOBI tilt projection, "
-        "and dotted orange the eight-tick radial correction mixed at 0.25. "
+        "dotted orange the eight-tick radial correction mixed at 0.25, and charcoal with "
+        "a dash and two dots the repeat-setup tilt with regularization 0.25. "
         "All panels preserve their original independent setup calibration and share the same vertical scale.",
     )
 

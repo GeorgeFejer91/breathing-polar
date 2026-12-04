@@ -126,8 +126,10 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError("Polar comparison must share every original emission tick")
     labels = COMPARISON_MODES[mode]
     chosen = setup["feedback_mapping"]
-    # Packet comparison uses one shared geometry for both timing variants.
-    corrected = mode == "packet" or setup["corrected_calibration"] is not None
+    # These modes publish two complete branches or mark the same tick missing in both.
+    corrected = (
+        mode in ("packet", "two_breath") or setup["corrected_calibration"] is not None
+    )
     expected = np.isfinite(polar)
     if (
         chosen not in labels
@@ -151,6 +153,8 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     if not (np.isfinite(tolerance) and tolerance > 0):
         raise ValueError("The qualified clock tolerance must be positive and finite")
     setup = json.loads(setup_path.read_bytes())
+    if setup.get("status") == "setup_failed":
+        raise ValueError("Cannot export a recording with a failed Polar setup")
     display_meta = json.loads(display_path.read_bytes())
     polar_id = setup_path.name.removesuffix(".setup.json")
     display_id = display_path.name.removesuffix(".display.json")

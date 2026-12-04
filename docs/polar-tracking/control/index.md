@@ -5,12 +5,11 @@ layout: default
 
 # Can Polar follow changes in breathing depth?
 
-The existing fast Polar readout gave the closest overall match to Vernier
-of the three estimates tested here. A new acceleration correction reproduced
-a little more of each rise and fall, but missed more of the timing. A
-different method learned the direction of breathing from a minute of rest
-and struggled to carry that direction forward to later trials.
-[Compare all three waveforms in the replay](../../?plot=control#axis-comparison)
+Learning from two paced setup breaths improved how closely Polar followed
+the Vernier belt during later paced breathing. The calibrated-gain version
+reproduced 72% of the belt’s rise and 73% of its fall. It still missed
+many differences in how deeply a person breathed from one attempt to the
+next. [Plot the calibrated-gain trace against Vernier](../../?plot=control&readout=control_repeat_setup_gain#waveform-comparison)
 
 ## What the two pilots measured
 
@@ -24,6 +23,8 @@ original paced experiment.
 | Polar readout | Vernier r | Phase locking | Rise / fall gain | Difference r | Difference gain |
 |---|---:|---:|---:|---:|---:|
 | Fast Polar | 0.700 | 0.905 | 0.417 / 0.436 | 0.182 | 0.195 |
+| Two-breath setup | 0.700 | 0.912 | 0.427 / 0.447 | 0.194 | 0.225 |
+| Two-breath setup · calibrated gain | **0.731** | 0.900 | **0.721 / 0.731** | **0.232** | **0.418** |
 | Radial correction | 0.663 | 0.858 | 0.457 / 0.466 | 0.179 | 0.222 |
 | SOBI tilt | 0.441 | 0.911 | 0.426 / 0.438 | 0.140 | 0.229 |
 
@@ -34,6 +35,68 @@ Pilot 2 it reproduced 0.396 of the rise and 0.371 of the fall. Its respective
 correlations were 0.576 and 0.585. SOBI tilt reached 0.665 and 0.428, and
 averaged roughly one span high in both people. The plotted traces retain
 these offsets. [View both complete baselines](../../?plot=control#axis-comparison)
+
+## Repeat-setup tilt
+
+**Plain language.** During setup, the wearer breathes through a comfortable
+range, then follows two ten-second breaths. The H10 measures which way the
+strap tips as the cue rises. Comparing the two repetitions tells it how
+much sideways movement to subtract or add. The calibrated-gain version
+also learns where to put the low and high levels from those breaths.
+These settings stay fixed. During feedback, the wearer’s recent strap
+motion determines the level. A larger measured tilt can take it beyond
+the setup range. [Plot fixed gain](../../?plot=control&readout=control_repeat_setup#waveform-comparison) · [Plot calibrated gain](../../?plot=control&readout=control_repeat_setup_gain#waveform-comparison)
+
+**Technical calculation.** At 10 Hz, apply the between-packet magnitude
+correction to the mean of the last 120 ms of XYZ from the latest completed
+packet. Smooth with a 0.12 s exponential time constant. Project the unit
+gravity vector onto the setup breathing axis and its perpendicular in the
+tilt plane. Center each coordinate at its median in the 30 s Polar range
+capture. Divide both by 1.4 times the 5th–95th percentile span along the
+breathing axis, with a minimum denominator of 0.002. Pair the 100 ticks of
+the first paced breath with the same ticks of the second. Median-center
+their two-coordinate differences and form the scatter matrix `C`.
+The fixed sideways weight is `−Cxy / (Cyy + λ × trace(C))`, with a
+denominator floor of 1e−10. The forward weight stays at one. Add a ridge
+fit to the setup cue residual from changes in both coordinates over the
+past 0.4, 0.8, 1.2, 1.6 and 2.0 s. These terms settle to zero on a
+steady measured tilt.
+
+The fixed-gain readout uses λ = 0.25 and gain 0.8. The calibrated-gain
+readout uses λ = 0.03 and maps the mean of the two setup breaths’ 10th
+and 90th percentiles to the corresponding cue percentiles. It requires a
+measured setup span of at least 0.05. Vernier enters only the evaluation.
+At λ = 0.03 with gain fixed at 0.8, waveform correlation was already
+0.731, while rise and fall gains were 0.416 and 0.422. Increasing the
+gain accounted for the deeper excursions. Fixing both center and gain
+during setup reduced paced level RMSE from 0.883 for gain adjustment alone
+to 0.672 setup units. Fast Polar still had lower level RMSE at 0.488.
+
+The gain-calibrated readout identified which attempt was deeper in
+13 of 20 qualifying paired breaths. Fast Polar got 12 of 20. The new
+readout’s correlation with same-cue differences was 0.370 for Pilot 1
+and 0.094 for Pilot 2. In the final three-minute uncued baselines its
+whole-waveform correlations were 0.543 and 0.572. The trace averaged
+1.017 setup units above Vernier in Pilot 1 and 0.094 units below it in
+Pilot 2. The two pilots have been used throughout method development.
+Reproducing voluntary control in a new wearer remains an open test.
+
+**Sources.** The two-cycle weighting and scale comparison were developed
+on this project. The benchmark includes ordinary tilt, three penalty
+strengths, static-only projections, and fixed versus setup-derived scale.
+[Streaming estimator](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_repeat_setup.py) · [Reproducible benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_repeat_setup.py)
+
+### Could a timing offset explain the missing changes?
+
+Compare the two attempts at each cue again after shifting both Polar
+traces by the same amount, from 1.5 s earlier to 1.5 s later in 0.1 s
+steps. Every shift uses the same 4,427 interior test ticks. With the
+calibrated-gain readout, repeat-difference correlation was 0.221 at
+the recorded time. Even choosing the best common shift with access to
+the test belts only raised it to 0.224. Choosing a separate shift for
+each test pair raised the average to 0.301. These are retrospective
+checks. A single fixed delay explains little of the missing agreement.
+[Timing diagnostic](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_deviations.py)
 
 ## Radial correction
 
@@ -107,6 +170,27 @@ comparison and Pilot 2’s was below it.
 [Timing splits, features and diagnostic scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_axis_information.py)
 
 ## What happened on holds?
+
+In a simulated H10 recording, five progressively higher held angles
+produced five distinct feedback levels with the fixed-gain two-breath
+method. From low to high they were −0.189, 0.153, 0.494, 0.836 and 1.177.
+During the last second of the four-second high and low holds, the
+noise-free trace moved less than 0.00003 setup units. Adding 0.7 mg of
+acceleration noise and a setup timing mismatch left about 0.003 units
+of movement. Tilting the whole torso forward by 0.035 radians with
+breath level held fixed produced a false rise of about 0.30 units.
+Maintaining a measured angle is feasible. Distinguishing that angle
+from a change of posture remains a limitation. [Simulated four-second holds and posture changes](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_repeat_setup.py)
+
+The same estimator can drive the live participant display. A software
+test sent simulated H10 packets through the actual acquisition and
+display programs. With calibrated gain, the last-second means were
+1.285 for the high hold, −0.289 for the low hold and 0.498 for the middle
+hold. The display went blank when packets stopped. The setup also
+reports what the frozen mapping predicts for separately marked low,
+middle and high positions. This makes a reversed direction visible to
+the operator. A wearer following the two setup breaths in the opposite
+phase reversed the response in simulation. [Live two-breath setup](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-two-breath-setup-as-live-polar-feedback)
 
 In simulated H10 packets, a strap that kept its tilt during a high or low
 hold gave distinct sustained levels. On four-second high and low holds the

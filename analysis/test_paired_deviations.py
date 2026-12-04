@@ -3,11 +3,15 @@ from types import SimpleNamespace
 
 import numpy as np
 from benchmark_paired_deviations import (
+    LAG_TICKS,
+    best_lag,
     evaluate,
+    lag_profile,
     larger_breaths,
     matched_indices,
     pair_scores,
     sustained_level_gains,
+    timing_diagnostic,
 )
 
 
@@ -112,3 +116,70 @@ class PairedDeviationTests(unittest.TestCase):
         self.assertAlmostEqual(report["pilots"]["1"]["methods"]["sensor"]["delta_r"], 1)
         with self.assertRaisesRegex(ValueError, "both repeats"):
             evaluate([a], estimates, ["sensor"])
+
+    def test_timing_keeps_identical_interior_support_for_all_shifts_and_methods(self):
+        rng = np.random.default_rng(42)
+        t = np.arange(400) * 100
+        trials, estimates = [], {}
+        for num in (1, 2):
+            belt = rng.normal(size=len(t))
+            trials.append(
+                SimpleNamespace(
+                    pilot=1,
+                    number=num,
+                    elapsed_ms=t,
+                    score_span=slice(None),
+                    references=np.column_stack((belt, belt)),
+                )
+            )
+            estimates[1, num] = np.column_stack((np.roll(belt, 7), np.zeros(len(t))))
+        # A hole in the control removes 31 possible centers from all 31 shifts in both methods.
+        estimates[1, 2][100, 1] = np.nan
+        ticks, profiles = lag_profile(*trials, estimates)
+        self.assertEqual(ticks, 400 - 30 - 31)
+        i = best_lag(profiles[:, 0])
+        self.assertEqual(LAG_TICKS[i], 7)
+        np.testing.assert_allclose(profiles[i, 0], [1, 1])
+        self.assertIsNone(best_lag(profiles[:, 1]))
+        np.testing.assert_array_equal(profiles[:, 1, 1], np.zeros(len(LAG_TICKS)))
+        self.assertEqual(LAG_TICKS[best_lag(np.ones_like(profiles[:, 0]))], 0)
+        estimates[1, 2][100:200, 1] = np.nan
+        with self.assertRaisesRegex(ValueError, "30 shared seconds"):
+            lag_profile(*trials, estimates)
+
+    def test_common_lag_uses_earlier_trials_and_marks_per_pair_test_maxima(self):
+        rng = np.random.default_rng(17)
+        t = np.arange(400) * 100
+        trials, estimates = [], {}
+        for c, condition in enumerate(("deep", "shallow")):
+            for repeat in (2, 3, 5, 6):
+                number = 10 * repeat + c
+                belt = rng.normal(size=len(t))
+                shift = -4 if repeat in (2, 3) else (9, -2)[c]
+                trial = SimpleNamespace(
+                    pilot=1,
+                    number=number,
+                    condition=condition,
+                    repeat=repeat,
+                    elapsed_ms=t,
+                    score_span=slice(None),
+                    references=np.column_stack((belt, belt)),
+                )
+                trials.append(trial)
+                estimates[1, number] = 2 * np.roll(belt, shift)[:, None]
+        result = timing_diagnostic(trials, estimates, ["polar"])
+        self.assertEqual((result["selection_ticks"], result["test_ticks"]), (740, 740))
+        method = result["methods"]["polar"]
+        self.assertEqual(method["common_from_earlier_repeats"]["shift_s"], -0.4)
+        self.assertLess(method["retrospective_common_maximum"]["delta_r"], 0.8)
+        maxima = method["retrospective_pair_maxima"]
+        self.assertEqual([p["shift_s"] for p in maxima], [0.9, -0.2])
+        for pair in maxima:
+            self.assertAlmostEqual(pair["delta_r"], 1)
+            self.assertAlmostEqual(pair["delta_gain"], 2)
+        self.assertAlmostEqual(
+            method["retrospective_mean_of_pair_maxima"]["delta_r"], 1
+        )
+        trials[0].number = 90
+        with self.assertRaisesRegex(ValueError, "precede"):
+            timing_diagnostic(trials, estimates, ["polar"])

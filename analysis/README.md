@@ -949,7 +949,7 @@ and narrow-screen checks followed the scientific visualization workflow in
 ### Fixed Polar axes, acceleration magnitude and held levels
 
 The [comparative report](../docs/polar-tracking/control/index.md) gives
-the setup, settings and results of three distinct tests on the same Polar
+the setup, settings and results of the alternative readouts on the same Polar
 recordings. The [replay plot](https://georgefejer91.github.io/breathing-polar/?plot=control#axis-comparison)
 overlays the fixed-scale estimates with Vernier on both final baselines.
 
@@ -960,6 +960,15 @@ overlays the fixed-scale estimates with Vernier on both final baselines.
   inferred from acceleration magnitude to the fast readout. The report
   includes the tilt-only control at each setting, simulated four- and
   nine-second holds, and a fixed-orientation translation challenge.
+- Run `uv run analysis/benchmark_repeat_setup.py` to compare an ordinary
+  setup axis with sideways weights learned from two cued breaths. The report
+  shows both pilots, the final uncued baselines, the static-only controls,
+  and the effects of fitting the display gain and center to the setup
+  cue. [View the calibrated-gain trial trace](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=control_repeat_setup_gain#waveform-comparison)
+- Run `uv run analysis/benchmark_paired_deviations.py --timing` to test
+  same-cue difference agreement at 31 time shifts on identical ticks.
+  The earlier-trial selection uses repetitions 2 and 3. Test-trial optima
+  show how much a choice informed by the evaluation belts would gain.
 - Run `uv run analysis/benchmark_axis_information.py` to measure the
   predictive information in raw XYZ, tilt, magnitude and six causal taps
   through 2 s. The same-wearer Vernier fits and in-window maxima are
@@ -977,6 +986,37 @@ overlays the fixed-scale estimates with Vernier on both final baselines.
   IDs by one for the published classification. Raw IDs 0 and 2 mark
   retention after exhalation and inhalation, respectively.
   [Original recordings](https://doi.org/10.34808/ray2-4g53) · [Study](https://www.nature.com/articles/s41597-025-04625-5)
+
+### Run the two-breath setup as live Polar feedback
+
+Configure Polar Stream Mini to send raw H10 acceleration notifications to
+the local OSC receiver. Use the actual OSC address, configured sample rate
+and a new session filename. The two archived pilots used 100 Hz. Start the
+tracker, then open the participant display in a second terminal.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --two-breath-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --csv .for-ai-local/session-polar.csv --feedback-mapping polar_repeat_setup_gain
+uv run analysis/polar_control_display.py --source-id session-polar --csv .for-ai-local/session-display.csv
+```
+
+The operator first marks comfortable low, middle and high levels for the
+offline Vernier scale. After fitting, the tracker also reports what each
+frozen mapping would show for the Polar readings at those marks. Check
+their order when interpreting the run. Following the setup cue in the
+opposite direction can reverse the readout. The Polar fit uses a separate 30 s comfortable
+range capture followed by two ten-second breaths. The console announces
+when to inhale and exhale during those two breaths. Tracking starts after
+the settings are frozen. Select `polar_repeat_setup` for the fixed-gain
+mapping or `polar_repeat_setup_gain` for the stronger sideways adjustment
+with its midpoint and gain fixed from the two breaths. Both are emitted
+on the comparison stream. The participant sees the selected one.
+
+The packet log records device endpoints, host receipts and input quality.
+The host receipt serves as the latest-sample availability proxy. The
+display records its own redraws and clipping. For a wearer run, record the
+Polar and comparison outputs, display, Vernier, independent airflow and
+opportunity markers in the same XDF. Follow the [shared-clock export](#prepare-a-wearer-control-xdf-for-scoring)
+and [wearer-control scoring](#score-a-wearer-directed-recording) procedures.
 
 ### Score a wearer-directed recording
 

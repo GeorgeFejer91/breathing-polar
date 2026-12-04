@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 from polar_gravity_correction import nuisance_direction, remove_direction
+from polar_repeat_live import TWO_BREATH_LEVELS, run_two_breath
 
 OUTPUT_HZ = 10
 MAX_INPUT_AGE_S = 0.75
@@ -30,6 +31,7 @@ COMPARISON_MODES = {
     "posture": COMPARISON_LEVELS,
     "magnitude": MAGNITUDE_LEVELS,
     "packet": PACKET_LEVELS,
+    "two_breath": TWO_BREATH_LEVELS,
 }
 MAGNITUDE_CAPTURE_S = 20
 MAGNITUDE_GROUP_S = 0.36
@@ -450,12 +452,12 @@ def main(args):
     if (
         args.csv.exists()
         or setup_path.exists()
-        or (mode == "packet" and packet_path.exists())
+        or (mode in ("packet", "two_breath") and packet_path.exists())
     ):
         raise SystemExit(
             "Use a new session filename. Existing recordings are preserved."
         )
-    if mode == "packet":
+    if mode in ("packet", "two_breath"):
         import polar_packet_readout as packet_mode
 
         sample_rate = args.osc_acc_rate
@@ -507,6 +509,17 @@ def main(args):
         print(f"LSL output ready: {OUTLET_NAME}.")
         if comparison_outlet is not None:
             print(f"LSL comparison ready: {COMPARISON_NAME}.")
+        if mode == "two_breath":
+            run_two_breath(
+                args,
+                inlet,
+                outlet,
+                comparison_outlet,
+                pylsl.local_clock,
+                capture_anchor,
+                comparison_id,
+            )
+            return
         if mode == "magnitude":
             input(
                 "Press Enter to begin 20 seconds of Polar-only setup. "
@@ -702,6 +715,13 @@ def arguments(argv=None):
     )
     modes = cli.add_mutually_exclusive_group()
     modes.add_argument(
+        "--two-breath-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const="two_breath",
+        help="use 30 s unpaced range and two 10 s paced breaths from Mini OSC packets",
+    )
+    modes.add_argument(
         "--posture-setup",
         dest="comparison_mode",
         action="store_const",
@@ -728,15 +748,19 @@ def arguments(argv=None):
             *COMPARISON_LEVELS,
             MAGNITUDE_LEVELS[1],
             PACKET_LEVELS[1],
+            *TWO_BREATH_LEVELS,
         ),
         default="setup-choice",
         help="choose which of the paired readouts appears in the live display",
     )
     args = cli.parse_args(argv)
     if args.osc_acc_address is not None:
-        if args.osc_acc_rate is None or args.comparison_mode is not None:
+        if args.osc_acc_rate is None or args.comparison_mode not in (
+            None,
+            "two_breath",
+        ):
             cli.error(
-                "OSC packet comparison needs --osc-acc-rate and its own three-level setup"
+                "OSC packet comparison needs --osc-acc-rate and its packet or two-breath setup"
             )
         if (
             not args.osc_acc_address.startswith("/")
@@ -746,7 +770,9 @@ def arguments(argv=None):
                 "Specify an OSC address beginning with / and a port from 1 through 65535"
             )
         args.osc_port = 9000 if args.osc_port is None else args.osc_port
-        args.comparison_mode = "packet"
+        args.comparison_mode = args.comparison_mode or "packet"
+    elif args.comparison_mode == "two_breath":
+        cli.error("--two-breath-setup requires --osc-acc-address and --osc-acc-rate")
     elif args.osc_acc_rate is not None or args.osc_port is not None:
         cli.error("--osc-acc-rate and --osc-port require --osc-acc-address")
     requested = args.feedback_mapping
@@ -755,6 +781,10 @@ def arguments(argv=None):
         cli.error("--feedback-mapping must match the selected comparison setup")
     if args.posture_depth_check and args.comparison_mode != "posture":
         cli.error("--posture-depth-check requires --posture-setup")
+    if args.comparison_mode == "two_breath" and args.min_anchor_gap_deg != 0:
+        cli.error(
+            "--min-anchor-gap-deg applies to three-level calibration, not two-breath setup"
+        )
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:
         cli.error("--anchor-s must be positive")
     if (

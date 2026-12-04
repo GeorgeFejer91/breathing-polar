@@ -41,8 +41,12 @@ export const CONTROL_CHANNELS = [
     color: '#b34f17', shape: WINNER_STYLES[1][1]},
   {id: 'control_gravity_fast', label: 'Magnitude correction · fast smoothing', controlLabel: 'Correction · fast smoothing',
     method: 'control-gravity-fast', color: '#397436', shape: 'M.5 .5H11.5V11.5H.5ZM3.5 3.5V8.5H8.5V3.5Z', initial: true},
+  {id: 'control_repeat_setup', label: 'Two-breath setup', method: 'control-repeat-setup',
+    color: '#006778', shape: WINNER_STYLES[1][1]},
+  {id: 'control_repeat_setup_gain', label: 'Two-breath setup · calibrated gain', method: 'control-repeat-setup-gain',
+    color: '#aa394c', shape: WINNER_STYLES[0][1]},
 ];
-const CONTROL_VERSION = 'repeat-differences';
+const CONTROL_VERSION = 'two-breath-setup';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];
 const REPEAT_CHANNELS = [...CONTROL_CHANNELS,
@@ -249,6 +253,14 @@ function drawPanel(series, gain, controlScale) {
 export function createComparison(onChange) {
   const controls = document.getElementById('comparison-fields');
   const charts = document.getElementById('comparison-charts');
+  const controlKey = document.getElementById('control-chart-key');
+  const recordingKey = document.getElementById('control-chart-recordings');
+  const keyItems = [CHANNELS[0], ...CONTROL_CHANNELS].map(channel => {
+    const item = html('li');
+    item.append(signalSymbol(channel.shape, channel.color), html('span', 'comparison-label', channel.label));
+    controlKey.querySelector('ul').append(item);
+    return [channel.id, item];
+  });
   const message = document.getElementById('comparison-status');
   const readout = document.getElementById('comparison-values');
   const details = document.getElementById('comparison-details');
@@ -445,7 +457,12 @@ export function createComparison(onChange) {
     showOtherSummary();
     loadSelectedWinners();
   }
-  function loadControl() {
+  function loadControl(readout = null) {
+    if (CONTROL_CHANNELS.some(channel => channel.id === readout)) {
+      for (const {channel, box} of fields) {
+        if (channel.source === 'control') box.checked = channel.id === readout;
+      }
+    }
     fields.find(({channel}) => channel.id === 'vernier_calibrated').box.checked = true;
     loadControlScores();
     if (!winnerTracks.has('control') && !pending.has('control')) loadWinners('control', winnerColumns.get('control'));
@@ -528,6 +545,12 @@ export function createComparison(onChange) {
       }
       chart = series.length ? drawPanel(series, gain, useControl ? controlScale : null) : null;
       charts.replaceChildren(...(chart ? [chart.panel] : []));
+      controlKey.hidden = !useControl || !chart;
+      if (!controlKey.hidden) {
+        const ids = new Set(series.map(trace => trace.id));
+        for (const [id, item] of keyItems) item.hidden = !ids.has(id);
+        recordingKey.textContent = recordings.map(i => ['Pilot 1 · solid', 'Pilot 2 · dashed', 'Average of both pilots · dotted'][i]).join(' / ');
+      }
       readout.replaceChildren();
       details.hidden = !chart;
       let status = '';

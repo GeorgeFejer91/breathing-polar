@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=repeat-differences';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=two-breath-setup';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -364,14 +364,14 @@ function restoreView(useReplayDefaults = false) {
   comparison.select('none');
 }
 
-function setControlView(enabled) {
+function setControlView(enabled, readout = null) {
   controlView.checked = enabled;
   gainControl.disabled = enabled || dataset !== published || !comparison.ready;
   for (const id of ['other-waveform-options', 'participant-display', 'participant-comparison-notes', 'default-view-note']) {
     get(id).hidden = enabled;
   }
   for (const id of ['control-waveforms', 'control-comparison-note']) get(id).hidden = !enabled;
-  if (enabled) comparison.loadControl();
+  if (enabled) comparison.loadControl(readout);
 }
 
 controlView.addEventListener('change', () => { setControlView(controlView.checked); render(); });
@@ -464,7 +464,7 @@ document.fonts.ready.then(() => {
   const controlLabels = new ResizeObserver(entries => {
     for (const {target, contentRect} of entries) fit(target, contentRect.width);
   });
-  get('control-waveforms').querySelectorAll('.comparison-label').forEach(label => controlLabels.observe(label));
+  document.querySelectorAll('#control-waveforms .comparison-label, #control-chart-key .comparison-label').forEach(label => controlLabels.observe(label));
   for (const id of ['control-scores', 'control-repeat-scores', 'axis-scores']) {
     const table = get(id);
     for (const header of table.querySelectorAll('thead th:not(:first-child)')) {
@@ -510,14 +510,15 @@ async function loadPublished() {
   if (request === 0) {
     const shouldPlay = frameRequest !== null ||
       (autoplayPending && !matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const plot = new URLSearchParams(location.search).get('plot');
+    const params = new URLSearchParams(location.search);
+    const plot = params.get('plot');
     if (published) {
       const scoredTrial = plot === 'harmonic' || plot === 'control';
       position = (scoredTrial ? trials.findIndex(trial => trial.repeat === 5) : firstTrackingTrial) * trialDuration;
     }
     showDataset(published ?? demo, status);
     if (published && plot === 'control') {
-      setControlView(true);
+      setControlView(true, params.get('readout'));
       render();
     } else if (shouldPlay) start();
   } else if (published) {

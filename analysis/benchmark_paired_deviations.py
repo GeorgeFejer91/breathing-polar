@@ -15,6 +15,7 @@ from reconstruct_pilot_feedback import ROOT
 STEP_MS = 100
 CYCLE_MS = 10000
 DEPTH_FLOOR = 0.05
+LAG_TICKS = np.arange(-15, 16)
 
 
 def matched_indices(trial_a, trial_b):
@@ -277,10 +278,9 @@ def summarize(records, methods):
     }
 
 
-def evaluate(trials, estimates, methods, repeats=(5, 6)):
-    """Score paired attempts from one or both pilots. Estimate rows follow each full Trial.elapsed_ms."""
-    if len(set(repeats)) != 2 or len(repeats) != 2 or len(set(methods)) != len(methods):
-        raise ValueError("Provide two distinct repeats and unique method names")
+def repeat_pairs(trials, repeats):
+    if len(set(repeats)) != 2 or len(repeats) != 2:
+        raise ValueError("Provide two distinct repeats")
     pairs = {}
     for trial in trials:
         if trial.repeat in repeats:
@@ -294,27 +294,163 @@ def evaluate(trials, estimates, methods, repeats=(5, 6)):
     conditions = {key[1] for key in pairs}
     if set(pairs) != {(p, c) for p in pilots for c in conditions}:
         raise ValueError("Expected the same conditions in each pilot")
+    return [
+        (group[repeats[0]], group[repeats[1]]) for _, group in sorted(pairs.items())
+    ]
+
+
+def evaluate(trials, estimates, methods, repeats=(5, 6)):
+    """Score paired attempts from one or both pilots. Estimate rows follow each full Trial.elapsed_ms."""
+    if len(set(methods)) != len(methods):
+        raise ValueError("Provide unique method names")
     records = [
-        pair_record(group[repeats[0]], group[repeats[1]], estimates, methods)
-        for _, group in sorted(pairs.items())
+        pair_record(a, b, estimates, methods) for a, b in repeat_pairs(trials, repeats)
     ]
     return {
         "balanced": summarize(records, methods),
         "pilots": {
             str(p): summarize([row for row in records if row["pilot"] == p], methods)
-            for p in pilots
+            for p in sorted({row["pilot"] for row in records})
         },
         "pairs": records,
+    }
+
+
+def lag_profile(a, b, estimates):
+    """Compare belt(t) to Polar(t + shift) on exactly the same observations at every shift."""
+    ia, ib = matched_indices(a, b)
+    edge = int(max(abs(LAG_TICKS)))
+    ia, ib = ia[edge:-edge], ib[edge:-edge]
+    belt = a.references[ia, 1] - b.references[ib, 1]
+    pa = estimates[a.pilot, a.number][ia[:, None] + LAG_TICKS]
+    pb = estimates[b.pilot, b.number][ib[:, None] + LAG_TICKS]
+    differences = pa - pb  # matched time × shift × method
+    valid = np.isfinite(belt) & np.isfinite(differences).all(axis=(1, 2))
+    if valid.sum() < 300:
+        raise ValueError(
+            "Less than 30 shared seconds across all tested shifts and methods"
+        )
+    x = differences[valid] - differences[valid].mean(axis=0)
+    y = belt[valid] - belt[valid].mean()
+    covariance = np.einsum("i,ijk->jk", y, x)
+    scale = np.linalg.norm(y) * np.linalg.norm(x, axis=0)
+    correlations = np.divide(
+        covariance, scale, out=np.full_like(scale, np.nan), where=scale > 1e-12
+    )
+    gains = covariance / (y @ y) if y @ y > 1e-12 else np.full_like(scale, np.nan)
+    return int(valid.sum()), np.stack((correlations, gains), axis=-1)
+
+
+def best_lag(profile):
+    """Maximize signed r. Ties prefer smallest absolute shift, then the earlier sample."""
+    r = profile[:, 0]
+    finite = np.flatnonzero(np.isfinite(r))
+    if not len(finite):
+        return None
+    ties = finite[np.isclose(r[finite], np.max(r[finite]), atol=1e-12, rtol=0)]
+    return int(ties[np.argmin(np.abs(LAG_TICKS[ties]))])
+
+
+def timing_diagnostic(trials, estimates, methods):
+    """Retrospective shift audit. Both selection and scoring use recorded belt differences."""
+    earlier = repeat_pairs(trials, (2, 3))
+    held = repeat_pairs(trials, (5, 6))
+    if [(a.pilot, a.condition) for a, _ in earlier] != [
+        (a.pilot, a.condition) for a, _ in held
+    ]:
+        raise ValueError(
+            "Earlier and test repeats must cover the same pilot and condition cells"
+        )
+    for pilot in {a.pilot for a, _ in held}:
+        last_setup = max(t.number for pair in earlier for t in pair if t.pilot == pilot)
+        first_test = min(t.number for pair in held for t in pair if t.pilot == pilot)
+        if last_setup >= first_test:
+            raise ValueError(
+                "Lag-selection trials must precede all test trials in each recording"
+            )
+
+    def scores(row):
+        return {
+            key: float(v) if np.isfinite(v) else None
+            for key, v in zip(("delta_r", "delta_gain"), row, strict=True)
+        }
+
+    def at_lag(profile, index):
+        if index is None:
+            return {"shift_s": None, **scores((np.nan, np.nan))}
+        return {
+            "shift_s": float(LAG_TICKS[index] * STEP_MS / 1000),
+            **scores(profile[index]),
+        }
+
+    early_ticks, early_profiles = zip(
+        *(lag_profile(a, b, estimates) for a, b in earlier), strict=True
+    )
+    held_ticks, held_profiles = zip(
+        *(lag_profile(a, b, estimates) for a, b in held), strict=True
+    )
+    early_mean, held_mean = (
+        np.mean(early_profiles, axis=0),
+        np.mean(held_profiles, axis=0),
+    )
+    zero = int(np.flatnonzero(LAG_TICKS == 0)[0])
+    results = {}
+    for column, name in enumerate(methods):
+        test = held_mean[:, column]
+        pair_maxima = []
+        for (a, b), count, profile in zip(held, held_ticks, held_profiles, strict=True):
+            curve = profile[:, column]
+            pair_maxima.append(
+                {
+                    "pilot": a.pilot,
+                    "condition": a.condition,
+                    "trials": [a.number, b.number],
+                    "ticks": count,
+                    **at_lag(curve, best_lag(curve)),
+                }
+            )
+        mean_best = [
+            np.mean([p[k] for p in pair_maxima])
+            if all(p[k] is not None for p in pair_maxima)
+            else np.nan
+            for k in ("delta_r", "delta_gain")
+        ]
+        results[name] = {
+            "zero_shift": at_lag(test, zero),
+            "common_from_earlier_repeats": at_lag(
+                test, best_lag(early_mean[:, column])
+            ),
+            "retrospective_common_maximum": at_lag(test, best_lag(test)),
+            "retrospective_mean_of_pair_maxima": scores(mean_best),
+            "retrospective_pair_maxima": pair_maxima,
+        }
+    return {
+        "selection_repeats": [2, 3],
+        "test_repeats": [5, 6],
+        "pairs_per_split": len(held),
+        "selection_ticks": sum(early_ticks),
+        "test_ticks": sum(held_ticks),
+        "search_ticks": LAG_TICKS.tolist(),
+        "tick_ms": STEP_MS,
+        "shift_convention": "A positive shift compares later Polar values to the current belt difference.",
+        "methods": results,
     }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
-    directory = parser.parse_args().replay
-    trials = [t for t in load_trials(directory) if t.repeat in (5, 6)]
-    estimates, methods = released_estimates(directory, trials)
-    print(json.dumps(evaluate(trials, estimates, methods), indent=2, allow_nan=False))
+    parser.add_argument(
+        "--timing",
+        action="store_true",
+        help="Run the same-cue timing diagnostic instead of the default score report",
+    )
+    args = parser.parse_args()
+    repeats = (2, 3, 5, 6) if args.timing else (5, 6)
+    trials = [t for t in load_trials(args.replay) if t.repeat in repeats]
+    estimates, methods = released_estimates(args.replay, trials)
+    analyze = timing_diagnostic if args.timing else evaluate
+    print(json.dumps(analyze(trials, estimates, methods), indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

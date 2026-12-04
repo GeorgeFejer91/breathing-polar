@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=axis-comparison-2">
+  <link rel="stylesheet" href="replay/replay.css?v=two-breath-setup">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=axis-comparison"></script>
+  <script type="module" src="replay/replay.js?v=two-breath-setup"></script>
 </head>
 <body>
   <main>
@@ -142,9 +142,13 @@
         <p class="note">Turn on <strong>Gain</strong> to see how each selected Polar method would have displayed the recorded breathing at the original trial gain. Select <strong>Original Vernier feedback</strong> to show the original trace alongside it in the five-second preview. This plot shows the full 40-second trial.</p>
         <p class="note">The gray curve shows the target. The target dot’s color reflects the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
       </div>
-      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="#control-benchmark-title">Bio-responsiveness scores</a> · <a href="#repeat-difference-plot">See what changed between attempts</a> · <a href="#axis-comparison">Compare three Polar readouts</a></p>
+      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="#control-benchmark-title">Bio-responsiveness scores</a> · <a href="#repeat-difference-plot">See what changed between attempts</a> · <a href="#axis-comparison">Compare four Polar readouts</a></p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
+      <div id="control-chart-key" hidden>
+        <p id="control-chart-recordings" class="note"></p>
+        <ul aria-label="Plotted signals"></ul>
+      </div>
       <details id="comparison-details" hidden>
         <summary>Values at the replay time</summary>
         <ul id="comparison-values"></ul>
@@ -188,7 +192,7 @@
       <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="#ref-lachaux">Phase-locking method</a></p>
       <p class="note">The Replay rank column matches the marker numbers in Display settings. <strong>Polar only</strong> includes paced, uncued, and no-setup trackers. <strong>Direct sample</strong> uses the latest native sample in each packet with a recent baseline. The scores are exploratory and evaluate recorded movement. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a></p>
       <h3 id="control-benchmark-title">Bio-responsiveness against Vernier</h3>
-      <p class="note">The three Polar traces shown by default use the same gain. Select <strong>Correction · higher gain</strong> in Display settings to compare a larger movement range. A rise or fall gain of 1 means the Polar estimate moves as far as the belt. Level error is RMSE in setup spans. These pilots followed a breathing cue. The <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#faster-packet-delivery-and-voluntary-breathing">separate placement and breath-hold analysis</a> uses other recordings. <a href="?plot=control#screen-box">Plot magnitude correction against Vernier and uncorrected tilt</a></p>
+      <p class="note">A rise or fall gain of 1 means the Polar estimate moves as far as the belt. Level error is RMSE in setup spans. The two wearers followed a breathing cue. Plot their two-breath setup against Vernier with <a href="?plot=control&amp;readout=control_repeat_setup#waveform-comparison">fixed gain</a> or <a href="?plot=control&amp;readout=control_repeat_setup_gain#waveform-comparison">gain calibrated from their setup breaths</a>. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#faster-packet-delivery-and-voluntary-breathing">Placement and breath-hold analysis</a></p>
       <p class="note" id="control-scores-status" role="status">Loading bio-responsiveness scores.</p>
       <p class="note benchmark-scroll-hint" id="control-scroll-hint">Scroll the table for phase, movement gain and level error.</p>
       <div class="benchmark-scroll" id="control-scores" role="region" aria-labelledby="control-benchmark-title" aria-describedby="control-scroll-hint" tabindex="0" hidden>
@@ -229,14 +233,15 @@
         <figcaption class="note">These baseline intervals contain no recorded target samples or labeled hold commands. For Pilot 1, the fast Polar trace had r = 0.570, rise/fall gains of 0.869/0.852, and averaged 0.93 setup spans above Vernier. For Pilot 2, r was 0.630, rise/fall gains were 0.363/0.361, and the trace averaged 0.10 setup spans above Vernier. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_pilot_baselines.py">Relaxation scoring</a></figcaption>
       </figure>
       <details id="axis-comparison">
-        <summary>Compare three Polar readouts with Vernier</summary>
+        <summary>Compare four Polar readouts with Vernier</summary>
         <p class="note">The first score measures agreement with the belt on 24 paced trials. The second measures how well Polar followed differences between two attempts at the same cue.</p>
-        <div class="benchmark-scroll" id="axis-scores" role="region" aria-label="Three Polar readouts against Vernier" tabindex="0">
+        <div class="benchmark-scroll" id="axis-scores" role="region" aria-label="Four Polar readouts against Vernier" tabindex="0">
           <table class="benchmark-table control-scores-table">
             <caption class="benchmark-caption">Held-out paced trials and 12 pairs of attempts</caption>
             <thead><tr><th scope="col">Readout</th><th scope="col">Paced r</th><th scope="col" aria-label="Correlation of repeat differences">Repeat r</th></tr></thead>
             <tbody>
               <tr><th scope="row"><a href="#control-gravity-fast">Fast Polar</a></th><td>0.700</td><td>0.182</td></tr>
+              <tr><th scope="row"><a href="polar-tracking/control/#repeat-setup-tilt">Repeat-setup tilt</a></th><td>0.700</td><td>0.194</td></tr>
               <tr><th scope="row"><a href="polar-tracking/control/#radial-correction">Radial correction</a></th><td>0.663</td><td>0.179</td></tr>
               <tr><th scope="row"><a href="polar-tracking/control/#sobi-tilt">SOBI tilt</a></th><td>0.441</td><td>0.140</td></tr>
             </tbody>
@@ -244,10 +249,10 @@
         </div>
         <figure class="breathing-figure axis-traces">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/pilot-axis-comparison-mobile.svg">
-            <img src="replay/pilot-axis-comparison.svg" loading="lazy" alt="Vernier and three Polar estimates during the final three-minute baseline in each pilot, on one fixed scale">
+            <source media="(max-width: 40rem)" srcset="replay/pilot-axis-comparison-mobile.svg?v=repeat-setup">
+            <img src="replay/pilot-axis-comparison.svg?v=repeat-setup" loading="lazy" alt="Vernier and four Polar estimates during the final three-minute baseline in each pilot, on one fixed scale">
           </picture>
-          <figcaption class="note">All three estimates averaged about one setup span above Vernier in Pilot 1. In Pilot 2 the fast and radial traces averaged about 0.10 spans above Vernier, and the SOBI trace averaged 0.99 spans above. <a href="polar-tracking/control/">Methods, phase locking, movement gains and breath-hold results</a></figcaption>
+          <figcaption class="note">In Pilot 1 the four Polar estimates averaged 0.92 to 1.00 setup spans above Vernier. In Pilot 2 the fast and radial traces averaged 0.10 spans above Vernier, repeat-setup tilt averaged 0.28 spans above, and SOBI tilt averaged 0.99 spans above. <a href="polar-tracking/control/">Methods, phase locking, movement gains and breath-hold results</a></figcaption>
         </figure>
       </details>
       <h3 id="turn-detection">Inhale and exhale turn detection</h3>
@@ -262,7 +267,7 @@
       <p>Trackers estimate relative chest motion from the Polar H10 accelerometer. Positive movement represents expansion with the calibrated or assumed strap orientation. The leaderboard compares these estimates with the Vernier belt and the paced target. <a href="#polar-turn-methods">Turn detectors</a> · <a href="#polar-score-methods">Benchmark scores</a></p>
 
       <h3>Fixed-scale bio-responsiveness comparison</h3>
-      <p>These six traces use all three Polar H10 axes and a 20 s paced cue for orientation and timing setup. Tracking uses Polar samples alone. Levels are shown on a common axis without clipping. All five scores compare against the measured Vernier waveform on the same 24 reserved trial windows, weighting both pilots and all six conditions equally.</p>
+      <p>These eight traces use all three Polar H10 axes and a 20 s paced cue for orientation and timing setup. Tracking uses Polar samples alone. Levels are shown on a common axis without clipping. All five scores compare against the measured Vernier waveform on the same 24 reserved trial windows, weighting both pilots and all six conditions equally.</p>
 
       <h4 id="control-gravity-base">Tilt without magnitude correction</h4>
       <p><strong>Plain language.</strong> Uses how the strap tilts, with a fixed center and the same smoothing, timing and gain as the corrected trace. The typical setup movement helps define the scale.</p>
@@ -293,6 +298,16 @@
       <p><strong>Plain language.</strong> Uses faster direct tilt with a larger display response around the midpoint.</p>
       <p><strong>Technical calculation.</strong> Apply <a href="#control-direct-tilt">direct tilt</a> with the same settings and replace display gain 0.8 with 1.4.</p>
       <p><strong>Sources.</strong> Study-developed gain comparison. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/export_control_replay.py">Replay projection</a></p>
+
+      <h4 id="control-repeat-setup">Two-breath setup</h4>
+      <p><strong>Plain language.</strong> The wearer follows two ten-second breaths during setup. The Polar compares how the strap tilts at the same point in each breath and reduces the influence of sideways movement that differed between them. It keeps that setting as the wearer breathes. A steady measured angle keeps its level, and the signal can go beyond the setup range.</p>
+      <p><strong>Technical calculation.</strong> Average the latest 120 ms of acceleration in each packet, correct its magnitude and smooth the result with a 0.12 s time constant. Use the earlier range capture for center and scale. Compare the two setup cycles point by point to fit a fixed sideways adjustment with shrinkage 0.25. A correction from recent changes in tilt settles to zero when the strap is still. The display gain is 0.8.</p>
+      <p><strong>Sources.</strong> <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_repeat_setup.py">Two-breath setup and evaluation</a></p>
+
+      <h4 id="control-repeat-setup-gain">Two-breath setup · calibrated gain</h4>
+      <p><strong>Plain language.</strong> This version uses the two setup breaths to set both the midpoint and how far the display moves. A larger or smaller breath can still move the display beyond the levels seen in setup. It also lets sideways tilt contribute more when the setup measurements support it.</p>
+      <p><strong>Technical calculation.</strong> Use the <a href="#control-repeat-setup">two-breath setup</a> with shrinkage 0.03. For each setup breath, take the 10th and 90th percentiles of the measured tilt estimate and of the cue. Average the low points and the high points across the two breaths. Match both Polar anchors to the cue anchors and freeze that midpoint and gain for tracking. A measured anchor span below 0.05 leaves the estimate unavailable.</p>
+      <p><strong>Sources.</strong> <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_repeat_setup.py">Two-breath adjustment settings</a></p>
 
       <h4 id="control-repeat-r">Correlation of changes between attempts</h4>
       <p><strong>Plain language.</strong> When the measured breath was higher or lower on the second attempt, did the Polar estimate follow the change? The recorded cue provides a comparison for a signal that largely repeats itself.</p>

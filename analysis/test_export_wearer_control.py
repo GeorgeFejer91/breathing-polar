@@ -139,7 +139,7 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
-            if mode != "packet":
+            if mode not in ("packet", "two_breath"):
                 setup[f"{mode}_check"]["corrected_calibration"] = (
                     {} if corrected_available else None
                 )
@@ -246,6 +246,15 @@ class WearerExportTest(unittest.TestCase):
 
     def test_packet_lead_scores_holds_with_one_shared_calibration(self):
         self.assert_comparison_scores_holds("packet")
+
+    def test_two_breath_levels_score_the_same_holds_as_the_selected_gain(self):
+        self.assert_comparison_scores_holds("two_breath")
+
+    def test_failed_setup_cannot_supply_a_reference_for_export(self):
+        self.make_recording()
+        self.setup.write_text('{"status": "setup_failed"}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "failed Polar setup"):
+            self.export()
 
     def assert_comparison_scores_holds(self, mode):
         labels = COMPARISON_MODES[mode]
