@@ -257,6 +257,11 @@ representation.
   0.662 to 0.654. The stronger beat weight selected for level error lost
   more waveform agreement. A simulated independent change in beat shape
   displaced a stable hold.
+- [x] [Stress-test fixed readouts on independent human plateaus](../analysis/README.md#compare-fixed-readouts-on-independent-human-plateaus).
+  Three of six held-out FOSTER records had a qualifying belt plateau pair.
+  The gated acceleration estimate recovered gains of 2.01, 0.58 and 1.84
+  and reached median r = 0.080 during spontaneous breathing. The archive
+  used one chest acceleration axis and an abdominal belt.
 - [ ] Improve contemporaneous peaks and troughs with an independently
   set Polar scale. Test whether alternate strap placement or calibration
   positions supply a distinguishable signal when breathing and posture

@@ -943,6 +943,58 @@ this return toward zero during holds when high-pass filtering is active.
 These records do not supply a qualified absolute hold reference for
 testing the Polar candidates. [BIOPAC guidance on respiration holds](https://www.biopac.com/wp-content/uploads/Respiration-QA.pdf#page=5)
 
+### Compare fixed readouts on independent human plateaus
+
+Run `uv run analysis/audit_foster_holds.py <directory-with-FOSTER-CSVs>`.
+The FOSTER dataset records one dorsoventral chest acceleration axis and
+an abdominal electro-resistive belt on the same 10 kHz clock. The
+published protocol starts with spontaneous breathing and then alternates
+an inspiratory hold, more breathing, and an expiratory hold. Use files
+`sub001.csv` through `sub008.csv` from the official CSV archive. This is
+an exploratory test of one sensor axis with a separate level reference.
+The sensor is not a Polar H10 and the reference is not Vernier.
+[Study and protocol](https://www.nature.com/articles/s41597-025-05694-2)
+· [Original FOSTER archive](https://osf.io/3u6yb/)
+
+Average completed 100 ms acquisition blocks and date each output at
+the end of its block. Fix one accelerometer polarity from the first two
+people's setup segments, then use that sign for all six recipients.
+In each recipient, give each stream its own scale and center from
+seconds 5–65. Score spontaneous waveform agreement from 65–275 s.
+Reference interpeak times in that segment varied from 2.3 to 9.8 s
+across the six records' 10th and 90th percentiles.
+
+The archive's CSVs provide signals and their acquisition clock. To locate
+candidate holds, look only at the reference after 295 s. Require two
+ordered four-second windows whose reference 5th–95th percentile ranges
+are each at most 0.25 of the setup span. The upper window must sit at
+least 0.80 setup units above the late quiet median. Require the lower
+window to start at least 12 s later and lie at least 0.80 units below
+the upper window. When several pairs qualify, choose the largest reference
+separation. Three of the six recipient records qualify. These are
+belt-defined plateaus consistent with the task order. The segment
+selection has no airflow labels or independent recorded onset markers.
+Level errors and drift are measured in units of each stream's setup span.
+
+| Fixed readout | Median spontaneous r, six recipients | Median high-to-low gain, three pairs | Median absolute upper error | Median absolute lower error |
+| --- | ---: | ---: | ---: | ---: |
+| Latest completed 100 ms block | 0.063 | 1.84 | 0.88 | 2.59 |
+| Exponential smoothing, 0.2 s | 0.050 | 1.84 | 0.88 | 2.56 |
+| Trailing median, 0.9 s | −0.020 | 1.84 | 0.88 | 2.53 |
+| Exponential smoothing with a gated timing correction | 0.080 | 1.84 | 0.87 | 2.56 |
+
+The gated timing readout gave high-to-low gains of 2.01, 0.58, and 1.84.
+On the three pairs, the median absolute first-to-last-second change in
+the reference was 0.095 at the upper plateau and 0.010 at the lower
+plateau. For the gated readout these changes were 0.461 and 0.206. An
+offline diagnostic centered each stream within separate 30 s windows
+and still yielded median spontaneous r = 0.101. This tests whether offset
+variation alone accounts for the low correlation. It uses future data
+within each window and erases offsets between windows, so it is ineligible for
+feedback. These data show the sensitivity of the fixed readings to the
+sensor/reference arrangement. The paired Polar/Vernier wearer-directed
+study remains necessary for validating user control.
+
 ### Check the Vernier force reference before scoring holds
 
 Record a benchtop XDF using the same raw Vernier `Respiration`/`Force`
