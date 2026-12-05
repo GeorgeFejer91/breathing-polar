@@ -227,11 +227,11 @@ each original input. Use the same signed factors for negative travel.
 | 4:1 | 2 mm | 6 mm | 1 mm | 3 mm |
 
 Record the actual A and B stage positions after conversion. The carriage
-parts average these measured positions. A physical transmission from
-wearable chest and waist tapes still needs to be qualified. With the
-same stage motion, compare completed 100 and 360 ms packets when they
-are available. Keep the ratio fixed and record how much room the
-physical neutral leaves for high and low breaths.
+parts average these measured positions. The [tape reducers](#convert-raw-tape-motion-before-the-averaging-pulley)
+provide a printable transmission for bench testing with unscaled inputs.
+With the same stage motion, compare completed 100 and 360 ms packets
+when they are available. Keep the ratio fixed and record how much room
+the physical neutral leaves for high and low breaths.
 
 For a wider-range prototype, use the
 [fixed-neutral travel test](../../analysis/README.md#keep-one-neutral-through-the-full-chest-and-waist-travel).
@@ -256,6 +256,94 @@ carriage and the feedback. Keep the condition name fixed across related
 one-input plateaus so `single_input_steps` reports their gains. For a
 combined step, divide the change between its two recorded plateau
 levels by the change in the measured input mean.
+
+### Convert raw tape motion before the averaging pulley
+
+Each capstan has a 72 mm input pitch radius and a smaller output groove.
+Print one chest and one waist part for the same preset. The larger face
+lies flat on the print bed. The nominal part is 147 mm across and
+25 mm thick. Label the parts with location and ratio after printing.
+The [OpenSCAD assembly](tape_reducer.scad) shows the output leads in red
+and raw input leads in blue.
+
+![CAD view of the chest capstan above the waist capstan, with the two red output leads aligned at the center](tape-reducer-routing.png)
+
+| Combined reduction | Chest capstan | Waist capstan | Output pitch radii, chest / waist |
+|---|---|---|---:|
+| 2:1 | [STL](capstan-chest-2-to-1.stl) | [STL](capstan-waist-2-to-1.stl) | 18 / 54 mm |
+| 3:1 | [STL](capstan-chest-3-to-1.stl) | [STL](capstan-waist-3-to-1.stl) | 12 / 36 mm |
+| 4:1 | [STL](capstan-chest-4-to-1.stl) | [STL](capstan-waist-4-to-1.stl) | 9 / 27 mm |
+
+1. Use two 685ZZ bearings per capstan and a smooth 5 mm axle. Measure the
+   11.15 mm modeled seats on the print. Fit one bearing from each face
+   with a 15 mm metal spacer between the inner rings. Clamp through
+   narrow spacers that contact only the inner rings. Leave 10 mm between
+   the mounting board and the capstan's rear face for the cord and knot.
+   Verify that the hub spins freely after tightening and that neither
+   cord rubs the board, fasteners, or bearing.
+   [NSK 685ZZ dimensions](https://www.nsk.com/content/dam/nsk/am/en_us/documents/bearings-americas/Bearing-and-Linear-Replacement-Guide.pdf#page=29)
+2. With the averaging sheave at its neutral center, mount the chest
+   axle 318.5 mm above it. Measure the chest output radius plus 11 mm
+   to the left of the rail centerline. Mount the waist axle 158.5 mm
+   above the sheave center and the waist output radius plus 11 mm to
+   the right of the rail centerline. The radii are in the table.
+   The vertical stagger lets the chest output pass in front of the
+   waist input rim. The output leads land 11 mm to either side of the rail
+   and 25 mm in front of the board, aligned with the two sheave legs.
+3. Use 1 mm low-stretch cord. Thread the input cord into the rear face
+   and the output cord into the front face. Park each exit opposite
+   its downward tangent so both have a half-turn of wrap at neutral.
+   The raw ends point outward, the chest lead on the left and the waist
+   lead on the right. The small-groove output ends point toward the rail.
+   Attach each to its corresponding end of the averaging cord and apply
+   enough carriage preload to keep all legs taut through reversal.
+   Equal tension on the two stage leads puts three times as much
+   tension on the waist input as on the chest input. Measure tension
+   and friction on the bench before using any arrangement on a wearer.
+
+An outward raw pull unwinds the large groove and takes up cord in
+the smaller groove. With chest and waist pulls `C` and `W` positive
+outward, stage positions measured positive down are `A = -C/(2R)`
+and `B = -3W/(2R)`. Carriage travel is `p = (A+B)/2 = -(C+3W)/(4R)`.
+The sign can be set by the Polar-only
+low-to-high setup when the H10 is added. Neither Vernier force nor
+airflow is used to set the capstan ratio. At 4:1, an outward 16 mm
+pull on the chest alone should move the carriage up 1 mm. The same
+pull on the waist alone should move it up 3 mm.
+
+Check each capstan with a raw-position gauge and a separate output
+gauge through both directions and small reversals. Then check the
+combined carriage against measured A and B and run a cancellation
+move of +12 mm chest with −4 mm waist. Add the H10 drive only
+after qualifying the carriage. Keep the H10 drum and tethers clear of
+the two stage leads. A separate board layout can put the H10 drum
+below the guide with its drive lead turned upward to the lower eye;
+its added return routing requires a separate clearance and reversal
+check.
+
+Report the reversal lost at each stage as well as at the H10 drum.
+If both capstan outputs lose motion in the same direction, half of each
+stage's lost travel contributes to the carriage error. Any lost travel
+in the carriage-to-H10 drive adds to that error. Compare the complete
+path with the 0.10 mm lost-motion assumption used in the simulations.
+
+The reducer envelope is ±110 mm on each input, with about 92.5°
+minimum wrap. Respect the separate ±20 mm carriage limit as well.
+The former includes the largest individual tape excursion, 107.9 mm,
+across the recorded normal, deep, and panting conditions after
+centering each tape on its first 20 s of normal breathing. The
+seated archive had a maximum of 29.7 mm using the 2–20 s center.
+These are tape recordings and CAD limits. Verify the printed path
+and its usable travel at the intended preload.
+
+All six meshes reproduced from source. The clearance check covers
+21 capstan pair poses and the two longest tested carriage lead cases.
+It checks cord length and the ratio at each pose, and identifies a
+deliberately displaced probe that touches a flange.
+
+```powershell
+python check_tape_reducer.py --openscad 'C:\Program Files\OpenSCAD\openscad.com'
+```
 
 ### Record the three displacement gauges
 

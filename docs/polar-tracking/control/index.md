@@ -1534,6 +1534,24 @@ real-time H10 target is still evaluated against Vernier in new wearer trials.
 
 **Sources.** [Reproduce the timing and amplitude comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-linkage-amplitude-from-reference-disagreement) · [PhysioNet expiratory occlusion archive](https://doi.org/10.13026/d767-e709)
 
+### How does the bench combine the two tapes mechanically?
+
+**Plain language.** Two printable drums turn pulls on the chest and
+waist tapes into movement at the averaging pulley. A 16 mm pull at
+the chest should move the pulley 1 mm at the 4:1 setting. The same
+pull at the waist should move it 3 mm. The three preset pairs use
+different drum sizes and leave the ratio fixed during feedback.
+
+**Technical calculation.** Both capstans have a 72 mm input pitch
+radius. Their output radii are 9 and 27 mm at 4:1. The existing
+pulley averages the output travel. The cord paths provide clearance
+for up to ±110 mm on each input, subject to the separate ±20 mm
+carriage travel. The CAD checks test this geometry. The printed
+parts and their friction, tension, and usable travel still need
+bench measurements before any wearer test.
+
+**Sources.** [Assembly dimensions and printable parts](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#convert-raw-tape-motion-before-the-averaging-pulley) · [Reproduce the geometry checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/check_tape_reducer.py)
+
 ### Can one setup leave enough room for both shallow and deep breaths?
 
 **Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.
