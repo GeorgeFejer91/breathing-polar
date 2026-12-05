@@ -3073,6 +3073,31 @@ pending.
 
 **Sources.** [Simulation and calibration](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#calibrate-the-drum-around-its-measured-shaft) · [Bench recording command](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-the-wide-drum-at-an-inclined-shaft)
 
+### Can tilt along the shaft distinguish a lean from a breath?
+
+**Plain language.** A breath turns the drum around its shaft, leaving the
+acceleration measured along that shaft unchanged. A lean can change that
+component. We used the difference to estimate how much the support had
+turned. With a simulated lean in the same direction as setup, the largest
+late-hold error fell from **2.447 to 0.570 mm**. With the opposite
+relationship between the two angles, it rose from **2.463 to 4.372 mm**.
+
+**Technical calculation.** Fit a fixed slope from inclination to projected
+rotation while the drum is locked at the middle mark. Use a 0.5° ridge and
+require at least 0.5° of inclination change for the fit. Subtract the
+slope times the current change in inclination from each measured angle.
+Model a 15 mm drum with 3:2 reduction and 0.10 mm of play. Compare half
+and full correction using the final 30 ms of each 36-sample modeled 200 Hz
+packet and a 10 Hz output. With one quarter of measured standing
+support motion applied to the virtual mount, full correction changed
+successful 0.48 mm reversal pairs from **441 to 442 of 444**. With full
+transfer, it changed passes from **356 to 352 of 444** and false control
+steps from **29 to 34**. Median waveform r against standing spirometry
+stayed near **0.82**. The cameras and spirometer recorded human movement.
+The drum, reversals and Polar samples were modeled.
+
+**Sources.** [Reproduce the locked-drum comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft) · [Standing camera and spirometer recordings](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes) · [Accelerometer inclination geometry](https://www.analog.com/en/resources/app-notes/an-1057.html)
+
 ### Can the feedback dot show a small change near a deep hold?
 
 **Plain language.** The wide drum can move farther than the marks used

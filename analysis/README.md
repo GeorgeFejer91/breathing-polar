@@ -5889,6 +5889,69 @@ the two endpoints, and the two 0.48 mm movements settled at 0.477 and
 0.468 mm. Each settled range was below 0.034 mm. The readout blanked
 during a packet gap and recovered at the commanded neutral position.
 
+### Correct drum height from the tilt along its shaft
+
+```powershell
+uv run analysis/benchmark_rotor_support_correction.py --data <standing-archive>
+```
+
+Use the straight back path, the front-to-back shaft, 3:2 reduction, 15 mm
+drum radius and 0.10 mm drum play. Calibrate the three marked drum positions
+from Polar XYZ. In the fitted frame let `x` and `y` span the plane of drum
+motion and let `z` lie along the shaft. `atan2(y, x)` gives drum angle and
+`atan2(z, hypot(x, y))` gives the inclination of the shaft. Turning the drum
+changes the first angle and leaves the second angle unchanged at fixed support
+orientation. A support rotation about the shaft can change the drum angle
+with the same inclination. The accelerometer alone cannot distinguish that
+motion from turning the drum.
+
+Fit the apparent drum angle versus inclination relative to the neutral
+middle mark while the drum is locked. Use an angular ridge of 0.5° in the
+denominator and limit the slope to ±3. With under 0.5° of observed
+inclination change in the setup, use zero correction. Multiply the slope
+by the current inclination change and subtract the result from the drum
+angle. Compare half and full correction to the same uncorrected readout.
+Apply the adjustment to each completed packet's XYZ readings before the
+last-30-ms estimate. The slopes between the three anchors continue past their
+setup levels. No reference waveform or future Polar sample enters tracking.
+
+In the virtual mount, use the initial standing support trajectory as the
+motion during a locked calibration. Use held-out people for the later
+tests. Transfer either one quarter or all of measured support changes in
+both angles to the modeled shaft. Add 2 mg of Gaussian noise during the
+locked capture and replay and quantize simulated XYZ to whole mg. Model
+200 Hz, 36 samples per notification, variable packet delay and 10 Hz output.
+Use the same quantized samples, fit scale and delivery for all three
+readouts. Spirometry supplies the standing waveform and depth comparisons.
+A second test imposes the same measured support movement on a 0.48 mm
+reversal and a fixed-length control. Passing requires a displayed step of
+at least 0.24 mm in the correct direction sustained for 0.20 s by one
+second, at least 0.24 mm settled, and zero sustained false crossings of
+the same threshold in the four-second control.
+
+| Support motion transfer | Successful pairs, no / half / full correction | False control steps, no / half / full correction | Spirometry r, no / half / full correction |
+|---|---:|---:|---:|
+| Quarter | 441 / 442 / 442 of 444 | 0 / 0 / 0 | 0.820 / 0.820 / 0.820 |
+| Full | 356 / 354 / 352 of 444 | 29 / 36 / 34 | 0.819 / 0.819 / 0.819 |
+
+The waveform scores summarize 39 standing trials from 13 reserved people.
+At quarter transfer, all three readouts reached phase locking of 0.873
+and per-breath depth r of about 0.705. With full transfer, applying the full
+correction changed peak/trough error from 0.431/0.459 to 0.432/0.462 setup
+spans. These results favor insulating the support mechanically in the
+physical comparison.
+
+An imposed oblique lean that matched the locked setup reduced the worst
+last-two-second error of the ±12 mm strap holds from 2.447 to 0.570 mm
+with full correction. When the imposed lean paired the same change in
+inclination with the opposite apparent drum rotation, full correction
+increased the error from 2.463 to 4.372 mm. These examples describe the
+specified simulated motion. A physical comparison requires locking the
+actual drum and measuring shaft angle, strap length and body motion
+independently.
+[Standing camera and spirometer recordings](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+· [Accelerometer inclination geometry](https://www.analog.com/en/resources/app-notes/an-1057.html)
+
 ### Record the exact OSC acceleration packets in the XDF
 
 When using OSC input, add `--record-raw-osc` to the live tracker
