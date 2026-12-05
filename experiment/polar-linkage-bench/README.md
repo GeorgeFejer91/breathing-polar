@@ -257,6 +257,52 @@ one-input plateaus so `single_input_steps` reports their gains. For a
 combined step, divide the change between its two recorded plateau
 levels by the change in the measured input mean.
 
+### Record the three displacement gauges
+
+Use an existing acquisition system that publishes the three gauge
+channels together, or use the [serial bridge](../../analysis/stream_combiner_gauges.py)
+with a gauge reader that implements the following request and reply.
+Each request asks the reader to take a fresh measurement of the three
+gauges together. Return the request ID, followed by calibrated positions
+in millimeters for stage A, stage B and the carriage. Use the actual
+positions under the gauge tips. The two stage channels use their middle
+setup locations as zero. The carriage gauge uses the fixed bench datum
+used for the three setup positions.
+
+```text
+READ,718421006
+718421006,-3.2000,1.4000,0.0600
+```
+
+Send each frame on its own ASCII line. The bridge chooses the initial
+request ID and increments it after every attempt. Reply with `NA` in
+the corresponding field if one gauge fails, for example
+`718421006,-3.2000,1.4000,NA`. A reader that already publishes LSL
+can emit `PolarLinkageTravel` directly, with `input_a_mm`, `input_b_mm`
+and `carriage_mm` as channel labels. [LSL outlet timestamps](https://labstreaminglayer.readthedocs.io/projects/liblsl/ref/outlet.html)
+
+From the repository root, replace `COM5` with the reader's port.
+
+```powershell
+uv run analysis/stream_combiner_gauges.py COM5 travel-audit.csv --source-id bench-gauges --hz 100 --max-roundtrip-ms 10
+```
+
+With Python directly, install `pylsl==1.18.2` and `pyserial==3.5` in the
+bench's virtual environment and use `python` in place of `uv run`.
+
+Subscribe to `PolarLinkageTravel` in LabRecorder before starting the
+motion program. The bridge waits for a subscriber. For each accepted
+reply it places the LSL timestamp halfway between the start of the
+request and receipt of the complete frame. If the reader measures
+inside that interval, a 10 ms round-trip limit bounds the timestamp
+error to at most 5 ms on the bridge clock. That bound assumes the
+reader acquires on request. Check the physical reader's behavior and
+the LabRecorder clock synchronization separately. The audit CSV
+keeps the actual round-trip windows and the reasons samples were
+skipped. Check accepted cadence and gaps before using timing scores.
+The serial request reads the gauges and leaves stage control to its
+own program. [Serial framing and timeouts](https://pyserial.readthedocs.io/en/latest/pyserial_api.html#serial.Serial.read_until)
+
 ### Run the same motion program at each ratio
 
 From the repository root, generate a fresh plan for each reduction.

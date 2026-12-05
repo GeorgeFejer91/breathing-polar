@@ -1,0 +1,241 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pylsl==1.18.2", "pyserial==3.5"]
+# ///
+"""Publish independently sampled bench displacement on a bounded LSL clock."""
+
+import argparse
+import csv
+import json
+import math
+import secrets
+from collections import Counter
+from dataclasses import dataclass
+from itertools import count
+from pathlib import Path
+from time import sleep
+
+TRAVEL_TYPE = "PolarLinkageTravel"
+TRAVEL_LABELS = ("input_a_mm", "input_b_mm", "carriage_mm")
+MAX_REPLY_BYTES = 96
+AUDIT_LABELS = (
+    "sequence",
+    "status",
+    "request_lsl_s",
+    "window_end_lsl_s",
+    "sample_lsl_s",
+    "half_roundtrip_s",
+    "ignored_replies",
+    *TRAVEL_LABELS,
+)
+
+
+@dataclass(frozen=True)
+class Poll:
+    start: float
+    stop: float
+    status: str
+    ignored: int
+    values: tuple[float, ...] | None = None
+
+    @property
+    def timestamp(self):
+        return (self.start + self.stop) / 2 if self.values is not None else None
+
+    @property
+    def half_roundtrip(self):
+        return (self.stop - self.start) / 2 if self.values is not None else None
+
+    def row(self, sequence):
+        values = (
+            self.values if self.values is not None else (math.nan,) * len(TRAVEL_LABELS)
+        )
+        return (
+            sequence,
+            self.status,
+            self.start,
+            self.stop,
+            self.timestamp,
+            self.half_roundtrip,
+            self.ignored,
+            *(v if math.isfinite(v) else "" for v in values),
+        )
+
+
+def parse_reply(line):
+    sequence, *fields = line.decode("ascii").rstrip("\r\n").split(",")
+    if not sequence.isdecimal() or len(fields) != len(TRAVEL_LABELS):
+        raise ValueError(
+            "Expected a request ID and three calibrated displacement values"
+        )
+    values = []
+    for field in fields:
+        if field == "NA":
+            values.append(math.nan)
+        else:
+            value = float(field)
+            if not math.isfinite(value):
+                raise ValueError("Use NA for a missing gauge value")
+            values.append(value)
+    return int(sequence), tuple(values)
+
+
+def poll_frame(port, sequence, clock, budget_s):
+    command = f"READ,{sequence}\n".encode("ascii")
+    start = clock()
+    if port.write(command) != len(command):
+        raise OSError("Gauge request was only partially written")
+    deadline = start + budget_s
+    ignored = 0
+    status = "timeout"
+    while (remaining := deadline - clock()) > 0:
+        port.timeout = remaining
+        packet = port.read_until(size=MAX_REPLY_BYTES)
+        stop = clock()
+        if not packet:
+            return Poll(start, stop, status, ignored)
+        if stop > deadline:
+            return Poll(start, stop, "late", ignored)
+        if not packet.endswith(b"\n"):
+            return Poll(start, stop, "incomplete", ignored)
+        try:
+            reply_to, values = parse_reply(packet)
+        except ValueError:
+            ignored += 1
+            status = "malformed"
+            continue
+        if reply_to != sequence:
+            ignored += 1
+            status = "wrong_id"
+            continue
+        available = sum(math.isfinite(v) for v in values)
+        if available == 0:
+            return Poll(start, stop, "missing_gauges", ignored)
+        status = "accepted" if available == len(TRAVEL_LABELS) else "partial"
+        return Poll(start, stop, status, ignored, values)
+    return Poll(start, clock(), status, ignored)
+
+
+def capture(port, push, output, *, clock, sleep, hz, budget_s, duration_s, first_id):
+    audit = csv.writer(output)
+    audit.writerow(AUDIT_LABELS)
+    tallies = Counter()
+    max_published_roundtrip = 0.0
+    start = clock()
+    try:
+        for sequence in count(first_id):
+            if duration_s is not None and clock() - start >= duration_s:
+                break
+            sample = poll_frame(port, sequence, clock, budget_s)
+            audit.writerow(sample.row(sequence))
+            output.flush()
+            if sample.values is not None:
+                push(sample.values, sample.timestamp)
+                max_published_roundtrip = max(
+                    max_published_roundtrip, sample.stop - sample.start
+                )
+            tallies[sample.status] += 1
+            next_poll = sample.start + 1 / hz
+            if duration_s is not None:
+                next_poll = min(next_poll, start + duration_s)
+            if (wait := next_poll - clock()) > 0:
+                sleep(wait)
+    except KeyboardInterrupt:
+        pass
+    elapsed = clock() - start
+    published = tallies["accepted"] + tallies["partial"]
+    return {
+        "requests": sum(tallies.values()),
+        "published": published,
+        "rate_hz": published / elapsed if elapsed > 0 else 0,
+        "max_published_roundtrip_ms": max_published_roundtrip * 1000
+        if published
+        else None,
+        "outcomes": dict(tallies),
+    }
+
+
+def lsl_outlet(pylsl, source_id, budget_ms):
+    stream = pylsl.StreamInfo(
+        "polar_linkage_gauges",
+        TRAVEL_TYPE,
+        len(TRAVEL_LABELS),
+        0,
+        pylsl.cf_double64,
+        source_id,
+    )
+    description = stream.desc()
+    description.append_child_value("timestamp_method", "host_request_reply_midpoint")
+    description.append_child_value("max_roundtrip_ms", str(budget_ms))
+    channels = description.append_child("channels")
+    for name in TRAVEL_LABELS:
+        channel = channels.append_child("channel")
+        channel.append_child_value("label", name)
+        channel.append_child_value("unit", "mm")
+    return pylsl.StreamOutlet(stream)
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("port", help="Gauge reader serial port such as COM5")
+    cli.add_argument("audit_csv", type=Path)
+    cli.add_argument("--source-id", required=True)
+    cli.add_argument("--baud", type=int, default=115200)
+    cli.add_argument("--hz", type=float, default=100)
+    cli.add_argument("--max-roundtrip-ms", type=float, default=10)
+    cli.add_argument("--duration-s", type=float)
+    args = cli.parse_args()
+    numbers = (
+        (args.hz, args.max_roundtrip_ms)
+        if args.duration_s is None
+        else (
+            args.hz,
+            args.max_roundtrip_ms,
+            args.duration_s,
+        )
+    )
+    if (
+        args.baud <= 0
+        or not args.source_id.strip()
+        or not all(math.isfinite(n) and n > 0 for n in numbers)
+    ):
+        cli.error("Provide a source ID and positive, finite acquisition settings")
+
+    import pylsl
+    import serial
+
+    budget = args.max_roundtrip_ms / 1000
+    outlet = lsl_outlet(pylsl, args.source_id, args.max_roundtrip_ms)
+    with (
+        args.audit_csv.open("x", newline="", encoding="utf-8") as output,
+        serial.serial_for_url(
+            args.port, baudrate=args.baud, timeout=budget, write_timeout=budget
+        ) as port,
+    ):
+        print(
+            f"Waiting for an LSL recorder to subscribe to {TRAVEL_TYPE} ({args.source_id}).",
+            flush=True,
+        )
+        try:
+            while not outlet.wait_for_consumers(0.5):
+                pass
+        except KeyboardInterrupt:
+            cli.exit(1, "Stopped before the recorder subscribed.\n")
+        print("Recording gauge requests. Press Ctrl+C to stop.", flush=True)
+        result = capture(
+            port,
+            outlet.push_sample,
+            output,
+            clock=pylsl.local_clock,
+            sleep=sleep,
+            hz=args.hz,
+            budget_s=budget,
+            duration_s=args.duration_s,
+            first_id=100_000_000 + secrets.randbelow(900_000_000),
+        )
+    print(json.dumps(result, indent=2, allow_nan=False))
+    return 0 if result["published"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

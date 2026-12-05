@@ -2301,6 +2301,13 @@ stream of independent gauge measurements. Use LSL stream type
 `carriage_mm`, in that order. Timestamp each triplet when the gauges
 are sampled. Enter the actual setup carriage positions in the protocol.
 Zero the two input measurements at the middle setup position.
+The [serial gauge bridge](../experiment/polar-linkage-bench/README.md#record-the-three-displacement-gauges)
+provides this stream for a reader that samples all three gauges on
+request. Its audit CSV records both ends of each request's timing
+window, the emitted timestamp and any rejected reply. If using the
+example source name, pass `--travel-source-id bench-gauges` to the
+scorer. Keep the audit with the physical recording to check whether
+gauge timing and coverage support the intended comparison.
 
 The protocol requires `setup_mm`, `plateaus` and `redistributions`.
 Add `waveforms` and `min_cycle_excursion_mm` to score continuous movement.

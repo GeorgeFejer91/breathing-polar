@@ -13,9 +13,7 @@ from check_polar_linkage import EDGE_S, HOLD_S, fixture_emissions, level_to_mm
 from export_wearer_control import recorded_stream
 from pyxdf import load_xdf
 from score_wearer_control import cycle_intervals, cycle_score, observed_at, waveform
-
-TRAVEL_TYPE = "PolarLinkageTravel"
-TRAVEL_LABELS = ("input_a_mm", "input_b_mm", "carriage_mm")
+from stream_combiner_gauges import TRAVEL_LABELS, TRAVEL_TYPE
 
 
 def intervals(protocol, key, setup_end, minimum):
