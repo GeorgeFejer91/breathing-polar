@@ -1774,6 +1774,30 @@ Voluntary holds still need a wearer-directed recording.
 
 **Sources.** [Reproduce the timing and height limits](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-how-much-timing-can-repair-with-fixed-polar-heights) · [See the measured quiet windows in Data Replay](../../?plot=control&quiet=control_packet_coupling&quietZoom=1#quiet-window-replay)
 
+### Does sideways tilt need different timing from breath height?
+
+**Plain language.** We split Polar tilt into motion along the fitted
+breathing direction and motion sideways to it. We changed how the two
+parts lined up in time while keeping each part's response magnitude.
+In simulation, delaying an early sideways correction by the known
+**0.4 s** removed a false movement of **0.260 setup spans** during a hold.
+
+**Technical calculation.** Split the frozen six-tap linear filter into
+two perpendicular branches. Its breathing branch already had minimum
+delay at the same frequency response magnitude in both wearers. Compare
+delays of 0–0.4 s for that branch and 0–0.8 s for the sideways branch.
+Also test two finite sideways filters with frequency-dependent delay.
+The setting chosen on 20 earlier trials delayed sideways timing by 0.4 s.
+On 24 reserved trials, phase locking rose from **0.933 to 0.942** and Vernier
+correlation fell from **0.778 to 0.769**. It followed **23 of 51** small
+level changes compared with **19 of 51** and increased median quiet
+movement from **0.351 to 0.462** setup spans. The frequency-dependent
+filter with all nonunit zeros reflected followed **30 of 51** small
+changes and reached **r = 0.739**. All settings passed **0 of 12** quiet
+windows for both height and steadiness.
+
+**Sources.** [Reproduce the two-axis timing comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-the-timing-of-breathing-and-sideways-tilt) · [Minimum-phase filters and group delay](https://ocw.mit.edu/courses/6-341-discrete-time-signal-processing-fall-2005/resources/lec03/)
+
 ### Can measured movement keep the vibration correction out of holds?
 
 **Plain language.** We asked the Polar to use less timing correction when its own tilt stayed still. This let the signal settle exactly at the measured tilt during simulated high and low holds, including a small rise to a new held level. Two of the 12 later low, quiet Vernier windows became steady. Both stayed more than 0.10 setup spans from the belt on average. The vibration correction by itself followed the paced Vernier waveform more closely.

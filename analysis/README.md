@@ -1218,6 +1218,62 @@ fell from 0.470 to 0.295 spans with the best ordered fit in either
 direction. These archived quiet periods establish a limit on retiming
 this readout before testing actual wearer-directed holds.
 
+### Compare the timing of breathing and sideways tilt
+
+Run `uv run analysis/benchmark_phase_preserving_timing.py` on the two
+original H10 and Vernier recordings. Split the fitted linear timing part
+of vibration-corrected tilt along the breath-height direction and its
+perpendicular. The first branch includes measured height. The second
+adds a correction from sideways changes, with zero gain at a constant
+tilt. Each branch uses the present tilt and five taps spaced 0.4 s apart.
+The original fit used Polar data and the setup breathing cue. All
+comparisons retain the vibration term, fixed scale and rest marks.
+
+The breath-height filter's outermost zero had radius 0.539 and 0.789 in
+the two pilots. Each sideways filter had its constant-rejection zero at
+1 and all other zeros inside the unit circle. The linear branches are
+already at minimum delay for their own magnitude responses. This result
+concerns the linear filters, independently of packet delivery, the vibration
+term and the mechanical response of the strap.
+[MIT notes on minimum-phase and all-pass systems](https://ocw.mit.edu/courses/6-341-discrete-time-signal-processing-fall-2005/resources/lec03/)
+
+Compare causal relative delays. Delay the breath-height branch by 0, 0.1,
+0.2 or 0.4 s and sideways timing by 0, 0.1, 0.2, 0.4 or 0.8 s. Start past
+history again after missing data. Select among these 20 settings on the 20
+earlier trials. Two follow-up comparisons place the sideways zeros at
+their conjugate reciprocal locations, preserving the response magnitude.
+Choose the filter with the smallest delay at 0.1 Hz after reflecting one
+real root or conjugate pair, or reflect all nonunit roots. Preserve the
+constant-rejection zero and the sign of the low-frequency derivative. Both
+calculations retain finite memory and a constant measured position settles
+to the original height.
+
+In the 24 reserved trials and later uncued rests, the selected 0.4 s
+sideways delay improved phase locking and small-change direction. Quiet
+motion was the interval between the 5th and 95th percentiles within each
+four-second window. A pass requires both that interval and mean absolute
+Vernier height error to be at most 0.10 setup spans.
+
+| Readout | Vernier r | Phase locking | Peak / trough MAE | Median quiet width | Small changes / pace changes followed |
+|---|---:|---:|---:|---:|---:|
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.367 / 0.323 | 0.351 | 19/51 · 2/65 |
+| Selected 0.4 s sideways delay | 0.769 | 0.942 | 0.356 / 0.320 | 0.462 | 23/51 · 1/65 |
+| One sideways root group reflected | 0.774 | 0.934 | 0.359 / 0.327 | 0.371 | 21/51 · 3/65 |
+| All sideways nonunit roots reflected | 0.739 | 0.937 | 0.334 / 0.306 | 0.473 | 30/51 · 0/65 |
+
+All settings passed zero of 12 quiet windows. With one reflected root
+group, the sideways delay at 0.1 Hz went from 0.330 to 0.365 s and from
+0.636 to 0.863 s. The unchanged readout had the highest waveform r. The
+largest reserved r after adding an integer delay was 0.776 for adding only
+0.1 s to the sideways branch.
+
+In a simulation where the sideways correction led a disturbance of
+measured height by 0.4 s, the matching delay removed the 0.260-span peak
+error during the simulated holds. This tests that specific timing relation.
+The pilot quiet windows came from uncued rests during Vernier-driven
+feedback. The wearable phase comparison does not establish voluntary
+hold or pace fidelity while the wearer sees Polar feedback.
+
 ### Use acceleration magnitude to correct directional interference
 
 Run `uv run analysis/benchmark_volitional_gravity.py`. When motion is
