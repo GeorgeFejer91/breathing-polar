@@ -3122,6 +3122,29 @@ The drum, reversals and Polar samples were modeled.
 
 **Sources.** [Reproduce the locked-drum comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft) · [Standing camera and spirometer recordings](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes) · [Accelerometer inclination geometry](https://www.analog.com/en/resources/app-notes/an-1057.html)
 
+### Does moving the H10 away from the axle distort small adjustments?
+
+**Plain language.** A sensor off the axle feels extra acceleration as
+the drum speeds up or slows down. With a simulated sensor **20 mm** above
+the axle, the direct readout differed from the centered one by up to
+**0.198 mm** during a fast **0.48 mm** reversal. The short prediction
+increased that difference to **0.945 mm**. The smaller settled reversal on
+the direct readout was **0.454 mm** at either location.
+
+**Technical calculation.** Model the inward and tangential acceleration
+at the sensor using angular speed, angular acceleration and the offset.
+Use a 15 mm drum, 3:2 reduction for the simulated bench, and the same
+200 Hz, 36-sample packets and variable receipt timing at every position.
+Estimate motion within each completed packet to subtract its modeled
+acceleration. This reduced the largest difference at a large hold entry
+from **0.268 to 0.132 mm**, and the difference during the fast small step
+rose from **0.198 to 0.355 mm**. Driving the model with recorded chest and
+waist tape data, deep-breath correlation with integrated airflow for the
+short prediction was **0.910** on the axle, **0.892** above it and **0.890**
+with correction. The actual H10 mounting offset remains to be measured.
+
+**Sources.** [Reproduce the sensor placement comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-acceleration-from-an-h10-mounted-away-from-the-axle) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/) · [Fixed-axis rotational acceleration](https://openstax.org/books/university-physics-volume-1/pages/10-3-relating-angular-and-translational-quantities)
+
 ### Can the feedback dot show a small change near a deep hold?
 
 **Plain language.** The wide drum can move farther than the marks used

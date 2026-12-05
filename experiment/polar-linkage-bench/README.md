@@ -139,6 +139,28 @@ comparison, repeat the same marked setup and measured moves with the
 standard three-level command, omitting `--rotor-axis-setup`.
 [Inclined-shaft simulation](../../analysis/README.md#calibrate-the-drum-around-its-measured-shaft)
 
+### Check the H10 position relative to the axle
+
+Start with the sensor housing centered on the shaft. Use the same
+independent displacement gauge and three marked positions for each run.
+Compare a large movement into a held level and short reversals in both
+directions during high and low holds. Record the raw Polar samples and
+gauge through the first and fourth seconds of each hold. Then repeat
+with the housing translated by a measured distance in the carrier plane
+while keeping its orientation the same. The bench simulation compares
+20 mm translations and a 0.48 mm strap reversal taking either 0.15 or
+0.50 s. Record the actual trajectory the stage can reproduce.
+
+The chip's position may differ from the center of the housing. To estimate
+the effective offset, use an independent encoder to match sweeps at the
+same drum angle and angular speed magnitude with opposite angular
+accelerations. At those matched times, subtracting the two Polar XYZ
+readings cancels gravity and the inward acceleration from steady rotation.
+The remaining change should scale with angular acceleration and the
+distance from the axle. Score the waveform and small adjustments at the
+selected position before trying software compensation.
+[Off-axis model and comparison](../../analysis/README.md#check-acceleration-from-an-h10-mounted-away-from-the-axle)
+
 ## Test the combined expansion strips
 
 Use two independently positioned stages in place of the two chest

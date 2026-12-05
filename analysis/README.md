@@ -6008,6 +6008,79 @@ independently.
 [Standing camera and spirometer recordings](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
 · [Accelerometer inclination geometry](https://www.analog.com/en/resources/app-notes/an-1057.html)
 
+### Check acceleration from an H10 mounted away from the axle
+
+```powershell
+uv run analysis/benchmark_rotor_sensor_offset.py --data <circumference-flow-root>
+```
+
+A rotating sensor mounted away from its axle feels both an inward
+acceleration proportional to the square of angular speed and a sideways
+acceleration proportional to angular acceleration. In a horizontal-shaft
+model, let `θ` be the increasing angle measured by the live readout, `r`
+the signed sensor offset in the drum plane in mm, and `Jr` the same offset
+rotated 90° in the sensing plane. Add `−(θ′² r + θ″ Jr) / 9.80665` in mg to
+the gravity trace. The sign of `θ` is opposite physical drum rotation in
+this sensor frame. Compare an on-axis sensor with 20 mm offsets above,
+below and to the side of the axle at neutral travel. These are imposed
+locations of the sensing element. [Fixed-axis rotational acceleration](https://openstax.org/books/university-physics-volume-1/pages/10-3-relating-angular-and-translational-quantities)
+
+Model 200 Hz samples, 2 mg of Gaussian noise in each axis, rounding to
+whole mg and 36-sample packets with variable receipt delay. Score the
+last-30-ms estimate and its short prediction at 10 Hz. Use the same
+two-axis setup, scale, packet phases and noise for every offset. Use
+−4, 0 and +4 mm drum anchors in the synthetic bench. Both
+corrections know the imposed offset and use only samples in a completed
+packet. One estimates speed and acceleration by fitting a quadratic to
+the measured angle. The other fits a quadratic angle trajectory directly
+to the observed acceleration with three Gauss–Newton updates. Both
+subtract the estimated rotational acceleration before the usual readout.
+With steady noiseless input both corrections are zero.
+
+For the bench simulation, use a 15 mm drum with 3:2 reduction, ±12 mm
+strap holds and 0.48 mm reversals lasting 0.15 or 0.50 s. Use a quintic
+transition with analytically known angular velocity and acceleration.
+For the live last-30-ms readout, a 20 mm offset above the axle changed
+the worst large-hold entry reading by 0.268 mm of strap travel relative
+to the same on-axis reading. The direct motion fit lowered that difference
+to 0.132 mm. During the fast 0.48 mm reversal, the corresponding differences
+were 0.198 mm for uncorrected tilt, 0.437 mm for the angle-derivative
+correction, and 0.355 mm for the motion fit. The slower uncorrected
+reversal differed from the on-axis reading by at most 0.020 mm. The
+uncorrected offset contributed no settled difference in this model.
+With the short prediction, the uncorrected above-axle case differed from
+the corresponding on-axis readout by as much as 0.945 mm during the fast
+0.48 mm reversal. The smaller of the two settled reversals was 0.454 mm
+with the last-30-ms estimate, on the axle or 20 mm above it. This separates
+effects during motion from the eventual held height.
+[Physical bench comparison](../experiment/polar-linkage-bench/README.md#check-the-h10-position-relative-to-the-axle)
+
+For the recorded-rate check, use the [checksummed tape archive](#replay-the-weighted-mount-through-the-live-packet-tracker)
+and the same 25% chest and 75% waist weights, setup-only reduction choice
+and 0.10 mm drum play. Create a differentiable virtual rotor trajectory
+from recorded tape travel with an 11-sample cubic filter at 100 Hz.
+That step constructs the engineering input. The modeled Polar readout
+still uses only samples in completed packets. Score against integrated
+airflow at the recorded timestamps and summarize each person's complete
+breaths across three packet phases.
+[Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+
+| Virtual sensor and readout | Normal r | Deep r | Fast r | Deep rise / fall gain |
+|---|---:|---:|---:|---:|
+| On axle, last 30 ms | 0.853 | 0.878 | −0.099 | 0.876 / 0.860 |
+| On axle, short prediction | 0.869 | 0.910 | 0.086 | 0.884 / 0.906 |
+| 20 mm above, short prediction | 0.857 | 0.892 | 0.058 | 0.877 / 0.867 |
+| 20 mm above, motion fit and short prediction | 0.849 | 0.890 | 0.096 | 0.876 / 0.865 |
+| 20 mm sideways, short prediction | 0.872 | 0.907 | 0.098 | 0.885 / 0.895 |
+
+There were 19 reserved normal and deep records with scorable breaths and
+20 at the fast rate. With the short prediction, 12 of 19 on-axle deep
+records reached r ≥ 0.90 at every packet phase. The above-axle cases with
+and without motion fit each did so in 8 of 19. Deep phase locking was
+0.960 on the axle and 0.939 above it, falling to 0.936 with motion fit.
+The tape and airflow came from people. The device placement, mechanical
+response and displayed heights were modeled.
+
 ### Record the exact OSC acceleration packets in the XDF
 
 When using OSC input, add `--record-raw-osc` to the live tracker
