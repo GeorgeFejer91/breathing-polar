@@ -1299,6 +1299,30 @@ Even when the recorded Vernier supplied the start and end times, the estimated d
 
 **Sources.** [Curved sideways setup](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_curved_setup.py) · [Timing shared between breaths](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_timing_repeatability.py) · [Reversal suppression and simulated holds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_tilt_hysteresis.py)
 
+### Can a rotating mount preserve held levels across recline angles?
+
+**Plain language.** A strip that lengthens as the chest expands could turn the Polar so it keeps reporting that position throughout a hold. We simulated the mount using previously recorded chest motion. With the axle tilted 30° away from the across-chest direction, five of eight wearers passed setup at every modeled recline angle. The same geometry followed the rise into a hold and the release with median correlation around 0.97. During irregular breathing, faster delivery helped, but a direct reading of the same strip’s length still reached only 0.683 against the recorded strain belt.
+
+| Modeled body elevation | Wearers passing setup | Later four-second hold windows | r around holds | Held level error | Entry / release gain |
+|---|---:|---:|---:|---:|---:|
+| 0° (lying flat) | 5 / 8 | 15 | 0.974 | 0.086 | 1.15 / 1.12 |
+| 30° | 5 / 8 | 15 | 0.970 | 0.084 | 1.15 / 1.13 |
+| 60° | 5 / 8 | 15 | 0.976 | 0.084 | 1.12 / 1.16 |
+| 90° (virtual upright) | 5 / 8 | 15 | 0.976 | 0.081 | 1.10 / 1.19 |
+
+**Technical calculation.** Convert longitudinal marker distance to rotation using a 15 mm drum. The 30° axle points partly toward the chest. The setup requires 5° of rotor excursion and at least 0.20 g of gravity in its rotation plane at the fifth percentile of the setup baseline. A perpendicular axle on the outer strip met both requirements in just one of eight wearers when modeled lying flat. For each recording, fix the offset and gain from the first marked high hold and its preceding baseline, or from the first 30 seconds in irregular breathing. Scale the reference separately. Average the most recent 120 ms of simulated whole-mg acceleration and apply a 0.25 s exponential smoother to the level. This uses completed packets, and a steady angle settles to its own level without a decay toward baseline. The hold comparison uses 360 ms packet delivery and separately measured optical markers on the belt. The level error is the mean absolute difference during each four-second held window, in setup spans. Gain of 1 means the movement between levels matches the reference magnitude. Aggregate by median within each wearer, then across wearers.
+
+| Readout of the same strip during irregular breathing | r at 360 ms | r at 100 ms | Phase locking at 100 ms | Peak / trough MAE at 100 ms |
+|---|---:|---:|---:|---:|
+| 30° axle, virtual upright | 0.551 | 0.611 | 0.624 | 0.386 / 0.520 |
+| Perpendicular axle, virtual upright | 0.587 | 0.643 | 0.651 | 0.397 / 0.431 |
+| Direct length with the same packet timing | 0.592 | 0.649 | 0.651 | 0.397 / 0.424 |
+| Direct length at every display update | 0.683 | 0.683 | 0.647 | 0.377 / 0.433 |
+
+The irregular comparison uses five recordings against a synchronous BIOPAC strain belt. Removing whole-mg rounding changed correlation by less than 0.001 for the two upright rotor configurations shown. Strip travel exceeded the bench design’s illustrative ±7.5 mm range in all five recordings, reaching 13.7 mm from the setup position on the strip shown. The simulation changes the direction of gravity around recorded supine chest motion. It leaves out actual upright chest mechanics, strap play and sensor motion unrelated to gravity. The holds are at a raised chest level in the archive. A physical Polar–Vernier recording is still required to check both high and low holds and wearer control of freely chosen depth and pace.
+
+**Sources.** [Reproduce the rotating mount and packet-timing comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_linkage_axis.py) · [Optical chest recordings and marker layout](https://doi.org/10.1038/sdata.2017.52) · [Linkage bench design](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench)
+
 ### How much breath depth does local chest tilt capture in standing people?
 
 **Plain language.** We compared skin motion at the lower breastbone with the air a person breathed out. On the same 321 breaths from 21 standing people, local tilt moved in the expected direction on 246 breaths. Its correlation with breath depth was 0.325 for the median person. Using markers around the whole chest raised that correlation to 0.895. A sensor can pick up individual breaths yet still give a poor estimate of which breaths were deeper. This was an optical recording of ordinary breathing. The archive has no H10 signal or instructed holds.

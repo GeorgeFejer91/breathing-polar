@@ -1765,6 +1765,53 @@ The optical hold results justify testing this geometry with an actual H10.
 Agreement across irregular breaths and physical Polar–Vernier validation
 are still outstanding. [Recording and marker layout](https://doi.org/10.1038/sdata.2017.52)
 
+### Compare rotation axes and packet delivery
+
+```powershell
+uv run analysis/benchmark_linkage_axis.py "Breath Hold.zip" "Irregular Breathing.zip"
+uv run analysis/benchmark_linkage_axis.py "Breath Hold.zip" "Irregular Breathing.zip" --packet-ms 100
+uv run analysis/benchmark_linkage_axis.py "Breath Hold.zip" "Irregular Breathing.zip" --unrounded
+```
+
+Use the [optical chest archives](https://doi.org/10.6084/m9.figshare.c.3258022).
+A virtual 15 mm drum rotates the accelerometer as a longitudinal strip
+changes length. On each of two strips (`along_1` and `along_2`), rotate
+the axle by 0°, 30°, 60° and 90° from chest lateral toward the inward
+normal. Change the gravity vector to represent 0°, 30°, 60° and 90°
+of body elevation while retaining the recorded supine chest mechanics.
+Release the trailing 120 ms mean on each completed packet and read it
+on a common 10 Hz clock. Round each virtual acceleration sample to
+whole mg by default. The direct length controls use the same fitted
+scale rule and smoothing at the display ticks, with and without packet
+timing. The virtual accelerometer uses a fixed affine scale and 0.25 s
+exponential smoothing. It takes no timing cue during tracking.
+
+For setup, require at least 5° of angular excursion and a fifth
+percentile of at least 0.20 g projected onto the rotation plane
+during the baseline. Fit offset and gain to the first high hold and
+the preceding baseline using the offline hold markers for setup timing.
+For irregular breathing use fixed 10th and 90th percentiles from the
+first 30 s. Score the remainder against independent optical belt
+markers for holds and synchronous BIOPAC strain for irregular breathing.
+Use medians within and across wearers. The reported lean error is the
+largest unsmoothed change in held level caused by any of four imposed
+±2° tilts around the lateral or side-lean direction, aggregated by the
+same median rule. The travel summary is the maximum absolute distance
+from the median setup length anywhere in the record. It records demand
+outside the bench range without clipping the virtual strip.
+
+On the adjacent inward strip (`along_2`), the 30° axle passed setup for
+five of eight wearers at all four modeled elevations. Across 15 later
+holds per elevation, median r around holds was 0.970–0.976 and held
+level error was 0.081–0.086 setup spans. In five irregular recordings,
+the best median r among rotors scored in all five rose from 0.587 to
+0.643 with faster modeled delivery. The same strip’s direct length
+reached r = 0.592 with 360 ms timing, 0.649 with 100 ms timing and 0.683
+when read at each display update. All five irregular records exceeded
+the ±7.5 mm design range on both strips. This comparison supports
+testing more travel and different placements alongside packet timing.
+See the [published methods and results](../docs/polar-tracking/control/index.md#can-a-rotating-mount-preserve-held-levels-across-recline-angles).
+
 ### Test how mount play and relaxation affect wearer control
 
 ```powershell
