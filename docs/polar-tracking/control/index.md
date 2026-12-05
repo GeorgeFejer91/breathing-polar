@@ -1283,6 +1283,23 @@ Even when the recorded Vernier supplied the start and end times, the estimated d
 
 **Sources.** [Reproduce the turn integration, controls and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_turn_displacement.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can vibrations shared across Polar axes improve feedback?
+
+**Plain language.** Two directions of the accelerometer can vibrate together even when their individual vibration strengths stay the same. Adding this information to the live tilt estimate improved paced agreement with Vernier. One version learned its correction from the wearer’s own recorded tilt during setup and brought both rise and fall sizes close to the belt’s. The quiet windows still moved, and agreement on differences between repeated attempts stayed about the same.
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Peak / trough MAE | Repeat-difference r |
+|---|---:|---:|---:|---:|---:|
+| Current live rest + gain | 0.757 | 0.925 | 0.929 / 0.932 | 0.358 / 0.332 | 0.247 |
+| Change in vibration strength, cue setup | 0.770 | 0.926 | 0.983 / 0.970 | 0.364 / 0.335 | 0.250 |
+| Shared vibration across axes, cue setup | 0.777 | 0.912 | 1.104 / 1.151 | 0.404 / 0.324 | 0.229 |
+| Vibration strength and shared motion, tilt setup | 0.778 | 0.933 | 0.991 / 1.006 | 0.367 / 0.323 | 0.246 |
+
+**Technical calculation.** Remove a quadratic trend from each completed 36-sample H10 packet. Multiply by a Hann window and compute the real spectral cross products across the three axes from 5 to 30 Hz. Average the last one, three or five contiguous packet matrices. Compare log power on each axis, the normalized cross products, and their combination. Also test their change since two completed packets earlier. Freeze the correction after the two setup breaths. Fit it to either the setup cue minus the parent tilt estimate, or the change in that observed tilt over the next 0.3 s within setup. Tracking uses only arrived Polar packets. The fixed correction is additive, allowing the direct tilt signal to keep moving beyond the setup levels.
+
+The table uses settings selected on 20 earlier trials and compares 24 reserved paced trials. With the combined tilt-trained setting, r moved from **0.777 to 0.771** in Pilot 1 and from **0.736 to 0.785** in Pilot 2. The repeat-difference column compares the actual Vernier differences between 12 pairs of attempts with the same cue. Level errors are in setup spans. The best observed paced result across all settings was **r = 0.788**, selected retrospectively on the reserved trials. All variants passed **0 of 12** later low, quiet-window checks. The strength-change setting recovered three of 48 uncued pace changes, the combined tilt-trained setting recovered five, and the live readout recovered four. The quiet-window check uses archived low Vernier levels. Testing deliberate high and low holds under Polar-driven feedback requires a new recording.
+
+**Sources.** [Reproduce the cross-axis vibration benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_coupling.py) · [Research on respiratory effects in chest vibration](https://pubmed.ncbi.nlm.nih.gov/41051471/)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.

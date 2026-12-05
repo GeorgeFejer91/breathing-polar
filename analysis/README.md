@@ -543,6 +543,47 @@ vibration-based readout by up to 0.090 and 0.055 of the normalized scale.
 This tests sensitivity to nuisance motion at a known stationary level.
 Human hold and free-pace performance remain unmeasured.
 
+### Compare fast motion shared across Polar axes
+
+```powershell
+uv run analysis/benchmark_packet_coupling.py
+uv run analysis/benchmark_packet_coupling.py --tilt-training
+```
+
+Read the native 100 Hz H10 acceleration in completed 36-sample packets.
+Remove quadratic trends and taper each packet with a Hann window. Sum
+the real Fourier cross products from 5–30 Hz to obtain an in-band
+matrix. Average the latest one, three or five packet matrices. The three
+log variances measure vibration strength. The three off-diagonal cross
+products divided by the corresponding standard deviations measure how
+the axes move together. Add the square of a fixed 1 mg noise floor to each variance
+before taking logs or normalizing. Compare these descriptors and their
+changes over two completed packet steps. Reset packet history after a
+gap. Use the same packet availability, rest anchors and display gain as
+the live rest-plus-gain readout.
+
+Fit a fixed ridge correction during the two normal setup breaths only.
+The standard arm uses the difference between the setup cue and the
+Polar parent. The second arm uses the parent’s observed advance over
+0.3 seconds, making every training target available by the end of
+setup. The correction neither observes later cue or belt measurements
+nor predicts from future packets during tracking. Keep the parent’s
+direct contribution and use it alone when packet features are stale.
+Compare penalties 0.1, 1 and 10. Run the existing 20 earlier / 24 reserved
+chronological split, including matched differences across the 12
+same-cue repeat pairs.
+
+The earlier-quiet selection with cue setup reached r = 0.770 and a
+rise/fall gain of 0.983/0.970. Selecting coupling alone by earlier paced
+correlation gave r = 0.777 and larger overshoot. With tilt training,
+the earlier paced correlation selected the combined descriptors, which
+gave r = 0.778 and gains of 0.991/1.006, compared with 0.929/0.932 for
+the live parent. Peak and trough errors were 0.367 and 0.323. A separate
+cue-trained setting reached r = 0.788 in hindsight on the reserved
+trials. The combined tilt-trained setting gave a repeat-difference
+r of 0.246, versus 0.247 for the parent, and every setting passed zero
+of 12 later low, quiet windows. [Matched results](../docs/polar-tracking/control/index.md#can-vibrations-shared-across-polar-axes-improve-feedback)
+
 ### Beat-linked motion as a timing correction
 
 Run `uv run analysis/benchmark_volitional_beats.py`. The available Polar
