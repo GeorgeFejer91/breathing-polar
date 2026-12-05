@@ -61,14 +61,20 @@ def path_length(points):
 
 
 def simulate_rotor(
-    extension, support_roll, gain, *, lead_span=None, average_packet=False
+    extension,
+    support_roll,
+    gain,
+    *,
+    lead_span=None,
+    average_packet=False,
+    play_mm=PLAY_MM,
 ):
     """Use each completed 180 ms block's latest 50 Hz position. Travel is in mm."""
     valid = np.isfinite(extension) & np.isfinite(support_roll)
     edges = np.flatnonzero(np.diff(np.r_[False, valid, False]))
     decoded = np.full_like(extension, np.nan)
     for i, j in edges.reshape(-1, 2):
-        travel = transmitted_travel(gain * extension[i:j], PLAY_MM, relaxation=0)
+        travel = transmitted_travel(gain * extension[i:j], play_mm, relaxation=0)
         angle_as_travel = travel + ROTOR_RADIUS_MM * support_roll[i:j]
         decoded[i:j] = rotor_samples(angle_as_travel, center=0) / gain
     last_complete = (np.arange(len(extension)) // PACKET_TICKS) * PACKET_TICKS - 1
@@ -168,7 +174,7 @@ def calibration(values):
     return (float((high + low) / 2), float(high - low)) if high - low > 1e-8 else None
 
 
-def participant(folder):
+def participant(folder, *, mechanical=MECHANICAL, build_waves=modeled_waves):
     camera = trial_files(folder / "Full Marker Set", ".npy")
     reference = trial_files(folder / "Spirometer Files", ".txt")
     if "test1" not in camera:
@@ -187,7 +193,7 @@ def participant(folder):
     length_setup = calibration(waves["back_chest"][early])
     if length_setup is None:
         return None
-    signals = modeled_waves(waves, contact, roll, neutral, length_setup[1])
+    signals = build_waves(waves, contact, roll, neutral, length_setup[1])
     scales = {k: calibration(v[early]) for k, v in signals.items()}
     if "test1" in reference:
         ref = np.loadtxt(reference["test1"], skiprows=1)
@@ -197,7 +203,7 @@ def participant(folder):
     comparison_scales = (
         {
             k: scales[k]
-            for k in (*MECHANICAL, "back_chest", "shape", "reference")
+            for k in (*mechanical, "back_chest", "shape", "reference")
             if scales.get(k)
         }
         if scales.get("reference")
@@ -206,33 +212,33 @@ def participant(folder):
     zero_roll = np.zeros_like(roll)
     direct_setup = {
         gain: calibration(simulate_rotor(contact - neutral, zero_roll, gain)[early])
-        for gain in {recipe[0] for recipe in MECHANICAL.values()}
+        for gain in {recipe[0] for recipe in mechanical.values()}
     }
     observed_span = {
         k: direct_setup[gain][1] * gain if direct_setup[gain] else 0
-        for k, (gain, _, _) in MECHANICAL.items()
+        for k, (gain, _, _) in mechanical.items()
     }
     position_max = {
         k: float(np.nanmax(abs(gain * (contact[early] - neutral))))
-        for k, (gain, _, _) in MECHANICAL.items()
+        for k, (gain, _, _) in mechanical.items()
     }
     record = {"trials": {}, "setup_sign": {}}
     for key in sorted((camera.keys() & reference.keys()) - {"test1"}):
         t, waves, sync, contact, roll = geometry(load(camera[key]), axes)
-        waves = modeled_waves(waves, contact, roll, neutral, length_setup[1])
+        waves = build_waves(waves, contact, roll, neutral, length_setup[1])
         reference_data = np.loadtxt(reference[key], skiprows=1)
         trial = paired_trial(
             (t, waves, sync),
             reference_data,
             match_waveforms=True,
-            step_signals=MECHANICAL,
+            step_signals=mechanical,
             phase_calibration=comparison_scales,
         )
         if trial:
             record["trials"][key] = trial
         # Check the whole recorded tracking interval, including the later sync breath.
         excursion = np.nanmax(abs(contact - neutral))
-        for name, (gain, _, _) in MECHANICAL.items():
+        for name, (gain, _, _) in mechanical.items():
             position_max[name] = max(position_max[name], gain * excursion)
     return {
         **record,
@@ -246,7 +252,7 @@ def median_or_none(items):
     return float(np.median(items)) if len(items) else None
 
 
-def summarize_transport(people, name):
+def summarize_transport(people, name, *, outputs=OUTPUTS):
     by_person = []
     for record in people.values():
         setup = record["scales"].get(name)
@@ -256,7 +262,7 @@ def summarize_transport(people, name):
         breaths, phase = [], []
         for trial in record["trials"].values():
             for b in trial["shifts"][0]["breaths"]:
-                if all(b[mode] is not None for mode in OUTPUTS):
+                if all(b[mode] is not None for mode in outputs):
                     breaths.append(b[name] / b["liters"] * reference[1] / setup[1])
             metrics = trial.get("phase", {}).get(name, {})
             if metrics.get("phase_locking") is not None:

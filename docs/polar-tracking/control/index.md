@@ -2132,6 +2132,41 @@ sustained holds and wearer control against Vernier remain to be tested.
 
 **Sources.** [Original camera and spirometer recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Study and marker placements](https://doi.org/10.3390/s26185793) · [Reproduce the strap-path comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_standing_strap.py)
 
+### Can a longer packet history improve the back-strap signal?
+
+**Plain language.** We estimated movement from several completed packets
+to avoid reacting to every jump in the accelerometer. In recordings from
+13 reserved wearers, a short prediction based on five packets improved
+waveform, depth and phase agreement over the plain packet average. A
+larger prediction reached **r = 0.902** in the simulated H10. It tracked
+the timing of individual breaths and their depth less well.
+
+| Readout | Wave / depth r | Phase locking |
+|---|---:|---:|
+| Packet mean | 0.838 / 0.738 | 0.942 |
+| Five-packet trend | 0.877 / 0.749 | 0.946 |
+| Three-packet fit | 0.902 / 0.675 | 0.782 |
+
+**Technical calculation.** Screen 78 timing settings using a fixed gain
+and no breathing cue. Compare 236 matched expirations in the reserved
+standing recordings against spirometry. The five-packet estimator uses the
+median slope between completed packet pairs and projects by 90 ms. In the
+24 reserved trials of the original chest-mounted H10, it reached **r =
+0.775** against Vernier. The published correction reached **0.778** and
+followed five of 48 uncued pace changes versus two for the new forecast.
+Every setting tested on those recordings passed zero of 12 quiet intervals
+for both height and steadiness.
+
+All four forecasts tested in the hold simulation stayed steady through the
+last second of each four-second hold. For a shallow reversal of **0.12 setup
+spans**, the recovered step was **0.067** with 0.10 mm of modeled rotor play,
+**0.097** with 0.05 mm, and **0.120** with zero play. The forecasts could
+change how quickly the new level appeared. The lost travel remained after
+settling. This is a hardware measurement to make before testing wearer
+control with a physical strap.
+
+**Sources.** [Reproduce the packet and hold benchmarks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_trends.py) · [Original standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Replay the measured Polar and Vernier comparison](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

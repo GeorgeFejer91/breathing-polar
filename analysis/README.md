@@ -2051,6 +2051,45 @@ The known-level simulation retains high and low levels once the filter
 has settled. The original recordings lack deliberate holds and a physical
 H10 strap. [Published comparison](../docs/polar-tracking/control/index.md#can-a-strap-across-the-back-drive-the-polar)
 
+**Timing from several completed back-path packets.** Run
+`python analysis/benchmark_packet_trends.py --standing PATH_TO_PARENT`.
+Compare 78 forecasts using 3–11 completed packet means. Test first- and
+second-degree fits, median pairwise slopes, and linear filters fitted to
+wide passbands with unit steady gain. Tested lookahead is 90, 180 or
+270 ms. When the latest change is below 1% of the setup span, leave the
+latest packet mean alone. A finite history makes the timing correction
+settle to zero on static data. Limit only the correction to ±0.25 setup
+spans. The measured level can go beyond the setup range.
+
+Rank the settings on the first eight participants in archive identifier
+order. Compare signed waveform r alone and an equal average of waveform r,
+depth r, PLV and fall-gain agreement `max(0, 1 − |gain − 1|)`. The later 13
+participants contributed 236 matched expirations. The waveform-selected
+three-packet median slope reached r = 0.900, depth r = 0.681 and PLV = 0.788.
+The seven-packet frequency fit chosen by the combined score reached r =
+0.739, depth r = 0.777 and PLV = 0.970. The five-packet median slope with
+90 ms lookahead gave r = 0.877, depth r = 0.749 and PLV = 0.946. Its fall
+gain was 0.964, compared with 0.904 for the plain packet mean. The largest
+reserved waveform r across settings was 0.902 with a three-packet linear
+fit. This is a description of the screen and its phase locking was 0.782.
+The original archive also informed the back-path choice, so use this
+split as an exploratory transport comparison.
+
+Apply the same forecast settings to the released native H10 comparator
+using equal elapsed history and lookahead at 10 Hz. The unmodified
+readout gave r = 0.778 against Vernier on 24 reserved trials. The
+five-packet equivalent gave r = 0.775 and PLV = 0.929 versus 0.933 for
+the comparator. All settings passed zero of 12 later quiet intervals
+for both width and height error. Preserve the published H10 comparator.
+
+In the simulated four-second holds, the five-packet trend lowered the
+worst first-second error from 0.133 to 0.085 setup spans. The largest
+final-second error was 0.027 spans and the level was constant within that second.
+The 0.12-span reversal is 0.48 mm at the back path and 0.24 mm at the rotor.
+With 2:1 reduction, the settled step was 0.120, 0.105, 0.097, 0.067 and 0.022
+spans at 0, 0.025, 0.05, 0.10 and 0.20 mm of rotor play. All forecasts
+shared the same settled loss. [Published comparison](../docs/polar-tracking/control/index.md#can-a-longer-packet-history-improve-the-back-strap-signal)
+
 **Irregular breathing and holds.** Run
 `uv run analysis/benchmark_optical_packet_lead.py "Breath Hold.zip" "Irregular Breathing.zip"`.
 We modeled gravity from four optical markers at each of two midline regions

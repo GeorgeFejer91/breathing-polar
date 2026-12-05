@@ -423,6 +423,15 @@ request window. [Scoring instructions](../../analysis/README.md#score-the-combin
 
 ### Run the same motion program at each ratio
 
+For the back-strap candidate, the modeled shallow reversal corresponds to
+0.48 mm at the strap input and 0.24 mm at the drum with 2:1 reduction.
+Include that stroke in both directions near the high and low held levels.
+Use the independent displacement gauges to measure how much travel reaches
+the drum after reversal. Hold the new level for four seconds. The modeling
+comparison recovered 0.067 of the 0.12 setup spans at 0.10 mm of play and
+0.097 spans at 0.05 mm. Measure the physical response before applying a
+timing correction. [Back-strap reversal benchmark](../../docs/polar-tracking/control/index.md#can-a-longer-packet-history-improve-the-back-strap-signal)
+
 From the repository root, generate a fresh plan for each reduction.
 
 ```powershell
