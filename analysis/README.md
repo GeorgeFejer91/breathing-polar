@@ -1578,6 +1578,52 @@ this return toward zero during holds when high-pass filtering is active.
 These records do not supply a qualified absolute hold reference for
 testing the Polar candidates. [BIOPAC guidance on respiration holds](https://www.biopac.com/wp-content/uploads/Respiration-QA.pdf#page=5)
 
+### Compare quiet airflow with held aeration
+
+Use the 20 `ProcessedData_Subject01_PEEP_BH.csv` through
+`ProcessedData_Subject20_PEEP_BH.csv` files from `Processed_Dataset/` and
+the release's `SHA256SUMS.txt` in one local directory. Leave the waveforms
+with the external archive. The script verifies every file before scoring.
+[Guy et al. aeration dataset, PhysioNet v1.0.0](https://doi.org/10.13026/e4dt-f689)
+
+```powershell
+uv run analysis/audit_aeration_holds.py <archive-directory>
+```
+
+Use seconds 2–60 of the trial with instructed holds, before the first
+scheduled pressure increase. Drop zero-padded samples and count each
+airflow timestamp once. Find contiguous 6–16 s runs where each half-second
+block has at least 40 unique samples and median unsigned flow at or below
+the chosen threshold. Require a measured faster-flow block on both sides.
+The archive provides no separate time marks for the instructed holds.
+The thresholds are an exploratory sensitivity check for this mask signal.
+
+On the archive's published alignment, score global electrical impedance
+tomography (EIT) aeration over the middle four seconds of each run.
+Require at least 195 observations and no gap larger than 50 ms, with
+47 observations in each of the first and last seconds. Divide both the
+window's 5th–95th percentile range and the last-minus-first second median
+by the wearer's aeration 5th–95th percentile span from at least 10 s of
+aeration observations in faster-flow blocks. Repeat after shifting the
+four-second window by ±0.5 s. These shifts test sensitivity to residual
+alignment error. They do not measure sensor latency.
+
+| Median flow limit (L/s) | Scored windows / wearers | Median aeration range | Range above 0.10 spans at all three offsets |
+| --- | ---: | ---: | ---: |
+| 0.20 | 13 / 9 | 0.035 | 2 / 13 |
+| 0.25 | 26 / 15 | 0.041 | 5 / 26 |
+| 0.30 | 27 / 16 | 0.041 | 5 / 27 |
+
+At 0.25 L/s, the five windows with consistent movement came from
+three wearers. In one wearer, both windows fell by more than 0.20 spans
+from the first to the last second. EIT can reflect redistribution of
+aeration or movement as well as lung volume. The measurements show that
+the quiet-flow criterion can coincide with a changing level signal. Keep
+the independently reviewed airflow hold label and the Vernier level,
+drift and gain measurements as separate observations in the Polar study.
+The archive has neither H10 nor Vernier waveforms.
+[Study and mask protocol](https://doi.org/10.1016/j.dib.2024.110386)
+
 ### Compare fixed readouts on independent human plateaus
 
 Run `uv run analysis/audit_foster_holds.py <directory-with-FOSTER-CSVs>`.

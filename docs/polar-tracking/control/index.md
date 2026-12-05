@@ -1561,6 +1561,29 @@ In a software test, Polar retained the full separation (gain 1.00), while
 clipping at the screen edges reduced the displayed gain to 0.714.
 [Score a wearer-directed recording](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-a-wearer-directed-recording)
 
+### Can airflow alone verify that a held level stayed steady?
+
+**Plain language.** Most of the four-second windows with quiet airflow
+also showed a steady aeration signal. In **5 of 26** windows, the aeration
+signal still moved by more than one tenth of the wearer’s usual breathing
+range. Use airflow to help confirm when a hold occurred. Measure how
+faithfully Polar follows the held Vernier level separately.
+
+**Technical calculation.** Screen the first minute of 20 seated
+recordings with instructed holds and measured mask airflow. Select
+6–16 s runs with a median absolute airflow at or below 0.25 L/s in
+every half-second block. Measure global chest aeration using electrical
+impedance tomography over the middle four seconds. Its 5th–95th
+percentile range had a median of 0.041 of the wearer’s faster-flow
+breathing span. The five windows above 0.10 spans stayed above that
+threshold after shifting the scoring window by ±0.5 s. At 0.20 and
+0.30 L/s the counts were 2 of 13 and 5 of 27. These exploratory
+thresholds apply to the archive’s airflow signal. Aeration can change
+with internal air redistribution or movement. The archive has no
+Polar H10 or Vernier recordings.
+
+**Sources.** [Reproduce the aeration comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-quiet-airflow-with-held-aeration) · [PhysioNet aeration and airflow archive](https://doi.org/10.13026/e4dt-f689)
+
 ### Does strong waveform agreement transfer when the breathing pattern changes?
 
 **Plain language.** Smoothing the single inertial channel from a public breathing archive gave correlations above 0.90 in several recordings with one repeated pattern. The same calculation fell to 0.326 and 0.416 in recordings that switched between breathing patterns. High correlation alone also missed held height. In one WitMotion recording, the correlation was 0.945 and nine low windows were steady, yet every steady window was at the wrong level. In one iNode recording, the calculation reached 0.909 and held the right level in four of six high windows.
