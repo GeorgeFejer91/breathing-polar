@@ -129,17 +129,22 @@ class PacketFeedbackAuditTests(unittest.TestCase):
         setup, display = root / "session.setup.json", root / "screen.display.json"
         self.write_journal()
         polar, peers, labels = self.polar, self.peers, SHORT_PACKET_LEVELS
-        if mode == "packet_averages":
+        if mode in ("packet_averages", "packet_hold"):
             labels = ("polar_packet_short", "polar_packet_mean_60ms")
-            polar, peers = self.capture_levels(
-                [
-                    PacketReadout(self.calibration, 200, short=True, lead=False),
+            readers = [
+                PacketReadout(self.calibration, 200, short=True, lead=False),
+                PacketReadout(
+                    self.calibration, 200, lead=False, terminal_average_s=0.06
+                ),
+            ]
+            if mode == "packet_hold":
+                labels += ("polar_packet_mean_120ms",)
+                readers.append(
                     PacketReadout(
-                        self.calibration, 200, lead=False, terminal_average_s=0.06
-                    ),
-                ],
-                selected=1,
-            )
+                        self.calibration, 200, lead=False, terminal_average_s=0.12
+                    )
+                )
+            polar, peers = self.capture_levels(readers, selected=len(readers) - 1)
         setup.write_text(
             json.dumps(
                 {
@@ -274,6 +279,32 @@ class PacketFeedbackAuditTests(unittest.TestCase):
         )["packet_comparison"]
         self.assertEqual(set(comparison["alternatives"]), {"polar_packet_short"})
         self.assertEqual(comparison["exact_replay"]["terminal_finite_ticks"], 3)
+
+    def test_export_and_bench_audit_the_live_120_ms_selection(self):
+        xdf, setup_path, display, samples = self.write_recording("packet_hold")
+        report = export_xdf(xdf, setup_path, display, samples, 0.001)
+        self.assertEqual(
+            report["raw_osc_capture"]["feedback_replay"]["max_abs_level_error"], 0
+        )
+        levels = load_samples(samples)
+        np.testing.assert_array_equal(
+            levels["polar"], levels["polar_packet_mean_120ms"]
+        )
+        self.assertNotEqual(
+            levels["polar_packet_mean_60ms"][3, 1], levels["polar"][3, 1]
+        )
+
+        setup = json.loads(setup_path.read_bytes())
+        streams = load_fixture_streams(xdf, setup)
+        emitted, level, _, _, _ = fixture_emissions(streams, setup_path, 0.001)
+        comparison = fixture_packet_comparison(
+            streams, setup, emitted, level, 0.001, np.copy, setup_path=setup_path
+        )["packet_comparison"]
+        self.assertEqual(
+            set(comparison["alternatives"]),
+            {"polar_packet_short", "polar_packet_mean_60ms"},
+        )
+        self.assertEqual(comparison["exact_replay"]["hold_finite_ticks"], 3)
 
     def test_bench_scores_the_60_ms_mean_from_consumed_packets_after_exact_audit(self):
         xdf, setup_path, _, _ = self.write_recording()

@@ -58,7 +58,7 @@ class ControlReplayTest(unittest.TestCase):
         waves = json.loads((replay / "pilot-winners-control.json").read_bytes())
         quiet = json.loads((replay / "pilot-quiet-windows.json").read_bytes())
         slots = {(row["condition"], row["repeat"]): row["tracks"] for row in waves["trials"]}
-        for ms, expected in ((30, .500), (60, .537)):
+        for ms, expected in ((30, .500), (60, .537), (120, .568)):
             name = f"control_packet_mean_{ms}ms"
             column = waves["columns"].index(name)
             self.assertEqual(quiet["columns"][column], name)

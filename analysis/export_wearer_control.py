@@ -208,6 +208,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             "vibration",
             "packet_short",
             "packet_averages",
+            "packet_hold",
         )
         or "comparison_channels" in setup
     )
@@ -231,7 +232,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         )
         or (not corrected and (mode == "magnitude" or chosen == labels[1]))
         or (
-            mode == "packet_short"
+            mode in PACKET_MODES
             and np.any(np.isfinite(peer[:, 2:]) != expected[:, None])
         )
         or not np.array_equal(peer[:, labels.index(chosen)], polar, equal_nan=True)

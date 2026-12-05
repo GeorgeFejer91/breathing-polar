@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from polar_acc_capture import RAW_ACC_NAME, start_capture
 from polar_gravity_correction import nuisance_direction, remove_direction
+from polar_packet_readout import DIRECT_PACKET_MODES
 from polar_repeat_live import TWO_BREATH_MODES, run_two_breath
 from polar_vibration import VIBRATION_HZ
 
@@ -33,7 +34,8 @@ MAGNITUDE_LEVELS = ("polar_direct", "polar_magnitude_corrected")
 PACKET_LEVELS = ("polar_direct", "polar_packet_lead")
 SHORT_PACKET_LEVELS = (*PACKET_LEVELS, "polar_packet_short", "polar_packet_short_lead")
 PACKET_AVERAGE_LEVELS = ("polar_packet_short", "polar_packet_mean_60ms")
-PACKET_MODES = ("packet", "packet_short", "packet_averages")
+PACKET_HOLD_LEVELS = (*PACKET_AVERAGE_LEVELS, "polar_packet_mean_120ms")
+PACKET_MODES = ("packet", "packet_short", *DIRECT_PACKET_MODES)
 TWO_BREATH_LEVELS = TWO_BREATH_MODES["two_breath"]
 COMPARISON_MODES = {
     "posture": COMPARISON_LEVELS,
@@ -41,6 +43,7 @@ COMPARISON_MODES = {
     "packet": PACKET_LEVELS,
     "packet_short": SHORT_PACKET_LEVELS,
     "packet_averages": PACKET_AVERAGE_LEVELS,
+    "packet_hold": PACKET_HOLD_LEVELS,
     **TWO_BREATH_MODES,
 }
 OSC_MODES = (*PACKET_MODES, *TWO_BREATH_MODES)
@@ -691,7 +694,7 @@ def main(args):
                 "age_clock": "local time since OSC reception",
                 "max_age_s": packet_mode.MAX_AGE_S,
             }
-            if mode != "packet_averages":
+            if mode not in DIRECT_PACKET_MODES:
                 summary.update(
                     slope_clock="Polar device nanoseconds",
                     history_packets=packet_mode.HISTORY,
@@ -709,14 +712,19 @@ def main(args):
                     short_trend_blocks=packet_mode.SHORT_BLOCKS,
                     short_advance_s=paired_readouts[-1].short_block_s / 2,
                 )
-            elif mode == "packet_averages":
+            else:
                 default_mapping = PACKET_AVERAGE_LEVELS[0]
                 summary.update(
-                    comparison_channels=list(PACKET_AVERAGE_LEVELS),
+                    comparison_channels=list(COMPARISON_MODES[mode]),
                     short_average_s=paired_readouts[0].short_block_s,
                     terminal_average_samples=paired_readouts[1].terminal_count,
                     terminal_average_s=paired_readouts[1].terminal_count / sample_rate,
                 )
+                if mode == "packet_hold":
+                    count = paired_readouts[2].terminal_count
+                    summary.update(
+                        hold_average_samples=count, hold_average_s=count / sample_rate
+                    )
         else:
             calibration = ThreeLevelCalibration.fit(
                 *levels, rotor_axis=args.rotor_axis_setup
@@ -856,6 +864,13 @@ def arguments(argv=None):
         help="record the direct 30 ms and 60 ms Polar packet averages",
     )
     modes.add_argument(
+        "--packet-hold-comparison",
+        dest="comparison_mode",
+        action="store_const",
+        const="packet_hold",
+        help="record the direct 30, 60 and 120 ms Polar packet averages",
+    )
+    modes.add_argument(
         "--two-breath-setup",
         dest="comparison_mode",
         action="store_const",
@@ -959,7 +974,7 @@ def arguments(argv=None):
         args.comparison_mode = args.comparison_mode or "packet"
     elif args.comparison_mode in TWO_BREATH_MODES:
         cli.error("Two-breath comparisons require --osc-acc-address and --osc-acc-rate")
-    elif args.comparison_mode in ("packet_short", "packet_averages"):
+    elif args.comparison_mode in ("packet_short", *DIRECT_PACKET_MODES):
         cli.error("Packet comparisons require --osc-acc-address and --osc-acc-rate")
     elif args.osc_acc_rate is not None or args.osc_port is not None:
         cli.error("--osc-acc-rate and --osc-port require --osc-acc-address")

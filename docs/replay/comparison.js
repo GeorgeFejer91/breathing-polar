@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=packet-means';
+import {createQuietReplay} from './quiet-windows.js?v=packet-hold';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -70,9 +70,11 @@ export const CONTROL_CHANNELS = [
     color: '#17675b', shape: WINNER_STYLES[1][1]},
   {id: 'control_packet_mean_60ms', label: 'Polar packet mean · 60 ms', method: 'control-packet-mean-60ms',
     color: '#a44128', shape: WINNER_STYLES[5][1]},
+  {id: 'control_packet_mean_120ms', label: 'Polar packet mean · 120 ms', method: 'control-packet-mean-120ms',
+    color: '#684485', shape: 'M6 0L12 12H0Z M6 4L3 10H9Z'},
 ];
-const CONTROL_VERSION = 'packet-means';
-const PACKET_MEANS = ['control_packet_mean_30ms', 'control_packet_mean_60ms'];
+const CONTROL_VERSION = 'packet-hold';
+const PACKET_MEANS = ['control_packet_mean_30ms', 'control_packet_mean_60ms', 'control_packet_mean_120ms'];
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REST_GAIN_PARENT = 'control_stage_normal_center';

@@ -53,7 +53,9 @@ MOTION_COLUMNS = {
     "control_local_motion": "localized motion 1/0.03",
 }
 COUPLING_COLUMN = "control_packet_coupling"
-PACKET_MEAN_COLUMNS = ("control_packet_mean_30ms", "control_packet_mean_60ms")
+PACKET_MEAN_COLUMNS = (
+    "control_packet_mean_30ms", "control_packet_mean_60ms", "control_packet_mean_120ms",
+)
 COLUMNS = (
     *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",

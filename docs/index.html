@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=packet-means"></script>
+  <script type="module" src="replay/replay.js?v=packet-hold"></script>
 </head>
 <body>
   <main>
@@ -142,7 +142,7 @@
         <p class="note">Turn on <strong>Gain</strong> to see how each selected Polar method would have displayed the recorded breathing at the original trial gain. Select <strong>Original Vernier feedback</strong> to show the original trace alongside it in the five-second preview. This plot shows the full 40-second trial.</p>
         <p class="note">The gray curve shows the target. The target dot’s color reflects the original Vernier feedback. Symbols mark the latest samples. Pilot 1 is solid, Pilot 2 is dashed, and their average is dotted.</p>
       </div>
-      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="?plot=control&amp;readout=control_packet_mean_30ms&amp;readout=control_packet_mean_60ms&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Compare the 30 and 60 ms Polar averages</a> · <a href="?plot=control&amp;readout=polar_rest_gain&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot live rest + gain for Pilot 1</a> · <a href="#control-benchmark-title">Bio-responsiveness scores</a> · <a href="#live-display-range">Live meter range</a> · <a href="#uncued-pace">Uncued pace changes</a> · <a href="#repeat-difference-plot">Changes between attempts</a> · <a href="#axis-comparison">Compare four Polar readouts</a></p>
+      <p class="note" id="control-comparison-note" hidden>Vernier is the reference. Guide lines mark setup levels 0 and 1. The scale stays fixed across trials and shows movement beyond those levels. <a href="?plot=control&amp;readout=control_packet_mean_30ms&amp;readout=control_packet_mean_60ms&amp;readout=control_packet_mean_120ms&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Compare the 30, 60 and 120 ms Polar averages</a> · <a href="?plot=control&amp;readout=polar_rest_gain&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot live rest + gain for Pilot 1</a> · <a href="#control-benchmark-title">Bio-responsiveness scores</a> · <a href="#live-display-range">Live meter range</a> · <a href="#uncued-pace">Uncued pace changes</a> · <a href="#repeat-difference-plot">Changes between attempts</a> · <a href="#axis-comparison">Compare four Polar readouts</a></p>
       <p id="comparison-status" class="note" role="status">Loading waveform comparisons.</p>
       <div id="comparison-charts" class="comparison-charts"></div>
       <p class="note" id="control-trial-score" role="status" hidden></p>
@@ -558,6 +558,11 @@
       <p><strong>Plain language.</strong> Average the newest six Polar acceleration samples in each completed 100 Hz packet to smooth short fluctuations in the estimate of height.</p>
       <p><strong>Technical calculation.</strong> Average six rows of each eligible packet. Use the same Polar setup, rest offsets, packet checks, inference ticks and Vernier scoring as the 30 ms trace.</p>
       <p><strong>Sources.</strong> <a href="polar-tracking/control/#how-much-of-the-latest-polar-packet-should-we-average">Settings and measured comparison</a> · <a href="?plot=control&amp;readout=control_packet_mean_30ms&amp;readout=control_packet_mean_60ms&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot both averages with Vernier</a></p>
+      <h4 id="control-packet-mean-120ms">Polar packet mean · 120 ms</h4>
+      <p><strong>Plain language.</strong> Use the newest 12 samples of each completed 100 Hz Polar packet to smooth fluctuations while the wearer keeps their chest still.</p>
+      <p><strong>Technical calculation.</strong> Average XYZ over the last 120 ms. Use the same Polar-only tilt setup, fixed gain and marked rest offsets as the shorter averages. Score on the original Vernier clock. Across 24 reserved pilot trials the signed correlation was 0.568 and phase locking was 0.912. Two of 12 later low windows passed the steadiness check, with mean height errors of 0.443 and 0.679 setup spans.</p>
+      <p><strong>Sources.</strong> <a href="polar-tracking/control/#does-varying-the-polar-averaging-window-improve-control">Measured comparison and voluntary pace results</a> · <a href="?plot=control&amp;readout=control_packet_mean_30ms&amp;readout=control_packet_mean_60ms&amp;readout=control_packet_mean_120ms&amp;pilot=1&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot all three averages with Vernier</a></p>
+
       <h4 id="control-harmonic-guard">Paced waveform with a motion guard</h4>
       <p><strong>Plain language.</strong> Reduces the displayed movement when both Polar tilt signals become quiet. It uses the same setup and frozen harmonic fit.</p>
       <p><strong>Technical calculation.</strong> Smooth the limited levels over 0.35 s. Divide the norm of their trailing 2 s peak-to-peak ranges by a quarter of its setup median (threshold floor 0.0001). Cap the multiplier at one and apply it to the displacement around the display midpoint.</p>

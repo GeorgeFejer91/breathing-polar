@@ -5678,6 +5678,31 @@ second run the native display followed the selected 60 ms output on
 637 distinct updates over a 13-second interval and blanked during
 packet loss. Both runs used a generated reference.
 
+### Run the 120 ms average in a live hold comparison
+
+```powershell
+python analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --packet-hold-comparison --feedback-mapping polar_packet_mean_120ms --record-raw-osc --output-hz 50 --csv ".for-ai-local/session-polar.csv"
+```
+
+This mode records 30, 60 and 120 ms on the same ticks with one Polar-only
+setup. At 200 Hz the longest average uses the final 24 XYZ samples from
+each confirmed packet. The selected estimate stays at the measured level
+while input is steady, including beyond the setup marks. All three are
+blank when any readout lacks enough fresh samples. To compare which signal
+drives the wearer display, choose the mapping before each take. Use the
+same [recording and export procedure](#run-the-30-and-60-ms-averages-as-live-feedback)
+and record synchronized Vernier and airflow.
+
+The software loopback reproduced 1,013 ticks exactly and sustained generated
+levels of 1.90, 0.50 and −0.50. The native display followed 637 distinct
+tracker updates over a 13-second interval and blanked during packet loss.
+The export scored two generated four-second holds, including
+`packet_120ms_minus_60ms_mae` on the same reference samples after the
+settling interval. The [pilot replay](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=control_packet_mean_30ms&readout=control_packet_mean_60ms&readout=control_packet_mean_120ms&pilot=1&condition=normal&repeat=5#waveform-comparison)
+offers all three traces and their Vernier scores. The paired wearer
+recording is needed to measure hold height, chosen depth and pace against
+Vernier.
+
 ### Live setup with marked posture changes
 
 Add `--posture-setup` to the [live Polar tracker command](#live-three-level-polar-calibration)
@@ -6306,7 +6331,9 @@ quiet windows and 48 uncued pace-change opportunities. The 60 and 120 ms
 means moved in the Vernier direction for 33 and 32 of 51 small changes.
 Their rise and fall gains were 0.626/0.583 and 0.617/0.595. Mean
 absolute errors at the belt's upper and lower turns were 0.296/0.426
-and 0.294/0.425 setup spans. The
+and 0.294/0.425 setup spans. The two steady 120 ms windows had Vernier
+height MAEs of 0.443 and 0.679 setup spans, above the 0.10-span height
+criterion. The
 vibration-corrected comparator reached Vernier r = 0.778, PLV = 0.933,
 zero steady windows and five pace changes. Feedback in both pilots was
 driven by Vernier during acquisition.

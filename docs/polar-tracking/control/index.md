@@ -3241,8 +3241,9 @@ Vernier agreement still require a synchronized human session.
 average during a clear change and a longer average when movement was
 uncertain. Across 24 reserved pilot trials, the fixed **120 ms** average
 reached **0.568** correlation with Vernier and passed **2 of 12** quiet
-windows. The fixed **60 ms** average reached **0.537** and passed
-**1 of 12**. The 60 ms average recovered **4 of 48** uncued pace changes,
+windows for steadiness. Their mean height errors against Vernier were
+**0.443** and **0.679** setup spans. The fixed **60 ms** average reached
+**0.537** and passed **1 of 12**. It recovered **4 of 48** uncued pace changes,
 compared with **1 of 48** for the 120 ms average.
 
 **Technical calculation.** Average XYZ over the last **30 ms** and over
@@ -3257,6 +3258,24 @@ The pilots used Vernier-driven feedback. Voluntary control still needs a
 wearer recording with Polar driving the display.
 
 **Sources.** [Reproduce the adaptive comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-fixed-and-adaptive-packet-averages) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_adaptive_packet_means.py) · [Speed-adaptive filtering](https://gery.casiez.net/publications/CHI2012-casiez.pdf)
+
+### Can the 120 ms average drive a live hold test?
+
+**Plain language.** The **120 ms** Polar average can now drive the
+feedback display during a hold test. If the measured tilt stays steady,
+the estimate stays at the same height, even above or below the setup
+marks. The tracker records **30 ms** and **60 ms** estimates alongside it
+so their speed and hold accuracy can be compared on the same breaths.
+
+**Technical calculation.** At **200 Hz**, average the last **24 XYZ
+samples** of each confirmed packet and apply the fixed signed tilt map.
+Keep the last confirmed estimate until a new packet or a gap. All three
+outputs blank when the shared packet data are insufficient. A software
+loopback reconstructed **1,013** ticks exactly and scored two generated
+four-second holds. Hold accuracy and voluntary control on a person still
+need a session with simultaneous Vernier and airflow.
+
+**Sources.** [Plot all three averages with Vernier](../../?plot=control&readout=control_packet_mean_30ms&readout=control_packet_mean_60ms&readout=control_packet_mean_120ms&pilot=1&condition=normal&repeat=5#waveform-comparison) · [Run the live hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-120-ms-average-in-a-live-hold-comparison) · [Tracker implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_voluntary_tracker.py)
 
 ### How can the bench locate the H10 sensing element?
 

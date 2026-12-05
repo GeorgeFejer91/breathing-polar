@@ -12,6 +12,8 @@ AVERAGE_S = 0.12
 SMOOTHING_S = 0.12
 SHORT_AVERAGE_S = 0.03
 TERMINAL_AVERAGE_S = 0.06
+HOLD_AVERAGE_S = 0.12
+DIRECT_PACKET_MODES = ("packet_averages", "packet_hold")
 SHORT_BLOCKS = 3
 MAX_AGE_S = 0.75
 ADVANCE_S = 0.2
@@ -335,8 +337,8 @@ class PacketReadout:
 
 
 def packet_readouts(calibration, sample_rate, mode):
-    if mode == "packet_averages":
-        return (
+    if mode in DIRECT_PACKET_MODES:
+        averages = (
             PacketReadout(calibration, sample_rate, lead=False, short=True),
             PacketReadout(
                 calibration,
@@ -345,6 +347,16 @@ def packet_readouts(calibration, sample_rate, mode):
                 terminal_average_s=TERMINAL_AVERAGE_S,
             ),
         )
+        if mode == "packet_hold":
+            averages += (
+                PacketReadout(
+                    calibration,
+                    sample_rate,
+                    lead=False,
+                    terminal_average_s=HOLD_AVERAGE_S,
+                ),
+            )
+        return averages
     return tuple(
         PacketReadout(calibration, sample_rate, lead=lead, short=short)
         for short in ((False, True) if mode == "packet_short" else (False,))

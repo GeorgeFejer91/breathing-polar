@@ -17,12 +17,13 @@ from export_wearer_control import (
 )
 from packet_feedback_audit import audit_packet_feedback
 from polar_acc_capture import RAW_ACC_TYPE
-from polar_packet_readout import TERMINAL_AVERAGE_S
+from polar_packet_readout import DIRECT_PACKET_MODES, HOLD_AVERAGE_S, TERMINAL_AVERAGE_S
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
     COMPARISON_TYPE,
     OUTLET_LABELS,
     PACKET_AVERAGE_LEVELS,
+    PACKET_HOLD_LEVELS,
     ThreeLevelCalibration,
 )
 from pyxdf import load_xdf
@@ -220,7 +221,7 @@ def fixture_emissions(streams, setup_path, tolerance):
 def fixture_packet_mode(setup):
     modes = [
         mode
-        for mode in ("packet_short", "packet_averages")
+        for mode in ("packet_short", *DIRECT_PACKET_MODES)
         if setup.get(f"{mode}_check") is not None
     ]
     if len(modes) > 1:
@@ -311,6 +312,12 @@ def fixture_packet_comparison(
             "terminal_average_samples": max(1, round(TERMINAL_AVERAGE_S * sample_rate)),
             "terminal_finite_ticks": int(np.isfinite(terminal).sum()),
         }
+        if mode == "packet_hold":
+            hold = peer[:, labels.index(PACKET_HOLD_LEVELS[-1])]
+            comparison["exact_replay"].update(
+                hold_average_samples=max(1, round(HOLD_AVERAGE_S * sample_rate)),
+                hold_finite_ticks=int(np.isfinite(hold).sum()),
+            )
     return {
         "packet_comparison": {
             **comparison,

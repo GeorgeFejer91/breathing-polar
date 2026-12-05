@@ -26,6 +26,26 @@ def anchor(angle):
 
 
 class OutputCadenceTest(unittest.TestCase):
+    def test_selects_live_120_ms_feedback_with_the_hold_comparison(self):
+        args = arguments(
+            [
+                "--osc-acc-address",
+                "/H10_ACC",
+                "--osc-acc-rate",
+                "200",
+                "--packet-hold-comparison",
+                "--feedback-mapping",
+                "polar_packet_mean_120ms",
+                "--record-raw-osc",
+                "--output-hz",
+                "50",
+                "--csv",
+                "test.csv",
+            ]
+        )
+        self.assertEqual(args.comparison_mode, "packet_hold")
+        self.assertEqual(args.feedback_mapping, "polar_packet_mean_120ms")
+
     def test_selects_live_60_ms_feedback_in_packet_average_comparison(self):
         args = arguments(
             [

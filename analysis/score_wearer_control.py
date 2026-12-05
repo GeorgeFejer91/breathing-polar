@@ -852,11 +852,10 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 )
                 if np.count_nonzero(common) >= 3:
                     target = reference[common]
-                    key = (
-                        "packet_60ms_minus_30ms_mae"
-                        if mode == "packet_averages"
-                        else f"{mode}_corrected_minus_direct_mae"
-                    )
+                    key = {
+                        "packet_averages": "packet_60ms_minus_30ms_mae",
+                        "packet_hold": "packet_120ms_minus_60ms_mae",
+                    }.get(mode, f"{mode}_corrected_minus_direct_mae")
                     detail[key] = float(
                         np.mean(
                             np.abs(corrected[common] - target)

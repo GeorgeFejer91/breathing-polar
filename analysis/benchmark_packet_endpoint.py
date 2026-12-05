@@ -9,6 +9,7 @@
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -47,12 +48,13 @@ METHODS = (
     *((f"endpoint line {ms} ms", ms, "line") for ms in (30, 60)),
 )
 NAMES = tuple(name for name, _, _ in METHODS)
+REPLAY_MEAN_METHODS = tuple((f"mean {ms} ms", ms, "mean") for ms in (30, 60, 120))
 
 
-def terminal_estimates(packets, rate):
+def terminal_estimates(packets, rate, methods=METHODS):
     """Estimate XYZ from the packet tail, at or before its last sample time."""
     values = {}
-    for name, ms, method in METHODS:
+    for name, ms, method in methods:
         rows = round(ms * rate / 1000)
         native = packets[:, -rows:]
         if method == "mean":
@@ -87,14 +89,14 @@ def confirmed_packet_indices(rate, sensor, receipts, xyz, times):
     return np.where(valid, newest, -1)
 
 
-def terminal_trace(calibration, rate, sensor, receipts, xyz, times):
+def terminal_trace(calibration, rate, sensor, receipts, xyz, times, *, methods=METHODS):
     """Publish fixed terminal values only from arrived and confirmed packets."""
     latest = confirmed_packet_indices(rate, sensor, receipts, xyz, times)
     if not len(xyz):
-        return {name: np.full(len(times), np.nan) for name in NAMES}
+        return {name: np.full(len(times), np.nan) for name, _, _ in methods}
     newest = np.maximum(latest, 0)
     result = {}
-    for name, values in terminal_estimates(xyz, rate).items():
+    for name, values in terminal_estimates(xyz, rate, methods).items():
         usable = (latest >= 0) & (np.linalg.norm(values[newest], axis=1) > 1e-8)
         levels = np.full(len(times), np.nan)
         levels[usable] = calibration.levels(values[newest[usable]])
@@ -197,8 +199,15 @@ def pilot_terminal_bank(
 
 def replay_packet_means(streams, timeline, settings):
     parent, tracker = incremental_parent(timeline)
-    bank = pilot_terminal_bank(streams, timeline, parent, tracker, settings)
-    means = np.column_stack((bank["mean 30 ms"], bank["mean 60 ms"]))
+    bank = pilot_terminal_bank(
+        streams,
+        timeline,
+        parent,
+        tracker,
+        settings,
+        tracer=partial(terminal_trace, methods=REPLAY_MEAN_METHODS),
+    )
+    means = np.column_stack([bank[name] for name, _, _ in REPLAY_MEAN_METHODS])
     return replay_with_marked_rest(streams, timeline, parent, means, settings)
 
 
