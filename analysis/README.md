@@ -2214,6 +2214,39 @@ The delay and loss schedules are synthetic. Record actual notification
 times and transport interruptions with the physical paired validation.
 [Published comparison](../docs/polar-tracking/control/index.md#how-do-late-or-missing-packets-affect-the-back-strap-signal)
 
+**Standing waveforms through live packet readouts.** Run
+`python analysis/benchmark_straight_back_packets.py --standing-waveforms --data PATH_TO_PARENT`.
+Reuse the 3:2 straight back drive, front-to-back axle, 0.10 mm play and
+one-quarter support tilt transfer. Use the 5th, 50th and 95th percentiles
+of modeled rotor travel during the first 20 seconds of the first recording
+as fixed setup anchors. Independently define spirometer center and range
+from its initial recording. Generate 36-sample packets at 100 or 200 Hz.
+Use regular delivery and the same repeating 20, 70, 160, 60 and 30 ms delays
+as the prior comparison. Leave packets with missing optical samples out of
+the replay. Rotate through the three packet phases across each wearer's trials.
+
+Run the four live readouts with 10 Hz inference. Compare the direct and
+full lead values with blends using 25%, 50% or 75% of their instantaneous
+difference. Align the recorded spirometer to the camera with the shared
+synchronization breath. Match samples across all readouts and the optical
+back width, and calculate signed r without an additional shift. Use the
+same complete expirations for each readout. At 200 Hz, rank the readouts
+by the lower of their two delivery scores on eight development wearers.
+Each score equally weights waveform r, depth r, phase locking, fall gain
+agreement, peak height and trough height. For height errors the agreement
+term is `max(0, 1 − error)` and for gain it is `max(0, 1 − abs(gain − 1))`.
+
+The development rule selected the direct smoothed readout. On 235 matched
+expirations across 39 trials from 13 reserved participants, its r was 0.782
+with regular delivery and 0.717 with variable delay. Its phase locking was
+0.972 and 0.970, respectively. Adding 25% of the lead improved r to 0.822 and
+0.764, with phase locking of 0.942 and 0.909. The last 30 ms readout gave r
+of 0.869 and 0.820, with phase locking of 0.864 and 0.873. Full lead reached
+0.881 and 0.855, with phase locking of 0.623 and 0.580. These figures compare
+the modeled Polar feedback with measured standing spirometry. The
+physical bench and wearer tests use independent gauges and Vernier.
+[Published comparison](../docs/polar-tracking/control/index.md#which-live-readout-best-follows-standing-breathing)
+
 **Torso span placement and mixtures.** Run
 `python analysis/benchmark_torso_span_placement.py --data PATH_TO_PARENT`.
 Compare eight distances between physical front and back markers and nine

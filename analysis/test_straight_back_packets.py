@@ -2,10 +2,14 @@ import unittest
 
 import numpy as np
 from benchmark_straight_back_packets import (
+    ANCHORS,
     ARRIVAL,
     box,
     delivery_clock,
+    measure_travel,
     score_transport,
+    select_standing_readout,
+    standing_readouts,
 )
 
 
@@ -53,6 +57,30 @@ class StraightBackPacketsTest(unittest.TestCase):
             self.assertGreater(short["missing_first_2s_ticks"][0], 0)
             self.assertLessEqual(short["worst_last_2s_error_mm"], 0.1)
             self.assertAlmostEqual(short["worst_last_2s_range_mm"], 0)
+
+    def test_missing_camera_interval_omits_complete_packets(self):
+        travel = np.repeat([ANCHORS[1], np.nan, ANCHORS[2]], 100)
+        clock, output = measure_travel(travel, ANCHORS, 200, 0, "regular")
+        self.assertTrue(np.isfinite(output[clock == 1.8]).all())
+        self.assertTrue(np.isnan(output[(clock >= 3.0) & (clock <= 4.1)]).all())
+        np.testing.assert_allclose(output[clock >= 5.3], 4, atol=1e-4)
+
+    def test_standing_selection_uses_the_worse_development_delivery(self):
+        scores = {
+            "200 Hz regular live direct": {"control_score": 0.95},
+            "200 Hz jitter live direct": {"control_score": 0.70},
+            "200 Hz regular last 30 ms": {"control_score": 0.88},
+            "200 Hz jitter last 30 ms": {"control_score": 0.84},
+            "100 Hz regular live direct": {"control_score": 0.99},
+            "100 Hz jitter live direct": {"control_score": 0.98},
+        }
+        self.assertEqual(select_standing_readout(scores), "last 30 ms")
+
+    def test_partial_lead_preserves_steady_levels_and_missing_ticks(self):
+        outputs = np.array([[-8, -8, -8, -8], [np.nan] * 4, [1, 5, 2, 4], [8, 8, 8, 8]])
+        readouts = standing_readouts(outputs)
+        np.testing.assert_array_equal(readouts["live lead 25%"], [-8, np.nan, 2, 8])
+        np.testing.assert_array_equal(readouts["live lead 50%"], [-8, np.nan, 3, 8])
 
 
 if __name__ == "__main__":

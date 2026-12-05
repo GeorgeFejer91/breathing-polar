@@ -12,7 +12,15 @@ import numpy as np
 from benchmark_circumference_linkage import ROTOR_RADIUS_MM
 from benchmark_linkage_packets import NS, READOUTS, replay_packets, simulated_packets
 from benchmark_optical_linkage import transmitted_travel
-from benchmark_standing_chest_depth import DATASET, DT, clean
+from benchmark_standing_chest_depth import (
+    DATASET,
+    DT,
+    clean,
+    paired_trial,
+    previous_sample,
+    summarize,
+)
+from benchmark_standing_strap import summarize_transport
 from benchmark_straight_back_reversals import (
     CHANGE_THRESHOLD_MM,
     HOLD_TICKS,
@@ -21,6 +29,7 @@ from benchmark_straight_back_reversals import (
     trial_profiles,
 )
 from benchmark_straight_back_support import AXLES, DRIVE, cohorts, select_axis
+from benchmark_torso_span_placement import control_score
 from check_polar_linkage import level_to_mm
 from threadpoolctl import threadpool_limits
 
@@ -32,6 +41,30 @@ TRANSITION = (PREPARE_TICKS + HOLD_TICKS) * DT
 ANCHORS = DRIVE.position(np.array([-4.0, 0, 4.0]))
 PLAY_MM = 0.10
 SUPPORT_TRANSFER = 0.25
+STANDING_ARRIVAL = ("regular", "jitter")
+STANDING_PRIMARY_RATE = 200
+LEAD_FRACTIONS = (0.25, 0.50, 0.75)
+STANDING_READOUTS = (
+    *READOUTS,
+    *(f"live lead {weight:.0%}" for weight in LEAD_FRACTIONS),
+)
+STANDING_MODES = (
+    "optical width",
+    *(
+        f"{rate} Hz {schedule} {name}"
+        for rate in RATES
+        for schedule in STANDING_ARRIVAL
+        for name in STANDING_READOUTS
+    ),
+)
+STANDING_FIELDS = (
+    "waveform_r",
+    "depth_r",
+    "phase_locking",
+    "fall_gain",
+    "peak_mae",
+    "trough_mae",
+)
 
 
 def delivery_clock(endpoints, schedule, transition):
@@ -46,19 +79,169 @@ def delivery_clock(endpoints, schedule, transition):
     return kept, (clock + delays)[kept]
 
 
-def measure(displacement, support, rate, phase, schedule, transition):
-    travel = transmitted_travel(DRIVE.position(displacement), PLAY_MM, relaxation=0)
-    apparent_travel = travel + ROTOR_RADIUS_MM * SUPPORT_TRANSFER * support
+def modeled_travel(displacement, support):
+    valid = np.isfinite(displacement) & np.isfinite(support)
+    travel = np.full(len(displacement), np.nan)
+    edges = np.flatnonzero(np.diff(np.r_[False, valid, False]))
+    for start, stop in edges.reshape(-1, 2):
+        sent = transmitted_travel(
+            DRIVE.position(displacement[start:stop]), PLAY_MM, relaxation=0
+        )
+        travel[start:stop] = (
+            sent + ROTOR_RADIUS_MM * SUPPORT_TRANSFER * support[start:stop]
+        )
+    return travel
+
+
+def measure_travel(apparent_travel, anchors, rate, phase, schedule, transition=None):
     # Reuse the most recent 50 Hz input to construct the 100 Hz model source.
     calibration, t, packets = simulated_packets(
-        np.repeat(apparent_travel, 2), ANCHORS, rate, PACKET_SAMPLES, phase
+        np.repeat(apparent_travel, 2), anchors, rate, PACKET_SAMPLES, phase
     )
-    clock = np.arange(round(len(displacement) * DT * UPDATE_HZ)) / UPDATE_HZ
+    clock = np.arange(round(len(apparent_travel) * DT * UPDATE_HZ)) / UPDATE_HZ
+    observed = np.isfinite(packets).all(axis=(1, 2))
     keep, receipts = delivery_clock(t, schedule, transition)
+    available = keep & observed
     levels = replay_packets(
-        calibration, rate, t[keep] + NS, receipts, packets[keep], clock
+        calibration,
+        rate,
+        t[available] + NS,
+        receipts[observed[keep]],
+        packets[available],
+        clock,
     )
-    return clock, DRIVE.distance(level_to_mm(levels, ANCHORS))
+    return clock, DRIVE.distance(level_to_mm(levels, anchors))
+
+
+def measure(displacement, support, rate, phase, schedule, transition):
+    return measure_travel(
+        modeled_travel(displacement, support),
+        ANCHORS,
+        rate,
+        phase,
+        schedule,
+        transition,
+    )
+
+
+def standing_readouts(outputs):
+    readouts = dict(zip(READOUTS, outputs.T, strict=True))
+    direct, lead = readouts["live direct"], readouts["live lead"]
+    readouts.update(
+        {
+            f"live lead {weight:.0%}": direct + weight * (lead - direct)
+            for weight in LEAD_FRACTIONS
+        }
+    )
+    return readouts
+
+
+def standing_waves(time, displacement, support, anchors, phase):
+    travel = modeled_travel(displacement, support)
+    waves = {"optical width": displacement}
+    grid = np.round(time, 9)
+    for rate in RATES:
+        for schedule in STANDING_ARRIVAL:
+            ticks, outputs = measure_travel(travel, anchors, rate, phase, schedule)
+            waves.update(
+                {
+                    f"{rate} Hz {schedule} {name}": previous_sample(ticks, output, grid)
+                    for name, output in standing_readouts(outputs).items()
+                }
+            )
+    return waves
+
+
+def standing_scores(people, axis):
+    records = {}
+    for wearer, track in people.items():
+        setup = modeled_travel(track["setup_input"], track["setup_angle"][:, axis])
+        anchors = np.nanquantile(setup, [0.05, 0.50, 0.95])
+        heights = DRIVE.distance(anchors)
+        scale = (float(heights[1]), float(np.ptp(heights)))
+        scales = {
+            **dict.fromkeys(STANDING_MODES, scale),
+            "optical width": (0.0, track["span"]),
+            "reference": track["reference_scale"],
+        }
+        trials = {}
+        for index, (time, displacement, angles, sync, _, reference) in enumerate(
+            track["trials"]
+        ):
+            phase = index % 3 * (PACKET_SAMPLES // 3)
+            waves = standing_waves(time, displacement, angles[:, axis], anchors, phase)
+            if trial := paired_trial(
+                (time, waves, sync),
+                reference,
+                match_waveforms=True,
+                step_signals=waves,
+                phase_calibration=scales,
+            ):
+                trials[index] = trial
+        if trials:
+            records[wearer] = {"trials": trials, "scales": scales, "setup_sign": {}}
+    if not records:
+        raise ValueError("No paired standing motion and spirometry trials")
+    result = summarize(
+        records, required=STANDING_MODES, outputs=STANDING_MODES, oriented_sites=()
+    )
+    scores = {}
+    for name, row in result.items():
+        score = {
+            "waveform_r": row["median_trial_waveform_r"]["median"],
+            "depth_r": row["depth_r"]["median"],
+            **summarize_transport(records, name, outputs=STANDING_MODES),
+            "expirations": row["covered_expirations"],
+            "wearers_at_r_0p90": sum(
+                value["median_trial_waveform_r"] >= 0.90
+                for value in row["per_person"].values()
+            ),
+        }
+        if all(
+            score[field] is not None and np.isfinite(score[field])
+            for field in STANDING_FIELDS
+        ):
+            score["control_score"] = control_score(score)
+        scores[name] = score
+    return {
+        "wearers": len(records),
+        "trials": sum(len(v["trials"]) for v in records.values()),
+        "readouts": scores,
+    }
+
+
+def select_standing_readout(scores):
+    def worst_score(readout):
+        return min(
+            scores.get(f"{STANDING_PRIMARY_RATE} Hz {schedule} {readout}", {}).get(
+                "control_score", -np.inf
+            )
+            for schedule in STANDING_ARRIVAL
+        )
+
+    selected = max(STANDING_READOUTS, key=worst_score)
+    if not np.isfinite(worst_score(selected)):
+        raise ValueError(
+            "No complete development scores for standing readout selection"
+        )
+    return selected
+
+
+def standing_report(root):
+    development, held_out = cohorts(root)
+    axis = select_axis(development)
+    training = standing_scores(development, axis)
+    selected = select_standing_readout(training["readouts"])
+    return clean(
+        {
+            "source": DATASET,
+            "axle_degrees_from_front_to_back": AXLES[axis],
+            "primary_rate_hz": STANDING_PRIMARY_RATE,
+            "development_selected_readout": selected,
+            "development": training,
+            "held_out": standing_scores(held_out, axis),
+        }
+    )
 
 
 def score_transport(clock, moved, held, direction):
@@ -181,6 +364,8 @@ def report(root):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, required=True)
+    cli.add_argument("--standing-waveforms", action="store_true")
     args = cli.parse_args()
     with threadpool_limits(limits=1):
-        print(json.dumps(report(args.data), indent=2, allow_nan=False))
+        evaluate = standing_report if args.standing_waveforms else report
+        print(json.dumps(evaluate(args.data), indent=2, allow_nan=False))

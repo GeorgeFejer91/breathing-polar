@@ -2407,6 +2407,52 @@ The measured carriage and wearer results are pending.
 
 **Sources.** [Reproduce the packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_packets.py) · [Run the physical bench comparison](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#run-the-single-input-back-strap-check) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### Which live readout best follows standing breathing?
+
+**Plain language.** Predicting ahead made the waveform more similar to
+recorded spirometry, but it picked out individual breathing cycles less
+consistently. The smoothed readout without prediction scored best across
+the development tests that also considered breath depth and height.
+The comparison uses a simulated back-mounted Polar and breathing volume
+recorded by spirometry from standing participants. The table shows
+200 Hz sampling with variable delay.
+
+| Readout | Waveform r | Phase locking |
+|---|---:|---:|
+| Smoothed (selected) | 0.717 | 0.970 |
+| 25% lead | 0.764 | 0.909 |
+| Last 30 ms | 0.820 | 0.873 |
+| Full lead | 0.855 | 0.580 |
+
+With variable delay, depth correlation was 0.720 for the chosen readout,
+0.705 for the last 30 ms and 0.672 for full lead. They reproduced about
+78%, 83% and 94% of the spirometer's normalized drop during exhalation.
+
+With regular delivery, the chosen readout reached **r = 0.782**. The highest
+simulated Polar waveform correlation was **0.881** with full lead, with
+phase locking of **0.623**. The optical back width itself reached **0.886**.
+With variable delay, the chosen readout's peak and trough errors were
+**0.417 and 0.487** of an independently set spirometer range. These are
+standing waveform comparisons against spirometry. The
+[recorded Polar–Vernier comparison](#can-vibrations-shared-across-polar-axes-improve-feedback)
+and the [four-second hold simulation](#how-do-late-or-missing-packets-affect-the-back-strap-signal)
+provide different checks.
+
+**Technical calculation.** Use the 3:2 drive with 0.10 mm of modeled play
+and transfer one-quarter of the optically measured support angle. Set fixed
+levels at the 5th, 50th and 95th percentiles of modeled rotor travel in the
+first 20 seconds of the first recording. Scale spirometry independently.
+Compare 36-sample packets at 100 and 200 Hz with regular arrival and
+repeating delays of 20 to 160 ms, all updated at 10 Hz. Account for the
+shared synchronization breath and score at the resulting clock alignment.
+Choose among the 200 Hz readouts on eight development participants using
+the weaker of the two delivery scores. Each score weights waveform r, depth
+r, phase locking, fall gain agreement, and peak and trough height agreement
+equally. The table uses 235 matched expirations in 39 trials from 13 reserved
+participants. A physical Polar–Vernier comparison remains pending.
+
+**Sources.** [Reproduce the standing packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_packets.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal
