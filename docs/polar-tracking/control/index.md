@@ -2496,6 +2496,32 @@ the physical assembly.
 
 **Sources.** [Run the paired reversal test](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#test-a-shallow-reversal-while-the-support-tilts) · [Read the XDF scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_tilt_reversals.py)
 
+### Would a second Polar help stop the support from moving the feedback?
+
+**Plain language.** A second Polar could measure how much the mount
+tips, so that motion can be subtracted from the breathing signal. In
+simulation, matching the time of the two readings raised the number of
+accurate, steady holds from **401 to 446 out of 446** and removed all
+**11** false settled steps. One simulated Polar with a mount that
+passed through only a quarter of the support tilt also passed all
+446 holds and responded slightly faster. Under uneven delivery its
+correlation with recorded standing spirometry was **0.842**, versus
+**0.809** for the synchronized pair.
+
+**Technical calculation.** Simulate two 200 Hz accelerometers with
+parallel sensing axes, one on the drum and one on its support. Subtract
+the newest 30 ms measurement window that both sensors recorded at the
+same time and have delivered. Median reversal response was **0.80 s**, versus
+**0.76 s** for one sensor with quarter tilt transfer. Interrupt only
+the support stream and the median rises to **1.38 s**. A residual clock
+rate mismatch of 1% lowered standing correlation to **0.671**. The
+comparison uses measured torso motion and spirometry with simulated
+Polar signals. The archived Polar–Vernier pilots have one H10 each.
+The paired simulation favors qualifying the mechanically isolated
+one-sensor mount first.
+
+**Sources.** [Reproduce the two-sensor comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-two-polars-at-the-same-sample-time) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
+
 ### How do late or missing packets affect the back strap signal?
 
 **Plain language.** When we made packets arrive unevenly, the readout using

@@ -3506,6 +3506,66 @@ signs and no remaining offset. A second generated XDF rejected a 0.50 mm
 anchor slip that occurred between plateaus and recovered before scoring.
 The other three guide checks remained usable in that replay.
 
+### Compare two Polars at the same sample time
+
+Run `python analysis/benchmark_paired_support.py --optics <standing-archive>`.
+Model one H10 on the sensing drum and one on its support, with parallel
+axles. The support rotates both units together and the strap rotates only
+the drum unit. Use the same 3:2 drive with 0.10 mm of modeled play.
+Quantize each simulated acceleration axis to whole mg. Use 200 Hz,
+36-sample packets with three relative capture phases and independent
+arrival delay patterns.
+The recorded support motion comes from optical torso markers. The two
+H10 streams, including their delivery and relative clock errors, are
+simulations. [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
+Compare a single sensor with full or quarter support tilt transfer,
+subtraction of the two latest 30 ms angle windows, and subtraction of
+the newest 30 ms window captured at the same time and received on both
+channels. The short forecast uses the latest two support values 60 ms
+apart to advance the support angle by at most 100 ms. When the newer
+drum window is further ahead or the prior support value is missing,
+it uses the latest matched result. Test an uncorrected 30 ms clock
+offset and a 1% residual sample-clock mismatch separately. Keep the
+50 Hz display clock and stop using stale measurements 0.75 s after
+capture. There is no automatic switch to single-sensor feedback on loss.
+
+| Readout under uneven packet delivery | Accurate and steady four-second holds | 0.48 mm reversals within one second | Standing waveform r | Standing phase locking |
+| --- | ---: | ---: | ---: | ---: |
+| One sensor, full tilt transfer | 401 / 446 | 400 / 444 | 0.842 | 0.872 |
+| One sensor, quarter tilt transfer | 446 / 446 | 444 / 444 | 0.842 | 0.872 |
+| Two sensors, subtract latest | 446 / 446 | 438 / 444 | 0.843 | 0.860 |
+| Two sensors, same capture time | 446 / 446 | 444 / 444 | 0.809 | 0.826 |
+| Two sensors, match or short forecast | 444 / 446 | 434 / 444 | 0.811 | 0.825 |
+| Two sensors, 30 ms clock offset | 446 / 446 | 443 / 444 | 0.798 | 0.871 |
+| Two sensors, 1% clock mismatch | 446 / 446 | 416 / 444 | 0.671 | 0.859 |
+
+Score 235 matched expirations from 13 participants reserved from axle
+selection. A matched two-sensor reading gave peak and trough errors of
+0.444 and 0.459 setup spans versus 0.411 and 0.494 for the single
+quarter-transfer design. With regular delivery, their correlation was
+0.874 and 0.878. The hold test required complete display coverage, mean
+absolute height error and 5th–95th percentile width within 0.10 setup
+spans. Matching sample times reduced median width from 0.025 to 0.003
+spans, versus 0.006 for one sensor with quarter tilt transfer. There
+were 11 false settled steps at full tilt transfer, versus zero for all
+other readouts in the matched fixed-length controls. Under uneven
+delivery the matched readout took a median 0.80 s to respond, versus
+0.76 s for the single sensor with quarter tilt transfer. When only
+support packets were lost, none of the matched reversals appeared
+within a second. Median response was 1.38 s, and the output was
+available for 70% of the first two seconds. Both box hold levels
+settled within 0.069 mm in the last two seconds once delivery resumed.
+
+Matching requires a shared time mapping established before use and
+checked throughout the take. Polar describes device-local sample
+timestamps. The nominal sample rate and a common epoch alone give no
+measured bound on synchronization between two straps. A bench recording
+should first lock the drum, move both sensors together and compare
+residual angle with an independent support-angle gauge. Then unlock the
+drum and run the paired reversal and hold program with carriage travel
+recorded independently. [Polar timestamp documentation](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
+
 ### Measure support tilt separately from drum travel
 
 Follow the [fixed-strap tilt procedure](../experiment/polar-linkage-bench/README.md#check-support-tilt-with-fixed-strap-length).
