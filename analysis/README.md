@@ -2051,6 +2051,31 @@ The known-level simulation retains high and low levels once the filter
 has settled. The original recordings lack deliberate holds and a physical
 H10 strap. [Published comparison](../docs/polar-tracking/control/index.md#can-a-strap-across-the-back-drive-the-polar)
 
+**Straight span versus a guided back path.** Run
+`python analysis/benchmark_back_path_geometry.py --data PATH_TO_PARENT`.
+Compare eleven marker paths across the same 321 expirations in 62 later
+standing trials from 21 people. All paths use the shared clock registration.
+The three-point path reached waveform r = 0.902 and breath-depth r = 0.768
+against spirometry. The straight distance between the outside markers
+reached 0.893 and 0.758. A model that only contacts an outward-projecting
+middle marker reached 0.902 and 0.785. Isolating the extra length of the
+bend gave waveform r = −0.442. Moving the guide 20 mm sideways in either
+direction left waveform r near 0.90.
+
+With the same 2:1, 180 ms H10 simulation and five-packet, 90 ms trend,
+the straight and three-point paths gave waveform r of 0.880 and 0.877,
+depth r of 0.728 and 0.719, and PLV of 0.946 and 0.932. Peak and trough
+errors were 0.362 and 0.370 setup spans for the straight path, and
+0.405 and 0.377 for the guided path. The normalized fall gain was
+0.950 and 0.979, respectively. Fixed 2:1 covered 20 of 21 straight-path
+setups. Switching to 1:1 only when the first 20 seconds of simulated rotor
+motion fell below 5° covered all 21 within ±20 mm. Keep the chosen ratio
+fixed for the later trials. The 2 mm guide-only displacement test produced
+0.115 mm of false travel with the nominal guide and 0.490 mm with a guide
+set 10 mm farther out. A real 0.12-setup-span width change was 0.671 mm.
+These are geometric and transport simulations with no new paired
+H10–Vernier recording. [Published comparison](../docs/polar-tracking/control/index.md#would-a-straight-span-between-two-back-anchors-work)
+
 **Timing from several completed back-path packets.** Run
 `python analysis/benchmark_packet_trends.py --standing PATH_TO_PARENT`.
 Compare 78 forecasts using 3–11 completed packet means. Test first- and
@@ -2998,7 +3023,8 @@ agreement, voluntary movement and breath timing. [Bench scorer](check_polar_link
 Run the [single-input bench program](../experiment/polar-linkage-bench/README.md#run-the-single-input-back-strap-check).
 The plan emits a raw strap-side target from a single stage at fixed
 reduction. At 2:1, the programmed 0.48 mm reversal corresponds to 0.24 mm
-at the carriage before any loss. Test that reversal going both ways at
+at the carriage before any loss. The 1:1 program expects the full 0.48 mm
+at the carriage. Test that reversal going both ways at
 the middle and at carriage targets of ±4 mm relative to the middle.
 Score both the varied-pace drive and two four-second box cycles.
 The generated program has 568 points and 20 marked windows.
@@ -3018,7 +3044,8 @@ The synthetic XDF loopback reported 0.24 mm expected travel, 0.14 mm
 carriage travel and 0.12 mm Polar-equivalent travel for all six reversals.
 It separated the injected 0.10 mm mechanical loss from the 0.02 mm
 readout loss and qualified all four recorded input and carriage holds.
-No physical fixture measurements entered that check.
+At 1:1, the same simulated 0.10 mm mechanical loss left 0.38 mm at the
+carriage. Both results come from generated XDFs.
 
 ### Score the combined-strip bench
 

@@ -2186,6 +2186,38 @@ are still needed to qualify the strap and test voluntary control.
 
 **Sources.** [Generate and record the single-input program](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#run-the-single-input-back-strap-check) · [Read the scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_back_strap_bench.py)
 
+### Would a straight span between two back anchors work?
+
+**Plain language.** Most of the signal came from the two outer back markers
+moving apart and together. A guide in the middle can report movement while
+the anchors stay still, which could make a held breath look as if its level
+is changing. In a geometry test, moving only the middle guide by 2 mm added
+0.12 mm of apparent strap motion. Raising the guide by 10 mm increased that
+error to 0.49 mm. For comparison, a small real expansion in the same model
+moved the anchors 0.67 mm. A straight-span fixture would need clearance
+from the body between its two contact points.
+
+| Simulated H10 | Guided | Straight |
+|---|---:|---:|
+| Waveform r | 0.877 | 0.880 |
+| Depth r | 0.719 | 0.728 |
+| Phase locking | 0.932 | 0.946 |
+
+**Technical calculation.** Compare 321 expirations in 62 later standing
+trials from 21 people with spirometry. Before simulating the H10, the
+marker paths with 200 ms smoothing reached waveform r = 0.902 for the
+guided path and 0.893 for the straight span. The table
+applies the same 2:1 drive, simulated H10 packets, and short timing
+correction to each path. The straight span's peak and trough errors were
+0.362 and 0.370 setup spans. The guided path gave 0.405 and 0.377. One
+straight-span setup had less than 5° of rotor motion at 2:1. Direct 1:1
+drive for that setup brought the modeled fit and readability count from
+20 to 21, without changing the displayed group medians at this precision.
+The archive uses optical markers and spirometry. The straight-span
+mount and its hold behavior still need physical testing.
+
+**Sources.** [Reproduce the geometry and packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_back_path_geometry.py) · [Original standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Marker placements](https://doi.org/10.3390/s26185793)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

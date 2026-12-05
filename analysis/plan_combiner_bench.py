@@ -165,8 +165,8 @@ def append_box(plan, *, back_ratio=None, cycles=4):
 
 
 def build_plan(ratio, *, back_strap=False):
-    if ratio not in (2, 3, 4):
-        raise ValueError("Choose a 2:1, 3:1 or 4:1 reduction")
+    if ratio not in (2, 3, 4) and not (back_strap and ratio == 1):
+        raise ValueError("Choose 2:1, 3:1 or 4:1, or 1:1 for a single back strap")
     plan = BenchPlan()
     if back_strap:
         append_back_reversals(plan, ratio)
@@ -304,7 +304,7 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="action", required=True)
     generate = commands.add_parser("plan")
     generate.add_argument("destination", type=Path)
-    generate.add_argument("--ratio", type=int, choices=(2, 3, 4), required=True)
+    generate.add_argument("--ratio", type=int, choices=(1, 2, 3, 4), required=True)
     generate.add_argument(
         "--back-strap",
         action="store_true",
@@ -323,6 +323,8 @@ if __name__ == "__main__":
     compile_windows.add_argument("--min-cycle-excursion-mm", type=float, required=True)
     args = parser.parse_args()
     if args.action == "plan":
+        if args.ratio == 1 and not args.back_strap:
+            generate.error("--ratio 1 requires --back-strap")
         write_plan(args.destination, args.ratio, back_strap=args.back_strap)
     elif args.action == "mark":
         plan = json.loads(args.plan.read_bytes())

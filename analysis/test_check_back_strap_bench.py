@@ -88,7 +88,15 @@ class BackStrapBenchTests(unittest.TestCase):
         self.assertIsNone(step["readout_loss_mm"])
 
     def test_whole_generated_plan_scores_marked_xdf_with_two_real_gauge_columns(self):
-        frames, plan = build_plan(2, back_strap=True)
+        self.assert_full_xdf_scoring(2)
+
+    def test_direct_drive_scores_the_same_input_stroke_with_no_reduction(self):
+        self.assert_full_xdf_scoring(1)
+        with self.assertRaises(ValueError):
+            build_plan(1)
+
+    def assert_full_xdf_scoring(self, ratio):
+        frames, plan = build_plan(ratio, back_strap=True)
         planned_time, planned_input, _ = np.asarray(frames).T
         start = 32
         events = []
@@ -109,7 +117,7 @@ class BackStrapBenchTests(unittest.TestCase):
         ]
         times = np.arange(start - 1, marker_t[-1] + 1, 0.02)
         raw_input = np.interp(times - start, planned_time, planned_input)
-        carriage = transmitted_travel(raw_input / 2, 0.10, relaxation=0)
+        carriage = transmitted_travel(raw_input / ratio, 0.10, relaxation=0)
         gauge = np.column_stack((raw_input, np.full(len(times), np.nan), carriage))
         readings = np.zeros((len(times), len(OUTLET_LABELS)))
         readings[:, 0] = 0.5 + carriage / 7
@@ -146,7 +154,7 @@ class BackStrapBenchTests(unittest.TestCase):
                 + xdf_stream(3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, times, gauge)
             )
             destination = root / "run"
-            write_plan(destination, 2, back_strap=True)
+            write_plan(destination, ratio, back_strap=True)
             compiled = windows_from_xdf(
                 archive,
                 json.loads((destination / "plan.json").read_bytes()),
@@ -170,11 +178,14 @@ class BackStrapBenchTests(unittest.TestCase):
             )
 
         self.assertEqual(report["mechanism"], "back_strap")
+        self.assertEqual(report["reduction"], ratio)
         self.assertEqual(len(report["reversals"]), 6)
         self.assertTrue(all(h["verified_input_hold"] for h in report["box_holds"]))
         self.assertTrue(all(h["verified_carriage_hold"] for h in report["box_holds"]))
         for step in report["reversals"]:
             self.assertEqual(step["outcome"], "measured")
-            self.assertAlmostEqual(abs(step["carriage_step_mm"]), 0.14)
+            self.assertAlmostEqual(abs(step["target_carriage_step_mm"]), 0.48 / ratio)
+            expected_travel = 0.48 / ratio - 0.10
+            self.assertAlmostEqual(abs(step["carriage_step_mm"]), expected_travel)
             self.assertAlmostEqual(step["mechanical_loss_mm"], 0.10)
-            self.assertAlmostEqual(step["readout_loss_mm"], 0.02)
+            self.assertAlmostEqual(step["readout_loss_mm"], expected_travel / 7)
