@@ -497,8 +497,9 @@ python analysis/plan_combiner_bench.py plan bench-back-2-to-1 --back-strap --rat
 ```
 
 For a fixture connected directly to the drum, use `--ratio 1` and a new
-output directory. Both programs command the same 0.48 mm input reversal.
-Expected drum travel is 0.24 mm at 2:1 and 0.48 mm with direct drive.
+output directory. For a 3:2 reduction, use `--ratio 1.5`. Each program
+commands a 0.48 mm input reversal. Before any loss, expect 0.24 mm of drum
+travel at 2:1, 0.32 mm at 3:2, or 0.48 mm with direct drive.
 
 The 3-minute 38-second program has six 0.48 mm input reversals, a block
 of changing depths and paces, and two box cycles. `target_a_mm` commands

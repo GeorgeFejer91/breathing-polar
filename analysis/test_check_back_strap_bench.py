@@ -95,6 +95,11 @@ class BackStrapBenchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_plan(1)
 
+    def test_intermediate_reduction_scores_the_same_input_stroke_at_two_thirds(self):
+        self.assert_full_xdf_scoring(1.5)
+        with self.assertRaises(ValueError):
+            build_plan(1.5)
+
     def test_guide_holds_separate_linkage_motion_from_polar_readout_in_xdf(self):
         report = self.assert_full_xdf_scoring(2, guide_holds=True)
         checks = report["guide_holds"]

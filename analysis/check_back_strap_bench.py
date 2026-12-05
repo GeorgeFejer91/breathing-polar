@@ -205,7 +205,7 @@ def score_back_strap(
     min_excursion = float(protocol["min_cycle_excursion_mm"])
     if (
         protocol.get("mechanism") != "back_strap"
-        or ratio not in (1, 2, 3, 4)
+        or ratio not in (1, 1.5, 2, 3, 4)
         or anchors.shape != (3,)
         or not np.isfinite(
             [*anchors, setup_end, settle, max_gap, repeat_mm, quiet_mm, min_excursion]

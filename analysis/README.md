@@ -2105,6 +2105,34 @@ set 10 mm farther out. A real 0.12-setup-span width change was 0.671 mm.
 These are geometric and transport simulations with no new paired
 H10–Vernier recording. [Published comparison](../docs/polar-tracking/control/index.md#would-a-straight-span-between-two-back-anchors-work)
 
+**Straight back drive reduction.** Run
+`python analysis/benchmark_straight_back_drive.py --data PATH_TO_PARENT`.
+Test four fixed ratios and six progressive drives on the same straight
+marker path. Use the first 20 camera seconds to set the neutral, apply the
+fixed drive and inverse, and check 5° of readable setup motion from
+completed 180 ms packet means. Test full recorded travel against ±20 mm
+with a further 0.5 mm allowance for centering error. The earlier straight
+path comparison checked setup with the latest completed angle. Using the
+packet mean here gave 19 of 21 readable 2:1 setups.
+
+The selection on eight participants favored 5:4 among fixed drives. It
+covered only eight of 13 held-out participants. The 3:2 drive fit all 21,
+leaving at least 2.13 mm before the centering allowance. The best
+development progressive drive was direct within 3 mm of neutral and
+2:1 outside it. With 0.10 mm of simulated play, the worst retained fraction
+of a 0.48 mm reversal across three levels and both directions was
+0.691 at 3:2, 0.558 at 2:1, and 0.588 for that progressive drive. At
+0.05 mm play, the 3:2 worst fraction was 0.820. All three kept
+a constant signal during the final second of each simulated hold.
+
+Across 237 matched expirations in 39 trials from 13 held-out participants,
+3:2 and 2:1 each reached waveform r = 0.880 against spirometry. Their PLVs
+were 0.946 and 0.949. The 3:2 peak and trough errors were 0.420 and
+0.425 setup spans. This is a geometry and transport simulation. The
+[physical bench program](../experiment/polar-linkage-bench/README.md#run-the-single-input-back-strap-check)
+supports `--ratio 1.5` and expects 0.32 mm of drum travel from the
+0.48 mm input. [Published comparison](../docs/polar-tracking/control/index.md#can-a-32-drive-preserve-smaller-changes-with-room-for-deep-breaths)
+
 **Torso span placement and mixtures.** Run
 `python analysis/benchmark_torso_span_placement.py --data PATH_TO_PARENT`.
 Compare eight distances between physical front and back markers and nine
@@ -3082,8 +3110,8 @@ agreement, voluntary movement and breath timing. [Bench scorer](check_polar_link
 Run the [single-input bench program](../experiment/polar-linkage-bench/README.md#run-the-single-input-back-strap-check).
 The plan emits a raw strap-side target from a single stage at fixed
 reduction. At 2:1, the programmed 0.48 mm reversal corresponds to 0.24 mm
-at the carriage before any loss. The 1:1 program expects the full 0.48 mm
-at the carriage. Test that reversal going both ways at
+at the carriage before any loss. The 3:2 program expects 0.32 mm and
+the 1:1 program expects the full 0.48 mm. Test that reversal going both ways at
 the middle and at carriage targets of ±4 mm relative to the middle.
 Score both the varied-pace drive and two four-second box cycles.
 The generated program has 568 points and 20 marked windows.

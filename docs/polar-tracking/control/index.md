@@ -2290,6 +2290,30 @@ was recorded.
 
 **Sources.** [Original depth and belt recordings](https://doi.org/10.58032/AGH/EGVPXQ) · [Study methods](https://arxiv.org/abs/2611.34599) · [Reproduce the hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_optical_hold_levels.py)
 
+### Can a 3:2 drive preserve smaller changes with room for deep breaths?
+
+**Plain language.** A 3:2 drive moves the drum farther for a small change
+in strap length than a 2:1 drive. The model suggests it could make a
+small correction easier to see without using up the space needed for a
+deep breath. That is a reason to compare the two ratios on the bench.
+
+| Simulated drive | 2:1 | 3:2 |
+|---|---:|---:|
+| Readable setups with full travel | 19 of 21 | 21 of 21 |
+| Smallest reversal retained | 56% | 69% |
+| Waveform r vs. spirometry | 0.880 | 0.880 |
+
+**Technical calculation.** Model a straight mid-back span, ±20 mm of
+drum travel, and up to 0.5 mm of centering error. The reversal test uses
+a 0.48 mm strap movement in both directions at three levels, with
+0.10 mm of simulated play. Halving that play raised the worst 3:2
+reversal from 69% to 82%. The waveform comparison uses 237 matched
+expirations from 13 participants held out from drive selection. Phase
+locking was 0.946 at 3:2 and 0.949 at 2:1. The 3:2 bench program expects
+0.32 mm of drum travel before losses. Physical measurements are pending.
+
+**Sources.** [Reproduce the drive comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_drive.py) · [Run the bench test](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#run-the-single-input-back-strap-check) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal
