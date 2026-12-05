@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from check_rest_gain_recording import verify_rest_gain
 from convert_xdf_to_csv import channel_labels
+from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
@@ -28,7 +29,9 @@ from wearer_control_identity import recording_fingerprint, sha256_file
 ANCHORS = ("low", "middle", "high")
 
 
-def recorded_stream(streams, kind, labels, tolerance, source_id=None, *, dtype=float):
+def recorded_stream(
+    streams, kind, labels, tolerance, source_id=None, *, dtype=float, allow_ties=False
+):
     matches = [
         stream
         for stream in streams
@@ -49,12 +52,13 @@ def recorded_stream(streams, kind, labels, tolerance, source_id=None, *, dtype=f
     if tuple(channel_labels(stream["info"])) != labels:
         raise ValueError(f"Unexpected {kind} channel labels")
     stamps = stream["time_stamps"]
+    invalid_step = np.less if allow_ties else np.less_equal
     values = np.asarray(stream["time_series"], dtype=dtype)
     sample_count = (stream.get("footer") or {}).get("info", {}).get("sample_count")
     if (
         not len(stamps)
         or not np.isfinite(stamps).all()
-        or np.any(np.diff(stamps) <= 0)
+        or np.any(invalid_step(np.diff(stamps), 0))
         or values.shape != (len(stamps), len(labels))
         or (sample_count and len(stamps) != int(sample_count[0]))
     ):
@@ -72,9 +76,62 @@ def recorded_stream(streams, kind, labels, tolerance, source_id=None, *, dtype=f
         np.max(np.abs(correct_clock(clock_t, points) - clock_t - shifts))
     )
     synchronized = correct_clock(stamps, points)
-    if clock_error > tolerance or np.any(np.diff(synchronized) <= 0):
+    if clock_error > tolerance or np.any(invalid_step(np.diff(synchronized), 0)):
         raise ValueError(f"Clock fit for {kind} exceeds tolerance or reverses time")
     return synchronized, values, points, clock_error
+
+
+def recorded_raw_acc(streams, setup, tolerance):
+    source_id = setup["raw_osc_source_id"]
+    if not isinstance(source_id, str) or not source_id:
+        raise ValueError("Expected a raw OSC capture source ID from the Polar setup")
+    receipts, rows, _, residual = recorded_stream(
+        streams,
+        RAW_ACC_TYPE,
+        RAW_ACC_LABELS,
+        tolerance,
+        source_id,
+        dtype=str,
+        allow_ties=True,
+    )
+    raw = next(
+        stream
+        for stream in streams
+        if stream["info"]["type"] == [RAW_ACC_TYPE]
+        and stream["info"]["source_id"] == [source_id]
+    )
+    decoded = decode_capture(raw["time_stamps"], rows, setup["axis_stream"])
+    report = {
+        "source_id": source_id,
+        "first_receive_sequence": decoded[0][0],
+        "last_receive_sequence": decoded[-1][0],
+        "first_receipt_recorder_s": float(receipts[0]),
+        "last_receipt_recorder_s": float(receipts[-1]),
+        "packet_count": len(decoded),
+        "sample_count": sum(len(packet.xyz_mg) for _, packet in decoded),
+        "max_clock_fit_residual_s": residual,
+    }
+    return receipts, decoded, report
+
+
+def check_osc_receipts(polar, clock, emitted, captured, tolerance):
+    """Require a recorded receipt preceding inference for each finite live level."""
+    finite = np.isfinite(polar[:, 0])
+    sample, receipt, inference = polar[finite, 1:].T
+    synchronized_inference = correct_clock(inference, clock)
+    if (
+        not np.isfinite([sample, receipt, inference]).all()
+        or np.any(sample != receipt)
+        or np.any(receipt > inference)
+        or np.any(synchronized_inference > emitted[finite] + tolerance)
+    ):
+        raise ValueError("Invalid OSC receipt and inference times in Polar feedback")
+    used = correct_clock(receipt, clock)
+    left = np.searchsorted(captured, used - tolerance)
+    right = np.searchsorted(captured, used + tolerance, side="right")
+    if np.any(left == right):
+        raise ValueError("A Polar feedback receipt is missing from the raw OSC capture")
+    return int(finite.sum())
 
 
 def reference_level(time, force, setup_windows, polar_clock):
@@ -245,6 +302,9 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     ]
     if compare_id is not None:
         selectors.append({"type": COMPARISON_TYPE, "source_id": compare_id})
+    raw_id = setup.get("raw_osc_source_id")
+    if raw_id is not None:
+        selectors.append({"type": RAW_ACC_TYPE, "source_id": raw_id})
     with recording_fingerprint(xdf) as recording_hash:
         streams, _ = load_xdf(
             str(xdf),
@@ -263,6 +323,12 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     )
     if np.isinf(force).any() or np.isinf(polar[:, 0]).any():
         raise ValueError("Force and Polar levels must be finite or missing")
+    raw_capture = None
+    if raw_id is not None:
+        receipts, _, raw_capture = recorded_raw_acc(streams, setup, tolerance)
+        raw_capture["linked_feedback_ticks"] = check_osc_receipts(
+            polar, polar_clock, polar_time, receipts, tolerance
+        )
     vernier, anchors, windows = reference_level(
         vernier_time, force[:, 0], setup["windows_lsl_s"], polar_clock
     )
@@ -346,6 +412,8 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     }
     if comparison is not None:
         report[f"{mode}_comparison"] = comparison
+    if raw_capture is not None:
+        report["raw_osc_capture"] = raw_capture
     return report
 
 

@@ -2,6 +2,7 @@ import socket
 import struct
 import time
 import unittest
+from queue import Queue
 
 import numpy as np
 from polar_packet_readout import (
@@ -143,6 +144,38 @@ class PacketReadoutTest(unittest.TestCase):
             )
             np.testing.assert_allclose(np.diff(times[:36]), 1 / 200, atol=1e-8)
             np.testing.assert_allclose(np.diff(times[36:]), 1 / 200, atol=1e-8)
+
+    def test_receipt_capture_keeps_original_datagrams_even_if_the_setup_flushes_them(
+        self,
+    ):
+        observed = Queue()
+        inlet = PolarOscInlet(
+            PATH,
+            200,
+            time.monotonic,
+            port=0,
+            capture=lambda packet, datagram: observed.put((packet, datagram)),
+        )
+        self.addCleanup(inlet.close_stream)
+        first = encode(DEVICE_START_NS + 1, gravity(0.1, 34))
+        second = encode(DEVICE_START_NS + 180_000_001, gravity(1.4, 36))
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+            target = ("127.0.0.1", inlet.port)
+            for datagram in (
+                encode(99, gravity(0.5), "/unrelated"),
+                first,
+                first[:-1],
+                second,
+            ):
+                sender.sendto(datagram, target)
+            first_capture = observed.get(timeout=1)
+            second_capture = observed.get(timeout=1)
+        inlet.flush()
+        self.assertEqual(inlet.pull_packets(), [])
+        self.assertEqual(first_capture[1], first)
+        self.assertEqual(second_capture[1], second)
+        self.assertEqual(first_capture[0].sensor_ns, DEVICE_START_NS + 1)
+        self.assertEqual(second_capture[0].xyz_mg.shape, (36, 3))
 
     def test_pmd_differences_determine_slope_and_local_receipt_determines_availability(
         self,

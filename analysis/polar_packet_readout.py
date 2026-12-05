@@ -61,6 +61,13 @@ class PacketCadence:
         return "confirmed"
 
 
+def osc_address_field(address):
+    if not address.startswith("/") or "\0" in address:
+        raise ValueError("Provide the exact OSC address of the raw ACC outlet")
+    encoded = address.encode()
+    return encoded.ljust((len(encoded) + 4) & ~3, b"\0")
+
+
 def decode_packet(data, address_field, received_s):
     """Decode one complete Mini OSC datagram, preserving its PMD time and rows."""
     if not data.startswith(address_field):
@@ -91,13 +98,11 @@ def decode_packet(data, address_field, received_s):
 class PolarOscInlet:
     """Timestamp complete loopback datagrams on a receiver independent of display ticks."""
 
-    def __init__(self, address, sample_rate, clock, *, port=9000):
-        if not address.startswith("/") or "\0" in address:
-            raise ValueError("Provide the exact OSC address of the raw ACC outlet")
+    def __init__(self, address, sample_rate, clock, *, port=9000, capture=None):
         if not np.isfinite(sample_rate) or sample_rate <= 0:
             raise ValueError("The configured ACC sample rate must be positive")
-        encoded = address.encode() + b"\0"
-        self.address_field = encoded.ljust((len(encoded) + 3) & ~3, b"\0")
+        self.address_field = osc_address_field(address)
+        self.capture = capture
         self.sample_rate = sample_rate
         self.clock = clock
         self.queue = deque(maxlen=256)
@@ -134,6 +139,14 @@ class PolarOscInlet:
                 with self.condition:
                     self.queue.append(packet)
                     self.condition.notify_all()
+                if self.capture is not None:
+                    try:
+                        self.capture(packet, data)
+                    except (OSError, RuntimeError) as exc:
+                        with self.condition:
+                            self.error = RuntimeError(f"Polar raw capture failed: {exc}")
+                            self.condition.notify_all()
+                        break
 
     def pull_packets(self, timeout=0):
         with self.condition:

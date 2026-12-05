@@ -146,6 +146,10 @@ Check the 200 Hz setting on the available hardware. Record both direct and
 timing-adjusted levels on each display tick and which one the wearer saw.
 Inspect the first second of every hold separately from the settled plateau.
 [Live packet timing comparison](../analysis/README.md#compare-packet-timing-during-live-tracking)
+For an OSC acquisition, include the live tracker's raw packet outlet in
+the XDF before the first setup mark. Retain the packet log and use the export
+to verify that the feedback's input receipts are available for replay.
+[Raw packet capture and export](../analysis/README.md#record-the-exact-osc-acceleration-packets-in-the-xdf)
 The optional shorter comparison records four synchronized readouts from
 the same setup and marks which one drove the display. A comparison of
 voluntary control across mappings requires wearer sessions with both

@@ -3438,6 +3438,47 @@ check the original ticks and require the selected output and dropout
 masks to match before scoring alternative readouts. A synthetic XDF
 check retained all four 50 Hz readouts and the links to the displayed one.
 
+### Record the exact OSC acceleration packets in the XDF
+
+When using OSC input, add `--record-raw-osc` to the live tracker
+command. Before the first setup mark, include `respyra_polar_raw_acc`
+in LabRecorder with the Polar output, display, Vernier, airflow and
+marker streams. The setup JSON records the packet stream's source ID.
+
+The raw stream records one irregular LSL sample per valid received
+notification. It preserves the original datagram bytes and timestamps
+the packet on the tracker host at receipt. It includes packets received
+during setup and packets later rejected by the cadence check. The
+receive sequence makes recorder losses visible after recording starts.
+Keep the separate `.packets.csv` alongside the XDF for the packets
+presented to the live tracker. A gap on the device clock can still occur
+between successive recorded notifications.
+
+The [wearer-recording export](#prepare-a-wearer-control-xdf-for-scoring)
+checks sequence continuity and confirms that every finite feedback
+value in an opted-in recording points to a recorded receipt available
+at inference. To extract the acceleration rows for a new comparison,
+use the same setup file and qualified clock tolerance.
+
+```powershell
+uv run analysis/export_polar_acc_capture.py session.xdf session-polar.setup.json session-raw-acc.csv --clock-tolerance-s 0.005
+```
+
+The acceleration rows retain their packet sequence, position in the
+packet, XYZ in mg, local receipt and synchronized recorder time.
+The device endpoint stays an exact nanosecond integer. All rows in
+a packet share its receipt times, which determine when they became
+available to the live estimator.
+
+In the Windows software loopback, the raw outlet retained 133
+datagrams containing 4,788 samples. The received bytes matched the
+synthetic sender. Using the consumed-packet log and recorded
+inference times, replay matched all four readouts on 1,012 feedback
+ticks within 0.0000000001 setup spans, including the missing ticks.
+A generated XDF linked all 940 finite feedback ticks to the original
+packet receipts. Physical H10 capture and wearer-directed testing
+still need a recorded session.
+
 ### Compare magnitude correction during live tracking
 
 ```powershell
@@ -3589,9 +3630,10 @@ A bench measurement requires a physical photodiode recording.
 
 Start LabRecorder before marking the first setup level. Select the Vernier
 `Respiration` stream with its `Force` channel, the session's Polar and
-display outlets, raw XYZ, airflow and study markers. Keep the two JSON
-sidecars next to the XDF under their original names. The filenames identify
-the recorded sources for this session.
+display outlets, raw acceleration, airflow and study markers. For OSC
+input, include the [live tracker's raw packet outlet](#record-the-exact-osc-acceleration-packets-in-the-xdf).
+Keep the two JSON sidecars next to the XDF under their original names.
+The filenames identify the recorded sources for this session.
 
 ```powershell
 uv run analysis/export_wearer_control.py session.xdf session-polar.setup.json session-display.display.json session-samples.csv --clock-tolerance-s 0.005 > session-export.json

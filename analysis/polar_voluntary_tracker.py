@@ -14,6 +14,7 @@ from functools import partial
 from pathlib import Path
 
 import numpy as np
+from polar_acc_capture import RAW_ACC_NAME, start_capture
 from polar_gravity_correction import nuisance_direction, remove_direction
 from polar_repeat_live import TWO_BREATH_MODES, run_two_breath
 from polar_vibration import VIBRATION_HZ
@@ -474,13 +475,18 @@ def main(args):
         raise SystemExit(
             "Use a new session filename. Existing recordings are preserved."
         )
+    raw_osc_id = f"{args.csv.stem}-raw-acc" if args.record_raw_osc else None
     if mode in OSC_MODES:
         import polar_packet_readout as packet_mode
 
         sample_rate = args.osc_acc_rate
         axis_source = args.osc_acc_address
         inlet = packet_mode.PolarOscInlet(
-            axis_source, sample_rate, pylsl.local_clock, port=args.osc_port
+            axis_source,
+            sample_rate,
+            pylsl.local_clock,
+            port=args.osc_port,
+            capture=start_capture(raw_osc_id) if raw_osc_id else None,
         )
     else:
         sources = pylsl.resolve_byprop("name", args.stream, timeout=3.0)
@@ -526,6 +532,8 @@ def main(args):
         print(f"LSL output ready: {OUTLET_NAME}.")
         if comparison_outlet is not None:
             print(f"LSL comparison ready: {COMPARISON_NAME}.")
+        if raw_osc_id is not None:
+            print(f"LSL raw packet capture ready: {RAW_ACC_NAME} ({raw_osc_id}).")
         if mode in TWO_BREATH_MODES:
             run_two_breath(
                 args,
@@ -535,6 +543,7 @@ def main(args):
                 pylsl.local_clock,
                 capture_anchor,
                 comparison_id,
+                raw_osc_id=raw_osc_id,
             )
             return
         if mode == "magnitude":
@@ -677,6 +686,8 @@ def main(args):
             "calibration": asdict(calibration),
             "min_anchor_gap_deg": args.min_anchor_gap_deg,
         }
+        if raw_osc_id is not None:
+            setup["raw_osc_source_id"] = raw_osc_id
         if summary is not None:
             setup[f"{mode}_check"] = summary
             setup["comparison_source_id"] = comparison_id
@@ -733,6 +744,11 @@ def arguments(argv=None):
         "--osc-port",
         type=int,
         help="local Polar Stream Mini OSC destination port (default 9000)",
+    )
+    cli.add_argument(
+        "--record-raw-osc",
+        action="store_true",
+        help="publish the original received OSC packets to an LSL recording outlet",
     )
     cli.add_argument(
         "--output-hz",
@@ -865,6 +881,8 @@ def arguments(argv=None):
         cli.error("--short-packet-comparison requires --osc-acc-address and --osc-acc-rate")
     elif args.osc_acc_rate is not None or args.osc_port is not None:
         cli.error("--osc-acc-rate and --osc-port require --osc-acc-address")
+    if args.record_raw_osc and args.osc_acc_address is None:
+        cli.error("--record-raw-osc requires --osc-acc-address")
     if args.output_hz != OUTPUT_HZ and args.comparison_mode not in PACKET_MODES:
         cli.error("--output-hz 50 requires a three-level OSC packet setup")
     requested = args.feedback_mapping

@@ -408,7 +408,9 @@ def track(
         deadline = inference + PERIOD_S
 
 
-def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_id):
+def run_two_breath(
+    args, inlet, outlet, peer, clock, capture_anchor, comparison_id, *, raw_osc_id=None
+):
     from polar_repeat_setup import MATCHED_TIMING, PRIMARY, STRONG
 
     path = args.csv
@@ -498,6 +500,8 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             "comparison_source_id": comparison_id,
             f"{mode}_check": summary,
         }
+        if raw_osc_id is not None:
+            meta["raw_osc_source_id"] = raw_osc_id
         marked_levels = []
         try:
             for label in ("low", "middle", "high"):

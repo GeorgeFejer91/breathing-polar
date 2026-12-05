@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from convert_xdf_to_csv import channel_labels
 from export_wearer_control import recorded_stream
+from polar_acc_capture import RAW_ACC_TYPE
 from polar_voluntary_tracker import COMPARISON_TYPE
 from pyxdf import load_xdf
 from wearer_control_identity import recording_fingerprint, sha256_file
@@ -204,6 +205,7 @@ def draft_review(
             in {
                 STREAM_TYPE,
                 "Accelerometer",
+                RAW_ACC_TYPE,
                 "PolarControl",
                 COMPARISON_TYPE,
                 "PolarDisplay",

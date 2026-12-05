@@ -26,6 +26,18 @@ def anchor(angle):
 
 
 class OutputCadenceTest(unittest.TestCase):
+    def test_raw_capture_is_only_available_for_osc_input(self):
+        csv_arg = ["--csv", "test.csv"]
+        lsl = ["--stream", "Polar", *csv_arg]
+        osc = ["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "100", *csv_arg]
+        self.assertFalse(arguments(lsl).record_raw_osc)
+        self.assertTrue(
+            arguments([*osc, "--vibration-setup", "--record-raw-osc"]).record_raw_osc
+        )
+        with redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit):
+            arguments([*lsl, "--record-raw-osc"])
+        self.assertIn("--record-raw-osc requires --osc-acc-address", errors.getvalue())
+
     def test_only_three_level_packet_modes_support_faster_output(self):
         csv_arg = ["--csv", "test.csv"]
         osc = ["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "200", *csv_arg]

@@ -1653,6 +1653,30 @@ buffer. Timing from the physical H10 to the screen still needs measuring.
 
 **Sources.** [Reproduce the two-rate comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-local-packet-forecasts-at-two-output-rates) · [Run the live tracker at 50 Hz](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-shorter-packet-readouts-in-a-live-recording) · [Original normal, deep and panting recordings](https://doi.org/10.13026/25q9-y416)
 
+### Can we replay the exact packets used for feedback?
+
+**Plain language.** The live tracker can now save the acceleration
+packets it receives in the same recording as the feedback and the
+reference sensors. A later comparison can start from the same raw
+measurements, including the packet gaps and the time when each
+measurement became available.
+
+**Technical calculation.** The optional raw OSC outlet records the
+original datagram bytes, a receive sequence, and the local receipt
+time. The XDF export checks that finite feedback values reference
+recorded packets received by inference time. The raw CSV retains
+XYZ, packet membership, and the exact device timestamp.
+
+A Windows software loopback recorded **133 packets and 4,788
+acceleration samples** from synthetic input. With the consumed-packet
+log and recorded inference times, all four readouts reproduced
+**1,012 of 1,012 feedback ticks**, including the missing ticks.
+The generated XDF linked **all 940 finite ticks** to captured
+receipts. These counts describe the software test. Physical H10
+capture and wearer-directed validation remain open.
+
+**Sources.** [Record and export the original packet stream](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-the-exact-osc-acceleration-packets-in-the-xdf) · [Verify the XDF packet and receipt checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_export_polar_acc_capture.py)
+
 ### Do more output updates help the recorded H10?
 
 **Plain language.** We replayed the two original chest-mounted H10
