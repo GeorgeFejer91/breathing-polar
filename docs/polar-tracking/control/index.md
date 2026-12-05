@@ -1223,8 +1223,8 @@ contact-force sensors at the same spot on the chest. We compared them
 against a belt around the abdomen. Across 32 reserved recordings, the
 acceleration method reached **r = 0.539**. Adding a vibration correction
 changed it to **0.540**. The better contact-force sensor reached
-**r = 0.402**. None followed both the high and low levels closely in any
-of the 17 qualifying plateau pairs.
+**r = 0.402**. None matched both height and steadiness at the high and
+low levels in any of the 17 qualifying plateau pairs.
 
 **Technical calculation.** We fixed all readouts before evaluating the
 reserved recordings. The vibration correction raised median rise/fall
