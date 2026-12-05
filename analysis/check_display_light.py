@@ -173,11 +173,7 @@ def check_recording(xdf, sidecar, tolerance, **limits):
     light_time, light, _, light_error = recorded_stream(
         streams, LIGHT_TYPE, LIGHT_LABEL, tolerance
     )
-    scale = DisplayScale(
-        *metadata.get("linear_range", metadata["display_range"]),
-        metadata["max_polar_age_s"],
-        metadata.get("display_mapping", "clip"),
-    )
+    scale = DisplayScale.from_metadata(metadata)
     if list(scale.viewport) != metadata["display_range"]:
         raise ValueError("The display viewport disagrees with the declared mapping")
     check_display(

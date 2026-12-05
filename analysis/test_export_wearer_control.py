@@ -123,7 +123,7 @@ class WearerExportTest(unittest.TestCase):
         corrected_available=True,
         comparison_shift=0,
         mode="posture",
-        compressed=False,
+        compressed_margin=None,
         source_fault=None,
         record_from=0,
         output_hz=10,
@@ -251,10 +251,10 @@ class WearerExportTest(unittest.TestCase):
             self.setup.write_text(json.dumps(setup), encoding="utf-8")
         shown = np.clip(polar, -1, 2)
         display_flags = (shown != polar).astype(float)
-        if compressed:
+        if compressed_margin is not None:
             above = polar > 2
             distance = polar[above] - 2
-            shown[above] = 2 + distance / (1 + distance / 1.5)
+            shown[above] = 2 + distance / (1 + distance / compressed_margin)
             display_flags[:] = 0
         display_flags[~np.isfinite(polar)] = np.nan
         linked = native_clock(polar_time, 3)
@@ -354,7 +354,7 @@ class WearerExportTest(unittest.TestCase):
         self.assertGreater(result["blocks"][0]["waveforms"]["polar"]["signed_r"], 0.99)
 
     def test_compressed_session_scores_the_dot_displacement_separately_from_raw(self):
-        self.make_recording(compressed=True)
+        self.make_recording(compressed_margin=1.5)
         sidecar = json.loads(self.display.read_bytes())
         sidecar.update(
             display_range=[-2.5, 3.5],
@@ -372,6 +372,24 @@ class WearerExportTest(unittest.TestCase):
         np.testing.assert_allclose(samples["display"][high, 1], 2.176470588235294)
         self.assertFalse(samples["display"][high, 2].any())
         self.assertTrue(np.isnan(samples["display"][-1, 1]))
+
+    def test_export_reconstructs_the_recorded_outer_margin(self):
+        self.make_recording(compressed_margin=0.25)
+        sidecar = json.loads(self.display.read_bytes())
+        sidecar.update(
+            display_range=[-1.25, 2.25],
+            linear_range=[-1, 2],
+            display_mapping="compressed",
+            raw_ruler_spans=6,
+            outer_margin_spans=0.25,
+        )
+        self.display.write_text(json.dumps(sidecar), encoding="utf-8")
+        report = self.export()
+        self.assertEqual(report["outer_margin_spans"], 0.25)
+        self.assertEqual(report["display_range"], [-1.25, 2.25])
+        samples = load_samples(self.samples)
+        high = (samples["display"][:, 0] > 8.1) & (samples["display"][:, 0] < 12)
+        np.testing.assert_allclose(samples["display"][high, 1], 2.111111111111111)
 
     def test_wrong_mapping_or_viewport_cannot_relabel_legacy_clipped_samples(self):
         self.make_recording()

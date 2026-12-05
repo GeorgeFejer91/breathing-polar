@@ -6,6 +6,35 @@ from polar_control_display import DisplayScale
 
 
 class PolarDisplayTest(unittest.TestCase):
+    def test_wide_drum_travel_keeps_full_display_gain_at_the_same_viewport(self):
+        legacy = DisplayScale(-1, 2, 0.25, mapping="compressed")
+        scale = DisplayScale(
+            -2.25, 3.25, 0.25, mapping="compressed", outer_margin_spans=0.25
+        )
+        self.assertEqual(scale.viewport, legacy.viewport)
+        for raw in (-2, -1.94, 0, 0.5, 1, 2.94, 3):
+            frame = scale.frame(raw, 0, 0)
+            self.assertEqual(frame.level, raw)
+            self.assertFalse(frame.clipped or frame.compressed)
+        self.assertAlmostEqual(scale.fraction(3) - scale.fraction(2.94), 0.01)
+        self.assertAlmostEqual(scale.fraction(-1.94) - scale.fraction(-2), 0.01)
+        self.assertGreater(scale.shown_level(4), scale.shown_level(3.5))
+        self.assertLess(scale.shown_level(4), scale.viewport[1])
+        self.assertLess(scale.shown_level(-3), scale.shown_level(-2.5))
+        self.assertGreater(scale.shown_level(-3), scale.viewport[0])
+
+    def test_explicit_margins_require_compression_and_a_positive_finite_width(self):
+        for margin in (0, -0.5, math.nan, math.inf):
+            with (
+                self.subTest(margin=margin),
+                self.assertRaisesRegex(ValueError, "margin"),
+            ):
+                DisplayScale(
+                    -1, 2, 0.25, mapping="compressed", outer_margin_spans=margin
+                )
+        with self.assertRaisesRegex(ValueError, "compressed"):
+            DisplayScale(-1, 2, 0.25, outer_margin_spans=0.25)
+
     def test_compressed_margins_show_each_hold_on_the_original_setup_guide_scale(self):
         scale = DisplayScale(-1, 2, 0.25, mapping="compressed")
         self.assertEqual(scale.viewport, (-2.5, 3.5))

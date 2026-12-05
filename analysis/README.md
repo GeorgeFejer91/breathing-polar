@@ -5105,7 +5105,9 @@ Choose the linear interval before a recording and keep it fixed for
 the whole session. It defaults to −1 to 2. The default `--mapping compressed`
 extends the dot’s travel in two margins beyond that interval. Beyond
 an edge the dot moves an additional `m × d / (m + d)`, where `d` is the
-distance past the edge and `m` is half the width of the linear interval.
+distance past the edge and `m` is the width of each margin. It defaults
+to half the width of the linear interval. Set `--outer-margin-spans` to
+set the margin separately from the point where compression begins.
 The numeric readout continues to show the raw level. The adjacent Polar
 ruler has six raw setup spans over the height of the meter. Read the
 value where the dot meets the ruler. Tick spacing stays fixed, and the
@@ -5130,12 +5132,12 @@ In LabRecorder select both `respyra_polar_control` and
 `respyra_polar_display` alongside the independent Vernier and
 airflow sources. The display writes its own CSV rows with displayed
 level and clipping, ready for the [wearer-control scorer](#score-a-wearer-directed-recording).
-Its sidecar records the mapping, ruler span, fixed bounds, linear interval
-and input stream ID. Older sidecars without a mapping use the original
-clipped meter. On each Qt buffer swap the outlet stamps the dot level, the clipping
-flag, and the Polar emission time used for that frame. Stale or missing
-levels remove the dot and produce blank display observations. The
-display follows the Polar signal. The buffer swap timestamp measures
+Its sidecar records the mapping, ruler span, fixed bounds, linear interval,
+any explicit outer margin, and input stream ID. Older sidecars without a
+mapping use the original clipped meter. On each Qt buffer swap the outlet
+stamps the dot level, the clipping flag, and the Polar emission time used
+for that frame. Stale or missing levels remove the dot and produce blank
+display observations. The buffer swap timestamp measures
 software presentation. Use the protocol's physical timing check for
 claims about when pixels appeared.
 [Qt buffer swap timing](https://doc.qt.io/qtforpython-6.11/PySide6/QtOpenGL/QOpenGLWindow.html)
@@ -5154,6 +5156,35 @@ oversized signal, removed the dot on data loss, and returned to the
 fixed middle when input resumed. Both display and Polar CSVs were
 recorded. Physical screen timing and wearer-directed comparison with
 Vernier still need to be verified in the lab.
+
+#### Keep the full drum travel linear on the display
+
+For the wide drum with −4, 0 and +4 mm setup marks, the ±20 mm physical
+range maps to −2 through 3 setup spans. This display command keeps the dot
+proportional over that entire range, with 2 mm of headroom at each end.
+
+```powershell
+uv run analysis/polar_control_display.py --source-id rotor-polar --csv rotor-display.csv --lower=-2.25 --upper=3.25 --outer-margin-spans 0.25
+```
+
+The viewport remains −2.5 to 3.5, so the guides and the dot’s movement
+within the setup marks keep their original scale. Compression begins at
+±22 mm. `uv run analysis/benchmark_rotor_display.py` renders the median
+Polar estimate from the last second of each full and adjusted hold in 12
+simulations. A modeled 0.48 mm reversal near ±20 mm moved the dot a median
+4 logical pixels at 760 × 680 in each direction, compared with 1 and 1.5
+pixels on the default compressed display. At 420 × 400 the median went
+from 1 to 2 pixels in both directions. The adjusted scale showed at least
+1 pixel of movement in all 24 cases at both sizes. These software renders
+measure dot movement. Wearer perception and control need a paired recording.
+With the script's declared dependencies installed, `python analysis/benchmark_rotor_display.py`
+runs the same benchmark.
+
+A separate live software loopback fed synthetic 200 Hz Polar OSC into
+the 50 Hz tracker and logged 1,931 Qt swaps. The displayed hold heights
+matched their linked Polar emissions, retaining 0.476 and 0.469 mm of
+the two commanded adjustments. The display recorded the selected margin,
+blanked during packet loss, and returned to the middle after input resumed.
 
 ### Check display timing with a photodiode
 

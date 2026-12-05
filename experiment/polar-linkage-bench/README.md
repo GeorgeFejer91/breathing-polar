@@ -125,6 +125,14 @@ scoring. Test signed travel through the outer range and repeat the small
 uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --short-packet-comparison --rotor-axis-setup --feedback-mapping polar_packet_short --output-hz 50 --record-raw-osc --csv rotor-polar.csv
 ```
 
+When checking the feedback dot, run the display in another terminal with
+this fixed scale. With these setup marks the dot moves in proportion to
+drum travel through ±20 mm, with another 2 mm before compression starts.
+
+```powershell
+uv run analysis/polar_control_display.py --source-id rotor-polar --csv rotor-display.csv --lower=-2.25 --upper=3.25 --outer-margin-spans 0.25
+```
+
 Preserve the setup JSON with the recording. It stores the fitted angular
 basis and the `rotor_axis` calibration choice. For a side-by-side bench
 comparison, repeat the same marked setup and measured moves with the

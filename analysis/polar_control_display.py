@@ -40,6 +40,7 @@ class DisplayScale:
     upper: float
     max_age_s: float
     mapping: str = "clip"
+    outer_margin_spans: float | None = None
 
     def __post_init__(self):
         if not (
@@ -53,15 +54,37 @@ class DisplayScale:
             )
         if self.mapping not in ("clip", "compressed"):
             raise ValueError(f"Unknown display mapping: {self.mapping}")
+        if self.outer_margin_spans is not None:
+            if self.mapping != "compressed":
+                raise ValueError("An outer margin requires compressed mapping")
+            if not (
+                math.isfinite(self.outer_margin_spans) and self.outer_margin_spans > 0
+            ):
+                raise ValueError("Choose a positive finite outer margin")
         low, high = self.viewport
         if not math.isfinite(high - low):
             raise ValueError("Display range exceeds the finite screen scale")
+
+    @classmethod
+    def from_metadata(cls, metadata):
+        return cls(
+            *metadata.get("linear_range", metadata["display_range"]),
+            metadata["max_polar_age_s"],
+            metadata.get("display_mapping", "clip"),
+            metadata.get("outer_margin_spans"),
+        )
+
+    @property
+    def margin(self):
+        if self.outer_margin_spans is not None:
+            return self.outer_margin_spans
+        return (self.upper - self.lower) / 2
 
     @property
     def viewport(self):
         if self.mapping == "clip":
             return self.lower, self.upper
-        margin = (self.upper - self.lower) / 2
+        margin = self.margin
         return self.lower - margin, self.upper + margin
 
     def fraction(self, level):
@@ -78,7 +101,7 @@ class DisplayScale:
             return raw
         if self.mapping == "clip":
             return edge
-        margin = (self.upper - self.lower) / 2
+        margin = self.margin
         distance = abs(raw - edge)
         # Equivalent to m*d/(m+d), with unit slope at the join and no overflow.
         offset = (
@@ -324,7 +347,7 @@ def run_display(
     return result
 
 
-def main(args):
+def main(args, scale):
     import pylsl
 
     sidecar = args.csv.with_suffix(".display.json")
@@ -359,7 +382,6 @@ def main(args):
     for label in DISPLAY_CHANNELS:
         channels.append_child("channel").append_child_value("label", label)
     outlet = pylsl.StreamOutlet(info)
-    scale = DisplayScale(args.lower, args.upper, args.max_age_s, args.mapping)
     try:
         metadata = {
             "polar_source_id": source.source_id(),
@@ -370,6 +392,8 @@ def main(args):
             "max_polar_age_s": scale.max_age_s,
             "software_timing": "QOpenGLWindow.frameSwapped on the local LSL clock",
         }
+        if scale.outer_margin_spans is not None:
+            metadata["outer_margin_spans"] = scale.outer_margin_spans
         if args.photodiode_patch:
             metadata["photodiode_patch"] = True
         with sidecar.open("x", encoding="utf-8") as file:
@@ -418,6 +442,11 @@ if __name__ == "__main__":
         default="compressed",
         help="use fixed outer margins beyond the linear interval (default), or stop the dot at its ends",
     )
+    cli.add_argument(
+        "--outer-margin-spans",
+        type=float,
+        help="width of each compressed outer margin in setup spans (default: half the linear interval)",
+    )
     cli.add_argument("--max-age-s", type=float, default=0.25)
     cli.add_argument("--duration-s", type=float)
     cli.add_argument("--fullscreen", action="store_true")
@@ -432,7 +461,13 @@ if __name__ == "__main__":
     ):
         cli.error("--duration-s must be positive")
     try:
-        DisplayScale(args.lower, args.upper, args.max_age_s, args.mapping)
+        scale = DisplayScale(
+            args.lower,
+            args.upper,
+            args.max_age_s,
+            args.mapping,
+            args.outer_margin_spans,
+        )
     except ValueError as error:
         cli.error(str(error))
-    sys.exit(main(args))
+    sys.exit(main(args, scale))

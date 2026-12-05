@@ -276,11 +276,7 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
         raise ValueError(
             "The Polar setup and display sidecars identify different sources"
         )
-    scale = DisplayScale(
-        *display_meta.get("linear_range", display_meta["display_range"]),
-        display_meta["max_polar_age_s"],
-        display_meta.get("display_mapping", "clip"),
-    )
+    scale = DisplayScale.from_metadata(display_meta)
     if list(scale.viewport) != display_meta["display_range"]:
         raise ValueError(
             "Display viewport disagrees with its linear interval and mapping"
@@ -431,6 +427,8 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
         "linear_range": [scale.lower, scale.upper],
         "raw_ruler_spans": ruler,
     }
+    if scale.outer_margin_spans is not None:
+        report["outer_margin_spans"] = scale.outer_margin_spans
     if comparison is not None:
         report[f"{mode}_comparison"] = comparison
     if raw_capture is not None:

@@ -2770,6 +2770,25 @@ pending.
 
 **Sources.** [Simulation and calibration](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#calibrate-the-drum-around-its-measured-shaft) · [Bench recording command](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-the-wide-drum-at-an-inclined-shaft)
 
+### Can the feedback dot show a small change near a deep hold?
+
+**Plain language.** The wide drum can move farther than the marks used
+to set up the feedback. The display can now keep the same movement scale
+through the full drum travel. In a simulation, a **0.48 mm** adjustment
+during a high or low hold moved the dot a median **4 pixels** at the
+default window size. The same input on the default display moved it a
+median **1 to 1.5 pixels**. The setup guides stayed in the same place.
+
+**Technical calculation.** With setup marks at **−4, 0, and +4 mm**, the
+dot remains linear through **±22 mm** and compresses smoothly beyond
+that. The test rendered the settled Polar estimate before and after each
+adjustment near **±20 mm** in 12 simulations. At the smallest window size,
+both median steps went from **1 to 2 pixels**. The new scale showed
+movement in all 24 adjustments at both sizes. A wearer recording is
+needed to find out whether people can use that movement as feedback.
+
+**Sources.** [Reproduce the rendered comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_rotor_display.py) · [Set the fixed display scale](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#keep-the-full-drum-travel-linear-on-the-display)
+
 ### Can the bench detect a breath adjustment that the display hides?
 
 **Plain language.** The bench recording now measures how hard the cord
