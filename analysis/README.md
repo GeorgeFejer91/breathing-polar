@@ -1898,6 +1898,61 @@ These results measure a property of the estimator and its behavior on two
 paced pilots. Testing a wearer's ability to choose and hold display levels
 requires [wearer-directed recordings](#score-a-wearer-directed-recording).
 
+### Bound what an increasing Polar height curve can recover
+
+```powershell
+uv run analysis/benchmark_monotone_control.py
+```
+
+Use the native pilot exports and the published vibration-corrected tilt,
+with its original clock, rest marks and gain. For a Polar-only remap, take
+the 10th, 30th, 50th, 70th and 90th percentiles during the two completed
+normal setup breaths. Map those five knots to evenly spaced heights between
+the original lowest and highest knot. Compare blending 25%, 50% or 100%
+of this change into the original height. Each curve is increasing and
+continues at unit slope beyond the outer knots. Skip the adjustment when
+setup knots coincide. Apply the fixed curve before the recorded rest
+offset, keeping the old marked-rest procedure and score windows. The new
+curve uses only Polar level during setup and tracking.
+
+The hindsight diagnostic fits an increasing function of current Polar
+height using the full Vernier trace in each of the 24 reserved trials.
+It can adjust the curve separately in every trial and can flatten a
+range of input levels. Equal Polar values must produce the same output.
+Least-squares isotonic regression projects the centered Vernier observations
+onto the cone of increasing outputs. The centered projection's standard
+deviation divided by Vernier's gives the upper bound on signed r for that
+cone. When the projection varies, the fitted curve attains the bound.
+For a second bound, allow a different increasing function for rises,
+falls and steady readings. Choose the branch using the current Polar level
+minus its value four 10 Hz ticks earlier, with a threshold of ±0.03 spans.
+Use the steady branch for the first four scored samples. [Isotonic regression](https://doi.org/10.1080/01621459.1972.10481216) · [Projection property](https://doi.org/10.1214/20-EJS1677)
+
+| Hindsight fit on the 24 reserved trials | Mean upper bound on r | Trials with upper bound ≥ 0.90 |
+|---|---:|---:|
+| One increasing curve for each trial | 0.838 | 5 |
+| Separate increasing curves by recent movement, for each trial | 0.869 | 10 |
+
+The static fit's widest flat input interval had a trial median of 0.275
+setup spans. The bounds apply to remapping this particular Polar readout.
+The Polar-only full remap scored r = 0.7772 versus 0.7777 for the original,
+and both had phase locking of 0.9328. Their peak/trough errors were
+0.366/0.321 versus 0.367/0.323. Both passed zero of 12 low, quiet windows
+and reproduced 19 of 51 small uncued changes in the correct direction.
+
+To check the height-versus-responsiveness trade-off, let a separate fit
+per wearer minimize squared height error on all reserved paced samples
+and low quiet windows together. Fit the remaining increasing part after
+subtracting 0, 0.25 or 0.50 times the original Polar height. This imposes
+the corresponding minimum slope on the combined function. The three
+fits passed 1, 1 and 0 of 12 quiet windows for both height and steadiness.
+The paced size of the residual error was 0.216, 0.219 and 0.230 spans RMS.
+Those outcomes describe the fitted least-squares maps. In a separate
+simulation the Polar-only curve kept all four constant levels steady and
+kept the high and low levels beyond its setup knots. A 0.06-span movement
+within the setup range appeared as 0.0375 spans under the example curve.
+The two pilots used Vernier-driven feedback during the paced trials.
+
 ### Can a learned timing correction retain a held level?
 
 Run `uv run analysis/benchmark_volitional_neural.py`. The output starts

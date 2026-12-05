@@ -122,6 +122,32 @@ This is an upper bound for **constant linear combinations of these 16 waveforms 
 
 **Why did precision matter with 16 waveforms?** We rebuilt the original Polar waveforms from the H10 packets on all 9,579 scored ticks. After subtracting each trial’s mean, the 16 waveforms contained **11 independent directions**. Five traces could be reproduced from the others within 8.4 × 10⁻¹⁵ setup spans. Projecting the measured belt onto those 11 directions gives the best attainable trial correlation for that set. Treating six-decimal rounding in the public traces as extra signal directions falsely raises the mean to **0.900238**. Accounting for the rounding reproduces **0.899266**. Independently interpolating the original Vernier samples on the native Polar clock gives **0.899267** and the same 13 qualifying trials. [Projection, clock and precision checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_feedback_span.py)
 
+### Can changing the Polar height scale reach 0.90?
+
+**Plain language.** We let each of 24 reserved trials use its entire
+Vernier recording to find the best increasing conversion from the
+current Polar height. The average could reach at most **r = 0.838**.
+Even with separate curves for recent rises, falls and steady readings,
+the upper bound was **0.869**. The simpler fit typically flattened a
+range of **0.275 setup spans** into a single output height. A curve
+learned from Polar setup alone kept responding outside the setup range,
+with correlation near **0.777** and **0 of 12** low quiet windows
+meeting both height and steadiness criteria.
+
+**Technical calculation.** Use the published vibration-corrected waveform
+on its original clock. The hindsight fit uses least-squares isotonic
+regression with ties, which gives the highest possible positive signed
+correlation when the fitted waveform varies. Both hindsight fits may
+use a different curve for every trial. The directional fit branches on
+the latest height change over 0.4 s, with a ±0.03-span deadband. The
+Polar-only alternative assigns evenly spaced output heights to five
+percentiles from two setup breaths and extends with unit slope at both
+ends. Its phase locking was 0.933. These bounds cover remaps of the tested
+Polar height. A paired wearer test is still needed to verify height and holds
+while the wearer watches Polar-driven feedback.
+
+**Sources.** [Reproduce the bounds and the Polar-only remap](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#bound-what-an-increasing-polar-height-curve-can-recover) · [Isotonic regression and least squares](https://doi.org/10.1080/01621459.1972.10481216)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.
