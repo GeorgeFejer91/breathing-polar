@@ -4630,6 +4630,70 @@ recordings. No reserved estimate reached 0.90 in any scored block.
 The benchmark uses two other accelerometers and shirt references,
 with a simulated packet schedule and no verified hold intervals.
 
+### Check a fixed sternum axis during quiet breathing and speech
+
+One example recording from Saygin et al. contains simultaneous upper-sternum
+acceleration, chest and abdomen inductance belts, and thoracic impedance.
+The archive uses 1,000 Hz for acceleration, 256 Hz for the exported belt
+columns, and 250 Hz for the exported impedance. The authors report 128 Hz
+at belt acquisition. The archive's sample counts and task label indices
+agree with the 256 Hz rate in the released belt notebook. The task markers
+give a fixed 0.47 s accelerometer offset relative to the belt export. Use
+that offset and also score the unshifted acceleration as a sensitivity check.
+The authors used impedance to help synchronize the devices. Measuring
+device-to-screen latency requires a separate bench recording. [Study methods](https://doi.org/10.1111/psyp.70021)
+
+Fit one signed tangent axis from the first minute of rest and freeze its
+scale. The sign follows the dominant sensor axis. The belt sets only its
+own reference scale. Compare keeping the supine setup across postures with
+repeating the accelerometer setup during the first minute of rest in each
+posture. Model 36-sample packets at 100 and 200 Hz, average the last 120 ms
+available in each packet, then use the same fixed setup-axis readout as in
+the [shirt comparison](#test-frozen-accelerometer-levels-against-two-shirt-respiration-channels).
+Summarize four later rest windows and three windows per reading task for
+each posture. Task order follows the study and speech labels were checked
+against the authors' features. [Released code and recordings](https://github.com/melisasaygin/SpeechDetection/tree/8bdcb602e7b74aee1cc0069bb69394efb23e1e3b)
+
+| Condition | Supine r | Seated r | Standing r |
+| --- | ---: | ---: | ---: |
+| Rest | 0.978 | 0.914 | 0.749 |
+| Silent reading | 0.964 | 0.895 | 0.501 |
+| Reading aloud | 0.411 | 0.774 | 0.281 |
+
+These are median signed correlations against the chest belt with modeled
+200 Hz delivery and same-posture setup. Supine rest phase locking was
+0.977, with rise and fall gains of 0.851 and 0.857. Seated rest gains
+were 1.583 and 1.592. On standing speech the two belts themselves agreed
+at r = 0.934. Reusing the supine setup shifted the seated rest level,
+raising trough error from about 0.08 to 30.63 setup spans despite similar
+waveform correlation. With the acceleration clock offset omitted, supine
+and seated rest r fell to 0.829 and 0.733. The measurements describe a
+single external recording without Polar-driven feedback or labeled holds.
+
+A trailing median over five 10 Hz readings improved seated speech r from
+0.774 to 0.812, while standing speech fell from 0.281 to 0.195. It passed
+synthetic over-range holds and reversals with 0.2 s of step delay. On the
+24 reserved H10–Vernier trials, adding it to live rest + gain reduced r
+from 0.757 to 0.734. Phase locking stayed near 0.926, and rise and fall
+gains dropped from 0.929 and 0.932 to 0.891 and 0.894. It recovered 2 of 48
+uncued pace changes versus 4 of 48 before smoothing, and neither version
+passed any of the 12 later low, quiet Vernier windows. Keep the existing live
+readout for the paired comparison.
+
+Download the five source ZIPs from that pinned release. Save the `acc_x`,
+`acc_y`, and `acc_z` ZIPs from `Feature Extraction/Accelerometer` as
+`x.zip`, `y.zip`, and `z.zip`, and the `Raw Data.zip` files from `RIP` and
+`Impedance` as `rip.zip` and `impedance.zip`. The script reads numeric
+columns from the original archives and checks their SHA-256 digests.
+
+```powershell
+uv run analysis/benchmark_sternum_speech.py path/to/archive-directory
+```
+
+Use `python` in place of `uv run` when the declared dependencies are already
+installed, including `h5py`. Both pilot exports and the replay setup data
+are needed for the comparison with Vernier.
+
 ### Live three-level Polar calibration
 
 The [live Polar tracker](polar_voluntary_tracker.py) accepts the H10's

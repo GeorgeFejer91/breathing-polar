@@ -3048,6 +3048,28 @@ It reproduced about 42% of the belt's rises and 43% of its falls.
 
 **Sources.** [Original Equivital vest recordings and protocol](https://doi.org/10.5281/zenodo.21964815) · [Reproduce the standing and H10 comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-frozen-chest-axis-across-repeated-standstill-and-walking)
 
+### Can a fixed sternum sensor follow breathing during speech?
+
+**Plain language.** A separate recording lets us compare an upper-sternum
+accelerometer with chest and abdomen belts while one person rests and
+reads. The fixed accelerometer readout followed the chest belt well at
+rest while lying down (**r = 0.978**) or seated (**r = 0.914**). The seated
+changes were about **1.6 times** the belt changes on their respective
+setup scales. During standing speech, accelerometer agreement fell to
+**0.281**, while the two belts agreed at **0.934**.
+
+**Technical calculation.** Freeze an accelerometer-only axis and scale
+after a minute of rest in each posture. Replay through modeled 200 Hz
+packets with a fixed offset from the archive’s task marks. In the actual
+24 reserved H10–Vernier trials, adding a five-reading trailing median to
+live rest + gain lowered signed r from **0.757 to 0.734**. The baseline
+recovered **4 of 48** uncued pace changes, compared with **2 of 48** after
+smoothing. The median preserved imposed four-second holds in simulation
+with a 0.2 s step delay. The external recording used a different sensor,
+and the user control goal still requires new wearer recordings.
+
+**Sources.** [Original study](https://doi.org/10.1111/psyp.70021) · [Reproduce the two comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-a-fixed-sternum-axis-during-quiet-breathing-and-speech)
+
 ### Does looking at the chest improve the radar comparison?
 
 **Plain language.** We checked whether an earlier comparison underestimated chest accelerometry because it used the radar example’s first distance channel. That channel is labeled 0 m in the archive, while the study places the chest about 0.5 m from the radar. Reading the nearest stored distance improved the median correlation in all four conditions. In seated rest it rose from **0.246 to 0.301**. The chest accelerometer calculation and the recordings in each comparison stayed fixed.
