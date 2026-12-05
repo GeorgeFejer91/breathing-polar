@@ -193,13 +193,13 @@ def step_response(drive, play_mm, reversal_mm):
     }
 
 
-def feedback_scores(drive, trials, tape, play_mm):
+def feedback_scores(drive, trials, tape, play_mm, *, packet_samples=10):
     output = {
         style: drive.distance(
             rotor_readout(
                 transmitted_travel(drive.position(trace), play_mm, relaxation=0),
                 0,
-                10,
+                packet_samples,
                 0,
             )
         )

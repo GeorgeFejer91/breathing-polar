@@ -1927,6 +1927,28 @@ and full transfer from the stage mean to the carriage.
 
 **Sources.** [Assembly dimensions and printable parts](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#convert-raw-tape-motion-before-the-averaging-pulley) · [Reproduce the geometry checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/check_tape_reducer.py) · [Record and score the five gauges](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#record-the-raw-tape-inputs-with-the-three-displacement-gauges)
 
+### How much looseness can hide a small breath adjustment?
+
+**Plain language.** When breathing changes direction, a loose part can move
+before it pulls the next part. At 4:1 reduction, **0.10 mm** of play at the
+carriage cut a simulated **0.48 mm** adjustment to as little as **0.057 mm**
+even with tight tape feeds. With **0.05 mm** of play at each feed and
+**0.03 mm** at the carriage, at least **0.306 mm** reached the readout.
+All 18 tests with both tapes moving exceeded the detection threshold within
+a second, including at the high and low held levels.
+
+**Technical calculation.** Apply independent play to the two feeds and the
+carriage, then replay quantized readings every 180 ms. At 4:1, carriage
+play counts four times in tape units. Waist play counts three times as
+much as chest play because the waist contributes 75% of the input.
+With the tighter setting, correlation against recorded airflow-derived
+volume was **0.917** for normal breathing, **0.935** for deep breathing and
+**0.686** for fast breathing. The archive measured tape movement and
+airflow. The mount and Polar readout were modeled. The fixture still needs
+the same small-reversal and hold checks with independent gauges.
+
+**Sources.** [Reproduce the play comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#budget-play-across-both-tape-feeds-and-the-carriage) · [PhysioNet recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+
 ### Do faster packets help the chest-and-waist mount?
 
 **Plain language.** We fed recorded chest and waist tape motion through

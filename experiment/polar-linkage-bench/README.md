@@ -450,6 +450,16 @@ request window. [Scoring instructions](../../analysis/README.md#score-the-combin
 
 ### Run the same motion program at each ratio
 
+For the chest-and-waist linkage, check the clearance of each tape feed and
+the carriage separately at each tested height. At 4:1 reduction, the modeled
+0.48 mm weighted-tape reversal passed in both directions near the travel
+limits with 0.05 mm play at each feed and 0.03 mm at the carriage. At
+0.10 mm carriage play it could fall below 0.06 mm at the readout even with
+ideal feeds. Use gauges that can resolve the clearances being measured.
+Apply the 0.48 mm weighted-tape change with both feeds together, then on one
+feed at a time. Include a control with opposite feed motion and a fixed
+weighted sum. [Play comparison and tolerance calculation](../../analysis/README.md#budget-play-across-both-tape-feeds-and-the-carriage)
+
 For the back-strap candidate, the modeled shallow reversal corresponds to
 0.48 mm at the strap input and 0.24 mm at the drum with 2:1 reduction.
 Include that stroke in both directions near the high and low held levels.

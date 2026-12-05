@@ -3232,6 +3232,63 @@ readout, with no measured slack, strap relaxation, or wearer trial.
 
 [Reproduce the fixed-neutral and reversal checks](benchmark_linkage_headroom.py) · [PhysioNet recordings](https://doi.org/10.13026/25q9-y416)
 
+### Budget play across both tape feeds and the carriage
+
+Run `python analysis/benchmark_linkage_input_play.py <PhysioNet-root>` with
+the same checked inputs as the [chest and waist comparison](#combine-chest-and-waist-circumference-against-airflow).
+Model play separately in the two raw tape paths, combine their displacements
+at the fixed 25% chest and 75% waist weights, then apply the reduction and
+the carriage play. Use the same backlash model at each stage. The model
+allows a fixed error between input and output and holds its last position
+until a large enough reversal moves it. It has no relaxation term.
+
+The tape-equivalent bound on reversal loss before sensor quantization is
+`0.25 × chest play + 0.75 × waist play + reduction × carriage play`.
+Each play term is total reversal clearance in millimeters, twice the
+maximum position error of that stage in this model. A bound of at most
+0.24 mm guarantees that at least half of a 0.48 mm reversal reaches the
+carriage in tape-equivalent units before quantization.
+At 4:1, 0.10 mm of carriage play already uses 0.40 mm of that motion,
+even with ideal feeds. The bound assumes linear drive within its supported
+travel. Measure the actual losses at the three stages separately.
+
+Model 180 ms packets, with the most recent quantized sample held until the
+next packet. Test both reversal directions at the middle and at ±18.5 mm
+of carriage travel, with three packet phases. Test chest and waist movement
+together, each alone, and opposite movements with zero intended net travel.
+Each true test commands 0.48 mm of weighted tape motion over 0.4 s and holds
+the new level for four seconds. The detection threshold is half the
+command sustained for 0.20 s. The table shows both tapes moving together.
+
+| Play at chest / waist / carriage (mm) | Minimum readout change at 2:1 | At 3:1 | At 4:1 | 4:1 detections by one second |
+| --- | ---: | ---: | ---: | ---: |
+| 0 / 0 / 0 | 0.474 mm | 0.459 mm | 0.436 mm | 18 / 18 |
+| 0 / 0 / 0.10 | 0.276 mm | 0.178 mm | 0.057 mm | 0 / 18 |
+| 0.10 / 0.10 / 0.05 | 0.276 mm | 0.185 mm | 0.178 mm | 0 / 18 |
+| 0.05 / 0.05 / 0.04 | 0.351 mm | 0.285 mm | 0.246 mm | 18 / 18 |
+| 0.05 / 0.05 / 0.03 | 0.351 mm | 0.325 mm | 0.306 mm | 18 / 18 |
+
+At 4:1 in the 0.03 mm carriage case, the median response for both tapes
+was 0.60 s. Chest-only and waist-only reversals also passed 18/18 each.
+The largest false settled shift in the zero-net-motion tests was 0.059 mm.
+At the same 0.05 mm carriage play, give the waist 0.25 mm of feed play
+and the chest 0.10 mm. The smallest true joint reversal at 4:1 was 0.057 mm.
+Swapping the feed clearances preserved 0.113 mm. The more heavily weighted
+waist path warrants tighter measurement.
+
+On the 20 participants reserved from fitting the tape weights, freeze the
+setup-derived gear from the original tape input for all play conditions.
+There were one, four and fifteen participants at 2:1, 3:1 and 4:1. Recompute
+each modeled output's fixed scale from its normal setup, then score later
+breaths against independent integrated airflow. At 0.05 mm for each feed
+and 0.03 mm at the carriage, normal, deep and fast within-breath r were
+0.917, 0.935 and 0.686 (19, 19 and 20 participants). Peak phase locking
+was 0.995, 0.991 and 0.915, and the fast rise/fall gains were 0.333/0.306.
+With 0.10 mm of play at all three stages, deep r was still 0.926, despite
+missing every small joint reversal at 4:1. The recordings contain measured
+tape and airflow signals. The play, rotor and packet delivery are modeled.
+[PhysioNet recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+
 ### Replay the weighted mount through the live packet tracker
 
 ```powershell
