@@ -2364,6 +2364,42 @@ the strap changes are simulated. The combined physical test is pending.
 
 **Sources.** [Reproduce the reversal comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_reversals.py) · [Test a reversal on the bench](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#test-a-shallow-reversal-while-the-support-tilts) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### How do late or missing packets affect the back strap signal?
+
+**Plain language.** When we made packets arrive unevenly, the readout using
+the last 30 ms of samples showed every simulated small adjustment within
+one second. At 200 Hz it took a median of 0.8 seconds. When packets went
+missing around the change, no readout reliably showed it within one second.
+The short forecast sometimes showed a change while the strap length stayed
+fixed and the readout was still using measurements from before the gap.
+
+| 200 Hz readout | Changes within 1 s with variable delay | False changes with packet loss |
+|---|---:|---:|
+| Live smoothed level | 442 / 444 | 0 / 444 |
+| Live smoothed level with lead | 444 / 444 | 0 / 444 |
+| Last 30 ms of samples | 444 / 444 | 0 / 444 |
+| Last 30 ms with short forecast | 443 / 444 | 4 / 444 |
+
+**Box breathing.** During a separate simulated four-second high or low hold,
+packet loss blanked the 200 Hz output for 0.5 to 0.7 seconds in the first two
+seconds of the hold. After recovery, the final two seconds stayed flat within
+0.09 mm of the imposed height at both ±12 mm, beyond the ±4 mm setup range.
+The box test used a fixed support.
+
+**Technical calculation.** Send the 444 simulated 0.48 mm reversals and their
+matched posture-only controls through the live packet readout. Use batches
+of 36 rounded acceleration samples at 100 and 200 Hz, a 10 Hz output, 0.10 mm
+of modeled play and one-quarter support tilt transfer. Add a repeating 20 to
+160 ms delay, then also omit packets in a 0.95-second window around the
+change. Count a response after three consecutive output updates at least
+0.24 mm from baseline. With packet loss the median response for the last
+30 ms readout was 1.5 seconds at 200 Hz and 1.7 seconds at 100 Hz.
+This compares readout behavior under simulated delivery. Measure the
+transport and compare the strap against Vernier during wearer-directed
+breathing to assess biofeedback performance.
+
+**Sources.** [Reproduce the packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_packets.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

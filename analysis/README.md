@@ -2189,6 +2189,31 @@ crossed the threshold. At 2:1, 0.10 mm play and one-quarter transfer,
 blocks come from optical recordings of standing people.
 [Published comparison](../docs/polar-tracking/control/index.md#will-a-small-breath-adjustment-survive-support-motion)
 
+**Straight back strap with delayed and missing packets.** Run
+`python analysis/benchmark_straight_back_packets.py --data PATH_TO_PARENT`.
+Reuse the 74 optical motion blocks and 444 paired reversals above at 3:2
+reduction, 0.10 mm play and one-quarter support tilt transfer. Mark fixed
+setup heights at −4, 0 and +4 mm and round the modeled XYZ accelerations to
+whole mg. Group 36 samples at each rate, rotate through three sample phases
+across blocks and run the live `PacketReadout` at 10 Hz. Compare regular
+arrival with 20, 70, 160, 60 and 30 ms delays repeated in order. With loss,
+omit complete packets whose endpoints fall from 0.10 s before the reversal
+through 0.85 s after it, excluding the upper endpoint.
+
+For onset response use the third consecutive update at least 0.24 mm from
+baseline in the correct direction. Apply the same rule in both directions
+to the posture-only control. Under variable delay without loss, the final
+30 ms readout responded within one second in all 444 cases at both rates
+with zero false responses. With loss, its median response rose to 1.7 s
+at 100 Hz and 1.5 s at 200 Hz. At 200 Hz the short forecast produced four
+false responses within one second under loss. Across all readouts, all 444
+reversals settled beyond the threshold and no control did. The separate
+fixed-support four-second box test uses ±12 mm plateaus. After recovery,
+both plateaus stayed flat within 0.09 mm over the final two seconds.
+The delay and loss schedules are synthetic. Record actual notification
+times and transport interruptions with the physical paired validation.
+[Published comparison](../docs/polar-tracking/control/index.md#how-do-late-or-missing-packets-affect-the-back-strap-signal)
+
 **Torso span placement and mixtures.** Run
 `python analysis/benchmark_torso_span_placement.py --data PATH_TO_PARENT`.
 Compare eight distances between physical front and back markers and nine
