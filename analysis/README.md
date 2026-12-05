@@ -793,6 +793,47 @@ from an acceleration whose direction is visible leaves the ambiguity
 between actual breathing tilt and other sources of tilt in the pilots.
 [Published comparison](../docs/polar-tracking/control/index.md#can-fast-vibration-help-separate-unwanted-motion-from-tilt)
 
+### Estimate gravity before averaging the packet samples
+
+Run `python analysis/benchmark_geometric_vibration.py` with the native
+pilot CSVs. Reuse the frozen Polar setup scale and the published vibration
+readout. Find the dominant axis of the 5–30 Hz acceleration covariance
+in one completed packet or five contiguous completed packets. For each
+of the latest 12 samples, find the nearer intersection of the line
+along that axis with the sphere of the setup gravity magnitude. Compare
+correcting those samples before averaging with correcting their mean.
+Attenuate the adjustment when the covariance has no clear dominant
+direction, when the discrepancy is near the 1 mg noise floor or when
+the line nearly grazes the sphere. Add either one quarter or all of the
+change in tilt projection to the published readout on the original clock.
+The estimated steady level has no additional ceiling or decay.
+
+Choose among the eight settings on 20 trials before the first reserved
+trial using Vernier for scoring only. The chosen setting used the latest packet with individual sample
+correction at full strength. On the 24 reserved trials it gave r =
+0.77830 and PLV = 0.93324, versus 0.77769 and 0.93276 for the published
+readout. Rise and fall gains were 0.998 and 1.022, versus 0.991 and 1.006.
+Peak and trough errors were 0.373 and 0.324 setup spans, versus 0.367
+and 0.323. It recovered one of 48 uncued pace changes, versus five.
+All eight variants passed zero of 12 quiet windows for correct height
+and steadiness together.
+
+With simulated changing-direction interference, root mean squared
+level error fell from 0.102 to 0.015 spans. The earlier linear correction
+gave 0.019. Its worst hold spread was 0.058 spans, versus 0.072 for
+individual sample correction and 0.408 without correction. With the
+individual-sample correction, a 0.12-span rise retained 0.112 spans,
+and the high and low plateaus settled at 1.399 and −0.493. In the clean
+quantized case the correction left both plateaus unchanged. Purely
+tangential interference gave level RMSE of 0.163 spans
+for all methods.
+
+A separate one-packet example combined two true tilts 0.8 setup spans
+apart with different sideways accelerations. They produced identical
+quantized XYZ samples throughout the packet. This establishes an
+ambiguity for those inputs. The example uses simulated accelerations
+and does not identify their source in the pilots. [Published comparison](../docs/polar-tracking/control/index.md#can-polar-separate-vibration-from-tilt-before-averaging)
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing

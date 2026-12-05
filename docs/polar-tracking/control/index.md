@@ -1595,6 +1595,31 @@ keeping the published vibration correction for prospective validation.
 
 **Sources.** [Replay the published Polar trace against Vernier](../../?plot=control&readout=control_packet_coupling#waveform-comparison) · [Benchmark and simulations](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_adaptive_gravity.py) · [Acceleration and tilt measurement](https://www.analog.com/en/resources/app-notes/2020/07/22/16/49/an-1057.html)
 
+### Can Polar separate vibration from tilt before averaging?
+
+**Plain language.** Correcting individual readings for vibration made
+simulated high and low holds much steadier when the vibration changed
+direction. In the recordings, agreement with Vernier barely moved, from
+**0.77769 to 0.77830**. The correction passed **0 of 12** quiet windows
+and followed **one of 48** uncued changes in pace, versus five for the
+published readout. Sideways acceleration can also hide a real tilt
+change. In one simulation, two levels 0.8 setup spans apart produced
+identical raw samples for one packet.
+
+**Technical calculation.** Use the main direction of 5–30 Hz variation
+in each completed packet. Move each of its last 12 measurements along
+that direction toward the nearest point consistent with the setup
+gravity magnitude. Attenuate uncertain corrections and then average.
+Choose settings on 20 earlier trials and score 24 reserved trials.
+Phase locking was **0.933** for both methods. In the interference
+simulation, the new correction reduced level RMSE from **0.102 to
+0.015 spans**, and a 0.12-span rise retained 0.112 spans. With purely
+sideways interference, all methods had errors of 0.163 spans RMS. The
+recorded trials used live Vernier feedback. The simulated holds and
+the quiet windows provide separate checks from a wearer-directed hold.
+
+**Sources.** [Reproduce the individual-sample comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#estimate-gravity-before-averaging-the-packet-samples) · [Accelerometer tilt and motion](https://www.nxp.com/docs/en/application-note/AN3461.pdf) · [Replay the published Polar signal](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
+
 ### Can measured movement keep the vibration correction out of holds?
 
 **Plain language.** We asked the Polar to use less timing correction when its own tilt stayed still. This let the signal settle exactly at the measured tilt during simulated high and low holds, including a small rise to a new held level. Two of the 12 later low, quiet Vernier windows became steady. Both stayed more than 0.10 setup spans from the belt on average. The vibration correction by itself followed the paced Vernier waveform more closely.
