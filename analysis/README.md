@@ -3048,6 +3048,60 @@ contains no live Polar feedback or Vernier reference. Keep the single
 lengthwise strip as a hold comparator on the bench and retain independent
 testing of wide chest and waist tapes. [Primary study](https://doi.org/10.1038/sdata.2017.52)
 
+### Check what limits the lengthwise strip during irregular breathing
+
+Run the diagnostic on [Shafiq and Veluvolu's five irregular recordings](https://doi.org/10.1038/sdata.2017.52).
+
+```powershell
+python analysis/benchmark_irregular_linkage_limits.py "Irregular Breathing.zip"
+```
+
+Use the same lengthwise strip from the hold comparison. The first 30 s
+set each channel's scale from its 10th to 90th percentiles. Score later
+samples on the source's corrected shared clock. Compare the immediate
+recorded strip length, the 180 ms modeled Polar readout that follows the
+measured support orientation, and the same rotor with support orientation
+frozen at its setup mean. The last two use a trailing 30 ms packet
+average, whole-mg quantization and 0.25 s causal display smoothing. Compare
+one stabilized readout before display smoothing. All estimate scales
+come from the estimator's own setup values and measure above and below
+the setup range without forcing a rhythm or a return to the center.
+
+Keep the electrical BIOPAC strain and the mean of the two optical belt
+markers as separate references. Smooth each reference causally with a
+0.25 s time constant for scoring. The markers measure the belt's vertical
+motion. The electrical belt measures strain. Their median signed r was
+0.465. Their difference does not identify which reference better reflects
+breathing volume. The archive includes mixed breathing maneuvers and coughs.
+
+| Lengthwise readout | Electrical strain r | Electrical phase locking | Optical belt r | Electrical pace changes recovered |
+| --- | ---: | ---: | ---: | ---: |
+| Immediate strip length | 0.678 | 0.547 | 0.828 | 11 / 61 |
+| Modeled rotor on the moving support | 0.601 | 0.634 | 0.864 | 11 / 61 |
+| Modeled rotor on a stabilized support | 0.657 | 0.628 | 0.873 | 12 / 61 |
+| Stabilized rotor before display smoothing | 0.688 | 0.574 | 0.844 | 9 / 61 |
+
+Detect the turns independently in the electrical reference. Score 152
+breaths with at least 0.20 setup spans on the rise and fall. Divide rise and
+fall by the reference spans at the reference's turn times. With the
+stabilized smoothed model, median gains were 1.077 and 1.197 in 34 shallow
+cycles below half a setup span, and 0.535 and 0.545 in 118 deeper cycles.
+Median within-cycle r was 0.813 in 74 cycles shorter than three seconds
+and 0.863 in the 78 longer cycles. These groups describe measured breaths.
+Their depth and period can vary together. Score a pace change when two
+adjacent cycles share a trough and the reference period changes by at
+least one second. Recovery requires matched turns and a period change of
+the same sign and at least one second in the output.
+
+For diagnosis, let each trial choose an arbitrary nondecreasing
+level mapping with hindsight. Compare on identical trimmed samples at
+constant offsets of up to ±0.6 s in 0.1 s steps. The immediate strip
+length had a median best-case electrical strain r of 0.735 and zero of five
+trials at 0.90. This bound applies to static level mapping with one shift.
+The tracking estimate and primary scores use the recorded clock and the
+frozen setup. Prioritize a wider mechanical input and independently
+qualified references before tuning more timing or display gain.
+
 ### Combine chest and waist circumference against airflow
 
 Download the three `processed-data/0cmH2O_*` CSV directories and

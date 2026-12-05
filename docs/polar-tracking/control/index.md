@@ -1828,6 +1828,28 @@ deliberate holds with a simulated Polar readout.
 
 **Sources.** [Reproduce the regional hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-upper-and-lower-expansion-paths-during-recorded-holds) · [Study and recordings](https://doi.org/10.1038/sdata.2017.52)
 
+### What limits the lengthwise strip during irregular breathing?
+
+**Plain language.** Stabilizing the modeled mount raised correlation with
+electrical belt strain from **0.601 to 0.657** in five irregular recordings.
+It recovered **12 of 61** changes in pace. The stabilized readout gave
+slightly too much movement for shallow breaths and about half the rise and
+fall of deeper breaths. The same readout reached **r = 0.873** against
+optical markers on the belt. The two references agreed at **r = 0.465**.
+
+**Technical calculation.** Freeze each channel's scale in the first 30 s.
+Compare a rotor that follows the measured local support angle with a rotor
+whose support angle stays at its setup value. On the electrical strain
+reference, median rise and fall gains were **1.077 / 1.197** below half a
+setup span and **0.535 / 0.545** for deeper cycles. Even the immediate strip
+length with the best retrospective increasing level map and a constant
+shift of up to 0.6 s gave a median electrical strain **r = 0.735**. That is
+a diagnostic bound for this strip and these recordings. The optical markers
+and electrical belt capture different aspects of movement. Live Polar
+agreement with Vernier remains to be measured.
+
+**Sources.** [Reproduce the irregular breathing comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-what-limits-the-lengthwise-strip-during-irregular-breathing) · [Study and recordings](https://doi.org/10.1038/sdata.2017.52)
+
 ### Can a chest-and-waist linkage preserve breath depth?
 
 **Plain language.** Combining movement around the chest and waist followed changes in breathing depth more closely than the chest alone. In a separate human archive with measured airflow, giving the waist three times the influence of the chest kept median within-breath correlation above **0.90** in normal, deep and fast breathing. The combination increased its output for all 18 held-out subjects whose measured breath volume increased in the deep-breathing trial. It recovered a median **94%** of their depth change. Chest alone recovered **156%** and waist alone **78%**.
