@@ -15,8 +15,8 @@ AXIS_PAIRS = np.triu_indices(3, k=1)
 NOISE_G = 0.001
 
 
-def spectral_matrices(samples, hz):
-    """In-band variances and cross products from each complete native packet."""
+def packet_spectrum(samples, hz):
+    """Detrend and taper each completed native packet before its Fourier transform."""
     width = samples.shape[1]
     x = np.linspace(-1, 1, width)
     basis, _ = np.linalg.qr(np.column_stack((np.ones(width), x, x**2)))
@@ -25,8 +25,14 @@ def spectral_matrices(samples, hz):
     taper = np.hanning(width)
     spectrum = np.fft.rfft(residual * taper[None, :, None], axis=1)
     frequencies = np.fft.rfftfreq(width, 1 / hz)
-    selected = spectrum[:, (frequencies >= 5) & (frequencies <= 30)]
     power_scale = 2 / (width * (taper @ taper))
+    return frequencies, spectrum, power_scale
+
+
+def spectral_matrices(samples, hz):
+    """In-band variances and cross products from each complete native packet."""
+    frequencies, spectrum, power_scale = packet_spectrum(samples, hz)
+    selected = spectrum[:, (frequencies >= 5) & (frequencies <= 30)]
     return power_scale * (selected.conj().transpose(0, 2, 1) @ selected).real
 
 
@@ -48,10 +54,14 @@ def fit_tilt_lead(design, parent, penalty):
         or not np.isfinite(design).all()
         or not np.isfinite(parent).all()
     ):
-        raise ValueError("Vibration setup needs two complete breaths with native packets")
+        raise ValueError(
+            "Vibration setup needs two complete breaths with native packets"
+        )
     predictors = design[:-LEAD_TICKS]
     residual = parent[LEAD_TICKS:] - parent[:-LEAD_TICKS]
-    return np.mean(predictors, axis=0), ridge_coefficients(predictors, residual, penalty)
+    return np.mean(predictors, axis=0), ridge_coefficients(
+        predictors, residual, penalty
+    )
 
 
 class VibrationCorrection:

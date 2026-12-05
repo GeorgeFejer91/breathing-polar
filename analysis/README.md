@@ -625,6 +625,32 @@ and zero of 12 later low, quiet windows. Testing the physical tracker and
 wearer-directed holds, depth and pace under this mode still requires a
 new synchronized recording.
 
+### Compare vibration bands and timing between axes
+
+`uv run analysis/benchmark_vibration_bands.py` compares 112 settings
+using the same gain, rest marks and 20 earlier / 24 reserved trial split.
+Run the Fourier transform on each arrived native packet. Sum complex
+cross products in 5–13, 13–21, 21–30, and 30–45 Hz bands. Compare
+individual bands, the full original 5–30 Hz band, and concatenated
+sub-band features. Use power and real, imaginary or both components of
+normalized cross-axis motion. Also compare relative power using the
+same axis's 5–45 Hz power as the denominator, with the existing 1 mg
+floor. Average three or five contiguous packet matrices and compare
+ridge penalties 0.1 and 1. Freeze the fit to the 0.3-second advance
+of the measured Polar tilt within setup.
+
+Selection on earlier data compared each setting against the published
+vibration correction. The 13–21 Hz setting selected for steadiness
+reached r = 0.7564 with peak/trough error of 0.331/0.309 setup spans.
+Adding cross-axis phase in the full band reached r = 0.7782 versus
+0.7777. All settings passed zero of 12 later low windows. The
+fixed-tilt simulation repeats an actual centered packet as background
+and overlays a separate 3 mg vibration on high and low holds. The
+13–21 Hz model shifted by up to 0.507 spans for one pilot's fit and
+0.043 for the other. The baseline experimental live mode retains its
+original 5–30 Hz calculation.
+[Published frequency and hold results](../docs/polar-tracking/control/index.md#do-narrower-vibration-bands-improve-the-polar-waveform)
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing

@@ -1304,6 +1304,25 @@ The live tracker can record Vibration-corrected tilt alongside the original tilt
 
 **Sources.** [Reproduce the cross-axis vibration benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_coupling.py) · [Research on respiratory effects in chest vibration](https://pubmed.ncbi.nlm.nih.gov/41051471/)
 
+### Do narrower vibration bands improve the Polar waveform?
+
+**Plain language.** Using only 13–21 Hz brought the Polar’s peaks and troughs closer to Vernier’s on the paced trials. The full 5–30 Hz band still tracked the overall waveform more closely. Measuring which axis leads or lags another gave very little extra correlation. None of the tested versions kept the signal steady in the 12 later low, quiet windows.
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Peak / trough MAE | Steady low windows |
+|---|---:|---:|---:|---:|---:|
+| Current live rest + gain | 0.7566 | 0.925 | 0.929 / 0.932 | 0.358 / 0.332 | 0 of 12 |
+| Vibration-corrected tilt, 5–30 Hz | 0.7777 | 0.933 | 0.991 / 1.006 | 0.367 / 0.323 | 0 of 12 |
+| 13–21 Hz, selected for steadiness | 0.7564 | 0.924 | 0.903 / 0.924 | 0.331 / 0.309 | 0 of 12 |
+| 5–30 Hz with axis phase, selected for waveform agreement | 0.7782 | 0.932 | 0.990 / 1.005 | 0.364 / 0.318 | 0 of 12 |
+
+**Technical calculation.** Compare 112 settings at the original 10 Hz inference times. Use three narrower bands spanning 5–30 Hz, the full band, and a 30–45 Hz band. Also compare concatenating the band features. Estimate log power, cross-axis Fourier terms that measure shared vibration, and their imaginary component that distinguishes which axis leads. One variant expresses each axis’s band power relative to its total 5–45 Hz power. Combine the last three or five contiguous 36-sample packets and compare ridge penalties of 0.1 and 1. Fit the correction to the observed 0.3-second advance in Polar tilt inside the two completed setup breaths. Keep the range and gain fixed.
+
+Choose settings on 20 earlier trials and six earlier quiet windows, using the published 5–30 Hz version as the comparison. The table shows performance on 24 reserved trials and 12 later quiet windows. The narrower setting followed 22 of 51 small uncued changes and 3 of 48 complete-cycle pace changes. Vibration-corrected tilt followed 19 and 5, respectively. Phase differences between axes had little effect on agreement between repeated attempts at the same cue. That correlation was 0.245 with phase and 0.246 without it.
+
+For the simulation, keep the tilt fixed during high and low holds and repeat one centered setup packet as background vibration for each wearer's fitted model. Add a 3 mg vibration on one axis, coupled into the two others, at four test frequencies between 8.33 and 38.89 Hz. Leave tilt and setup fixed. At 16.67 Hz, the narrow band's largest shift reached 0.507 setup spans for Pilot 1's fit. The largest shift across all four frequencies for the full band changed from 0.205 to 0.126 spans when axis phase was included. For Pilot 2's fit, it changed from 0.029 to 0.055. The simulation tests sensitivity to added vibration at a held tilt. Wearer-directed holds remain unverified.
+
+**Sources.** [Reproduce the frequency and phase comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_vibration_bands.py) · [Frequency analysis of breathing-related chest vibrations](https://pubmed.ncbi.nlm.nih.gov/24111326/)
+
 ### Can measured movement keep the vibration correction out of holds?
 
 **Plain language.** We asked the Polar to use less timing correction when its own tilt stayed still. This let the signal settle exactly at the measured tilt during simulated high and low holds, including a small rise to a new held level. Two of the 12 later low, quiet Vernier windows became steady. Both stayed more than 0.10 setup spans from the belt on average. The vibration correction by itself followed the paced Vernier waveform more closely.
