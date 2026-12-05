@@ -651,6 +651,48 @@ and overlays a separate 3 mg vibration on high and low holds. The
 original 5–30 Hz calculation.
 [Published frequency and hold results](../docs/polar-tracking/control/index.md#do-narrower-vibration-bands-improve-the-polar-waveform)
 
+### Compare device and gravity coordinates for Polar vibration
+
+Run `uv run analysis/benchmark_vibration_frame.py` from the repository root.
+The benchmark uses the same archived H10 packets, frozen Polar-only setup,
+rest marks and Vernier reference as the frequency comparison above. Each
+matrix is a covariance of the detrended, tapered native samples in the
+selected frequency band. Use a frame whose vertical axis follows the
+packet-mean acceleration and whose horizontal axes are perpendicular
+to it and consistent with the transverse direction from setup. Also
+compare sorting the three covariance eigenvalues before averaging
+across packets. The three strengths survive any rigid rotation of the
+packet. This variant omits the directions and signs of shared vibration.
+
+The 72 settings compare three representations, the 5–30 and 13–21 Hz
+bands, one, three or five contiguous packets, the current descriptor
+or its previous-packet difference, and ridge penalties 0.1 and 1.
+Estimate timing coefficients from the next three samples of Polar tilt
+within the completed 20 s setup. A difference starts at zero after a
+gap and contributes zero if the descriptor stays constant. Selection
+uses the 20 chronological development trials and earlier quiet windows.
+Score later trials and rests using the established fixed Vernier scale.
+
+The published device-axis control reached r = 0.7777 and the matched
+gravity-frame correction reached 0.7731 on 24 reserved trials. Selecting
+for development quietness yielded a rotation-invariant 5–30 Hz model with
+three packets, direct descriptor and ridge 0.1. Its reserved r was 0.7649,
+with phase locking of 0.9298. All 72 settings passed zero of 12 later low,
+quiet windows. The matched gravity-frame correction followed five of 48
+uncued complete-cycle pace changes, the same count as the device-axis
+version. Peak and trough errors were 0.364 and 0.324 setup spans for
+gravity coordinates, compared with 0.367 and 0.323 for device coordinates.
+
+In simulation, rotate a fixed two-tone lab vibration and gravity together
+as the sensor changes angle. Apply each pilot's fitted correction to the
+known level after subtracting the correction at the simulated neutral.
+Across the two fits and four held levels, the device-axis correction added
+up to 0.041 spans of absolute bias during the last second of a hold.
+Both alternatives reduced that isolated error below 0.001 spans.
+The simulated comparison supplies ideal tilt and tests one geometric
+source of error. The recorded quiet windows provide the independent
+check on this source under actual sensor wear.
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing

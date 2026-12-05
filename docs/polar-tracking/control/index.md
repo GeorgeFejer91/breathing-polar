@@ -1323,6 +1323,40 @@ For the simulation, keep the tilt fixed during high and low holds and repeat one
 
 **Sources.** [Reproduce the frequency and phase comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_vibration_bands.py) · [Frequency analysis of breathing-related chest vibrations](https://pubmed.ncbi.nlm.nih.gov/24111326/)
 
+### Does measuring vibration relative to gravity help?
+
+**Plain language.** A tilt can move the same vibration from one accelerometer
+axis to another. Expressing the vibration relative to gravity removed that
+effect in simulated holds. In the recorded pilots it gave similar agreement
+with Vernier, and all 72 settings missed the steadiness criterion in the 12
+later low, quiet windows.
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Uncued pace changes |
+|---|---:|---:|---:|---:|
+| Current live rest + gain | 0.7566 | 0.9252 | 0.929 / 0.932 | 4 of 48 |
+| Device axes, published correction | 0.7777 | 0.9328 | 0.991 / 1.006 | 5 of 48 |
+| Gravity and setup axes, matched settings | 0.7731 | 0.9311 | 0.973 / 0.985 | 5 of 48 |
+| Vibration strengths independent of rotation, selected for steadiness | 0.7649 | 0.9298 | 0.954 / 0.955 | 4 of 48 |
+
+**Technical calculation.** Rotate each completed packet's vibration
+covariance into axes defined by the packet mean gravity vector and the
+wearer's frozen setup. Also test the three covariance eigenvalues, which
+carry the strengths of vibration independent of axis orientation. Compare
+the 5–30 and 13–21 Hz bands, one, three or five contiguous packets, the
+features or their change from the previous packet, and two ridge weights.
+Fit to the next 0.3 seconds of measured tilt inside the completed Polar
+setup. Use only arrived Polar data for feedback. Select on 20 earlier trials
+and score on 24 reserved trials, with Vernier as the waveform reference.
+
+In the simulated four-second holds, the true level and vibration in room
+coordinates were fixed within each hold. Relative to the simulated neutral
+angle, the device-axis correction added up to 0.041 setup spans of final
+height error. Both alternatives reduced that error below 0.001 spans.
+That simulation isolates the vibration term, with the underlying tilt
+supplied exactly. The archived participants saw Vernier feedback.
+
+**Sources.** [Reproduce the coordinate-frame benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_vibration_frame.py) · [Recorded Polar and Vernier pilot data](../../data/)
+
 ### Can measured movement keep the vibration correction out of holds?
 
 **Plain language.** We asked the Polar to use less timing correction when its own tilt stayed still. This let the signal settle exactly at the measured tilt during simulated high and low holds, including a small rise to a new held level. Two of the 12 later low, quiet Vernier windows became steady. Both stayed more than 0.10 setup spans from the belt on average. The vibration correction by itself followed the paced Vernier waveform more closely.
