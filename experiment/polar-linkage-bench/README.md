@@ -550,6 +550,35 @@ stage on the same recorded clock. For a four-readout run, the result puts
 the three alternate scores under `packet_comparison.alternatives`.
 [Scoring details](../../analysis/README.md#score-the-single-input-back-strap)
 
+### Record a setup timing mark
+
+Use the 200 Hz raw OSC recording setup above. Add one independent binary
+contact channel to LabRecorder as `PolarSetupContact` with label
+`contact`. Record the inactive state before and after the train. Make
+four brief fixture movements in the same direction at 0, 190, 600 and
+860 ms relative to the first contact. The switch must close at or
+before the corresponding acceleration movement. Record one complete
+train per take, with four trailing seconds on both streams to capture
+late packets through the three-second matching window.
+
+A serial contact reader can use the existing gauge request format. Reply
+to `READ,<request-id>` with `<request-id>,0` or `<request-id>,1` and a
+newline. Configure the serial bridge for the contact type and record the
+same raw Polar and contact streams in the timing XDF.
+
+```powershell
+uv run analysis/stream_combiner_gauges.py COM5 timing-contact.csv --setup-contact --source-id fixture-contact --hz 250 --max-roundtrip-ms 3
+uv run analysis/check_polar_timing_marker.py timing.xdf timing-polar.setup.json --clock-tolerance-s 0.005
+```
+
+Use the measured gauge clock tolerance. The checker adds half the
+configured round-trip budget to the midpoint timestamps. It reports
+the identified native Polar timestamp, the host time interval, when
+the matching packet arrived, and when the matching window closed.
+Confirm the marker interval is at most 50 ms, then use the photodiode
+procedure to measure screen timing.
+[Timing marker and bench comparisons](../../analysis/README.md#identify-a-setup-timing-mark-in-raw-polar-packets)
+
 ### Test center-guide movement during a hold
 
 For the first paired comparison, the straight route is the candidate from

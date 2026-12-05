@@ -22,6 +22,8 @@ ANGLE_TYPE = "PolarSupportTilt"
 ANGLE_LABELS = ("support_projected_deg",)
 PIVOT_LOAD_TYPE = "PolarPivotLoad"
 PIVOT_LOAD_LABELS = ("carrier_projected_deg", "applied_force_n")
+CONTACT_TYPE = "PolarSetupContact"
+CONTACT_LABELS = ("contact",)
 MAX_REPLY_BYTES = 96
 AUDIT_LABELS = (
     "sequence",
@@ -175,6 +177,8 @@ def stream_format(labels):
         return "polar_support_tilt", ANGLE_TYPE, ("deg",)
     if labels == PIVOT_LOAD_LABELS:
         return "polar_pivot_load", PIVOT_LOAD_TYPE, ("deg", "N")
+    if labels == CONTACT_LABELS:
+        return "polar_setup_contact", CONTACT_TYPE, ("1",)
     return "polar_linkage_gauges", TRAVEL_TYPE, ("mm",) * len(labels)
 
 
@@ -221,6 +225,9 @@ def main():
         action="store_true",
         help="Read weighted-carrier angle and signed applied force",
     )
+    gauge_mode.add_argument(
+        "--setup-contact", action="store_true", help="Read one binary timing switch"
+    )
     cli.add_argument("--duration-s", type=float)
     args = cli.parse_args()
     numbers = (
@@ -248,6 +255,8 @@ def main():
         labels = ANGLE_LABELS
     if args.pivot_load:
         labels = PIVOT_LOAD_LABELS
+    if args.setup_contact:
+        labels = CONTACT_LABELS
     _, stream_type, _ = stream_format(labels)
     outlet = lsl_outlet(pylsl, args.source_id, args.max_roundtrip_ms, labels)
     with (

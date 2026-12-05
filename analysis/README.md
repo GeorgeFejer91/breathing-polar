@@ -3349,6 +3349,61 @@ marker before scoring. Include both short and delayed receipts and record
 the display light edge to measure the remaining presentation delay.
 The timing mark changes neither the measured level nor the setup scale.
 
+### Identify a setup timing mark in raw Polar packets
+
+```powershell
+uv run analysis/benchmark_polar_timing_marker.py <chamber-2-zip>
+uv run analysis/check_polar_timing_marker.py timing.xdf timing-polar.setup.json --clock-tolerance-s 0.005
+```
+
+In the bench take, record four contacts at approximately 0, 0.19, 0.60
+and 0.86 seconds relative to the first. Use an independently sampled
+binary switch that closes at or before movement begins. Record exact
+OSC datagrams through the same XDF. Decode their native endpoints and
+derive sample offsets from the rate in the Polar setup sidecar. Detect
+the start of a 20 ms acceleration change of at least 150 mg.
+Require an unbroken train with matching intervals within 25 ms and
+consistent impulse direction. The result requires four contact edges
+with sample brackets of at most 10 ms and rejects duplicate pattern
+matches. A missing Polar packet within the train breaks the match.
+
+Use the contact low-to-high brackets as the earliest possible motion
+times. Use the actual packet receipts, minus elapsed sensor time between
+the marked sample and its packet endpoint, to bound the latest possible
+times. Carry earlier contacts and receipts forward to the last pulse
+with a 500 ppm clock-drift allowance and take the intersection. Apply
+the measured XDF clock tolerance and any serial contact sampling
+allowance. Report the resulting device timestamp, host interval and
+packet receipt. Keep both streams running past the three-second matching
+window after the last contact before accepting a unique match. A bracket
+wider than 50 ms or an inconsistent interval fails qualification. This
+depends on the switch closing before the detected acceleration and on the
+recorded clocks staying within the specified tolerance.
+
+The original unmarked pilots contributed 7,407 seconds of H10 motion.
+They had 151 isolated acceleration changes above threshold and zero
+matches to the full pattern. The screen also rejected all 96 added
+two-contact or wrong-interval patterns. For positive trials, inject
+same-direction triangular pulses 20 ms wide into separate excerpts
+from both pilots. Keep original sample order at 100 Hz and repeat
+samples for the 200 Hz background model. Apply the actual chamber
+receipt variations plus 20 ms of modeled baseline transport delay.
+
+| Simulated profile | Quiet patterns identified | Quiet marks within 50 ms | Forced-overlap marks within 50 ms |
+|---|---:|---:|---:|
+| 100 Hz and 260 mg | 40/48 | 10/48 | 2/48 |
+| 100 Hz and 400 mg | 48/48 | 12/48 | 2/48 |
+| 200 Hz and 180 mg | 26/48 | 26/48 | 3/48 |
+| 200 Hz and 260 mg | 48/48 | 46/48 | 4/48 |
+| 200 Hz and 400 mg | 48/48 | 46/48 | 4/48 |
+
+Generated XDFs verified that the decoded interval contains the known
+sample time and that gaps, ambiguous matches and slow receipts fail.
+A software serial-to-LSL loopback recorded 396 contact samples at
+226 Hz and bounded all four edges within 7.6 ms including the serial
+allowance. The pulse recognition results use simulated movement and
+do not establish the rate or strength of a physical fixture movement.
+
 ### Replay native pilot packets at 10 and 50 output updates per second
 
 ```powershell

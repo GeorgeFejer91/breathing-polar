@@ -1992,6 +1992,27 @@ That identification and the source-to-screen timing need a physical test.
 
 **Sources.** [Reproduce the age and coverage check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-marked-setup-movement-for-packet-freshness) · [Polar H10 clock readback API](https://github.com/polarofficial/polar-ble-sdk/blob/c1b1036868a0b5a762b2c0711dd55710a7b236ce/sources/Android/android-communications/library/src/sdk/java/com/polar/sdk/api/PolarBleApi.kt) · [Public H10 arrival traces](https://doi.org/10.5281/zenodo.23750299)
 
+### Can Polar recognize the setup timing mark?
+
+**Plain language.** A bench fixture makes four brief movements at uneven
+intervals. An independent switch timestamps the contacts, and the scorer
+looks for the same pattern in raw Polar acceleration. It accepts a mark
+only when there is one matching pattern and the movement can be timed
+within 50 ms. The timing check leaves the breathing level and its scale
+alone.
+
+**Technical calculation.** The scorer found no matches in about
+**123 minutes of original Polar pilot motion** or among **96 simulated
+incomplete or mistimed patterns**. With stronger simulated movements
+and measured quiet H10 delivery, the 200 Hz model matched 48 of 48
+patterns and timed 46 within 50 ms. At 100 Hz, 12 of 48 met the same
+timing bound even with the strongest tested movement. Under forced Wi-Fi
+overlap the 200 Hz model timed only 4 of 48 within 50 ms. This establishes
+software behavior on recorded backgrounds and simulated contacts.
+The physical fixture still needs to produce and record the mark.
+
+**Sources.** [Reproduce the timing marker screen](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#identify-a-setup-timing-mark-in-raw-polar-packets) · [Run the contact fixture check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#record-a-setup-timing-mark)
+
 ### Can we replay the exact packets used for feedback?
 
 **Plain language.** The live tracker can now save the acceleration
