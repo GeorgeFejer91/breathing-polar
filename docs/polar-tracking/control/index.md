@@ -1566,6 +1566,35 @@ supplied exactly. The archived participants saw Vernier feedback.
 
 **Sources.** [Reproduce the coordinate-frame benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_vibration_frame.py) · [Recorded Polar and Vernier pilot data](../../data/)
 
+### Can fast vibration help separate unwanted motion from tilt?
+
+**Plain language.** When the strap rotates, the direction measured by the
+accelerometer changes while the strength of gravity stays the same. We
+tested whether a change in total acceleration could flag unwanted motion.
+Fast vibration in the latest Polar packet suggested which direction to
+correct. In simulated holds, this cut height error from **0.048 to 0.013
+setup spans** when the unwanted motion changed total acceleration. Motion
+perpendicular to gravity remained hard to distinguish from tilt.
+
+| Correction | Vernier r | Pace changes followed |
+|---|---:|---:|
+| Published vibration correction | 0.7777 | 5 of 48 |
+| Fixed direction, chosen on earlier trials | 0.7776 | 4 of 48 |
+| Latest packet, highest r seen in comparison | 0.7791 | 2 of 48 |
+
+**Technical calculation.** For each completed H10 packet, estimate the
+5–30 Hz acceleration covariance along and across gravity. Use their shared
+variation to estimate sideways acceleration from how far the packet mean's
+magnitude departs from the setup magnitude. Keep the existing setup scale
+and use only arrived packets. The comparison covered 24 reserved trials.
+The latest-packet variant had phase locking of **0.934** and rise/fall gains
+of **0.995/1.015**. Its typical peak and trough errors were **0.370/0.323
+setup spans**. Every setting passed zero of 12 naturally quiet low intervals
+for correct height and steadiness together. The measured comparison favors
+keeping the published vibration correction for prospective validation.
+
+**Sources.** [Replay the published Polar trace against Vernier](../../?plot=control&readout=control_packet_coupling#waveform-comparison) · [Benchmark and simulations](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_adaptive_gravity.py) · [Acceleration and tilt measurement](https://www.analog.com/en/resources/app-notes/2020/07/22/16/49/an-1057.html)
+
 ### Can measured movement keep the vibration correction out of holds?
 
 **Plain language.** We asked the Polar to use less timing correction when its own tilt stayed still. This let the signal settle exactly at the measured tilt during simulated high and low holds, including a small rise to a new held level. Two of the 12 later low, quiet Vernier windows became steady. Both stayed more than 0.10 setup spans from the belt on average. The vibration correction by itself followed the paced Vernier waveform more closely.

@@ -757,6 +757,42 @@ mark by 0.30 produced a −0.30 adjustment. This is correct for a mount shift
 and cancels a real height change if the wearer starts the mark at a different
 level. [Published comparison](../docs/polar-tracking/control/index.md#does-setting-the-polar-height-once-improve-the-feedback)
 
+### Estimate the direction of unwanted acceleration from fast vibration
+
+Run `uv run analysis/benchmark_adaptive_gravity.py`. Let `g` be the unit
+direction of the latest 120 ms packet-tail mean `x`. Take `C` as its
+completed packet's 5–30 Hz covariance, a mean over five contiguous
+packets, or a fixed mean from two normal setup breaths. Compute the
+covariance vector `Cg` and radial power `s = gᵀCg`. The predicted tangent
+component per unit radial acceleration is `(Cg − sg) / (s + σ²)`, with
+`σ` of 1 or 3 mg. Subtract this component times the signed departure of
+`‖x‖` from the calibrated gravity magnitude outside a 1 mg dead band.
+Convert the resulting angular difference into a level adjustment using
+the frozen breathing projection and gain. Test adding a quarter or all
+of this difference to either marked-rest tilt or its published vibration
+correction. With a gravity-only input the new term is zero at every level.
+Packet history resets after a stale gap.
+
+In the simulation, vary the direction of interference over four held
+levels, including over-range high and low levels and a 0.12-span rise.
+The latest packet reduced RMS error from 0.048 to 0.013 spans and worst
+hold width from 0.173 to 0.046. Freezing the direction from the first
+plateau gave RMS error of 0.078. The correction left purely tangential
+interference unchanged at 0.091 spans RMS in the second simulation.
+
+Selection by correlation on earlier pilot trials chose the setup-only
+covariance with a 1 mg floor and full strength on the published vibration
+trace. On the 24 reserved trials, r was 0.7776 versus 0.7777 without the
+extra correction. The largest reserved result across 24 variants was
+0.7791 using the latest packet with the same floor and strength. Peak
+and trough errors were 0.370 and 0.323 spans, versus 0.367 and 0.323 for
+the published trace. That variant followed two of 48 uncued pace changes,
+compared with five for the published trace. All variants passed zero of 12
+later quiet intervals for both height and steadiness. Simulated recovery
+from an acceleration whose direction is visible leaves the ambiguity
+between actual breathing tilt and other sources of tilt in the pilots.
+[Published comparison](../docs/polar-tracking/control/index.md#can-fast-vibration-help-separate-unwanted-motion-from-tilt)
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing
