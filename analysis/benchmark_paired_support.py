@@ -59,10 +59,20 @@ class Track(NamedTuple):
 def packets_for_angle(angle, phase, schedule, *, support=False, transition=None):
     """Produce six-sample trailing angle averages with complete-packet receipt times."""
     native_angle = np.repeat(angle, round(RATE * DT))
-    clock = np.arange(len(native_angle)) / RATE
     vector = np.rint(
         1000 * np.column_stack((np.cos(native_angle), np.sin(native_angle)))
     )
+    readings, available = completed_vector_windows(
+        vector, phase, schedule, support=support, transition=transition
+    )
+    return Track(np.arctan2(readings[:, 1], readings[:, 0]), available)
+
+
+def completed_vector_windows(
+    vector, phase, schedule, *, support=False, transition=None
+):
+    """Return 30 ms trailing vectors indexed by capture time, with packet receipt times."""
+    clock = np.arange(len(vector)) / RATE
     starts = np.arange(phase, len(clock) - PACKET_SAMPLES + 1, PACKET_SAMPLES)
     rows = starts[:, None] + np.arange(PACKET_SAMPLES)
     packets = vector[rows]
@@ -80,12 +90,12 @@ def packets_for_angle(angle, phase, schedule, *, support=False, transition=None)
     )
     arrival = endpoint + delay
     tail = np.lib.stride_tricks.sliding_window_view(packets, TAIL, axis=1).mean(axis=-1)
-    out = np.full(len(clock), np.nan)
+    out = np.full(vector.shape, np.nan)
     available = np.full(len(clock), np.inf)
     indices = rows[confirmed, TAIL - 1 :]
-    out[indices] = np.arctan2(tail[confirmed, :, 1], tail[confirmed, :, 0])
+    out[indices] = tail[confirmed]
     available[indices] = arrival[confirmed, None]
-    return Track(out, available)
+    return out, available
 
 
 def visible_indices(angle, receipt, captured, ticks):
@@ -108,12 +118,20 @@ def latest_released(angle, receipt, captured, ticks):
     )
 
 
+def shared_capture_indices(
+    rotor_count, support_count, skew_ticks=0, clock_rate_error=0.0
+):
+    row = np.arange(rotor_count)
+    other = row + np.rint(skew_ticks + clock_rate_error * row).astype(int)
+    usable = (other >= 0) & (other < support_count)
+    return row[usable], other[usable]
+
+
 def matched_level(rotor, support, ticks, *, skew_ticks=0, clock_rate_error=0.0):
     """Subtract the newest common time window whose two packets have already arrived."""
-    row = np.arange(len(rotor.angle))
-    other = row + np.rint(skew_ticks + clock_rate_error * row).astype(int)
-    usable = (other >= 0) & (other < len(support.angle))
-    row, other = row[usable], other[usable]
+    row, other = shared_capture_indices(
+        len(rotor.angle), len(support.angle), skew_ticks, clock_rate_error
+    )
     difference = rotor.angle[row] - support.angle[other]
     receipt = np.maximum(rotor.received[row], support.received[other])
     captured = np.minimum(row, other) / RATE

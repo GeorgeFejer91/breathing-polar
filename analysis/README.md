@@ -4018,6 +4018,66 @@ residual angle with an independent support-angle gauge. Then unlock the
 drum and run the paired reversal and hold program with carriage travel
 recorded independently. [Polar timestamp documentation](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Align two Polar accelerometers using locked poses
+
+Run `python analysis/benchmark_paired_rotor_geometry.py --optics <standing-archive>`.
+Keep the drum at the middle mark and record both accelerometers at three
+static orientations. Estimate the proper rotation from support to drum
+coordinates with the Kabsch fit. Reject poses with too little change in
+gravity direction or a residual over 2°. A separate three-mark drum setup at
+−4, 0 and +4 mm gives the rotation plane and the fixed signed scales. Neither
+setup uses the Vernier belt. [Rotation fit](https://doi.org/10.1107/S0567739476001873)
+
+Take the relative angle between the two acceleration vectors projected into
+the drum plane. Use the newest shared 30 ms window with both packets received.
+The relative reading removes acceleration shared by the two sensors in this
+model. A reading requires at least 200 mg in the plane on both sensors. The
+last valid reading can appear until 0.75 s after capture. The fixed slopes
+continue past the setup marks without amplitude clipping or a decay term,
+within the physical range and the signed angle's half-turn limit.
+
+The wide-travel bench model uses four-second holds at ±20 mm, 0.48 mm
+reversals, tilt in two directions and shared acceleration up to 65 mg along
+one axis. The support sensor has a 20° mounting difference that is invisible
+in the neutral pose. Simulate 200 Hz, whole-mg samples and uneven delivery of
+36-sample packets. Hold error is the 95th percentile of absolute drum travel
+error across both settled endpoints. The reversal figure is the smallest
+directional change recovered across the test.
+
+| Readout under shared motion | Hold error (mm) | Minimum reversal (mm) |
+| --- | ---: | ---: |
+| One sensor, full tilt transfer | 3.357 | −1.383 |
+| One sensor, quarter tilt transfer | 0.857 | 0.008 |
+| Pair, nominal axes | 6.082 | −4.703 |
+| Pair, registered axes | 0.035 | 0.481 |
+| Pair, registered axes with 30 ms clock offset | 0.122 | 0.352 |
+
+For the registered pair, adding 30 mg to the rotor alone increased hold error
+from 0.035 mm to 0.242 mm. Pointing almost along the shaft blanked the signal
+after the last valid window expired. A support-only packet gap led to 26 blank
+display ticks at 50 Hz. The drum profiles are imposed motion. They do not
+measure a wearer responding to feedback.
+
+Score 39 reserved standing trials from 13 participants with optical
+back-marker geometry and recorded spirometry. Use the axle chosen on eight
+earlier participants. Both simulated devices are driven by the same measured
+support orientation, with a 3:2 drive and 0.10 mm of modeled play. Score 236
+expirations; there is no device-to-device clock measurement in this archive.
+[Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
+| Uneven packet delivery | Waveform r | PLV | Depth r | Peak and trough error (setup spans) |
+| --- | ---: | ---: | ---: | ---: |
+| One sensor, quarter tilt transfer | 0.842 | 0.872 | 0.720 | 0.418 / 0.504 |
+| Pair, nominal axes | 0.806 | 0.801 | 0.710 | 0.454 / 0.413 |
+| Pair, registered axes | 0.804 | 0.797 | 0.716 | 0.447 / 0.459 |
+| Pair, registered axes with 30 ms clock offset | 0.798 | 0.871 | 0.715 | 0.445 / 0.465 |
+
+Under regular delivery, waveform r was 0.878 for the single sensor with
+quarter tilt transfer and 0.874 for the registered pair. Check mechanical
+isolation on the single-sensor fixture first. A paired bench comparison would
+need independent drum travel and a measured clock mapping between the H10s.
+Live Vernier agreement and voluntary control still require paired wearer data.
+
 ### Check a gravity-weighted support under cord load
 
 Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.

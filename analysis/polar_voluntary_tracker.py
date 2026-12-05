@@ -152,6 +152,11 @@ class ThreeLevelCalibration:
         """Evaluate the same fixed scale over one or several acceleration readings."""
         vector = np.asarray(xyz, dtype=float)
         angle = np.arctan2(vector @ self.tangent, vector @ self.center)
+        return self.levels_at_angle(angle)
+
+    def levels_at_angle(self, angle):
+        """Use the frozen setup slopes for a signed angle relative to the middle."""
+        angle = np.asarray(angle, dtype=float)
         span = np.where(angle >= 0, self.high_angle, -self.low_angle)
         return 0.5 + angle / (2 * span)
 

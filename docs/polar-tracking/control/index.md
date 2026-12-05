@@ -2723,6 +2723,32 @@ one-sensor mount first.
 
 **Sources.** [Reproduce the two-sensor comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-two-polars-at-the-same-sample-time) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Can three setup poses align two Polars?
+
+**Plain language.** Lock the breathing drum at its middle mark and tilt the
+mount to three still positions. This teaches the two Polars which directions
+correspond, so the support sensor can help subtract movement of the mount.
+In a simulated four-second high and low hold test with a 20° difference
+between sensor mounts, 95% of the settled height errors were within
+**0.036 mm** after alignment, compared with **6.082 mm** when the method
+assumed both sensors faced the same way. The aligned pair also preserved the
+imposed **0.48 mm** reversals. The scale went past the
+setup marks and held its height without a built-in decay.
+
+**Technical calculation.** Fit a fixed rotation to gravity measurements
+from both sensors at the three locked poses. Estimate the relative drum
+angle from the newest co-timed 30 ms window after both packets arrive. A
+30 ms clock offset cut the smallest recovered reversal to **0.352 mm**. An
+acceleration of 30 mg at the drum alone increased hold error to **0.242 mm**.
+In 39 held-out standing trials, the aligned pair with uneven packet delivery
+reached waveform **r = 0.804**, phase locking **0.797** and depth **r = 0.716**.
+The modeled mechanically isolated single sensor reached **0.842**, **0.872**
+and **0.720**, respectively. These standing scores compare simulated Polar
+signals against recorded spirometry. Agreement with the Vernier belt and
+voluntary control remain open until paired wearer testing.
+
+**Sources.** [Reproduce the two-sensor alignment comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#align-two-polar-accelerometers-using-locked-poses) · [Rotation fit](https://doi.org/10.1107/S0567739476001873) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

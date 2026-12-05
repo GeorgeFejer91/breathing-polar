@@ -130,13 +130,15 @@ def hold_blocks(track):
                 yield block
 
 
-def select_axis(people):
+def select_axis(people, *, columns=slice(None)):
     # Rank by the within-wearer upper tail of the false absolute level, not agreement with the belt.
     by_person = []
     for track in people.values():
         blocks = list(hold_blocks(track))
         if blocks:
-            height_mae = np.mean(abs(np.array(blocks)), axis=1) / track["span"]
+            height_mae = (
+                np.mean(abs(np.array(blocks)[:, :, columns]), axis=1) / track["span"]
+            )
             by_person.append(np.quantile(height_mae, 0.90, axis=0))
     if not by_person:
         raise ValueError("No complete four-second torso motion blocks for selection")
