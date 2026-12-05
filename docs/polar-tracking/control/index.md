@@ -1862,6 +1862,46 @@ hold a chosen level with Polar feedback.
 
 **Sources.** [Replay the native H10 packets against Vernier](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-native-pilot-packets-at-10-and-50-output-updates-per-second) · [See the vibration-corrected trace alongside Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can Polar learn to predict between packets?
+
+**Plain language.** We used the earlier uncued Polar recording to learn
+how much the strap usually moves between packets. A second version also
+learned from artificial examples where the movement stopped. In simulated
+box breathing, the stop-trained version reduced first-second error at the
+high hold from 0.088 to 0.080 setup spans and at the low hold from 0.204 to
+0.177. By the fourth second, both errors were below 0.014 spans. It retained
+a simulated 0.12-span rise between two low holds, with gain 1.14.
+
+| Readout | Vernier r | Small changes followed |
+|---|---:|---:|
+| Latest packet tilt | 0.568 | 32 / 51 |
+| Forecast from earlier Polar | 0.542 | 33 / 51 |
+| Forecast trained with stops | 0.551 | 33 / 51 |
+| Vibration-corrected tilt | 0.778 | 19 / 51 |
+| Vibration correction plus part of the stop forecast | 0.778 | 20 / 51 |
+
+None of these readouts passed both the height and steadiness checks on the
+12 quiet low windows. The stop-trained forecast gave phase locking of 0.909
+and reproduced 63% of Vernier's rise and 60% of its fall. The combined
+readout gave phase locking of 0.933 and rise and fall gains of 0.994 and
+1.006. These scores are from 24 reserved pilot trials and the later uncued
+rests. The displayed feedback in the pilots came from Vernier.
+
+**Technical calculation.** Apply the existing Polar setup to the native
+100 Hz XYZ levels. Compare six groups of six samples in the latest
+packet and the preceding two packet tails with the latest 12-sample mean.
+Train on 131 and 108 packet groups from the two earlier three-minute rests.
+Use only groups whose reconstructed packet intervals are within 40 ms of
+360 ms. Fit ridge predictors for changes over 0, 120, 240 and 360 ms, with
+no cue or Vernier target. The stop examples flatten the newest 12 samples
+and set the future change to zero. At each 10 Hz update, interpolate the
+correction by the age of the latest complete packet. Limit only the added
+correction to ±0.25 setup spans. Score against Vernier on the original
+timestamps. The two pilots' raw receive times were unavailable, so use the
+same reconstructed packet times as the preceding replay.
+
+**Sources.** [Reproduce the setup forecast and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_setup_packet_forecast.py) · [Background on lag and jitter in real-time filtering](https://gery.casiez.net/1euro/) · [Plot the vibration-corrected comparison](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
+
 ### Can one setup leave enough room for both shallow and deep breaths?
 
 **Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.

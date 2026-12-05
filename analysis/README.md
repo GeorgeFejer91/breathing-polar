@@ -2588,6 +2588,41 @@ chest-mounted H10 data with a modeled output clock. It does not record
 new wearer-directed feedback or label the archived quiet intervals as
 breath holds.
 
+### Learn a packet forecast from earlier Polar motion
+
+Run `uv run analysis/benchmark_setup_packet_forecast.py` for the two native
+pilot recordings. Use the existing frozen Polar level mapping and the
+reconstructed clock. For each calibration example keep two complete packets
+of history, the current packet and the next completed packet. Require all
+four packets to be inside the initial uncued rest and the three reconstructed
+packet intervals to be within 40 ms of 360 ms. This leaves 131 and 108
+training examples. Fit the change from the newest 12 mapped samples to
+six-sample means ending at offsets of 0, 120, 240 and 360 ms in native
+sample order. Use ridge regularization on differences within the current
+packet and between recent packets, with no intercept. For the stop-trained
+version add one copy of each example with its last 12 samples flattened
+at their mean and a zero future change. This fixes the output for any
+constant input once it fills the history.
+
+On the original 10 Hz grid, interpolate the learned correction at the
+latest packet's age and stop advancing after 360 ms. Limit the added
+term to ±0.25 spans while keeping the underlying level uncapped. Compare
+both forecast versions, the direct packet level, and the original
+vibration correction with and without a quarter of the stop forecast's
+adjustment. Use the same preceding-rest offsets and scoring windows as
+the earlier pilot comparison. The forecast alone reached r = 0.551 with
+stops, while the combined readout reached 0.77768 versus 0.77769 for the
+vibration correction. Both passed zero of 12 later low, quiet windows for
+steadiness and height. The combined readout followed 20/51 small changes,
+compared with 19/51 for the original vibration correction.
+
+With the same fixed level mapping, a separate check fits prediction weights
+on the first 120 s of each rest and evaluates the final minute. One-packet
+ahead Polar RMSE with the stop-trained forecast changed from 0.062 to 0.063
+spans in Pilot 1 and from 0.159 to 0.147 in Pilot 2. Simulation separately
+checks noisy entries at different speeds, high and low four-second holds, a
+0.12-span level change and release. [Published pilot and simulated-hold results](../docs/polar-tracking/control/index.md#can-polar-learn-to-predict-between-packets)
+
 ### Compare relative outward chest movement with strip extension
 
 ```powershell
