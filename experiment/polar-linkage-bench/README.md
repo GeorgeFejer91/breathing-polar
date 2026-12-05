@@ -81,6 +81,37 @@ openscad.com --export-format binstl -o drum.stl -D 'part="drum"' fixture.scad
 The supplied meshes are a bench prototype. Electrical connection,
 printed fit, friction and measured travel still need a physical check.
 
+## Print the 40 mm travel drum
+
+Replace the drum with [wide-drum.stl](wide-drum.stl). Use the same
+backplate, carrier, spacer and bearings. The wide drum retains the 15 mm
+pitch radius and moves the two cord exits so that each starts with
+135° of wrap. At the ±20 mm design endpoints the shorter wrap is
+58.6°. The two cord leads stay in separate grooves.
+
+View the fixture from the carrier side. With the carrier level, the
+rear-cord exit is at about 10:30 and the front-cord exit at 1:30.
+Thread 1 mm cord through the 2.2 mm exits. Route the rear cord around
+the top toward the right-hand tangent and the front cord around the
+top toward the left-hand tangent. Both leads descend vertically. The
+rear cord drives the stage and the front cord takes the return load.
+Use a compact stopper knot on each face. Check that the front knot
+protrudes less than 3 mm into the 4 mm carrier gap, and that the rear
+knot and fasteners clear the backplate throughout the sweep.
+
+Start with a short stroke, then measure reach at ±10 and ±20 mm with
+the independent stage gauge and the selected preload. Check for changes
+in effective radius, rubbing and lost motion at both ends. The
+clearance check samples five CAD poses using a slightly undersized
+cord envelope so intended groove contact does not count as overlap.
+The OpenSCAD `wide_routing` view shows the two grooves without the
+carrier, and `wide_assembly` shows the assembled fixture. Select either
+view and vary `travel_mm` from −20 to +20.
+
+```powershell
+python check_wide_fixture.py --openscad 'C:\Program Files\OpenSCAD\openscad.com'
+```
+
 ## Test the combined expansion strips
 
 Use two independently positioned stages in place of the two chest
@@ -149,11 +180,10 @@ physical neutral leaves room for high and low breaths.
 
 For a wider-range prototype, use the
 [fixed-neutral travel test](../../analysis/README.md#keep-one-neutral-through-the-full-chest-and-waist-travel).
-The 30 and 40 mm ranges are design targets. At a 15 mm effective radius
-they require about ±57° and ±76° of usable rotation. The supplied cord
-layout is budgeted for about ±29°. Measure usable wrap and free travel
-from both ends on any revised layout. Measure its actual ratio and lost
-motion with an independent stage before connecting the H10.
+The 30 and 40 mm ranges require about ±57° and ±76° of usable rotation
+at a 15 mm effective radius. Use the [wide drum](#print-the-40-mm-travel-drum)
+to test these ranges. Measure its actual ratio and lost motion with an
+independent stage before connecting the H10.
 
 At setup, begin with a 2:1 reduction after the weighted chest and waist
 inputs are combined. Use normal movement to choose the largest preset
