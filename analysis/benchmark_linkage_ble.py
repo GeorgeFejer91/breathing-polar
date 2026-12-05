@@ -43,21 +43,25 @@ CONDITIONS = {
 ARCHIVE_MD5 = "437819e5b13eeabe22007fe41432d38d"
 HEADER = b"btsnoop\0\0\0\0\x01\0\0\x07\xd1"
 ATT_ACCELERATION = b"\x1b\x32\x00\x02"
+ATT_START_ACCELERATION = b"\x12\x2f\x00\x02\x02"
 
 
-def frame_receipts(stream):
-    """Return device ns and host µs at completion of reassembled RX notifications."""
+def capture_times(stream):
+    """Return complete ACC receipt clocks and the first matching stream request."""
     if stream.read(len(HEADER)) != HEADER:
         raise ValueError("Expected Linux monitor btsnoop v1")
     pending = {}
+    starts = {}
     rows = []
+    connection = None
     while record := stream.read(24):
         size, captured, flags, drops, received = struct.unpack(">4IQ", record)
         data = stream.read(captured)
         if drops or captured != size or len(data) != captured:
             raise ValueError("Incomplete host capture")
-        # Linux monitor opcode 5 is ACL RX. Upper flags identify the controller.
-        if flags & 0xFFFF != 5:
+        # Linux monitor opcodes 4 and 5 are ACL TX and RX, respectively.
+        direction = flags & 0xFFFF
+        if direction not in (4, 5):
             continue
         handle, acl_size = struct.unpack_from("<HH", data)
         key = (flags >> 16, handle & 0xFFF)
@@ -65,6 +69,12 @@ def frame_receipts(stream):
         body = data[4:]
         if len(body) != acl_size:
             raise ValueError("Invalid ACL packet length")
+        if direction == 4:
+            if boundary != 1 and body[2:].startswith(
+                b"\x04\x00" + ATT_START_ACCELERATION
+            ):
+                starts.setdefault(key, []).append(received)
+            continue
         if boundary != 1:
             if key in pending:
                 raise ValueError("Incomplete acceleration notification")
@@ -82,10 +92,18 @@ def frame_receipts(stream):
             continue
         if length != 13 + 6 * COUNT or len(body) != length or body[12] != 1:
             raise ValueError("Expected 36 signed 16-bit XYZ rows")
+        if connection is not None and key != connection:
+            raise ValueError("Multiple ACC connections in one capture")
+        connection = key
         rows.append((int.from_bytes(body[4:12], "little"), received))
     if pending:
         raise ValueError("Capture ended inside an acceleration notification")
-    return np.asarray(rows, dtype=np.int64)
+    return np.asarray(rows, dtype=np.int64), starts.get(connection, [])
+
+
+def frame_receipts(stream):
+    """Return device ns and host µs at completion of reassembled RX notifications."""
+    return capture_times(stream)[0]
 
 
 def receipt_trace(rows):
@@ -146,7 +164,7 @@ def captures(path):
             name = Path(run["capture_file"]).name
             directory = PurePosixPath(results).parent
             with archive.open(str(directory / name)) as log:
-                receipts = frame_receipts(log)
+                receipts, requests = capture_times(log)
             condition = CONDITIONS[run["condition"]]
             metadata = archive.read(
                 str(directory / (Path(name).stem + "_rosbag") / "metadata.yaml")
@@ -162,6 +180,11 @@ def captures(path):
                 raise ValueError(f"{name} has inconsistent quiet clock rates")
             stats["distributed_summary_packets"] = int(run["acc_pmd_frame_count"])
             stats["rosbag_acc_samples"] = samples
+            if len(requests) != 1 or requests[0] >= receipts[0, 1]:
+                raise ValueError(f"{name} did not record one fresh ACC stream request")
+            stats["start_request_to_first_receipt_s"] = float(
+                (receipts[0, 1] - requests[0]) / 1e6
+            )
             details[name] = stats
             traces.setdefault(condition, []).append(trace)
     if any(len(traces.get(name, [])) != 2 for name in CONDITIONS.values()):
@@ -205,7 +228,7 @@ def outputs(
                     )
                     latest = np.searchsorted(received, clock, side="right") - 1
                     age = clock - stamps[valid][np.maximum(latest, 0)] / NS
-                    overdue = (latest >= 0) & (age > MAX_AGE_S)
+                    overdue = (latest < 0) | (age > MAX_AGE_S)
                     readouts = dict(zip(MODES, levels.T, strict=True))
                     if extra_readouts is not None:
                         readouts.update(

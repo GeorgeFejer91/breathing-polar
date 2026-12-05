@@ -3286,6 +3286,69 @@ vibration-corrected tilt alone, with 19 of 51 small adjustments in the
 right direction for each. Both passed zero of 12 quiet windows. The
 published replay retains the vibration-corrected tilt comparator.
 
+### Test a marked setup movement for packet freshness
+
+```powershell
+uv run analysis/benchmark_linkage_freshness.py <chamber-2-zip> <circumference-flow-root> <circumference-transfer-root>
+```
+
+In the checksummed chamber captures, identify the HCI transmit host time
+of the acceleration start request on the same connection as the incoming
+data. The first complete notification arrived 0.451 and 29.926 seconds
+later in the two quiet runs and 30.106 and 29.927 seconds later in the
+two forced-overlap runs. This interval includes startup and transport.
+Using the request as the earliest possible sample time would leave an
+age bound of about 30 seconds in three runs. Polar documents device
+timestamps for acceleration and explicitly excludes H10 clock readback.
+[Polar time system](https://github.com/polarofficial/polar-ble-sdk/blob/c1b1036868a0b5a762b2c0711dd55710a7b236ce/documentation/TimeSystemExplained.md) · [H10 API](https://github.com/polarofficial/polar-ble-sdk/blob/c1b1036868a0b5a762b2c0711dd55710a7b236ce/sources/Android/android-communications/library/src/sdk/java/com/polar/sdk/api/PolarBleApi.kt)
+
+For a setup motion identified at a specific device timestamp, supply a
+host time that the motion could only have occurred at or after. Advance
+this lower bound by the interval between device timestamps, discounted
+by 500 parts per million to allow bounded clock drift. The difference
+between the output tick and this lower bound is an upper bound on the
+age of the newest Polar endpoint. Start checking only after the marked
+packet arrives. Show the existing short lead only when it is available
+and the bound is at most 750 ms. Require a new mark after a disconnect
+or clock reset in physical testing. This replay assumes a single
+continuous device clock within the chosen drift bound.
+
+For the timing replay, treat the first delivered endpoint in each modeled
+segment as correctly identified, then give its lower bound 50, 150 or
+300 ms of uncertainty. Check 39,900 output ticks per condition on constant
+input, after a two-second initialization allowance. The simulator knows
+which sample times are fresh. Its packet delays are the chamber's measured
+relative added delays, with zero at the fastest observed receipt in each
+capture. Absolute Bluetooth delay and screen presentation remain unmeasured.
+
+| Timing mark under forced overlap | Fresh updates shown out of 11,994 available | Stale updates shown | Fully recent four-second holds |
+|---|---:|---:|---:|
+| Current cadence check | 11,984 | 4,956 | 8 of 48 |
+| 50 ms bound | 10,569 | 0 | 7 of 48 |
+| 150 ms bound | 8,937 | 0 | 3 of 48 |
+| 300 ms bound | 6,462 | 0 | 0 of 48 |
+
+With quiet timing, all three bounds retained all 39,900 ticks and all 48
+box holds. The worst final-second error was 0.101 mm, identical to the
+short lead. Quiet waveform correlation and gains were identical for all
+three bounds. Under forced overlap, the 50 ms bound yielded aeration
+r = 0.760 at 8.2% complete-breath coverage. The 150 ms bound gave
+r = 0.797 at 3.6% coverage. With the 300 ms bound, a single recording
+contributed a correlation score and complete-breath coverage was 0.09%.
+
+Add a constant 900 ms backlog to the quiet receipt schedule from startup.
+Cadence alone still produced all 39,900 stale updates. All three bounds
+blanked them. The cadence-only trace still appeared to settle within
+0.109 mm in the final second of every hold. That final-second error would
+have scored a consistently delayed trace as a successful hold.
+
+For the physical check, record a timed setup motion on the host's clock,
+identify it in the native H10 packets, and verify the lower bound against
+an independent bench motion gauge. Check for an ambiguous or missing
+marker before scoring. Include both short and delayed receipts and record
+the display light edge to measure the remaining presentation delay.
+The timing mark changes neither the measured level nor the setup scale.
+
 ### Replay native pilot packets at 10 and 50 output updates per second
 
 ```powershell

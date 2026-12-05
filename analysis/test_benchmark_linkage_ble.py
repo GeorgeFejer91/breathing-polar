@@ -5,10 +5,12 @@ import unittest
 import numpy as np
 from benchmark_linkage_ble import (
     ATT_ACCELERATION,
+    ATT_START_ACCELERATION,
     COUNT,
     HEADER,
     NS,
     apply_schedule,
+    capture_times,
     frame_receipts,
     receipt_trace,
     summarize_coverage,
@@ -21,6 +23,23 @@ def acl_record(handle, body, time, flags=5):
 
 
 class LinkageBleTest(unittest.TestCase):
+    def test_start_request_matches_acceleration_connection(self):
+        body = ATT_ACCELERATION + struct.pack("<Q", 123456) + b"\x01" + bytes(6 * COUNT)
+        pdu = struct.pack("<HH", len(body), 4) + body
+        start = (
+            struct.pack("<HH", len(ATT_START_ACCELERATION), 4) + ATT_START_ACCELERATION
+        )
+        capture = (
+            HEADER
+            + acl_record(0x0801, start, 10, flags=4)
+            + acl_record(0x0800, start, 15, flags=4)
+            + acl_record(0x2800, pdu[:90], 20)
+            + acl_record(0x1800, pdu[90:], 30)
+        )
+        rows, requests = capture_times(io.BytesIO(capture))
+        np.testing.assert_array_equal(rows, [[123456, 30]])
+        self.assertEqual(requests, [15])
+
     def test_receipt_is_at_completion_and_ignores_ecg_and_transmits(self):
         body = ATT_ACCELERATION + struct.pack("<Q", 123456) + b"\x01" + bytes(6 * COUNT)
         pdu = struct.pack("<HH", len(body), 4) + body

@@ -1970,6 +1970,28 @@ still needs a paired wearer recording.
 
 **Sources.** [Reproduce the prediction and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-forecast-that-accounts-for-packet-delay) · [Public H10 arrival traces](https://doi.org/10.5281/zenodo.23750299)
 
+### Can a setup movement reveal that the display is showing old data?
+
+**Plain language.** A delayed packet can show a perfectly steady level
+while the wearer has already started breathing again. We tested a check
+that uses the time of one known setup movement to put an upper limit on
+the age of later Polar measurements. The check leaves timely feedback
+at its measured height and blanks it when the age might exceed 750 ms.
+This uses a timing mark and requires no Vernier calibration.
+
+**Technical calculation.** The H10 exposes sample timestamps but offers
+no clock readback through Polar’s SDK. In the public capture, the start
+request preceded the first complete accelerometer packet by 0.451 to
+30.106 seconds. We modeled an identified setup movement with a 50 ms
+timing bound and replayed the measured arrivals. With quiet timing it
+kept all 48 four-second holds. Under forced Wi-Fi overlap it blanked all
+**4,956 stale updates** the existing tracker had displayed and retained
+**88% of available fresh updates**. Seven of 48 holds retained feedback
+throughout. The test assumed the setup movement was correctly identified.
+That identification and the source-to-screen timing need a physical test.
+
+**Sources.** [Reproduce the age and coverage check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-marked-setup-movement-for-packet-freshness) · [Polar H10 clock readback API](https://github.com/polarofficial/polar-ble-sdk/blob/c1b1036868a0b5a762b2c0711dd55710a7b236ce/sources/Android/android-communications/library/src/sdk/java/com/polar/sdk/api/PolarBleApi.kt) · [Public H10 arrival traces](https://doi.org/10.5281/zenodo.23750299)
+
 ### Can we replay the exact packets used for feedback?
 
 **Plain language.** The live tracker can now save the acceleration
