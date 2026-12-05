@@ -17,7 +17,7 @@ from benchmark_tilt_axis import calibration_axis, fixed_readout
 from benchmark_volitional_feedback import NEGATIVE_X, ROOT
 from polar_signal_processing import HZ, ema
 from reconstruct_pilot_feedback import read_recording
-from scipy.linalg import null_space
+from scipy.linalg import eigh, null_space
 from scipy.signal import butter, periodogram, sosfiltfilt
 from threadpoolctl import threadpool_limits
 
@@ -89,6 +89,22 @@ def sobi_axis(samples):
     }
 
 
+def spectral_setup_axes(samples):
+    """Compare band power with band power relative to sway and faster motion."""
+    windows = np.hanning(len(samples))
+    spectrum = np.fft.rfft(samples * windows[:, None], axis=0)
+    hz = np.fft.rfftfreq(len(samples), 1 / HZ)
+    in_band = (hz >= BAND_HZ[0]) & (hz < BAND_HZ[1])
+    breathing = spectrum[in_band]
+    other = spectrum[(hz > 0) & ~in_band]
+    signal = (breathing.conj().T @ breathing).real
+    nuisance = (other.conj().T @ other).real
+    ridge = max(np.trace(signal + nuisance) * 0.05, 1e-12)
+    pca = np.linalg.eigh(signal)[1][:, -1]
+    contrast = eigh(signal, nuisance + ridge * np.eye(samples.shape[1]))[1][:, -1]
+    return pca, contrast
+
+
 def blind_readouts(packet, xyz, range_setup, clock, baseline_start):
     """Return post-setup estimates using only ACC and two earlier setup intervals."""
     grid, valid, _ = packet_grid(packet, xyz, clock)
@@ -116,7 +132,11 @@ def blind_readouts(packet, xyz, range_setup, clock, baseline_start):
             _, vectors = np.linalg.eigh(np.cov(filtered.T))
             pca = vectors[:, -1]
         axis, diagnostics[mode] = sobi_axis(rest @ basis)
-        for name, direction in (("sobi", basis @ axis), ("band_pca", pca)):
+        candidates = [("sobi", basis @ axis), ("band_pca", pca)]
+        if mode == "tilt":
+            _, contrast = spectral_setup_axes((rest - rest.mean(axis=0)) @ basis)
+            candidates.append(("band_to_sway", basis @ unit(contrast)))
+        for name, direction in candidates:
             if direction @ NEGATIVE_X < 0:
                 direction = -direction
             base = fixed_readout(signal, anchors, direction)

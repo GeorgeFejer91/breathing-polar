@@ -1785,6 +1785,43 @@ with no independently verified holds.
 
 **Sources.** [Recordings, sensors and task timing](https://physionet.org/content/simultaneous-measurements/1.0.2/) · [Reproduce waveform and height scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-frozen-accelerometer-levels-against-two-shirt-respiration-channels)
 
+### Can a frozen chest axis follow uncued breathing over time?
+
+**Plain language.** We tested whether one minute of setup could let a
+chest accelerometer follow uncued breathing through repeated periods
+of standing and walking. The direction learned from four wearers often
+pointed the wrong way for the other twelve. Even if we let the belt
+choose the better sign after each minute, none of the tested
+calculations reached 0.90 in any minute.
+
+| Readout | Signed r | Absolute r |
+|---|---:|---:|
+| Shared vest axis | −0.083 | 0.376 |
+| Setup band PCA | −0.229 | 0.354 |
+| Setup SOBI | −0.112 | 0.288 |
+| Setup breathing-band ratio | −0.275 | 0.325 |
+
+**Technical calculation.** The Equivital archive recorded acceleration
+at 256 Hz and chest expansion at 25.6 Hz on the same clock. Give each
+estimate only the preceding 120 ms of acceleration. Use 60 seconds
+from the first standstill to set the axis and scale. The shared
+direction and polarity come from the four development wearers. The
+other wearers use acceleration alone for their own setup. Use the
+published group-motion boundaries to define the bouts. For the 619
+complete minutes of later standstill, take the median within each wearer
+and then across wearers. Absolute r allows the better sign in each
+minute. Score 216 complete walking minutes separately.
+
+The shared axis gave phase locking of 0.524 in later standstill.
+Only 3 of 140 quiet four-second belt windows met both the height and
+steadiness tolerances with that axis. Band PCA also passed three.
+The performance had no instructed breath holds. In the 24 reserved
+Polar H10 pilot trials against Vernier, the axis chosen by relative
+breathing-band power reached **r = 0.461** and phase locking of 0.916.
+It reproduced about 42% of the belt's rises and 43% of its falls.
+
+**Sources.** [Original Equivital vest recordings and protocol](https://doi.org/10.5281/zenodo.21964815) · [Reproduce the standing and H10 comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-frozen-chest-axis-across-repeated-standstill-and-walking)
+
 ### Does looking at the chest improve the radar comparison?
 
 **Plain language.** We checked whether an earlier comparison underestimated chest accelerometry because it used the radar example’s first distance channel. That channel is labeled 0 m in the archive, while the study places the chest about 0.5 m from the radar. Reading the nearest stored distance improved the median correlation in all four conditions. In seated rest it rose from **0.246 to 0.301**. The chest accelerometer calculation and the recordings in each comparison stayed fixed.

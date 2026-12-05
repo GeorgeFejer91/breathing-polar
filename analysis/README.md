@@ -1906,6 +1906,60 @@ level RMSE = 0.980. The archive has a different device and gives no confirmed
 four-second high and low hold labels.
 [Seated transfer calculations](benchmark_wesad_breathing.py)
 
+### Test a frozen chest axis across repeated standstill and walking
+
+Run `uv run analysis/benchmark_stillness_transfer.py Stillness2025.zip`
+on the [University of Oslo Stillness 2025 archive, version 1.0.4](https://doi.org/10.5281/zenodo.21964815).
+The ZIP listed in that deposit has MD5
+`22ee0acb023a057aa57eda010da99d8f`. The Equivital vest recorded
+256 Hz chest acceleration and a 25.6 Hz chest expansion belt on the
+same clock. The database supplies approximate standstill and walking
+boundaries recovered from group motion. Use the first ten standstill
+bouts and their intervening transitions. Ignore the first and last
+15 seconds of each analyzed bout.
+
+On the common 10 Hz clock, average only the preceding 120 ms of
+acceleration. Use the first available 60 seconds of the first standstill
+bout as setup. Four development wearers choose the shared housing axis
+and polarity against their belts. For the 12 reserved wearers, fit the
+projection and its scale from acceleration alone. Compare the shared
+axis, setup band PCA, independent component separation with SOBI, and
+the axis with the largest ratio of 0.06–0.55 Hz power to other
+nonzero-frequency power. The last fit adds a ridge of 5% of the total
+covariance trace to the nuisance covariance. All axes, centers and
+scales stay fixed after setup. A steady input gives a steady level
+through and beyond the initial range.
+
+The belt gets its own median and 5th-to-95th percentile scale from
+setup, used only for scoring. Mask sensor rails, missing times and
+invalid belt, lead or confidence flags. Score signed correlation and
+phase locking over complete 60-second windows, then take medians first
+within each wearer and then across wearers. Check rise/fall gains and
+absolute height at the belt's breath turns without shifting either
+trace. In separate complete four-second windows, check steadiness and
+height error when the belt's 5th-to-95th percentile range is at most
+0.10 setup spans. Those intervals identify a quiet belt waveform.
+The performance did not include instructed holds or airflow recording.
+
+In the later standstill bouts, 619 of 624 minute windows had complete
+paired data. The shared vest axis gave median signed r = −0.083 and
+phase locking of 0.524 across the 12 reserved wearers. Allowing a
+hindsight sign choice for each minute gave median absolute r = 0.376.
+No minute reached ±0.90 with any method, even allowing that sign
+choice. The ratio-based direction gave signed r = −0.275 and
+absolute r = 0.325. Three of 140 quiet later windows met both height
+and steadiness tolerances with the shared axis, three with band PCA,
+and one with the ratio-based axis. Only one window was low and none
+was high on the fixed reference scale.
+
+The same ratio-based direction is available in
+`uv run analysis/benchmark_blind_axes.py` for direct comparison with
+the two original H10 pilots. Its balanced Vernier correlation was
+0.461 over 24 reserved trials, with phase locking of 0.916 and rise/fall
+gains of 0.422/0.430. Band PCA with the same H10 range setup scored
+0.463. The ratio-based fit recovered slightly more of the difference
+between repeat attempts at the same cue, r = 0.154 versus 0.144.
+
 ### Screen strap placement with optical chest motion
 
 Run `uv run analysis/benchmark_optical_placement.py "Breath Hold.zip"`
