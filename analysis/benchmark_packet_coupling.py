@@ -208,29 +208,9 @@ def wearer_pace_report(data, replay):
 
     pilots = read_pilots(data, replay, build, chronological=True)
     reserved, rests = summarize(pilots, development=False, names=names)
-    totals = (
-        "eligible",
-        "measurable",
-        "recovered",
-        "unchanged_measurable",
-        "false_changes",
-    )
     for column, name in enumerate(names):
-        counts = []
-        for rest in rests:
-            time = rest["time"]
-            reference = cycle_intervals(
-                time, rest["belt"], minimum_excursion, REFERENCE_GAP_S
-            )
-            raw = np.column_stack((time, rest["wave"][:, column], np.zeros_like(time)))
-            counts.append(
-                native_pace_changes(time, reference, raw, minimum_excursion, max_age)
-            )
-        summary = reserved[name]["uncued_pace"] = {
-            field: sum(row[field] for row in counts) for field in totals
-        }
-        summary["outcomes"] = dict(
-            Counter(change["outcome"] for row in counts for change in row["changes"])
+        reserved[name]["uncued_pace"] = pace_in_pilot_rests(
+            rests, column, minimum_excursion=minimum_excursion, max_age=max_age
         )
     return {
         "clock": "reconstructed 10 Hz pilot clock",
@@ -241,6 +221,32 @@ def wearer_pace_report(data, replay):
         "minimum_excursion": minimum_excursion,
         "maximum_output_age_s": max_age,
         "scores": reserved,
+    }
+
+
+def pace_in_pilot_rests(rests, column, *, minimum_excursion=0.10, max_age=0.25):
+    counts = []
+    for rest in rests:
+        time = rest["time"]
+        reference = cycle_intervals(
+            time, rest["belt"], minimum_excursion, REFERENCE_GAP_S
+        )
+        raw = np.column_stack((time, rest["wave"][:, column], np.zeros_like(time)))
+        counts.append(
+            native_pace_changes(time, reference, raw, minimum_excursion, max_age)
+        )
+    totals = (
+        "eligible",
+        "measurable",
+        "recovered",
+        "unchanged_measurable",
+        "false_changes",
+    )
+    return {
+        **{field: sum(row[field] for row in counts) for field in totals},
+        "outcomes": dict(
+            Counter(change["outcome"] for row in counts for change in row["changes"])
+        ),
     }
 
 

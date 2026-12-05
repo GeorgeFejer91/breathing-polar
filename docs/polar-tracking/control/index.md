@@ -737,6 +737,25 @@ feedback still needs a wearer recording.
 
 **Sources.** [Pace change scoring and pilot comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-changes-in-uncued-pace)
 
+### Does removing short spikes restore control of breathing pace?
+
+**Plain language.** Two filters removed isolated spikes during simulated
+holds and preserved the final height after a small adjustment. On the
+recorded Polar signal, the spike detector replaced only **19 of 6,602**
+uncued readings. It recovered **0 of 65** measured pace changes, the same
+as delaying the signal by one tick without removing spikes.
+
+**Technical calculation.** Compare a one-tick delayed spike switch with
+a robust slope fit that uses only the latest five, seven or nine readings.
+On the vibration-corrected signal, the nine-reading fit recovered
+**2 of 65** uncued changes, equal to the existing readout. Paced signed
+correlation fell from **0.778 to 0.770**. The clean simulation preserved
+both **0.48 mm** adjustments near the ends of the drum's travel, while a
+six-tick disturbance still produced the full **0.25-span** error. Keep
+the existing live feedback for a paired wearer recording.
+
+**Sources.** [Reproduce the two pilot and simulation comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-short-spike-filters-without-flattening-held-levels) · [Sen's slope estimator](https://doi.org/10.1080/01621459.1968.10480934)
+
 ### Can the wearer see movement past the display range?
 
 **Plain language.** The previous live meter stopped its dot at −1 and 2,

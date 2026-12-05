@@ -13,12 +13,16 @@ from zipfile import ZipFile
 
 import h5py
 import numpy as np
-from benchmark_adaptive_feedback import BASE, read_pilots, summarize, uncued_pace
+from benchmark_adaptive_feedback import (
+    BASE,
+    read_pilots,
+    summarize,
+    trailing_median,
+    uncued_pace,
+)
 from benchmark_chest_array import polar_rate_grid
-from benchmark_polar_only import spans
 from benchmark_sensor_shirt import CANDIDATES, frozen_candidates, score_window
 from benchmark_volitional_feedback import OUTCOMES
-from numpy.lib.stride_tricks import sliding_window_view
 from polar_signal_processing import HZ, trailing_mean
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT
 from threadpoolctl import threadpool_limits
@@ -88,18 +92,10 @@ def normalize(reference, setup):
     return (reference - center) / (high - low)
 
 
-def trailing_median(values):
-    output = np.full_like(values, np.nan)
-    for section in spans(np.isfinite(values)):
-        history = np.pad(values[section], (MEDIAN_POINTS - 1, 0), mode="edge")
-        output[section] = np.median(sliding_window_view(history, MEDIAN_POINTS), axis=1)
-    return output
-
-
 def simulated_holds():
     # Both holds and reversals exceed the 0–1 setup span. The filter starts at 0.5.
     levels = np.repeat([0.5, 1.5, 1.35, -0.5, -0.35, 0.5], 4 * HZ)
-    filtered = trailing_median(levels)
+    filtered = trailing_median(levels, MEDIAN_POINTS)
     settling = (MEDIAN_POINTS - 1) // 2
     if not np.array_equal(filtered[settling:], levels[:-settling]):
         raise ValueError(
@@ -151,7 +147,7 @@ def test_rate(xyz, rip, impedance, rate, shift):
         setup = (time >= start) & (time < start + SETUP_S)
         scaled = normalize(reference, setup)
         fixed = frozen_candidates(time, held, setup)[:, READOUT]
-        setups[posture] = scaled, fixed, trailing_median(fixed)
+        setups[posture] = scaled, fixed, trailing_median(fixed, MEDIAN_POINTS)
 
     results = {}
     for posture, tasks in TASKS.items():
@@ -190,7 +186,7 @@ def pilot_scores(data, replay):
 
     def levels(_streams, _timeline, parent, _tracker, settings):
         fixed = settings["gain"] * parent
-        return np.column_stack((fixed, trailing_median(fixed)))
+        return np.column_stack((fixed, trailing_median(fixed, MEDIAN_POINTS)))
 
     pilots = read_pilots(data, replay, levels, chronological=True)
     reserved, rests = summarize(pilots, development=False, names=names)

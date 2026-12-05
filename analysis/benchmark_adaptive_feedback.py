@@ -18,6 +18,7 @@ from benchmark_quiet_levels import LOW, PRIMARY, TICKS, level_windows
 from benchmark_rest_breaks import rest_breaks
 from benchmark_uncued_breaths import score as score_breaths
 from benchmark_volitional_feedback import OUTCOMES, vernier_scores
+from numpy.lib.stride_tricks import sliding_window_view
 from polar_repeat_setup import HZ, MAX_AGE
 from polar_stage_centers import packet_static_level
 from reconstruct_pilot_feedback import ROOT, read_recording
@@ -47,6 +48,14 @@ NAMES = (
     *(f"{source} {cutoff:g} Hz β{beta:g}" for source, cutoff, beta in SETTINGS),
 )
 OFFLINE_NAMES = tuple(f"zero-phase feedback {cutoff:g} Hz" for cutoff in CUTOFFS)
+
+
+def trailing_median(values, points):
+    output = np.full_like(values, np.nan)
+    for section in spans(np.isfinite(values)):
+        history = np.pad(values[section], (points - 1, 0), mode="edge")
+        output[section] = np.median(sliding_window_view(history, points), axis=1)
+    return output
 
 
 def filter_bank(parent, direct):

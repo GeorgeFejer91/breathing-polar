@@ -1711,6 +1711,47 @@ and missing output. An actual wearer-directed recording with display
 timestamps and airflow annotations is still needed for the development
 block. [Wearer-directed protocol](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
 
+### Test short spike filters without flattening held levels
+
+Compare a delayed spike switch and a robust line fit on the same recorded
+Polar feedback. The switch emits the preceding 10 Hz tick. It substitutes
+the average of the two neighboring readings if the middle point is at
+least 0.10 setup spans outside both neighbors and the neighbors differ by
+at most 0.05 spans. A delay-only control emits the same tick without the
+substitution. The robust fit takes the median of pairwise slopes over the
+latest five, seven or nine ticks. After taking the median of the levels
+projected to the current tick, it bounds the estimate by the input range
+in that window. Both use measured Polar levels only and restart at a gap.
+The fit preserves the slope of a clean ramp and all sustained input
+levels, including heights beyond setup. [Sen's slope estimator](https://doi.org/10.1080/01621459.1968.10480934)
+
+Compare both filters with a five-reading trailing median and the original
+versions of live rest + gain and vibration-corrected tilt. Use the same
+earlier development trials and 24 reserved paced trials, plus the six later
+uncued blocks. The switch replaced 19 of 6,602 uncued reads on the
+vibration-corrected signal. Both the switch and its delay-only control
+reached r = 0.768 when paced and recovered 0 of 65 uncued pace changes.
+The nine-reading line recovered 2 of 65, equal to vibration correction
+alone. Its paced r was 0.770 and phase locking 0.929, compared with
+0.778 and 0.933 before filtering. The robust lines and spike switch
+passed zero of the 12 later low, quiet Vernier windows, as did their
+unfiltered inputs.
+
+In a clean simulated drum movement, all filters preserved both 0.48 mm
+adjustments after settling near the high and low ends of travel. With
+0.25-span disturbances added during holds, the switch and robust lines
+removed each one-tick spike. For disturbances lasting three ticks, only
+the nine-reading line reduced the maximum error, to 0.109 spans. Every
+variant passed the full error at least once with a six-tick disturbance.
+Retain the existing live readouts for paired wearer testing.
+
+```powershell
+uv run analysis/benchmark_causal_despike.py
+```
+
+The same command works with `python` in place of `uv run` when the declared
+dependencies and local pilot exports are available.
+
 ### Can nonlinear corrections transfer across wearers?
 
 Run `uv run analysis/benchmark_volitional_nonlinear.py`. The output is
