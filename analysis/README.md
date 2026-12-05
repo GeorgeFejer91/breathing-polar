@@ -2013,6 +2013,41 @@ exercise across four separate recordings. On matched high holds it
 increased drift error and overshot release despite a small improvement
 in held level error. See the [matched tables and reference roles](../docs/polar-tracking/control/index.md#does-combining-two-strips-capture-more-of-each-breath).
 
+### Compare relative outward chest movement with strip extension
+
+```powershell
+uv run analysis/benchmark_chest_bridge.py "Irregular Breathing.zip" "Breath Hold.zip" --free "Free Breathing.zip" --post "Post Exercise.zip"
+```
+
+In the [optical recordings](https://doi.org/10.6084/m9.figshare.c.3258022),
+measure the signed distance from the interior marker or marker average to
+the plane of the surrounding supports. The raw distance rejects rigid
+translation and rotation of the entire footprint. The virtual accelerometer
+also sees the orientation of the support plane relative to gravity. Feed
+the measured distance through the same 15 mm drum, 30° axle, 1 mg rounding,
+120 ms averaging and 0.25 s smoother as the comparison strips. The default
+simulated packet interval is 360 ms. The 100 ms sensitivity check averages
+the latest 100 ms, using the samples in that packet.
+
+Compare 100 layouts across five footprints, five support geometries, two
+lever ratios and both mechanical directions. Prioritize setup coverage
+across irregular and hold tasks. Then give equal weight to irregular
+correlation and a hold score averaging hold correlation with one minus
+the hold MAE, with error capped at two spans in the selection score only.
+For each held-out irregular wearer, leave both their irregular and hold
+recordings out of selection. Separately freeze one layout across the
+development recordings for comparison on the other ordinary breath files.
+
+At 360 ms, the jointly selected bridge gave r = 0.519 on four matched
+held-out irregular recordings and r = 0.713 on ten ordinary recordings
+from four other wearers. The combined strip scored 0.626 and 0.642 on the
+same comparisons. Across 12 matched hold windows the bridge had 0.214
+spans plateau MAE and release gain 3.006, compared with 0.096 and 1.271
+for the combined strip. The bridge's modeled displacement also exceeded
+the current bench travel range. These results test unrestrained optical
+chest mechanics coupled to a simulated rotor.
+[Matched geometry and hold results](../docs/polar-tracking/control/index.md#can-a-mount-read-outward-chest-movement-relative-to-nearby-points)
+
 ### Check the optical archive's strain reference
 
 ```powershell

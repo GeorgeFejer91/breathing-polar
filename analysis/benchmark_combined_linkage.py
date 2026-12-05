@@ -78,7 +78,16 @@ def packet_rotor(frame, gravity, travel, n_ticks, low, high, bundle, tail_sample
     return scale_readout(relative, low, high, MIN_SETUP_ANGLE), visibility
 
 
-def collect(archive, kind, *, bundle, tail_samples, selection=None):
+def strip_layouts(grid, selection):
+    frame = shape_frame(grid[:, 1:3, 1:3])
+    return (
+        (name, length, frame)
+        for name, length in assemblies(grid).items()
+        if selection is None or name in selection
+    )
+
+
+def collect(archive, kind, *, bundle, tail_samples, selection=None, layouts=strip_layouts):
     rows = {}
     for trial, xyz, biopac in optical_trials(archive):
         t = 0.35 + np.arange(int((xyz.shape[1] / SOURCE_HZ - 1) * 10)) / 10
@@ -106,12 +115,9 @@ def collect(archive, kind, *, bundle, tail_samples, selection=None):
         ref = scale_readout(np.interp(t, native, reference), low, high, 1e-8)
         if ref is None:
             continue
-        frame = shape_frame(grid[:, 1:3, 1:3])
         gravity, _ = virtual_gravity(grid, pre, 0)
         rows[trial] = (wearer, [])
-        for name, length in assemblies(grid).items():
-            if selection is not None and name not in selection:
-                continue
+        for name, length, frame in layouts(grid, selection):
             travel = length - np.median(length[pre])
             excursion = float(np.max(np.abs(travel)))
             instant = scale_readout(np.interp(t, native, travel), low, high, 0.25)

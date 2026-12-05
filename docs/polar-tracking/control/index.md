@@ -1401,6 +1401,22 @@ On the 12 matched hold windows the two-strip readout reduced median held height 
 
 **Sources.** [Reproduce the two-strip and matched-window comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_combined_linkage.py) · [Optical recordings and belt channel](https://pmc.ncbi.nlm.nih.gov/articles/PMC5404625/)
 
+### Can a mount read outward chest movement relative to nearby points?
+
+**Plain language.** We modeled a mount with feet on the chest and a contact point between them. The contact turns the Polar as the chest bulges relative to the feet. This geometry rejects rigid movement of all the points together. The version chosen using both irregular breathing and holds followed ordinary breaths reasonably well in the optical recordings. During holds it could overshoot on release by about three times the motion measured at the belt.
+
+| Virtual mount, matched recordings | Ordinary strain r | Held-out irregular strain r | Optical hold r | Hold MAE | Release gain |
+|---|---:|---:|---:|---:|---:|
+| Single longitudinal strip | 0.237 | 0.546 | 0.961 | 0.101 | 1.151 |
+| Combined across- and along-chest strips | 0.642 | 0.626 | 0.936 | 0.096 | 1.271 |
+| Relative chest-height mount, selected with holds | 0.713 | 0.519 | 0.717 | 0.214 | 3.006 |
+
+**Technical calculation.** Measure the signed distance from the interior marker or marker average to a plane through three supports, or to the plane defined by the corners' mean axes and center. Compare five footprints, four choices of three supports plus the four-support approximation, two lever ratios and both directions of rotation. The selected geometry uses the lower-left patch of the archived grid, omits its lower-right support and doubles inward motion before driving the 15 mm rotor. Model the recorded supine position. Use the same fixed setup, 30° axle, whole-mg rounding, 360 ms packet delivery and 0.25 s causal smoothing as the strip comparison. For each irregular score, select using both tasks from the other wearers. First favor coverage across both tasks, then give equal weight to irregular waveform correlation and a hold score combining correlation with level error.
+
+The table uses 10 ordinary recordings from four other wearers, four held-out irregular recordings and 12 later holds from four wearers. The hold column tests the single geometry chosen across the two tasks. BIOPAC strain is the reference during breaths, and optical marker motion at the belt is the reference around holds. Hold MAE is in setup spans. A release gain of one matches the reference movement. The mount's largest modeled excursion was 21.95 mm in the hold set, beyond the bench fixture's current ±7.5 mm range. At 100 ms modeled delivery, its matched held-out irregular correlation was 0.520 and matched hold correlation was 0.690. Even before modeling the rotor, the best available ideal-geometry correlation across all eight hold wearers was 0.709. The simulation treats the optical points as freely moving. Measuring how a physical mount affects the chest and the H10 still requires a bench and wearer test.
+
+**Sources.** [Original optical recordings](https://doi.org/10.6084/m9.figshare.c.3258022) · [Recording protocol and marker locations](https://doi.org/10.1038/sdata.2017.52) · [Reproduce the mount comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_chest_bridge.py)
+
 ### Why did one post-exercise recording score so low?
 
 **Plain language.** For much of the recording, the strain belt barely changed even as its optical marker moved up and down and the skin strips changed length. This happened in **27 of 38 four-second windows**. The simulated Polar trace followed the optical marker much more closely. In an offline timing check, shifting the Polar estimate by up to one second in either direction still gave a best correlation of **0.128** against strain on the same trimmed samples. The original belt score remains in the comparison.
