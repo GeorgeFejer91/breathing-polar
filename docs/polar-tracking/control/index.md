@@ -2707,6 +2707,32 @@ reversal movements were simulated. Changes in cord load were excluded.
 
 **Sources.** [Reproduce the translation comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-measured-sideways-motion-through-the-weighted-pivot) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Moving-base bench check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-sideways-translation-with-fixed-strap-length)
 
+### What if the cord pulls while the wearer moves sideways?
+
+**Plain language.** When we modeled cord pull and sideways motion together,
+putting the mount’s center of mass farther below its pivot helped small
+adjustments stay visible. At the same cord load, **390 of 444** simulated
+adjustments and their fixed-length controls passed with the center of mass
+50 mm below the pivot, compared with **317 of 444** at 25 mm. Six controls
+still showed false steps after the first second with either mount. More
+damping, selected on eight separate participants, improved the loaded
+result to **403 of 444** with one false step. It slightly reduced the
+number of adjustments detected when the cord carried no added load.
+
+**Technical calculation.** Apply an opposing torque of **0.050 mN·m**
+during a **0.48 mm** reversal and the matched fixed-length control. Require
+at least **0.24 mm** of correctly directed movement by one second and
+at the end of the hold. Reject sustained false steps anywhere in the
+four-second control. Use recorded torso roll and sideways acceleration
+estimated with a 25-sample optical window. With a 41-sample window, the
+light-damping comparison gave **429** and **444** passing pairs at 25 and
+50 mm. The more damped 50 mm mount passed **437** in that same condition.
+The torque and Polar outputs were simulated. The standing waveform
+comparison without added torque gave **r = 0.842** against spirometry for
+both offsets at light damping.
+
+**Sources.** [Reproduce the combined-motion comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#combine-sideways-motion-and-opposing-cord-pull) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Moving-base bench check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-sideways-translation-with-fixed-strap-length)
+
 ### Can the bench detect a breath adjustment that the display hides?
 
 **Plain language.** The bench recording now measures how hard the cord

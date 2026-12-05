@@ -24,11 +24,14 @@ from benchmark_straight_back_packets import reversals, standing_scores
 from benchmark_straight_back_reversals import motion_blocks
 from benchmark_straight_back_support import cohorts, read_tracks
 from benchmark_weighted_support import (
+    CENTER_OF_MASS_M,
     DAMPING,
     DISPLAY_HZ,
     RATE,
+    expose_angle,
     fixed_holds,
     observe,
+    observe_loaded,
     pivot_angle,
 )
 from scipy.signal import savgol_filter
@@ -47,6 +50,10 @@ SCENARIOS = {
     "strong pivot with translation": (DAMPING["strong pivot damping"], 1),
 }
 MOTION_COLUMNS = (0, 1, 2)
+PIVOT_OFFSETS_MM = (25, 50)
+LOADS_MNM = (0, 0.025, 0.05, 0.075, 0.10)
+FORCE_MOTIONS = {"roll only": None, "25 samples": 1, "41 samples": 2}
+DAMPING_CANDIDATES = (LIGHT_DAMPING, 0.10, 0.35, 0.50)
 
 
 def lateral_acceleration(position_mm, left, window):
@@ -87,21 +94,26 @@ def read_motion(data, axes, *, axles, route):
     return time, length, displacement, np.column_stack((tilt, *translation)), sync
 
 
-def apparent_angles(motion):
+def apparent_angles(motion, *, scenarios=SCENARIOS, center_of_mass_m=CENTER_OF_MASS_M):
     """Use identical optical support for the roll-only and translation conditions."""
-    results = np.full((len(motion), len(SCENARIOS)), np.nan)
+    results = np.full((len(motion), len(scenarios)), np.nan)
     edges = np.flatnonzero(
         np.diff(np.r_[False, np.isfinite(motion).all(axis=1), False])
     )
     for start, stop in edges.reshape(-1, 2):
         tilt, quick, slow = motion[start:stop].T
         translation = (np.zeros_like(tilt), quick, slow)
-        for index, (damping, column) in enumerate(SCENARIOS.values()):
+        for index, (damping, column) in enumerate(scenarios.values()):
             lateral_g = translation[column]
             results[start:stop, index] = (
                 tilt - np.arctan(lateral_g)
                 if damping is None
-                else pivot_angle(tilt, damping, lateral_g=lateral_g)
+                else pivot_angle(
+                    tilt,
+                    damping,
+                    lateral_g=lateral_g,
+                    center_of_mass_m=center_of_mass_m,
+                )
             )
     return results
 
@@ -120,21 +132,159 @@ def standing_waves(time, displacement, support, _anchors, phase):
     }
 
 
-def report(optics):
-    _, held_out = cohorts(optics, axles=(AXLE_DEG,), track_reader=read_motion)
+def loaded_readout(
+    displacement,
+    support,
+    rate,
+    phase,
+    schedule,
+    transition,
+    *,
+    offset_mm,
+    torque_mnm,
+    acceleration_column,
+    damping=LIGHT_DAMPING,
+):
+    return observe_loaded(
+        displacement,
+        support[:, 0],
+        rate,
+        phase,
+        schedule,
+        transition,
+        torque_mnm=torque_mnm,
+        lateral_g=0 if acceleration_column is None else support[:, acceleration_column],
+        center_of_mass_m=offset_mm / 1000,
+        damping=damping,
+    )
+
+
+def shift_center_standing(time, displacement, support, _anchors, phase, *, geometries):
+    waves = {"optical width": displacement}
+    for name, (offset, damping) in geometries.items():
+        angle = apparent_angles(
+            support,
+            scenarios={name: (damping, 1)},
+            center_of_mass_m=offset / 1000,
+        )[:, 0]
+        ticks, level = expose_angle(displacement, angle, phase, "jitter")
+        waves[name] = previous_sample(ticks, level, np.round(time, 9))
+    return waves
+
+
+def load_scores(blocks, offset, damping, motions, loads):
+    return {
+        motion: {
+            str(torque): reversals(
+                blocks,
+                RATE,
+                "jitter",
+                observe=partial(
+                    loaded_readout,
+                    offset_mm=offset,
+                    torque_mnm=torque,
+                    acceleration_column=column,
+                    damping=damping,
+                ),
+                names=("pivot",),
+                update_hz=DISPLAY_HZ,
+                assess_full_hold=True,
+            )["pivot"]
+            for torque in loads
+        }
+        for motion, column in motions.items()
+    }
+
+
+def damping_screen(development, blocks):
+    motion_choices = {
+        name: col for name, col in FORCE_MOTIONS.items() if col is not None
+    }
+    loads = (0, 0.05)
+    offset = max(PIVOT_OFFSETS_MM)
+    if not development:
+        raise ValueError("No complete development motion blocks")
+    training = {
+        damping: load_scores(development, offset, damping, motion_choices, loads)
+        for damping in DAMPING_CANDIDATES
+    }
+    selected = max(
+        training,
+        key=lambda damping: min(
+            row["pairs_passing"]
+            for motion in training[damping].values()
+            for row in motion.values()
+        ),
+    )
+    return {
+        "pivot_offset_mm": offset,
+        "selected_damping_ratio": selected,
+        "development": {str(key): value for key, value in training.items()},
+        "reserved": {
+            str(damping): load_scores(blocks, offset, damping, motion_choices, loads)
+            for damping in dict.fromkeys((LIGHT_DAMPING, selected))
+        },
+    }
+
+
+def cord_load_report(held_out, blocks, development):
+    damping = damping_screen(development, blocks)
+    selected = damping["selected_damping_ratio"]
+    geometries = {
+        f"pivot {offset} mm": (offset, LIGHT_DAMPING) for offset in PIVOT_OFFSETS_MM
+    }
+    if selected != LIGHT_DAMPING:
+        offset = damping["pivot_offset_mm"]
+        geometries[f"pivot {offset} mm selected damping"] = (offset, selected)
+    return {
+        "pivot_offset_mm": PIVOT_OFFSETS_MM,
+        "applied_loads_mNm": LOADS_MNM,
+        "reversal_and_hold": {
+            str(offset): load_scores(
+                blocks, offset, LIGHT_DAMPING, FORCE_MOTIONS, LOADS_MNM
+            )
+            for offset in PIVOT_OFFSETS_MM
+        },
+        "damping_selection": damping,
+        "standing_without_added_load": standing_scores(
+            held_out,
+            0,
+            build_waves=partial(shift_center_standing, geometries=geometries),
+            modes=("optical width", *geometries),
+            setup_transfer=0,
+            motion_columns=MOTION_COLUMNS,
+        ),
+    }
+
+
+def complete_blocks(people):
+    return [
+        block
+        for track in people.values()
+        for block in motion_blocks(track, MOTION_COLUMNS)
+    ]
+
+
+def report(optics, *, cord_load=False):
+    development, held_out = cohorts(optics, axles=(AXLE_DEG,), track_reader=read_motion)
     traces = [
         motion[:end, 1:]
         for track in held_out.values()
         for _, _, motion, _, end, _ in track["trials"]
     ]
     translation = np.concatenate(traces)
-    blocks = [
-        block
-        for track in held_out.values()
-        for block in motion_blocks(track, MOTION_COLUMNS)
-    ]
+    blocks = complete_blocks(held_out)
     if not blocks:
         raise ValueError("No complete eight-second standing motion blocks")
+    if cord_load:
+        return clean(
+            {
+                "source": DATASET,
+                "axle_degrees_from_front_to_back": AXLE_DEG,
+                "motion_blocks": len(blocks),
+                **cord_load_report(held_out, blocks, complete_blocks(development)),
+            }
+        )
     return clean(
         {
             "source": DATASET,
@@ -173,6 +323,13 @@ def report(optics):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--optics", type=Path, required=True)
+    cli.add_argument(
+        "--cord-load", action="store_true", help="compare loaded pivot offsets"
+    )
     args = cli.parse_args()
     with threadpool_limits(limits=1):
-        print(json.dumps(report(args.optics), indent=2, allow_nan=False))
+        print(
+            json.dumps(
+                report(args.optics, cord_load=args.cord_load), indent=2, allow_nan=False
+            )
+        )

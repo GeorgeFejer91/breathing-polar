@@ -26,6 +26,21 @@ class WeightedSupportTest(unittest.TestCase):
         estimate = pivot_angle(chassis, 0.5, lateral_g=0.03, spring_share=0)
         np.testing.assert_allclose(estimate, 0, atol=1e-12)
 
+    def test_larger_offset_increases_static_restoring_torque_with_same_spring(self):
+        chassis = np.repeat(0.10, 100)
+        torque_nm = 0.00015
+        chassis_stiffness = GRAVITY_STIFFNESS * SPRING_SHARE / (1 - SPRING_SHARE)
+        loaded = pivot_angle(
+            chassis,
+            0.2,
+            applied_torque=torque_nm,
+            center_of_mass_m=0.050,
+        )
+        expected = (0.10 * chassis_stiffness + torque_nm) / (
+            2 * GRAVITY_STIFFNESS + chassis_stiffness
+        )
+        np.testing.assert_allclose(loaded, expected)
+
     def test_later_support_motion_cannot_change_earlier_outputs(self):
         time = np.arange(600) * DT
         chassis = 0.12 * np.sin(time * 2)

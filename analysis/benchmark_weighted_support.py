@@ -61,10 +61,17 @@ STANDING_MODES = (
 
 
 @lru_cache(maxsize=16)
-def pendulum_filter(damping, spring_share=SPRING_SHARE):
+def pendulum_filter(damping, spring_share, center_of_mass_m):
     """Discretize world-frame angle with inputs chassis angle and equilibrium load."""
     stiffness = GRAVITY_STIFFNESS / (1 - spring_share)
-    omega = np.sqrt(stiffness / INERTIA)
+    gravity_stiffness = GRAVITY_STIFFNESS
+    inertia = INERTIA
+    if center_of_mass_m != CENTER_OF_MASS_M:
+        gravity_stiffness *= center_of_mass_m / CENTER_OF_MASS_M
+        stiffness += gravity_stiffness - GRAVITY_STIFFNESS
+        spring_share = 1 - gravity_stiffness / stiffness
+        inertia += MASS_KG * (center_of_mass_m**2 - CENTER_OF_MASS_M**2)
+    omega = np.sqrt(stiffness / inertia)
     drag = 2 * damping * omega
     # State 2 is angular velocity minus drag times chassis angle.
     a = np.array([[0, 1], [-(omega**2), -drag]])
@@ -72,21 +79,25 @@ def pendulum_filter(damping, spring_share=SPRING_SHARE):
     a, b, c, d, _ = cont2discrete((a, b, np.array([[1, 0]]), np.zeros((1, 2))), DT)
     tilt, denominator = ss2tf(a, b, c, d, input=0)
     load, _ = ss2tf(a, b, c, d, input=1)
-    return tilt[0], load[0], denominator, stiffness
+    return tilt[0], load[0], denominator, stiffness, gravity_stiffness, spring_share
 
 
 def pivot_angle(
-    chassis, damping, *, applied_torque=0.0, lateral_g=0.0, spring_share=SPRING_SHARE
+    chassis,
+    damping,
+    *,
+    applied_torque=0.0,
+    lateral_g=0.0,
+    spring_share=SPRING_SHARE,
+    center_of_mass_m=CENTER_OF_MASS_M,
 ):
     """Return apparent H10 support angle for an already settled pivot at the start."""
-    tilt_filter, load_filter, denominator, stiffness = pendulum_filter(
-        damping, spring_share
+    tilt_filter, load_filter, denominator, stiffness, gravity, share = pendulum_filter(
+        damping, spring_share, center_of_mass_m
     )
     apparent_vertical = np.arctan(np.broadcast_to(lateral_g, chassis.shape))
-    equilibrium_load = (
-        applied_torque + GRAVITY_STIFFNESS * apparent_vertical
-    ) / stiffness
-    equilibrium = spring_share * chassis[0] + equilibrium_load[0]
+    equilibrium_load = (applied_torque + gravity * apparent_vertical) / stiffness
+    equilibrium = share * chassis[0] + equilibrium_load[0]
     tilt = lfilter(tilt_filter, denominator, chassis - chassis[0])
     load = lfilter(load_filter, denominator, equilibrium_load - equilibrium_load[0])
     return equilibrium + tilt + load - apparent_vertical
@@ -212,15 +223,27 @@ def loaded_reversals(damping, torque_mnm):
 
 
 def observe_loaded(
-    displacement, support, _rate, phase, schedule, transition, *, torque_mnm
+    displacement,
+    support,
+    _rate,
+    phase,
+    schedule,
+    transition,
+    *,
+    torque_mnm,
+    lateral_g=0.0,
+    center_of_mass_m=CENTER_OF_MASS_M,
+    damping=DAMPING["light pivot damping"],
 ):
     before = round(transition / DT) - 1
     direction = np.sign(displacement[0] - displacement[before])
     ramp = np.clip((np.arange(len(displacement)) - before) / RAMP_TICKS, 0, 1)
     angle = pivot_angle(
         support,
-        DAMPING["light pivot damping"],
+        damping,
         applied_torque=-direction * torque_mnm * 0.001 * ramp,
+        lateral_g=lateral_g,
+        center_of_mass_m=center_of_mass_m,
     )
     ticks, result = expose_angle(displacement, angle, phase, schedule)
     return ticks, result[:, None]

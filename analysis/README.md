@@ -4036,6 +4036,64 @@ movement during a fixed-level hold. Qualify the light damping on a real
 fixture with an independent translation measurement before any wearer claim.
 [Moving-base bench check](../experiment/polar-linkage-bench/README.md#check-sideways-translation-with-fixed-strap-length)
 
+### Combine sideways motion and opposing cord pull
+
+Run `python analysis/benchmark_weighted_translation.py --optics <standing-archive> --cord-load`.
+Apply the measured roll and estimated acceleration from the preceding test
+to the free carrier. Ramp an opposing cord torque over the same 0.5 s as the
+0.48 mm reversal and maintain the torque for the rest of the hold. Apply
+the exact same pull in its paired fixed-length control. The torque is imposed
+in the model. The recordings contain no cord-force measurements.
+
+Compare a center of mass 25 mm and 50 mm below the pivot at the same 75 g
+total moving mass and damping ratio of 0.20. Keep the chassis spring stiffness
+fixed. Increase the restoring torque from gravity with the center-of-mass
+distance and increase the pivot inertia using the parallel-axis theorem,
+with fixed inertia about the center of mass. This models alternative
+assemblies. A real weight placement can also change intrinsic inertia and
+damping. [Physical pendulum calculation](https://openstax.org/books/university-physics-volume-1/pages/15-4-pendulums)
+
+A pair requires continuous coverage on both readouts from one second before
+the command through the four-second hold. The reversal must show at least
+0.24 mm in the correct direction for 0.20 s by one second and retain at least
+0.24 mm in the median of the final second. The control must show zero false
+steps by the same duration threshold throughout the hold, and its final
+median must remain below 0.24 mm in either direction. Score six pairs per
+block at low, middle, and high positions with both movement directions.
+The 74 blocks come from 13 reserved participants in the standing archive.
+
+| Opposing torque | 25 mm, 25 samples | 50 mm, 25 samples | 25 mm, 41 samples | 50 mm, 41 samples |
+| --- | ---: | ---: | ---: | ---: |
+| 0 mN·m | 435 / 444 | 431 / 444 | 444 / 444 | 444 / 444 |
+| 0.025 mN·m | 400 / 444 | 419 / 444 | 444 / 444 | 444 / 444 |
+| 0.050 mN·m | 317 / 444 | 390 / 444 | 429 / 444 | 444 / 444 |
+| 0.075 mN·m | 150 / 444 | 340 / 444 | 200 / 444 | 437 / 444 |
+| 0.100 mN·m | 17 / 444 | 277 / 444 | 0 / 444 | 410 / 444 |
+
+With the shorter derivative and 0.050 mN·m, the minimum retained step
+increased from 0.192 to 0.242 mm. Six controls showed a false step later
+in the hold at both distances, even though no control showed one in the
+first second. The longer optical derivative yielded fewer false steps,
+so qualify both hold and reversal response with independent motion and force
+measurements on the fixture. The longer offset left the unloaded standing
+waveform at r = 0.842 and phase locking 0.872 against spirometry. The waveform
+comparison used the shorter derivative and the same 39 standing trials.
+[Bench procedure](../experiment/polar-linkage-bench/README.md#check-sideways-translation-with-fixed-strap-length)
+
+With the 50 mm geometry, screen damping ratios 0.10, 0.20, 0.35, and 0.50
+on eight development participants. Choose the ratio with the most passing
+pairs in its weakest condition across both derivative windows and the 0 and
+0.050 mN·m loads. The weakest-condition counts were 185, 202, 209, and 211
+of 228, respectively. On the reserved participants, the selected 0.50 ratio
+raised the shorter-window loaded score from 390 to 403 of 444 and reduced
+false controls from six to one. The unloaded score went from 431 to 426.
+With the longer window, the loaded score went from 444 to 437 and the
+unloaded score stayed at 444. Use both damping levels in the moving-base
+bench comparison because the benefit depends on the motion profile. Without
+added load, the selected damping still gave r = 0.842 and phase locking 0.872
+against standing spirometry, with peak and trough errors of 0.408 and 0.491
+setup spans.
+
 ### Score a loaded reversal and its fixed-length control
 
 Use `analysis/check_pivot_load.py` with the same XDF, Polar setup and

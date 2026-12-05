@@ -49,6 +49,27 @@ class StraightBackPacketsTest(unittest.TestCase):
         self.assertTrue(row["false_early"])
         self.assertFalse(row["false_step"])
 
+    def test_paired_score_checks_the_full_hold_and_requires_coverage(self):
+        clock = np.arange(90) / 10
+        moved = np.where(clock >= 5.3, 0.4, 0.0)
+        held = np.zeros(90)
+        clean = score_transport(clock, moved, held, 1, assess_full_hold=True)
+        self.assertTrue(clean["paired_pass"])
+        self.assertAlmostEqual(clean["settled_signed_mm"], 0.4)
+
+        held[65:69] = -0.5
+        disturbed = score_transport(clock, moved, held, 1, assess_full_hold=True)
+        self.assertTrue(disturbed["early"])
+        self.assertFalse(disturbed["false_early"])
+        self.assertFalse(disturbed["false_step"])
+        self.assertTrue(disturbed["false_during_hold"])
+        self.assertFalse(disturbed["paired_pass"])
+
+        held[65:69] = np.nan
+        missing = score_transport(clock, moved, held, 1, assess_full_hold=True)
+        self.assertFalse(missing["full_hold_coverage"])
+        self.assertFalse(missing["paired_pass"])
+
     def test_loss_leaves_a_visible_gap_then_recovers_both_over_range_hold_levels(self):
         holds = box(200, "loss")
         self.assertEqual([hold["command_mm"] for hold in holds], [12, -12])

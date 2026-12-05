@@ -291,7 +291,9 @@ def sustained_starts(crosses, count):
     )
 
 
-def score_transport(clock, moved, held, direction, *, update_hz=UPDATE_HZ):
+def score_transport(
+    clock, moved, held, direction, *, update_hz=UPDATE_HZ, assess_full_hold=False
+):
     before = (clock >= TRANSITION - 1) & (clock < TRANSITION)
     after = clock >= clock[-1] - (1 - 1 / update_hz) - 1e-8
     first_two = (clock >= TRANSITION) & (clock < TRANSITION + 2)
@@ -307,7 +309,7 @@ def score_transport(clock, moved, held, direction, *, update_hz=UPDATE_HZ):
     for sign in (-1, 1):
         false_crosses = sign * held_delta[first_second] >= CHANGE_THRESHOLD_MM
         false_early |= bool(len(sustained_starts(false_crosses, count)))
-    return {
+    result = {
         "response_s": response,
         "available_first_2s": float(np.isfinite(moved[first_two]).mean()),
         "seen": np.median(moved_delta[after]) >= CHANGE_THRESHOLD_MM,
@@ -315,10 +317,37 @@ def score_transport(clock, moved, held, direction, *, update_hz=UPDATE_HZ):
         "false_early": false_early,
         "false_step": abs(np.median(held_delta[after])) >= CHANGE_THRESHOLD_MM,
     }
+    if assess_full_hold:
+        control = held_delta[clock >= TRANSITION]
+        false_during_hold = any(
+            len(sustained_starts(sign * control >= CHANGE_THRESHOLD_MM, count))
+            for sign in (-1, 1)
+        )
+        covered = np.isfinite(moved_delta[clock >= TRANSITION - 1]).all()
+        covered = covered and np.isfinite(held_delta[clock >= TRANSITION - 1]).all()
+        result.update(
+            full_hold_coverage=covered,
+            false_during_hold=false_during_hold,
+            paired_pass=(
+                covered
+                and result["seen"]
+                and result["early"]
+                and not (result["false_step"] or false_during_hold)
+            ),
+            settled_signed_mm=float(np.median(moved_delta[after])),
+        )
+    return result
 
 
 def reversals(
-    blocks, rate, schedule, *, observe=measure, names=READOUTS, update_hz=UPDATE_HZ
+    blocks,
+    rate,
+    schedule,
+    *,
+    observe=measure,
+    names=READOUTS,
+    update_hz=UPDATE_HZ,
+    assess_full_hold=False,
 ):
     rows = {name: [] for name in names}
     for index, support in enumerate(blocks):
@@ -330,7 +359,14 @@ def reversals(
             _, held_output = observe(held, support, rate, phase, schedule, TRANSITION)
             for name, a, b in zip(names, moved_output.T, held_output.T, strict=True):
                 rows[name].append(
-                    score_transport(clock, a, b, direction, update_hz=update_hz)
+                    score_transport(
+                        clock,
+                        a,
+                        b,
+                        direction,
+                        update_hz=update_hz,
+                        assess_full_hold=assess_full_hold,
+                    )
                 )
     summary = {}
     for name, scores in rows.items():
@@ -346,6 +382,16 @@ def reversals(
                 np.mean([r["available_first_2s"] for r in scores])
             ),
         }
+        if assess_full_hold:
+            covered = [r for r in scores if r["full_hold_coverage"]]
+            summary[name].update(
+                pairs_with_full_hold_coverage=len(covered),
+                false_steps_during_hold=sum(r["false_during_hold"] for r in covered),
+                pairs_passing=sum(r["paired_pass"] for r in scores),
+                minimum_settled_signed_mm=min(
+                    (r["settled_signed_mm"] for r in covered), default=None
+                ),
+            )
     return summary
 
 

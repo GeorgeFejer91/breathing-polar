@@ -805,3 +805,17 @@ For the comparison with the simulation, a step must exceed or equal 0.24 mm
 for at least 0.20 s and count as early only when confirmed within one second.
 Inspect the rigid and free carrier configurations with the same slide profile.
 [Translation replay](../../analysis/README.md#replay-measured-sideways-motion-through-the-weighted-pivot)
+
+Repeat the sideways-motion test with a 0.025 and 0.050 mN·m cord-load ramp
+using the [weighted pivot load check](#check-cord-load-on-a-weighted-pivot).
+Match both the measured load and slide history between the reversal and its
+control. Watch for false movement throughout all four seconds of the hold.
+If the fixture accommodates different carrier geometries, compare actual
+centers of mass near 25 and 50 mm below the pivot at equal moving mass.
+Measure the assembled center of mass and confirm clearance through the full
+stroke. Record the free oscillation after a small release to characterize
+the damping in each mounting. Compare damping ratios near 0.20 and 0.50
+at the longer offset if they can be obtained reproducibly. More damping
+helped under the modeled load with the shorter optical window and reduced
+timely responses under other motion conditions.
+[Combined-motion simulation](../../analysis/README.md#combine-sideways-motion-and-opposing-cord-pull)
