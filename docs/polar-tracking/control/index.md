@@ -1944,10 +1944,13 @@ much as chest play because the waist contributes 75% of the input.
 With the tighter setting, correlation against recorded airflow-derived
 volume was **0.917** for normal breathing, **0.935** for deep breathing and
 **0.686** for fast breathing. The archive measured tape movement and
-airflow. The mount and Polar readout were modeled. The fixture still needs
-the same small-reversal and hold checks with independent gauges.
+airflow. The mount and Polar readout were modeled. The fixture program checks
+18 reversals and six fixed-sum controls using five displacement gauges.
+It times the response from observed tape movement and traces the loss through
+each stage to the Polar readout. A generated XDF verified the scoring.
+The physical run is still pending.
 
-**Sources.** [Reproduce the play comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#budget-play-across-both-tape-feeds-and-the-carriage) · [PhysioNet recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+**Sources.** [Reproduce the play comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#budget-play-across-both-tape-feeds-and-the-carriage) · [Five-gauge fixture instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#check-play-from-the-raw-tape-inputs) · [PhysioNet recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
 
 ### Do faster packets help the chest-and-waist mount?
 

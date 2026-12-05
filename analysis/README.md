@@ -4540,6 +4540,41 @@ scores. Missing coverage leaves the affected second unscored.
 
 [Bench scorer](check_polar_combiner.py) · [LSL clock synchronization](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
 
+#### Check 0.48 mm reversals from the raw tape inputs
+
+Generate a five-gauge plan with `--feed-play-positions LOW HIGH`. Use
+positions relative to the measured middle, within the verified travel of
+both actuators and the carriage. The plan holds near both ends and tests
+both directions on the chest tape, waist tape and both tapes together. All
+18 reversals move the weighted tape sum by 0.48 mm over 0.4 s, followed
+by six seconds at the new level. Six controls move the two tapes in opposite
+directions at a fixed weighted sum. The compiled XDF markers carry the
+installed capstan ratio. The scorer uses it to select the five-gauge stream
+format and rejects a conflicting `--capstan-ratio` argument.
+
+Read `capstans.raw_reversals` for qualification against the measured raw
+tape inputs. A stage can lose motion while the measured raw input still
+qualifies. The report keeps the movement reaching the stage mean, carriage
+and Polar in weighted tape millimeters. The two feed shortfalls use raw
+tape millimeters. The carriage shortfall uses carriage millimeters. Positive
+shortfall means motion was lost in the commanded direction. These are
+observed end-to-end step differences under the test load. More tests are
+needed to attribute a measured shortfall to mechanical clearance alone.
+
+Timing starts at the first gauge sample reaching 10% of the measured raw
+reversal. Detection completes once Polar has reached half the raw step for
+at least 0.20 s across at least three observed output ticks. The reported
+delay includes that confirmation time. A crossing that began before the
+measured raw onset fails the one-second check. Unusable coverage leaves the
+score blank. `retained_at_least_half` uses the final settled height and is
+scored separately from response time. Compare raw fixed-sum controls in
+`capstans.raw_redistributions` with the separate stage-based controls.
+When all four packet readouts are recorded, use the same raw reversals and
+fixed-sum controls to compare timing and final retained movement for each.
+
+For example commands and required independent gauge measurements, see the
+[fixture instructions](../experiment/polar-linkage-bench/README.md#check-play-from-the-raw-tape-inputs).
+
 ### Test frozen chest tilt against radar across postures
 
 The public Movesense study recorded 110 people lying and sitting, at

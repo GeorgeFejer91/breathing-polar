@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from check_polar_combiner import TRAVEL_LABELS, TRAVEL_TYPE, score_xdf
+from check_polar_combiner import TRAVEL_LABELS, TRAVEL_TYPE, reversal_timing, score_xdf
 from polar_voluntary_tracker import OUTLET_LABELS, CausalReadout, ThreeLevelCalibration
 from test_export_wearer_control import native_clock, xdf_chunk, xdf_stream
 from test_polar_voluntary_tracker import anchor, axes
@@ -35,7 +35,7 @@ class CombinerBenchTests(unittest.TestCase):
         exchange = ticks >= starts[-1] + 6
         a = np.select(
             [early, high, low, exchange],
-            [4, 4, -4, 4 - 8 * phase],
+            [0.132 if fault == "feed_reversal" else 4, 4, -4, 4 - 8 * phase],
         )
         b_phase = np.clip(
             (ticks - sweep_start - (0.5 if fault == "changing_mean" else 0)) / 4, 0, 1
@@ -65,7 +65,8 @@ class CombinerBenchTests(unittest.TestCase):
         capstan_protocol = {}
         if capstan_ratio is not None:
             labels += ("raw_chest_mm", "raw_waist_mm")
-            raw_chest = -2 * capstan_ratio * a / 0.6
+            gain = 0.55 if fault == "feed_reversal" else 0.6
+            raw_chest = -2 * capstan_ratio * a / gain
             raw_waist = -2 * capstan_ratio * b / 3
             if fault == "capstan_drift":
                 raw_chest[early] = -2 * capstan_ratio * 4
@@ -88,6 +89,9 @@ class CombinerBenchTests(unittest.TestCase):
                     }
                 ],
             }
+            if fault == "feed_reversal":
+                capstan_protocol["capstan_ratio"] = capstan_ratio
+                capstan_protocol["reversals"][0]["target_mean_step_mm"] = 0.12
         if fault == "gauge_dropout":
             gauge[(sweep_start + 1 <= ticks) & (ticks < sweep_start + 2)] = np.nan
         if fault == "no_carriage_wave":
@@ -133,8 +137,9 @@ class CombinerBenchTests(unittest.TestCase):
                     "polar_packet_short_lead",
                 )
                 level = np.asarray(rows)[:, 0]
+                direct = 0.7 * level if fault == "feed_reversal" else level
                 peer = np.column_stack(
-                    (level + 0.15, level, level - 0.10, level + 0.20)
+                    (direct + 0.15, level, level - 0.10, level + 0.20)
                 )
                 if fault == "paired_dropout":
                     peer[100, 2] = np.nan
@@ -216,6 +221,51 @@ class CombinerBenchTests(unittest.TestCase):
                 quiet_mm=0.05,
             )
         return result
+
+    def test_raw_tape_reversal_remains_valid_when_the_stage_loses_motion(self):
+        result = self.run_fixture(
+            fault="feed_reversal", capstan_ratio=4, compare_packets=True
+        )
+        # The raw command was correct even though the stage fell well short.
+        self.assertFalse(result["reversals"][0]["verified_reversal"])
+        capstans = result["capstans"]
+        stroke = capstans["raw_reversals"][0]
+        self.assertTrue(stroke["verified_reversal"])
+        self.assertAlmostEqual(stroke["raw_change_mm"], 0.48)
+        self.assertAlmostEqual(stroke["carriage_change_equivalent_mm"], 0.264)
+        self.assertAlmostEqual(stroke["polar_change_equivalent_mm"], 0.264, delta=0.01)
+        self.assertAlmostEqual(stroke["chest_feed_shortfall_mm"], 0.864)
+        self.assertAlmostEqual(stroke["carriage_shortfall_mm"], 0)
+        self.assertTrue(stroke["retained_at_least_half"])
+        self.assertFalse(capstans["raw_redistributions"][0]["verified_constant_mean"])
+        direct = result["packet_comparison"]["alternatives"]["polar_direct"]
+        alternative = direct["capstans"]["raw_reversals"][0]
+        self.assertAlmostEqual(alternative["raw_change_mm"], stroke["raw_change_mm"])
+        self.assertAlmostEqual(
+            alternative["polar_change_equivalent_mm"], 0.264 * 0.7, delta=0.01
+        )
+        self.assertFalse(alternative["retained_at_least_half"])
+
+    def test_raw_reversal_timing_does_not_pass_early_motion_or_a_gap(self):
+        clock = np.arange(60) / 20
+        raw = np.where(clock >= 1, 0.12, 0)
+        baseline = {"expected_mm": 0, "polar_mm": 0}
+
+        def score(output):
+            return reversal_timing(
+                clock, raw, clock, output, baseline, (0.5, 3), 1, 0.06, 0.15
+            )
+
+        early = score(np.where(clock >= 0.85, 0.09, 0))
+        self.assertFalse(early["detected_within_1_s"])
+        gapped = score(
+            np.where((clock >= 1) & (clock < 1.5), np.nan, 0.09 * (clock >= 1))
+        )
+        self.assertIsNone(gapped["detected_within_1_s"])
+        blank_ticks = np.where(
+            (np.arange(len(clock)) % 3) == 0, np.nan, 0.09 * (clock >= 1)
+        )
+        self.assertFalse(score(blank_ticks)["detected_within_1_s"])
 
     def test_packet_variants_score_against_the_same_carriage_and_report_the_active_branch(
         self,

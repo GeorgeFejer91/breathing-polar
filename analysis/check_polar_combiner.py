@@ -174,6 +174,9 @@ def reversal_scores(rows, specifications, repeat_mm):
             "tracking_gain": None,
         }
         results.append(result)
+        if any(row.get("input_steady") is False for row in (approach, start, end)):
+            result["status"] = "unstable_input_plateau"
+            continue
         if any("expected_mm" not in row for row in (approach, start, end)):
             continue
         initial = start["expected_mm"] - approach["expected_mm"]
@@ -192,14 +195,15 @@ def reversal_scores(rows, specifications, repeat_mm):
         ):
             result["status"] = "wrong_input_motion"
             continue
-        carriage = end["carriage_mm"] - start["carriage_mm"]
-        result.update(
-            verified_reversal=True, status="verified", carriage_gain=carriage / final
-        )
+        result.update(verified_reversal=True, status="verified")
+        carriage = None
+        if "carriage_mm" in start and "carriage_mm" in end:
+            carriage = end["carriage_mm"] - start["carriage_mm"]
+            result["carriage_gain"] = carriage / final
         if "polar_mm" in start and "polar_mm" in end:
             output = end["polar_mm"] - start["polar_mm"]
             result["polar_gain"] = output / final
-            if abs(carriage) > repeat_mm:
+            if carriage is not None and abs(carriage) > repeat_mm:
                 result["tracking_gain"] = output / carriage
     return results
 
@@ -409,7 +413,7 @@ def capstan_reversals(plateaus, reversals, names, repeat_mm):
     return results
 
 
-def capstan_diagnostics(time, travel, ratio, bench):
+def capstan_diagnostics(time, travel, ratio, bench, *, raw_feedback=None):
     a, b, carriage, chest, waist = travel.T
     expected_a, expected_b = -chest / (2 * ratio), -3 * waist / (2 * ratio)
     center = bench["setup_mm"][1]
@@ -434,7 +438,162 @@ def capstan_diagnostics(time, travel, ratio, bench):
         result["box_holds"] = capstan_windows(
             bench["box_holds"], transfers, time, 0, max_gap, quiet
         )
+    if raw_feedback is not None:
+        raw_inputs = np.column_stack((expected_a, expected_b, raw_mean))
+        score_raw_tape_reversals(
+            time, raw_inputs, carriage, raw_feedback, ratio, bench, result
+        )
     return result
+
+
+def reversal_timing(
+    time, raw, emitted, polar, before, interval, direction, threshold, max_gap
+):
+    start, stop = interval
+    raw_onset = response = passed = None
+    raw_rows = (time >= start) & (time < stop) & np.isfinite(raw)
+    polar_rows = (emitted >= start) & (emitted < stop)
+    raw_time, polar_time = time[raw_rows], emitted[polar_rows]
+    raw_motion = direction * (raw[raw_rows] - before["expected_mm"])
+    if np.max(np.diff(np.r_[start, raw_time, stop])) <= max_gap:
+        onsets = np.flatnonzero(raw_motion >= 0.2 * threshold)
+        if len(onsets):
+            raw_onset = float(raw_time[onsets[0]])
+    output = polar[polar_rows]
+    visible = polar_time[np.isfinite(output)]
+    if (
+        raw_onset is not None
+        and "polar_mm" in before
+        and np.max(np.diff(np.r_[start, visible, stop])) <= max_gap
+    ):
+        movement = direction * (output - before["polar_mm"])
+        indices = np.flatnonzero(movement >= threshold)
+        runs = np.split(indices, np.flatnonzero(np.diff(indices) > 1) + 1)
+        for run in runs:
+            if len(run) < 3:
+                continue
+            stamps = polar_time[run]
+            detected = max(2, np.searchsorted(stamps, stamps[0] + 0.20 - 1e-8))
+            if detected < len(stamps):
+                response = float(stamps[detected] - raw_onset)
+                passed = bool(stamps[0] >= raw_onset - 1e-8 and response <= 1 + 1e-8)
+                break
+        if response is None and stop - raw_onset >= 1 + max_gap:
+            passed = False
+    return {
+        "raw_onset_s": raw_onset,
+        "response_delay_s": response,
+        "detected_within_1_s": passed,
+    }
+
+
+def score_raw_tape_reversals(
+    time, raw_inputs, carriage, feedback, ratio, bench, capstans
+):
+    emitted, polar = feedback
+    max_gap = bench["max_gap_s"]
+    repeat_mm = bench["repeat_tolerance_mm"]
+    quiet_mm = bench["redistribution_tolerance_mm"]
+    raw_a, raw_b, raw_mean = raw_inputs.T
+    rows = []
+    for window, feeds in zip(bench["plateaus"], capstans["plateaus"], strict=True):
+        start, stop = window["start_s"], window["end_s"]
+        _, measured = observations(
+            time, raw_inputs, start + bench["settle_s"], stop, max_gap
+        )
+        row = {}
+        if measured is not None:
+            x, y, mean = measured["late"]
+            row.update(
+                input_a_mm=float(x),
+                input_b_mm=float(y),
+                expected_mm=float(mean),
+                input_steady=bool(np.max(measured["range"]) <= quiet_mm),
+            )
+        if "measured_mm" in feeds["raw_to_carriage"]:
+            row["carriage_mm"] = feeds["raw_to_carriage"]["measured_mm"]
+        if "polar_mm" in window:
+            row["polar_mm"] = window["polar_mm"]
+        rows.append(row)
+
+    reversals = reversal_scores(rows, bench["reversals"], repeat_mm)
+    for stroke, feed in zip(reversals, capstans["reversals"], strict=True):
+        direction = stroke["direction"]
+        valid = stroke["verified_reversal"]
+        raw = direction * ratio * stroke["actual_input_change_mm"] if valid else None
+        carriage_change = (
+            raw * stroke["carriage_gain"]
+            if stroke["carriage_gain"] is not None
+            else None
+        )
+        polar_change = (
+            raw * stroke["polar_gain"] if stroke["polar_gain"] is not None else None
+        )
+        stage_motion = feed["raw_to_stage_mean"]["measured_step_mm"] if valid else None
+        stage_change = (
+            direction * ratio * stage_motion if stage_motion is not None else None
+        )
+        stroke.update(
+            raw_change_mm=raw,
+            stage_change_equivalent_mm=stage_change,
+            carriage_change_equivalent_mm=carriage_change,
+            polar_change_equivalent_mm=polar_change,
+            carriage_shortfall_mm=(stage_change - carriage_change) / ratio
+            if stage_change is not None and carriage_change is not None
+            else None,
+            polar_shortfall_equivalent_mm=carriage_change - polar_change
+            if carriage_change is not None and polar_change is not None
+            else None,
+            retained_at_least_half=polar_change >= raw / 2
+            if polar_change is not None
+            else None,
+        )
+        timing = {
+            "raw_onset_s": None,
+            "response_delay_s": None,
+            "detected_within_1_s": None,
+        }
+        if valid:
+            start = bench["plateaus"][stroke["from"]]["end_s"] - EDGE_S
+            stop = bench["plateaus"][stroke["to"]]["end_s"]
+            timing = reversal_timing(
+                time,
+                raw_mean,
+                emitted,
+                polar[:, 0],
+                rows[stroke["from"]],
+                (start, stop),
+                direction,
+                raw / (2 * ratio),
+                max_gap,
+            )
+        stroke.update(timing)
+        for key, name, scale in (
+            ("chest_feed", "chest_to_a", 2 * ratio),
+            ("waist_feed", "waist_to_b", 2 * ratio / 3),
+        ):
+            step = feed[name]
+            stroke[f"{key}_shortfall_mm"] = (
+                direction
+                * scale
+                * (step["reference_step_mm"] - step["measured_step_mm"])
+                if valid and step["reference_reversed"]
+                else None
+            )
+    capstans["raw_reversals"] = reversals
+    capstans["raw_redistributions"] = redistributions(
+        (
+            (window["condition"], window["start_s"], window["end_s"])
+            for window in bench["redistributions"]
+        ),
+        time,
+        np.column_stack((raw_a, raw_b, carriage, raw_mean)),
+        emitted,
+        polar,
+        max_gap,
+        repeat_mm,
+        quiet_mm,
+    )
 
 
 def score_combiner(
@@ -559,9 +718,16 @@ def score_xdf(
 ):
     if not np.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("Clock tolerance must be positive and finite")
+    protocol = json.loads(protocol_path.read_bytes())
+    if "capstan_ratio" in protocol:
+        planned_ratio = protocol["capstan_ratio"]
+        if planned_ratio not in (2, 3, 4) or capstan_ratio not in (None, planned_ratio):
+            raise ValueError("Capstan ratio must match the feed play plan")
+        if not protocol.get("reversals"):
+            raise ValueError("Feed play plan needs marked reversals")
+        capstan_ratio = planned_ratio
     if capstan_ratio is not None and capstan_ratio not in (2, 3, 4):
         raise ValueError("Capstan ratio must be 2, 3 or 4")
-    protocol = json.loads(protocol_path.read_bytes())
     setup = json.loads(setup_path.read_bytes())
     streams = load_fixture_streams(xdf, setup, {"type": TRAVEL_TYPE})
     emitted, level, setup_end, calibration, metadata = fixture_emissions(
@@ -575,16 +741,22 @@ def score_xdf(
     )
 
     def score(branch):
-        return score_combiner(
+        result = score_combiner(
             time, travel[:, :3], emitted, branch, protocol, setup_end, **scoring
         )
+        if "capstan_ratio" in protocol:
+            polar = level_to_mm(branch, result["setup_mm"])[:, None]
+            result["capstans"] = capstan_diagnostics(
+                time, travel, capstan_ratio, result, raw_feedback=(emitted, polar)
+            )
+        return result
 
     result = {
         **metadata,
         "travel_clock_fit_max_residual_s": residual,
         **score(level),
     }
-    if capstan_ratio is not None:
+    if capstan_ratio is not None and "capstan_ratio" not in protocol:
         result["capstans"] = capstan_diagnostics(time, travel, capstan_ratio, result)
     result.update(
         fixture_packet_comparison(streams, setup, emitted, level, tolerance, score)

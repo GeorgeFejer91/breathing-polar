@@ -52,31 +52,39 @@ class BenchPlan:
         self.windows.append(window)
         return window
 
-    def plateau(self, condition, a, b):
-        self.advance(RAMP_S, a, b)
+    def plateau(self, condition, a, b, *, ramp_s=RAMP_S):
+        self.advance(ramp_s, a, b)
         start = self.time
         self.advance(PLATEAU_S, a, b)
         self.window("plateaus", condition, start)
         self.plateaus += 1
 
 
-def stage_targets(midpoint, offset, active):
+def stage_targets(midpoint, offset, active, *, raw_feed=False):
     if active == "A":
         return midpoint + 2 * offset, midpoint
     if active == "B":
         return midpoint, midpoint + 2 * offset
+    if raw_feed:
+        return midpoint + 0.5 * offset, midpoint + 1.5 * offset
     return midpoint + offset, midpoint + offset
 
 
-def append_reversals(plan, ratio):
-    step = REVERSAL_TAPE_MM / ratio
-    for level, center in (("middle", 0), ("high", OUTER_MM), ("low", -OUTER_MM)):
+def append_reversals(plan, ratio, levels, *, raw_feed=False):
+    step = (BACK_REVERSAL_TAPE_MM if raw_feed else REVERSAL_TAPE_MM) / ratio
+    approach = 2 / ratio if raw_feed else APPROACH_MM
+    for level, center in levels:
         for active in ("A", "B", "both"):
             for direction in (-1, 1):
                 condition = f"{level} {active} reversal {direction:+d}"
                 first = plan.plateaus
-                for offset in (direction * APPROACH_MM, 0, direction * step):
-                    plan.plateau(condition, *stage_targets(center, offset, active))
+                for offset, ramp in (
+                    (direction * approach, RAMP_S),
+                    (0, RAMP_S),
+                    (direction * step, 0.4 if raw_feed else RAMP_S),
+                ):
+                    targets = stage_targets(center, offset, active, raw_feed=raw_feed)
+                    plan.plateau(condition, *targets, ramp_s=ramp)
                 plan.reversals.append(
                     {
                         "condition": condition,
@@ -133,15 +141,19 @@ def append_guide_holds(plan, ratio):
     return checks
 
 
-def append_redistributions(plan):
-    for level, center in (("middle", 0), ("high", OUTER_MM), ("low", -OUTER_MM)):
-        a, b = center - 3, center + 3
-        plan.advance(RAMP_S, a, b)
-        start = plan.time
-        plan.advance(1.5, a, b)
-        plan.advance(3, b, a)
-        plan.advance(1.5, b, a)
-        plan.window("redistributions", f"{level} exchange", start)
+def append_redistributions(plan, levels, *, half_travel=3, directions=(1,)):
+    for level, center in levels:
+        for direction in directions:
+            a, b = center - direction * half_travel, center + direction * half_travel
+            plan.advance(RAMP_S, a, b)
+            start = plan.time
+            plan.advance(1.5, a, b)
+            plan.advance(3, b, a)
+            plan.advance(1.5, b, a)
+            label = f"{level} exchange"
+            if len(directions) > 1:
+                label += f" {direction:+d}"
+            plan.window("redistributions", label, start)
 
 
 def stage_from_tapes(chest, waist, ratio):
@@ -189,7 +201,7 @@ def append_box(plan, *, back_ratio=None, cycles=4):
     plan.window("waveforms", "four-second box", start)["holds"] = holds
 
 
-def build_plan(ratio, *, back_strap=False, guide_holds=False):
+def build_plan(ratio, *, back_strap=False, guide_holds=False, feed_play_positions=None):
     if guide_holds and not back_strap:
         raise ValueError("Guide holds require a single back strap")
     if ratio not in (2, 3, 4) and not (back_strap and ratio in BACK_ONLY_RATIOS):
@@ -198,14 +210,29 @@ def build_plan(ratio, *, back_strap=False, guide_holds=False):
         )
     if ratio == int(ratio):
         ratio = int(ratio)
+    if feed_play_positions is not None:
+        if back_strap:
+            raise ValueError("Feed play requires the two tape inputs")
+        low, high = feed_play_positions
+        if not (math.isfinite(low) and math.isfinite(high) and low < 0 < high):
+            raise ValueError("Feed play positions must straddle the middle at zero")
+    else:
+        low, high = -OUTER_MM, OUTER_MM
+    levels = (("middle", 0), ("high", high), ("low", low))
     plan = BenchPlan()
     if back_strap:
         append_back_reversals(plan, ratio)
         append_varied_pace(plan, ratio, back_strap=True)
         append_box(plan, back_ratio=ratio, cycles=2)
     else:
-        append_reversals(plan, ratio)
-        append_redistributions(plan)
+        raw_feed = feed_play_positions is not None
+        append_reversals(plan, ratio, levels, raw_feed=raw_feed)
+        if raw_feed:
+            append_redistributions(
+                plan, levels, half_travel=0.36 / ratio, directions=(-1, 1)
+            )
+        else:
+            append_redistributions(plan, levels)
         append_varied_pace(plan, ratio)
         append_box(plan)
     protocol = {
@@ -218,13 +245,15 @@ def build_plan(ratio, *, back_strap=False, guide_holds=False):
         protocol["mechanism"] = "back_strap"
     if guide_holds:
         protocol["guide_holds"] = append_guide_holds(plan, ratio)
+    if feed_play_positions is not None:
+        protocol["capstan_ratio"] = ratio
     return plan.frames, protocol
 
 
-def write_plan(destination, ratio, *, back_strap=False, guide_holds=False):
+def write_plan(destination, ratio, **options):
     if destination.exists():
         raise FileExistsError("Choose a new bench plan directory")
-    frames, plan = build_plan(ratio, back_strap=back_strap, guide_holds=guide_holds)
+    frames, plan = build_plan(ratio, **options)
     with TemporaryDirectory(dir=destination.parent) as temp:
         staged = Path(temp) / "bench"
         staged.mkdir()
@@ -331,6 +360,8 @@ def windows_from_xdf(xdf, plan, marker_id, setup_mm, tolerance, min_excursion):
         protocol.update(mechanism="back_strap", reduction=plan["reduction"])
         if "guide_holds" in plan:
             protocol["guide_holds"] = plan["guide_holds"]
+    if "capstan_ratio" in plan:
+        protocol["capstan_ratio"] = plan["capstan_ratio"]
     return protocol
 
 
@@ -352,6 +383,13 @@ if __name__ == "__main__":
         action="store_true",
         help="Add guide motion during fixed high and low strap positions",
     )
+    generate.add_argument(
+        "--feed-play-positions",
+        type=float,
+        nargs=2,
+        metavar=("LOW", "HIGH"),
+        help="Run the raw tape reversal check at two positions relative to setup middle (mm)",
+    )
     mark = commands.add_parser("mark")
     mark.add_argument("plan", type=Path)
     mark.add_argument("destination", type=Path)
@@ -369,11 +407,14 @@ if __name__ == "__main__":
             generate.error("--ratio 1 or 1.5 requires --back-strap")
         if args.guide_holds and not args.back_strap:
             generate.error("--guide-holds requires --back-strap")
+        if args.feed_play_positions and args.back_strap:
+            generate.error("--feed-play-positions requires the two tape inputs")
         write_plan(
             args.destination,
             args.ratio,
             back_strap=args.back_strap,
             guide_holds=args.guide_holds,
+            feed_play_positions=args.feed_play_positions,
         )
     elif args.action == "mark":
         plan = json.loads(args.plan.read_bytes())

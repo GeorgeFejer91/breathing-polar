@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
 import numpy as np
+from benchmark_optical_linkage import transmitted_travel
 from check_polar_combiner import TRAVEL_LABELS, TRAVEL_TYPE, reversal_scores, score_xdf
 from plan_combiner_bench import build_plan, marker_guide, windows_from_xdf
 from polar_voluntary_tracker import OUTLET_LABELS, ThreeLevelCalibration
@@ -74,6 +75,35 @@ class CombinerPlanTests(unittest.TestCase):
             self.assertGreaterEqual(end["nominal_end_s"] - end["nominal_start_s"], 5.9)
         self.assertLessEqual(np.max(np.abs((a + b) / 2)), 5.0)
 
+    def test_feed_play_plan_commands_weighted_raw_motion_at_wide_positions(self):
+        frames, plan = build_plan(4, feed_play_positions=(-16, 21))
+        time, a, b = np.asarray(frames).T
+        plateaus = [w for w in plan["windows"] if w["kind"] == "plateaus"]
+        self.assertEqual(len(plan["reversals"]), 18)
+        self.assertEqual(plan["capstan_ratio"], 4)
+        self.assertEqual(
+            sum(w["kind"] == "redistributions" for w in plan["windows"]), 6
+        )
+        for reversal in plan["reversals"]:
+            start, end = [
+                plateaus[reversal[k]]["nominal_start_s"] for k in ("from", "to")
+            ]
+            stages = np.column_stack(
+                (np.interp([start, end], time, a), np.interp([start, end], time, b))
+            )
+            raw_change = np.diff(stages, axis=0)[0] * [-8, -8 / 3]
+            self.assertAlmostEqual(
+                raw_change @ [0.25, 0.75], -reversal["direction"] * 0.48
+            )
+            if reversal["input"] == "both":
+                self.assertAlmostEqual(raw_change[0], raw_change[1])
+            level = reversal["condition"].split()[0]
+            self.assertAlmostEqual(
+                stages[0].mean(), {"middle": 0, "high": 21, "low": -16}[level]
+            )
+        with self.assertRaisesRegex(ValueError, "straddle"):
+            build_plan(4, feed_play_positions=(1, 21))
+
     def test_xdf_compiles_observed_marks_instead_of_the_command_times(self):
         _, plan = build_plan(3)
         events = []
@@ -119,6 +149,13 @@ class CombinerPlanTests(unittest.TestCase):
             self.assertEqual(result["setup_mm"], [-3.1, 0.1, 3.2])
             self.assertEqual(len(result["reversals"]), 18)
             self.assertEqual(len(result["box_holds"]), 8)
+            feed = {**plan, "capstan_ratio": plan["reduction"]}
+            self.assertEqual(
+                windows_from_xdf(
+                    xdf, feed, "bench-markers", [-3.1, 0.1, 3.2], 0.005, 0.5
+                )["capstan_ratio"],
+                3,
+            )
             payload[0] = [
                 json.dumps({"sequence": 1, "command": "block plateaus wrong-id"})
             ]
@@ -163,14 +200,26 @@ class CombinerPlanTests(unittest.TestCase):
             reversal_scores(rows, spec, 0.05)[0]["status"], "wrong_step_size"
         )
 
-    def test_complete_plan_scores_holds_reversals_exchanges_and_pace_from_xdf(self):
-        frames, plan = build_plan(4)
+    def run_generated_plan(self, *, feed_play=False):
+        frames, plan = build_plan(
+            4, feed_play_positions=(-16, 21) if feed_play else None
+        )
         nominal, target_a, target_b = np.asarray(frames).T
         grid = np.arange(0.02, nominal[-1] + 0.25, 0.1)
         time = grid + 100
         a = np.interp(grid, nominal, target_a)
         b = np.interp(grid, nominal, target_b)
-        carriage = (a + b) / 2
+        labels = TRAVEL_LABELS
+        if feed_play:
+            chest, waist = -8 * a, -8 * b / 3
+            a = transmitted_travel(a, 0.05 / 8, relaxation=0)
+            b = transmitted_travel(b, 0.05 * 3 / 8, relaxation=0)
+            carriage = transmitted_travel((a + b) / 2, 0.03, relaxation=0)
+            gauges = np.column_stack((a, b, carriage, chest, waist))
+            labels += ("raw_chest_mm", "raw_waist_mm")
+        else:
+            carriage = (a + b) / 2
+            gauges = np.column_stack((a, b, carriage))
         marker_times = []
         commands = []
         for w in plan["windows"]:
@@ -189,7 +238,7 @@ class CombinerPlanTests(unittest.TestCase):
             [json.dumps({"sequence": i, "command": c})]
             for i, c in enumerate(commands, 1)
         ]
-        measured_level = 0.5 + 0.6 * carriage / 6
+        measured_level = 0.5 + (1.0 if feed_play else 0.6) * carriage / 6
         native_time = [native_clock(t, 2) for t in time]
         calibration = ThreeLevelCalibration.fit(*(anchor(x / 15) for x in (-3, 0, 3)))
         with TemporaryDirectory() as work:
@@ -223,9 +272,9 @@ class CombinerPlanTests(unittest.TestCase):
                     3,
                     TRAVEL_TYPE,
                     "gauges",
-                    TRAVEL_LABELS,
+                    labels,
                     time,
-                    np.column_stack((a, b, carriage)),
+                    gauges,
                 )
                 + xdf_stream(
                     2,
@@ -253,13 +302,17 @@ class CombinerPlanTests(unittest.TestCase):
                     0.005,
                     settle=0.75,
                     max_gap=0.25,
-                    repeat_mm=0.05,
-                    quiet_mm=0.05,
+                    repeat_mm=0.01 if feed_play else 0.05,
+                    quiet_mm=0.02 if feed_play else 0.05,
                 )
 
             report = score()
             observed["box_holds"][0]["end_s"] -= 0.15
             self.assertFalse(score()["box_holds"][0]["verified_input_hold"])
+        return report
+
+    def test_complete_plan_scores_holds_reversals_exchanges_and_pace_from_xdf(self):
+        report = self.run_generated_plan()
         self.assertEqual(len(report["reversals"]), 18)
         for movement in report["reversals"]:
             self.assertTrue(movement["verified_reversal"])
@@ -284,6 +337,22 @@ class CombinerPlanTests(unittest.TestCase):
             self.assertAlmostEqual(hold["duration_s"], 4)
             self.assertAlmostEqual(hold["carriage_mm"], (-1) ** i * 4)
             self.assertAlmostEqual(hold["polar_mm"], (-1) ** i * 2.4)
+
+    def test_generated_feed_plan_scores_every_raw_reversal_and_exchange(self):
+        report = self.run_generated_plan(feed_play=True)
+        strokes = report["capstans"]["raw_reversals"]
+        self.assertEqual(len(strokes), 18)
+        for stroke in strokes:
+            self.assertTrue(stroke["verified_reversal"], stroke)
+            self.assertTrue(stroke["retained_at_least_half"], stroke)
+            self.assertAlmostEqual(stroke["raw_change_mm"], 0.48)
+            self.assertAlmostEqual(stroke["carriage_shortfall_mm"], 0.03)
+            self.assertTrue(stroke["detected_within_1_s"], stroke)
+            self.assertGreaterEqual(stroke["response_delay_s"], 0.2 - 1e-8)
+        exchanges = report["capstans"]["raw_redistributions"]
+        self.assertEqual(len(exchanges), 6)
+        self.assertTrue(all(row["verified_constant_mean"] for row in exchanges))
+        self.assertTrue(all(row["polar_steady"] for row in exchanges))
 
 
 if __name__ == "__main__":

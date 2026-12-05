@@ -450,6 +450,9 @@ request window. [Scoring instructions](../../analysis/README.md#score-the-combin
 
 ### Run the same motion program at each ratio
 
+For the small raw tape test at the edges of the usable range, use the
+[five-gauge feed program](#check-play-from-the-raw-tape-inputs).
+
 For the chest-and-waist linkage, check the clearance of each tape feed and
 the carriage separately at each tested height. At 4:1 reduction, the modeled
 0.48 mm weighted-tape reversal passed in both directions near the travel
@@ -524,6 +527,38 @@ The reversal report distinguishes shortfalls in the stage movement,
 the carriage, and the Polar readout. A box hold qualifies as a four-second
 input hold when its measured duration and input steadiness meet the
 report's criteria. Read its final height error alongside drift.
+
+### Check play from the raw tape inputs
+
+Use the tape-side actuators with all five gauges and choose the installed
+2:1, 3:1 or 4:1 reduction. Enter the low and high carriage positions in
+millimeters relative to the measured middle. For example, when the middle
+is at −2.5 mm on the 40 mm drum, `-16 21` puts the two outer holds at
+−18.5 and +18.5 mm. Check every stage target, including the approach and
+the small reversal, against the independently measured limits and speeds
+of the assembled linkage and actuators before running it. The generator
+writes a CSV and leaves actuation to the stage controller.
+
+```powershell
+python analysis/plan_combiner_bench.py plan bench-feed-4 --ratio 4 --feed-play-positions -16 21
+```
+
+Use the same stage-to-tape conversion, marker recording, and window
+compilation as in the main program. Give the usual `mark` and `windows`
+commands `bench-feed-4/plan.json`. Recording on five gauges lets the scorer
+qualify a 0.48 mm reversal even when the capstan output falls short. The
+plan includes 18 reversals and six fixed-sum controls. The scorer uses the
+measured tape movement to time the response.
+
+```powershell
+python analysis/check_polar_combiner.py bench.xdf bench-polar.setup.json bench-windows.json --travel-source-id bench-gauges --settle-s 0.75 --max-gap-s 0.15 --clock-tolerance-s 0.005 --repeat-tolerance-mm 0.01 --redistribution-tolerance-mm 0.02
+```
+
+The example tolerances are in carriage units. Use them only when the gauge
+noise and timing support them. The capstan ratio comes from the compiled
+plan. The output shows how much motion reached each stage and the Polar,
+how long it took to register half the input change, and whether that much
+motion was still present at the settled level. [Report fields](../../analysis/README.md#check-048-mm-reversals-from-the-raw-tape-inputs)
 
 ### Run the single-input back strap check
 
