@@ -1853,6 +1853,40 @@ exercise across four separate recordings. On matched high holds it
 increased drift error and overshot release despite a small improvement
 in held level error. See the [matched tables and reference roles](../docs/polar-tracking/control/index.md#does-combining-two-strips-capture-more-of-each-breath).
 
+### Check the optical archive's strain reference
+
+```powershell
+uv run analysis/audit_optical_strain_reference.py "Post Exercise.zip" "Irregular Breathing.zip" "Free Breathing.zip"
+```
+
+Use the [optical chest archives](https://doi.org/10.6084/m9.figshare.c.3258022).
+Review all 61 trials, including the original paper's marked exclusions.
+From 30 s onward, use nonoverlapping four-second windows on the 100 Hz
+clock. Flag a window if the full strain range is at most 0.002 V and
+both vertical marker M2 and the two-strip length have at least 1 mm of
+5th–95th percentile travel. This screen compares concurrent measurements
+of motion. It flags disagreement for review and leaves the original
+scores and sample inclusion in place. It cannot certify reference
+quality when few or no windows are flagged.
+
+The low-scoring post-exercise trial 2 had 27 of 38 windows with flat
+strain and optical motion. About 79% of adjacent strain samples had the
+same value. The three other post-exercise trials used in the linkage
+comparison each had under 3% unchanged adjacent strain and zero such
+windows. With the setup and 100 ms newest-sample readout from the
+two-strip screen, the simulated rotor correlated 0.128 with strain and
+0.944 with optical marker M2 on the original scoring clock. The optical
+marker and strain correlated 0.114. On a common trimmed sample interval,
+allowing retrospective shifts of ±1 s yielded a maximum rotor–strain
+r = 0.128. The lowest irregular result from the same wearer also showed
+poor marker–strain agreement, despite no flagged four-second windows.
+
+In ordinary breathing, the screen flagged 20 windows in two trials
+already excluded by the source authors. A negative flag result leaves
+other reference problems possible. Keep the strain scores visible and
+use the [known-load Vernier procedure](#check-the-vernier-force-reference-before-scoring-holds)
+and independent airflow review in the prospective wearer comparison.
+
 ### Test how mount play and relaxation affect wearer control
 
 ```powershell

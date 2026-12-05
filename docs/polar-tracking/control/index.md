@@ -1342,6 +1342,22 @@ On the 12 matched hold windows the two-strip readout reduced median held height 
 
 **Sources.** [Reproduce the two-strip and matched-window comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_combined_linkage.py) · [Optical recordings and belt channel](https://pmc.ncbi.nlm.nih.gov/articles/PMC5404625/)
 
+### Why did one post-exercise recording score so low?
+
+**Plain language.** For much of the recording, the strain belt barely changed even as its optical marker moved up and down and the skin strips changed length. This happened in **27 of 38 four-second windows**. The simulated Polar trace followed the optical marker much more closely. In an offline timing check, shifting the Polar estimate by up to one second in either direction still gave a best correlation of **0.128** against strain on the same trimmed samples. The original belt score remains in the comparison.
+
+| Signals compared | Post-exercise trial 2 | Irregular trial 2, same wearer |
+|---|---:|---:|
+| Simulated Polar and strain belt | 0.128 | 0.282 |
+| Optical belt marker and strain belt | 0.114 | 0.299 |
+| Simulated Polar and optical belt marker | 0.944 | 0.945 |
+
+**Technical calculation.** Screen consecutive four-second windows starting 30 seconds into the raw recordings. Mark disagreement when strain voltage spans at most 0.002 V while the vertical position of belt marker M2 and the combined strip length each span at least 1 mm between their 5th and 95th percentiles. Screen all **61 recordings**, including those set aside by the original authors. Apart from post-exercise trial 2, this rule flagged 20 windows across two ordinary-breathing recordings that the original authors excluded. It flagged no irregular windows, even though the same wearer's irregular trace also agreed poorly with strain. The values in the table are signed correlations on the common display clock after setup, without time shifts. The nasal channel measures temperature near a nostril and supplies no independent measurement of chest level.
+
+The audit shows the strain channel can stay nearly flat during visible movement. It leaves the cause open, and agreement with an optical marker cannot establish Polar–Vernier agreement. In the wearer study, use the known-load Vernier check and airflow to distinguish held levels, recorded effort and actual airflow.
+
+**Sources.** [Reproduce the strain-reference audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/audit_optical_strain_reference.py) · [Original recordings, references and exclusions](https://pmc.ncbi.nlm.nih.gov/articles/PMC5404625/) · [Known-load Vernier check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-vernier-force-reference-before-scoring-holds)
+
 ### How much breath depth does local chest tilt capture in standing people?
 
 **Plain language.** We compared skin motion at the lower breastbone with the air a person breathed out. On the same 321 breaths from 21 standing people, local tilt moved in the expected direction on 246 breaths. Its correlation with breath depth was 0.325 for the median person. Using markers around the whole chest raised that correlation to 0.895. A sensor can pick up individual breaths yet still give a poor estimate of which breaths were deeper. This was an optical recording of ordinary breathing. The archive has no H10 signal or instructed holds.

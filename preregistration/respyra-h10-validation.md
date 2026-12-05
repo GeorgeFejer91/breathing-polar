@@ -194,6 +194,13 @@ movement after settling, then measure response delay on release. Count
 missed or reversed movements and unavailable output in the control results.
 Compare each wearer’s outcomes across posture and refit conditions.
 Use airflow for claims about whether a physiological hold occurred.
+Review sustained force and airflow disagreements with the existing
+[known-load reference check](../analysis/README.md#check-the-vernier-force-reference-before-scoring-holds)
+and acquisition notes while blinded to Polar. The
+[optical reference audit](../analysis/README.md#check-the-optical-archives-strain-reference)
+shows why flat belt force alone offers weak evidence of a stable chest
+level. Apply the prespecified reference exclusions above and report
+other disagreements alongside the scores.
 Record before the first setup mark. Export the independently scaled
 Vernier, emitted Polar and actual display observations from one LabRecorder
 XDF on the qualified shared clock. Score one recording with the documented
