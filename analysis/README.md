@@ -5378,6 +5378,73 @@ recordings. No reserved estimate reached 0.90 in any scored block.
 The benchmark uses two other accelerometers and shirt references,
 with a simulated packet schedule and no verified hold intervals.
 
+### Subtract motion shared by two body-worn accelerometers
+
+Run the paired comparison on the same hashed PhysioNet release.
+
+```powershell
+uv run analysis/benchmark_sensor_shirt.py <release-directory> --paired
+```
+
+Use the matched Faros and Hexoskin XYZ signals with 36 samples per modeled
+notification at 100 and 200 Hz, the final 120 ms packet average and the same
+0.12 s smoothing on the 10 Hz clock. From seconds 15–75 of standing rest,
+find each sensor's gravity center and form a tangent plane. Faros's positive
+X projection defines the signed tilt direction. Rotate Hexoskin's tangent
+coordinates within its plane to best match the changes between successive
+Faros readings during setup. Project each sensor onto the aligned direction
+and convert the projection and gravity components to signed angles. Use
+the archive clock with no breathing-based shift. No respiration reference
+or cue enters the wearer's setup or tracking.
+
+Compare the aligned mean and subtracting one quarter, one half, three
+quarters or all of the Hexoskin angle from the Faros angle. Center each
+readout at its setup median. Use either the original Faros 5th–95th
+percentile span or the combined readout's own setup span. The first
+comparison shows attenuation on a common scale. The second tests whether
+a fixed scale can recover usable excursion. A collapsed setup span gives
+no feedback and a missing input blanks the combined output.
+
+Standing rest at 200 Hz in the first four wearers selected quarter
+subtraction by median thoracic correlation on the Faros scale. Replaying
+the other nine wearers gives the medians below. Use seconds 90–210 of each
+task and the signed difference from the preceding trough to each reference
+peak for breath depth. Scale the shirt references independently as in
+the single-sensor comparison.
+
+| Task | Faros chest r | Quarter subtraction chest r | Chest depth r, Faros / quarter subtraction |
+|---|---:|---:|---:|
+| Standing rest | 0.381 | 0.448 | −0.036 / −0.009 |
+| Level walk | 0.201 | 0.172 | 0.110 / 0.112 |
+| Later standing task | 0.202 | 0.113 | 0.000 / −0.100 |
+| Uphill walk | 0.166 | 0.097 | 0.105 / 0.109 |
+
+At rest, quarter subtraction raised phase locking from 0.638 to 0.647,
+reduced rise/fall gain from 0.582/0.623 to 0.511/0.510, and changed chest
+peak/trough error from 0.453/0.625 to 0.387/0.654 setup spans. Own-scale
+normalization brought the gains to 0.543/0.583. Resting abdominal r went
+from 0.462 to 0.408 with quarter subtraction.
+
+A follow-up on the same archive fit the relative rotation from seconds
+15–75 of the earlier level walk and kept the gravity centers and scales
+from initial standing. Score this sensitivity only during the two tasks
+after that walk. During later standing, quarter subtraction gave chest
+r = 0.093. Full subtraction reached r = 0.264 and phase locking of 0.374,
+with chest peak/trough errors of 4.071/4.001 setup spans. Faros alone
+gave r = 0.202 and errors of 1.066/1.103 on those same samples. No scored
+wearer, task, reference or method in the paired comparison reached r = 0.90.
+
+In simulation, the second sensor rotated with the same sway in a different
+device frame. Full subtraction recovered the entire high-to-low excursion
+across two four-second holds when that sensor measured sway alone. It
+recovered half when the second sensor also measured half the breath motion,
+and the contrast collapsed when both sensors measured all of it. The
+physical geometry and relative sensitivity of the second site therefore
+matter for a held-level readout. The archive used other accelerometers
+and shirt references and included no independently verified holds.
+[PhysioNet recordings](https://physionet.org/content/simultaneous-measurements/1.0.2/)
+· [Differential sensing with two purpose-placed accelerometers](https://doi.org/10.1126/sciadv.abg3092)
+
 ### Check a fixed sternum axis during quiet breathing and speech
 
 One example recording from Saygin et al. contains simultaneous upper-sternum

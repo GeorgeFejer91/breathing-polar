@@ -3314,6 +3314,31 @@ with no independently verified holds.
 
 **Sources.** [Recordings, sensors and task timing](https://physionet.org/content/simultaneous-measurements/1.0.2/) · [Reproduce waveform and height scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-frozen-accelerometer-levels-against-two-shirt-respiration-channels)
 
+### Does subtracting shared motion preserve breath depth?
+
+**Plain language.** Two body-worn accelerometers can both move when the
+wearer sways. We aligned their XYZ readings and tested whether subtracting
+part of the second reading helped the first follow breathing. In simulation,
+full subtraction kept **100%, 50%, or 0%** of the difference between high and
+low four-second holds when the second sensor measured none, half, or all
+of the breathing motion, respectively.
+
+**Technical calculation.** Use the Faros and Hexoskin accelerometers with
+modeled 200 Hz sampling. Average the last 120 ms of each 36-sample
+notification and apply 0.12 s smoothing on the 10 Hz clock. Use seconds
+15–75 of initial standing rest to align changes in the gravity planes and
+freeze the scale. Data from four development wearers favored subtracting a
+quarter of the aligned Hexoskin tilt on the Faros scale. Across nine
+reserved wearers, this changed chest-band
+r from **0.381 to 0.448** at rest and from **0.202 to 0.113** during the later
+standing task. Resting breath-depth r was −0.009. Aligning during the
+earlier walk and subtracting the full angle brought later standing r to
+**0.264** and increased peak and trough errors to **4.071 and 4.001** setup
+spans. These recordings used shirt respiration bands and different
+accelerometers. They include no independently verified holds.
+
+**Sources.** [Reproduce the paired comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#subtract-motion-shared-by-two-body-worn-accelerometers) · [PhysioNet recordings](https://physionet.org/content/simultaneous-measurements/1.0.2/) · [Differential sensing with two purpose-placed accelerometers](https://doi.org/10.1126/sciadv.abg3092)
+
 ### Can a frozen chest axis follow uncued breathing over time?
 
 **Plain language.** We tested whether one minute of setup could let a
