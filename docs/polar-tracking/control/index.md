@@ -1939,6 +1939,30 @@ trough heights and deliberate holds.
 
 **Sources.** [Reproduce the setup-weight comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#set-chest-and-waist-weights-from-setup-motion-alone) · [Depth and pace recordings](https://doi.org/10.13026/25q9-y416) · [Transfer recordings](https://doi.org/10.13026/d767-e709) · [Natural-breathing calibration](https://doi.org/10.1152/jappl.1989.66.1.410)
 
+### Where does the fast-breath amplitude go?
+
+**Plain language.** Much of the missing movement is already absent from
+the chest-and-waist tapes. Even using their largest swing anywhere in
+each fast breath, they captured only **61–64%** of the change measured
+by airflow after normal-breath setup. Faster simulated updates recovered
+some timing. One constant gain could bring the median rise and fall for
+normal, deep and fast breathing within 20% of the reference in only
+**4 of 18** wearers with all three styles, even with hindsight.
+
+**Technical calculation.** Use the same airflow-defined cycles across
+readouts for 20 reserved wearers with the fixed 25% chest and 75% waist
+weights. An alternative scale based on complete setup breaths gave
+fast rise/fall gains of **0.463 / 0.427** from raw tape. With 0.10 mm of
+modeled drum play and 180 ms packets, projecting 90 ms forward from the
+latest packet raised fast-breath r from **0.635 to 0.787** and rise/fall
+gain from 0.312 / 0.281 to 0.685 / 0.630. Peak phase locking fell from
+**0.910 to 0.852**. The forecast returns to the measured level once the
+packet contains steady values and the scale stays fixed after setup.
+These are airflow and simulated feedback results. A paired wearer test
+is needed to measure the heights and holds against the Vernier belt.
+
+**Sources.** [Reproduce the amplitude and scale comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#locate-fast-breath-amplitude-loss-before-feedback) · [PhysioNet depth and pace dataset](https://doi.org/10.13026/25q9-y416) · [Study's measurement protocol](https://doi.org/10.1038/s41597-023-02326-5)
+
 ### Where does the difference between rise and fall gain come from?
 
 **Plain language.** On the same 164 breathing cycles, the airflow-derived

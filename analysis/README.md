@@ -3315,6 +3315,66 @@ references. A paired Polar–Vernier recording during active feedback is
 still needed to measure wearer-directed amplitude, timing and holds.
 [Depth and pace recordings](https://doi.org/10.13026/25q9-y416) · [Transfer recordings](https://doi.org/10.13026/d767-e709)
 
+### Locate fast-breath amplitude loss before feedback
+
+```powershell
+uv run analysis/benchmark_circumference_scale.py <depth-archive>
+```
+
+Keep the fixed 25% chest and 75% waist weights and 40 mm modeled drum.
+Choose the gear from the completed normal setup as before. Compare the
+raw tape, tape motion after 0.10 mm drum play, whole-mg rotor decoding
+every 10 ms and latest-sample delivery every 180 ms. At 180 ms also
+predict forward using the slope of the last 12 samples of a completed
+packet. Test a half and a full correction, covering 45 ms and 90 ms
+respectively, held until the next complete packet. A flat received packet
+gives zero correction. Synthetic high and low levels stayed steady after
+the first two packet intervals. The model still limits physical travel.
+
+Use the same reference breath intervals from integrated airflow across
+readouts. Begin scoring normal at 20 s and deep and fast breathing at
+0.36 s to give the rotor time to initialize. All 20 reserved wearers fit
+the fixed fixture model and had eligible fast cycles. Normal and deep
+each had 19 wearers with eligible cycles and 18 had all three styles.
+This fixed-weight cohort includes two wearers who did not qualify with
+full setup balancing in the previous matched comparison.
+
+| Fast-breath input | Signed r | Peak phase locking | Rise / fall at airflow turns | Largest possible rise / fall within breath |
+|---|---:|---:|---:|---:|
+| Raw weighted tapes | 0.903 | 0.979 | 0.477 / 0.442 | 0.608 / 0.635 |
+| After drum play, before quantization | 0.880 | 0.977 | 0.480 / 0.423 | 0.579 / 0.598 |
+| Decoded every 10 ms | 0.877 | 0.985 | 0.480 / 0.424 | 0.581 / 0.598 |
+| Latest sample every 180 ms | 0.635 | 0.910 | 0.312 / 0.281 | 0.512 / 0.513 |
+| 180 ms with 45 ms prediction | 0.737 | 0.861 | 0.455 / 0.475 | 0.668 / 0.681 |
+| 180 ms with 90 ms prediction | 0.787 | 0.852 | 0.685 / 0.630 | 0.760 / 0.817 |
+
+For the last column, use the entire measured range within each reference
+breath. Divide by the reference rise and fall separately after scaling
+both signals on their early normal data. This optimistic comparison
+disregards the order and timing of turns and applies to the range present
+in the existing trace. It puts the raw tape's typical fast excursion at
+no more than 61–64% using the original normal-breath scale. The full
+prediction can add excursion, with less consistent peak timing.
+
+Test a setup scale that takes the 5th–95th percentile span after centering
+each of the output's own completed setup breaths at its own trough.
+Detect cycles with prominence of 0.15 of the full setup span and gaps of
+at most 15 ms at the archive sampling rate. Use the existing full span
+if fewer than three cycles qualify. Eleven wearers qualified at each
+stage. Use the same latest-sample scale for both 180 ms predictions and
+never change it after setup. The alternate scale gave raw fast rise/fall
+gains of 0.463/0.427 and ordinary 180 ms gains of 0.304/0.271.
+
+Separately, check in hindsight whether multiplying the six median gains
+for each wearer by a single positive number could put them all in
+0.80–1.20. The allowed gain intervals overlapped in 4 of 18 for the raw
+tapes and 2 of 18 for the latest-sample 180 ms readout. A fixed scale
+can support steady feedback, but scale alone cannot match amplitude
+across these pace and depth changes. The test addresses airflow-derived
+volume with measured tapes and a simulated rotor. Vernier amplitude and
+deliberate wearer-controlled holds need the paired H10 recording.
+[PhysioNet depth and pace dataset](https://doi.org/10.13026/25q9-y416) · [Study's measurement protocol](https://doi.org/10.1038/s41597-023-02326-5)
+
 ### Separate linkage amplitude from reference disagreement
 
 Run `uv run analysis/benchmark_circumference_timing.py <archive-directory>`
