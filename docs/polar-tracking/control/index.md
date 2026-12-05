@@ -2339,6 +2339,31 @@ held-height measurement.
 
 **Sources.** [Reproduce the support comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_support.py) · [Check support tilt on the bench](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-support-tilt-with-fixed-strap-length) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### Will a small breath adjustment survive support motion?
+
+**Plain language.** We replayed the same support motion twice, once
+with a small change in strap length and once with the strap held
+still. If the feedback moves during the second replay, some of the
+motion being shown comes from the support.
+
+| Simulated support tilt | Small adjustments detected | False steps |
+|---|---:|---:|
+| Full transfer | 401 / 444 | 18 / 444 |
+| One-quarter transfer | 444 / 444 | 0 / 444 |
+
+**Technical calculation.** Use 74 eight-second standing motion blocks
+from 13 participants held out from axle selection. Replay a 0.48 mm
+reversal in both directions at three strap heights. Count a reversal
+when the settled change reaches 0.24 mm in the intended direction.
+Count a false step when the control moves that far in either direction.
+The table uses a 3:2
+drive with 0.10 mm of modeled play. At one-quarter tilt transfer,
+reducing play to 0.05 mm raised median retained movement from
+69% to 84%. The support motion is measured by optical markers and
+the strap changes are simulated. The combined physical test is pending.
+
+**Sources.** [Reproduce the reversal comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_reversals.py) · [Test a reversal on the bench](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#test-a-shallow-reversal-while-the-support-tilts) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

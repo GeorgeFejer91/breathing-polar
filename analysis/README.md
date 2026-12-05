@@ -2164,6 +2164,31 @@ waveform r = 0.882 while increasing the peak and trough errors.
 Measure tilt transfer and hold bias on the assembled support.
 [Published comparison](../docs/polar-tracking/control/index.md#can-support-tilt-move-the-display-during-a-hold)
 
+**Small reversals during support motion.** Run
+`python analysis/benchmark_straight_back_reversals.py --data PATH_TO_PARENT`.
+Use the front-to-back axle selected on the development cohort. Apply
+74 non-overlapping eight-second torso motion blocks from 13 held-out
+participants. For each block, model the same 0.48 mm reversal in both
+directions at three positions, yielding 444 paired checks. Approach the
+position opposite to the intended change to load the play in the
+linkage. Keep the strap at that position for four seconds, then ramp
+through the reversal over 0.5 seconds. Replay the same approach and
+support motion with zero reversal. The setup and five-packet readout
+remain fixed through both replays.
+
+Compare the final second before with the final second after the movement.
+Count a reversal when the displayed change in the intended direction
+reaches 0.24 mm. Label a control as a false step if its absolute change
+reaches the same threshold. At 3:2 and 0.10 mm play, full support tilt
+transfer detected 401 of 444 and produced 18 false steps. One-quarter
+transfer detected all 444 with zero false steps. At that transfer, the
+median retained fraction was 0.689 with 0.10 mm play and 0.844 with
+0.05 mm play. With 0.15 mm play it fell to 0.534 and only 351 reversals
+crossed the threshold. At 2:1, 0.10 mm play and one-quarter transfer,
+421 crossed. The strap movements are programmed test inputs. The motion
+blocks come from optical recordings of standing people.
+[Published comparison](../docs/polar-tracking/control/index.md#will-a-small-breath-adjustment-survive-support-motion)
+
 **Torso span placement and mixtures.** Run
 `python analysis/benchmark_torso_span_placement.py --data PATH_TO_PARENT`.
 Compare eight distances between physical front and back markers and nine

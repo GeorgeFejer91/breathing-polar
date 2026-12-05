@@ -574,4 +574,25 @@ sensed angle is about 0.39 mm of apparent strap motion. The standing
 simulation favored a front-to-back axle and passed all fixed-height
 replays when that support angle reached the rotor at one quarter
 strength. The bench should measure that transfer independently from
-play or drift. [Orientation comparison](../../analysis/README.md#straight-back-support-orientation)
+play or drift. [Orientation comparison](../../docs/polar-tracking/control/index.md#can-support-tilt-move-the-display-during-a-hold)
+
+### Test a shallow reversal while the support tilts
+
+Use the same gauges and frozen setup as the checks above. At a fixed
+strap level, approach from the direction opposite to the intended
+reversal. After a four-second dwell, move the strap by 0.48 mm over
+0.5 seconds while the support rotates. Hold the new strap position
+for the rest of the next four seconds. Repeat with the same approach
+and support rotation while holding the strap still. Compare the
+independently measured strap travel, drum travel and displayed height
+over the last second of each dwell. Repeat for both directions at
+high, middle and low strap positions. Record the support angle in both
+runs to verify that the perturbation was comparable.
+
+The simulation used half the programmed stroke, 0.24 mm at the strap,
+as its detection threshold. A change at that threshold in the
+fixed-strap control is false movement. Report the retained fraction
+as well. The simulation passed the half-stroke threshold with either
+0.05 mm or 0.10 mm of play at one-quarter tilt transfer, with better
+amplitude retention at 0.05 mm.
+[Combined replay results](../../docs/polar-tracking/control/index.md#will-a-small-breath-adjustment-survive-support-motion)

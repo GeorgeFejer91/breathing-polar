@@ -36,7 +36,7 @@ from benchmark_standing_strap import (
     simulate_rotor,
     summarize_transport,
 )
-from benchmark_straight_back_drive import LINEAR
+from benchmark_straight_back_drive import LINEAR, PLAY_MM
 from threadpoolctl import threadpool_limits
 
 DRIVE = LINEAR["1.5:1"]
@@ -140,10 +140,12 @@ def select_axis(people):
     return int(np.argmin(np.median(by_person, axis=0)))
 
 
-def estimate(displacement, support, span):
-    drum = simulate_rotor(DRIVE.position(displacement), support, 1, average_packet=True)
+def estimate(displacement, support, span, *, drive=DRIVE, play=PLAY_MM):
+    drum = simulate_rotor(
+        drive.position(displacement), support, 1, average_packet=True, play_mm=play
+    )
     recipe = RECIPE_BY_NAME[SHORT_MEDIAN]
-    values = DRIVE.distance(drum)
+    values = drive.distance(drum)
     return completed_packet_outputs(values, (recipe,), span)[recipe.name]
 
 
@@ -238,18 +240,7 @@ def replay_waveforms(people, chosen):
 
 
 def report(root):
-    folders = sorted(
-        (p for p in root.glob("Spiro*") if p.is_dir() and p.name[5:].isdigit()),
-        key=lambda p: int(p.name[5:]),
-    )
-    people = [(folder.name, load_wearer(folder)) for folder in folders]
-    ready = [(name, track) for name, track in people if track and track["trials"]]
-    development, held_out = (
-        dict(ready[:DEVELOPMENT_WEARERS]),
-        dict(ready[DEVELOPMENT_WEARERS:]),
-    )
-    if not held_out:
-        raise ValueError("Need development and held-out participants")
+    development, held_out = cohorts(root)
     chosen = select_axis(development)
     comparisons = dict.fromkeys((0, 4, chosen))
     return clean(
@@ -264,6 +255,22 @@ def report(root):
             "standing_waveforms": replay_waveforms(held_out, chosen),
         }
     )
+
+
+def cohorts(root):
+    folders = sorted(
+        (p for p in root.glob("Spiro*") if p.is_dir() and p.name[5:].isdigit()),
+        key=lambda p: int(p.name[5:]),
+    )
+    people = [(folder.name, load_wearer(folder)) for folder in folders]
+    ready = [(name, track) for name, track in people if track and track["trials"]]
+    development, held_out = (
+        dict(ready[:DEVELOPMENT_WEARERS]),
+        dict(ready[DEVELOPMENT_WEARERS:]),
+    )
+    if not held_out:
+        raise ValueError("Need development and held-out participants")
+    return development, held_out
 
 
 if __name__ == "__main__":
