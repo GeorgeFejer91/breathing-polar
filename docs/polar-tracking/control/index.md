@@ -1458,6 +1458,47 @@ Using the reported 15 mm rotor and the current fixture's 15 mm range, a fourfold
 
 **Sources.** [Original circumference and airflow recordings](https://doi.org/10.13026/25q9-y416) · [Reproduce the linkage and packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_circumference_linkage.py)
 
+### Does the chest-and-waist weighting transfer to a second archive?
+
+**Plain language.** Combining chest and waist movement continued to
+follow breathing in a separate set of recordings. With the original
+25% chest and 75% waist weights, measured tape motion reached median
+**r = 0.919** against airflow-derived volume. The simulated H10 drum
+reached **r = 0.907** in the eligible recordings that fit its range.
+On the setup-normalized scale, its rises reproduced 69% of the
+measured rise, and its falls reproduced 126% of the measured fall.
+The waveform agreement leaves a substantial height error to resolve.
+
+| Input to the comparison | People scored against airflow | Airflow-derived volume r | Peak phase locking | Rise / fall gain |
+|---|---:|---:|---:|---:|
+| Waist tape alone | 46 | 0.879 | 0.987 | 0.693 / 1.302 |
+| 25% chest, 75% waist | 46 | 0.919 | 0.993 | 0.742 / 1.393 |
+| Equal chest and waist weights | 46 | 0.919 | 0.993 | 0.754 / 1.363 |
+| Chest tape alone | 45 | 0.882 | 0.992 | 0.674 / 1.222 |
+| Simulated H10 drum, 25% chest and 75% waist | 36 | 0.907 | 0.991 | 0.689 / 1.263 |
+
+**Technical calculation.** Screen the first minute of 80 seated
+recordings with no CPAP pressure support. The mask and short expiratory
+occlusions were part of the recording protocol. Fix scales in seconds
+2–20 and evaluate complete qualifying breaths in seconds 20–55. On
+the 46 recordings with sufficient airflow-defined breaths, the
+fixed weighting reached r ≥ 0.90 in 27. The 40 mm model with
+100 ms packets and 0.10 mm of lost motion gave a visible setup and
+fit all observed movement in 66 of 80 recordings. Twenty of the 36
+scored modeled recordings reached r ≥ 0.90. Their raw weighted
+tape r was 0.919 on the same recordings. The median peak delay shifted
+from near zero on the weighted tape to 0.178 s for the model.
+
+Across 74 recordings with usable electrical impedance tomography
+(EIT) aeration, whole-window r was 0.899 for the original weighting
+and 0.911 for equal weights on the published alignment. Both exceeded
+waist alone when shifting that alignment by ±0.25 s. These results
+measure tape motion and a simulated linkage against airflow and
+aeration. The archive has no Polar or Vernier recordings and no
+deliberate four-second holds.
+
+**Sources.** [Reproduce the transfer and amplitude scoring](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-the-chest-and-waist-drive-to-a-separate-respiratory-archive) · [PhysioNet expiratory occlusion archive](https://doi.org/10.13026/d767-e709)
+
 ### Can one setup leave enough room for both shallow and deep breaths?
 
 **Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.

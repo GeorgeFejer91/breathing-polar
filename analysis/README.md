@@ -2163,6 +2163,78 @@ Vernier was recorded in this archive.
 
 [Reproduce the comparison](benchmark_circumference_linkage.py) · [PhysioNet recordings and protocol](https://doi.org/10.13026/25q9-y416)
 
+### Transfer the chest-and-waist drive to a separate respiratory archive
+
+Use the 80 raw `PQ_rawData/SubjectN.csv` files, the corresponding 80
+`Processed_Dataset/ProcessedData_SubjectNN.csv` files and the
+`SHA256SUMS.txt` from the v1.0.0 release. Put the CSVs and manifest in
+one local directory. The script verifies both input files for each
+subject against the manifest. The second release used a separate
+acquisition protocol from the original 30-person tape archive. The
+public files do not establish whether any individuals enrolled twice.
+[PhysioNet expiratory occlusion archive](https://doi.org/10.13026/d767-e709)
+
+```powershell
+uv run analysis/benchmark_circumference_transfer.py <archive-directory>
+```
+
+Use the original acquisition clock before the scheduled start of CPAP.
+The acquisition used a mask and a rapid expiratory shutter even in
+this first, unpressurized block. Use seconds 2–20 for the scales and
+seconds 20–55 for scoring, with complete breaths only. The tape output
+at each 100 Hz tick uses the latest available measurement. Exclude a
+recording with inadequate coverage. The airflow analysis also excludes
+recordings with too few complete breaths.
+
+Reconstruct signed flow with the release's Venturi equation and
+pressure offsets. Integrate the measured flow. Use minima of the
+volume minus an 8.01 s centered mean, with 0.05 L prominence and at
+least 1 s between minima, to identify completed breaths. Keep the
+original within-breath integrated volume for scoring. Require both
+rise and fall of at least 0.10 L, two qualifying setup breaths and
+three qualifying later breaths. The centered mean is an offline
+reference-label step. It never feeds the tape or rotor estimate.
+
+Freeze the chest weight at 0.25 for the transfer test. Compare fixed
+chest weights 0, 0.5, 0.75 and 1 on the same recordings. Give each
+method its own range from setup and compare each signed rise and fall
+against the separately scaled airflow reference. Report medians across
+wearers of within-breath correlation, turn gains, peak delay and peak
+phase locking. A secondary comparison uses the full later waveform
+against electrical impedance tomography (EIT) aeration. Verify a
+unique 100-sample match of pressure and both tapes at the processed
+file's origin to recover the raw clock origin. Retain the release's
+airflow-to-EIT alignment and compare it with fixed ±0.25 s offsets.
+Score EIT whenever its samples and the tape qualify, including when
+too few breaths qualify under the flow criteria.
+
+Carry over the 40 mm drum, neutral at −2.5 mm, gear choices 2:1, 3:1
+and 4:1, and 5° minimum setup span. Simulate 100 ms packet delivery
+with 0.10 mm lost motion and use only the early tape segment for
+choosing a ratio and estimating gain. In the model the same setup
+motion is replayed with the selected gear. A physical implementation
+would collect a fresh Polar setup after setting that gear.
+
+All 80 had usable tape coverage. The complete-breath requirement left
+46 people and 297 qualifying breaths for the 25% chest calculation.
+Agreement reached median r = 0.919 and peak phase locking of 0.993.
+The same weights beat waist alone in 39 of 45 recordings with both
+single-tape comparisons available. The median matched gain in r was
+0.017. In the 74 matched EIT recordings, r was 0.899 at the release
+alignment and 0.872 and 0.833 at the shifted times. Equal weighting
+returned median r = 0.919 against airflow-derived volume and 0.911
+against EIT at the release alignment.
+
+The modeled 40 mm rotor could achieve the setup span and fit the
+observed travel in 66 of 80 cases. In the 36 cases with both rotor
+coverage and eligible airflow, it reached r = 0.907 and phase locking
+of 0.991, compared with r = 0.919 from the same raw weighted tape
+motion. The median paired change was −0.008 in r. Median peak delay
+was 0.178 s, while rise and fall gain were 0.689 and 1.263. The
+correlation result does not establish accurate gains or physical
+H10 performance. The source has no Vernier recordings or
+wearer-directed holds.
+
 ### Keep one neutral through the full chest-and-waist travel
 
 ```powershell
