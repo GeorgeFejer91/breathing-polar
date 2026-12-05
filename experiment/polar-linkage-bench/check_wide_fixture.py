@@ -16,14 +16,14 @@ SOURCE = HERE / "fixture.scad"
 POSES_MM = (-20, -10, 0, 10, 20)
 
 
-def render(openscad, target, part, **parameters):
+def render(openscad, target, part, *, source=SOURCE, **parameters):
     arguments = ["-o", str(target), "-D", f'part="{part}"']
     if target.suffix == ".stl":
         arguments.extend(["--export-format", "binstl"])
     for key, value in parameters.items():
         arguments.extend(["-D", f"{key}={value}"])
     completed = subprocess.run(
-        [openscad, *arguments, str(SOURCE)], capture_output=True, text=True, timeout=180
+        [openscad, *arguments, str(source)], capture_output=True, text=True, timeout=180
     )
     log = completed.stdout + completed.stderr
     if (
@@ -45,17 +45,17 @@ def triangles(path):
     ]
 
 
-def verify_drum(mesh):
+def verify_mesh(mesh, height_mm):
     edges = Counter()
     neighbors = defaultdict(set)
     for face in mesh:
         if len(set(face)) != 3:
-            raise ValueError("The drum has a degenerate triangle")
+            raise ValueError("The part has a degenerate triangle")
         for a, b in pairwise((*face, face[0])):
             edges[a, b] += 1
             neighbors[a].add(b)
     if any(n != 1 or edges[b, a] != 1 for (a, b), n in edges.items()):
-        raise ValueError("The wide drum is not a closed, consistently oriented mesh")
+        raise ValueError("The part is not a closed, consistently oriented mesh")
     reached = set()
     pending = [next(iter(neighbors))]
     while pending:
@@ -64,9 +64,9 @@ def verify_drum(mesh):
             reached.add(vertex)
             pending.extend(neighbors[vertex] - reached)
     if len(reached) != len(neighbors):
-        raise ValueError("The drum contains disconnected geometry")
-    if (min(v[2] for v in reached), max(v[2] for v in reached)) != (0, 18):
-        raise ValueError("The drum changed height or is not lying on the print plane")
+        raise ValueError("The part contains disconnected geometry")
+    if (min(v[2] for v in reached), max(v[2] for v in reached)) != (0, height_mm):
+        raise ValueError("The part changed height or is not lying on the print plane")
 
 
 def clearance(openscad, directory, travel, probe_offset=0):
@@ -87,7 +87,7 @@ def verify(openscad):
         mesh_path = directory / "wide-drum.stl"
         render(openscad, mesh_path, "wide_drum")
         rebuilt = triangles(mesh_path)
-        verify_drum(rebuilt)
+        verify_mesh(rebuilt, height_mm=18)
         shipped = triangles(HERE / "wide-drum.stl")
         if {tuple(sorted(face)) for face in rebuilt} != {
             tuple(sorted(face)) for face in shipped

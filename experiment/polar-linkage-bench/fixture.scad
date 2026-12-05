@@ -191,5 +191,7 @@ else if (part == "wide_report")
     echo(travel_mm = travel_mm,
          rear_wrap_degrees = wide_anchor_angle + rotation_degrees,
          front_wrap_degrees = wide_anchor_angle - rotation_degrees,
-         minimum_wrap_degrees = minimum_wrap);
+         minimum_wrap_degrees = minimum_wrap,
+         drive_tangent_x_mm = pitch_radius_mm,
+         drive_plane_mm = drum_z + rear_groove_z);
 else assert(false, "Unknown part.");

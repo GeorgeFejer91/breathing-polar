@@ -132,6 +132,51 @@ around a fixed-radius pulley give carriage displacement
 by 1 mm should move the carriage by 0.5 mm and turn the 15 mm H10
 drum by about 1.91°. [Moving-pulley constraint](https://www.ce.jhu.edu/dalrymple/classes/202/Pulley_Lab.pdf)
 
+### Build the moving carriage
+
+Print the [carriage](combiner-carriage.stl) and [sheave](combiner-sheave.stl)
+flat at full size. The carriage fits the four M3 holes on a 20 × 20 mm
+pattern on an MGN12H block. Use a vertical rail at least 100 mm long.
+A centered 100 mm rail leaves a nominal 7.1 mm of block travel reserve
+at each ±20 mm endpoint. Set stops on the test stand before reaching
+the rail ends. [MGN12H drawings](https://www.hiwin.com/wp-content/uploads/HIWIN-Linear-Guideway-Catalog.pdf#page=91)
+
+1. Insert an M4 nut in the pocket under the printed carriage before
+   mounting it. Attach the carriage to the block with four M3 pan-head
+   screws. The plate leaves 2.5 mm below the head. Pick the screw length
+   so its engagement fits the block's 3.5 mm thread depth. Check that
+   all heads sit flush or below the printed face.
+2. Seat a 625 bearing in the sheave with its open bearing pocket
+   facing the plate. Use a smooth 5 mm outer, 4 mm inner sleeve about
+   8 mm long around the M4 axle screw. Between screw head and plate,
+   clamp the bearing's inner ring between two 2 mm spacers with 5 mm
+   bores. Check that the screw engages the captive nut without
+   protruding toward the steel block. The sheave should rotate freely
+   after tightening, with the spacers touching only the inner ring.
+   Measure the bearing seat and adjust `bearing_pocket_mm` for your
+   print if the outer ring can shift in the sheave.
+   [625 bearing dimensions](https://www.skf.com/dk/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings/productid-625)
+3. Run a single 1 mm cord under the sheave. Put the stage attachments
+   directly above its tangents, 11 mm to either side of the guide
+   centerline. Match their depth to the cord plane. Mount the rail on
+   the same board as the H10 fixture, directly below its right-hand
+   tangent. The modeled cord plane is 25 mm in front of the board,
+   matching the wide drum's rear groove. Verify that alignment after
+   assembly. The upper carriage eye takes the H10 drive cord. Hang the
+   carriage preload from the lower eye and confirm that all leads stay
+   taut through reversal.
+
+Place the carriage gauge against a flat edge of the printed plate, clear
+of the cord eyes. [OpenSCAD source](combiner.scad) and the CAD check below
+test both travel endpoints, unequal input travel and exchanges at a
+fixed mean. The CAD model omits printed tolerances, knots and preload.
+
+```powershell
+python check_combiner_fixture.py --openscad 'C:\Program Files\OpenSCAD\openscad.com'
+```
+
+### Set the stages and measure control
+
 Use three calibrated displacement measurements on the fixed board, one
 for each input and one for the carriage. At the middle Polar setup
 position, use each input reading as its zero. Use the same positive
@@ -168,15 +213,25 @@ determine the actual extrema and durations. Enter the window under
 the report to check drift separately.
 
 The [chest-and-waist tape comparison](../../analysis/README.md#combine-chest-and-waist-circumference-against-airflow)
-also gives a candidate for the two-input rig. For a 25% chest and 75%
-waist mixture with a fourfold overall reduction, feed the equal-average
-pulley with one-eighth of the measured chest excursion at stage A and
-three-eighths of the waist excursion at stage B. A 16 mm chest-only or
-waist-only excursion would give 1 mm or 3 mm at the carriage. Measure A
-and B after those reductions and check both rises and falls. With the
-same motion, compare the effects of completed 100 and 360 ms packets
-when they are available. Record the full travel, including whether the
-physical neutral leaves room for high and low breaths.
+used 25% chest and 75% waist movement. To reproduce it with independently
+driven bench stages, divide the chest excursion by `2R` for stage A and
+multiply the waist excursion by `3/(2R)` for stage B, where `R` is the
+desired overall reduction. The moving pulley then averages those stage
+positions. The table gives positive examples for 16 mm of movement at
+each original input. Use the same signed factors for negative travel.
+
+| Overall reduction | A for chest only | B for waist only | Carriage from chest only | Carriage from waist only |
+|---|---:|---:|---:|---:|
+| 2:1 | 4 mm | 12 mm | 2 mm | 6 mm |
+| 3:1 | 2.667 mm | 8 mm | 1.333 mm | 4 mm |
+| 4:1 | 2 mm | 6 mm | 1 mm | 3 mm |
+
+Record the actual A and B stage positions after conversion. The carriage
+parts average these measured positions. A physical transmission from
+wearable chest and waist tapes still needs to be qualified. With the
+same stage motion, compare completed 100 and 360 ms packets when they
+are available. Keep the ratio fixed and record how much room the
+physical neutral leaves for high and low breaths.
 
 For a wider-range prototype, use the
 [fixed-neutral travel test](../../analysis/README.md#keep-one-neutral-through-the-full-chest-and-waist-travel).
@@ -193,5 +248,11 @@ Perform the regular three-position Polar setup after setting the ratio
 and neutral. Keep both fixed during the run. At the middle and at the
 high and low levels, reverse by 0.5 mm of combined tape motion and hold
 each position for four seconds. At 4:1 this reversal corresponds to
-0.125 mm nominal carriage movement. The independent gauge and the H10
-report how much of that movement actually reaches the feedback.
+0.125 mm nominal carriage movement. Move both stages by 0.125 mm in
+the same direction for that combined step, or move only one stage by
+0.25 mm to test its contribution to the same carriage step. The
+independent gauge and the H10 report how much movement reaches the
+carriage and the feedback. Keep the condition name fixed across related
+one-input plateaus so `single_input_steps` reports their gains. For a
+combined step, divide the change between its two recorded plateau
+levels by the change in the measured input mean.
