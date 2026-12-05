@@ -1560,6 +1560,46 @@ and full transfer from the stage mean to the carriage.
 
 **Sources.** [Assembly dimensions and printable parts](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#convert-raw-tape-motion-before-the-averaging-pulley) · [Reproduce the geometry checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/check_tape_reducer.py) · [Record and score the five gauges](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#record-the-raw-tape-inputs-with-the-three-displacement-gauges)
 
+### Do faster packets help the chest-and-waist mount?
+
+**Plain language.** We fed recorded chest and waist tape motion through
+the simulated mount and the live feedback code. With modeled 200 Hz
+delivery, the live timing adjustment followed normal and deep breaths
+well. It also reached **r = 0.919** against an independent aeration
+recording, while reproducing about 80% of its rise and fall. A shorter
+prediction tracked panting and entered the simulated box holds faster.
+Panting still fell well below 0.90.
+
+| Reference | Live timing r | Shorter prediction r |
+|---|---:|---:|
+| Normal airflow | 0.927 | 0.8997 |
+| Deep airflow | 0.948 | 0.936 |
+| Panting airflow | −0.097 | 0.467 |
+| Seated airflow | 0.895 | 0.890 |
+| Seated aeration | 0.919 | 0.8998 |
+
+**Technical calculation.** Model 36 XYZ samples per packet at 200 Hz,
+one update every 180 ms, and a 10 Hz display. Use the fixed 25% chest,
+75% waist weights, a 40 mm travel limit, and 0.10 mm carriage play.
+The live timing adjustment uses up to three packets. The shorter
+prediction uses consistent movement across the last three 30 ms blocks
+within one packet. The table shows median signed correlation across
+19 normal or deep, 20 panting, 36 seated airflow, and 29 seated
+aeration recordings. Take the median across three packet start offsets
+for each wearer before aggregating. At all three offsets, 12/19 normal,
+13/19 deep and 16/29 aeration recordings reached 0.90 with the live
+timing adjustment. Its phase locking was 0.987, 0.994 and 0.982.
+Rise/fall gains were 0.879/1.070, 0.917/0.954, and 0.812/0.778.
+
+In the simulated 4:1 box program, the shorter prediction reduced worst
+first-second error from 0.395 to 0.139 mm. Its worst final-second error
+was 0.089 mm, compared with 0.064 mm for the live adjustment. These
+are modeled packets and carriage positions. The archives supply tape,
+airflow and aeration signals. The physical mount still needs tests
+against Vernier and independently verified holds.
+
+**Sources.** [Reproduce packet timing, gains and holds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-the-weighted-mount-through-the-live-packet-tracker) · [Measured H10 packet size at 200 Hz](https://arxiv.org/html/2611.30774v1#S2.SS1)
+
 ### Can one setup leave enough room for both shallow and deep breaths?
 
 **Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.

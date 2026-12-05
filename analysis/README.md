@@ -2344,6 +2344,69 @@ readout, with no measured slack, strap relaxation, or wearer trial.
 
 [Reproduce the fixed-neutral and reversal checks](benchmark_linkage_headroom.py) · [PhysioNet recordings](https://doi.org/10.13026/25q9-y416)
 
+### Replay the weighted mount through the live packet tracker
+
+```powershell
+uv run analysis/benchmark_linkage_packets.py <circumference-flow-root> --independent-archive <circumference-transfer-root>
+```
+
+Use the two [checksummed tape archives](#transfer-the-chest-and-waist-drive-to-a-separate-respiratory-archive)
+and the 40 mm drive with the same 25% chest and 75% waist weights,
+2:1, 3:1 or 4:1 setup-only ratio selection, and 0.10 mm carriage play.
+Set the three angular anchors from the 5th, 50th and 95th percentiles
+of modeled setup travel. Use the same anchors for each readout and
+delivery rate. Scale each reference independently. The 100 Hz tape
+measurements supply the last available position at each simulated
+native accelerometer sample. Round the simulated XYZ values to whole mg.
+
+Compare 36-sample packets at 100 Hz and 200 Hz, plus an optimistic
+10-sample control at 100 Hz. The packets arrive as soon as the last
+sample is available. Actual wireless latency and jitter need a
+hardware measurement. Test packet start offsets of zero, one third,
+and two thirds of a packet in whole native samples. Update the display
+at 10 Hz. The direct and timing-adjusted branches run the same
+Python `PacketReadout` used for live feedback. The shorter branches
+use the last 30 ms of each packet, with or without a prediction. That
+prediction compares the means of the final three 30 ms blocks. When
+both successive changes point the same way, it uses the smaller
+slope times packet age plus 15 ms, with a limit of 0.25 setup spans on
+the correction. All four branches retain the extrapolating level scale.
+[Polar H10 sample rates](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md)
+· [Measured 200 Hz packet size](https://arxiv.org/html/2611.30774v1#S2.SS1)
+
+Score only complete post-setup breaths in the normal breathing
+recordings. Start deep breathing and panting scores after the first
+second so all packet schedules have stabilized. In the independent
+seated archive, score separately against integrated airflow and EIT
+aeration after matching shared pressure and tape samples across releases.
+For each condition, take the median over packet offsets per person and then
+the median across people. Report the number reaching r ≥ 0.90 at
+every offset. The synthetic bench section follows the
+4:1 motion program's eight four-second box holds with 0.10 mm play and
+seeded 1 mg SD XYZ noise. It compares each held height with the commanded
+carriage position during the first and final seconds, and measures drift
+between the median from 1–1.5 s and the final-second median.
+
+| Reference at 180 ms modeled delivery | People scored | Live direct r | Live timing adjustment r | Shorter prediction r |
+|---|---:|---:|---:|---:|
+| Normal breathing, airflow | 19 | 0.823 | 0.927 | 0.8997 |
+| Deep breathing, airflow | 19 | 0.848 | 0.948 | 0.936 |
+| Panting, airflow | 20 | −0.092 | −0.097 | 0.467 |
+| Independent seated airflow | 36 | 0.827 | 0.895 | 0.890 |
+| Independent seated aeration | 29 | 0.791 | 0.919 | 0.8998 |
+
+With the live timing adjustment at 180 ms, 12/19 normal, 13/19 deep,
+and 16/29 aeration comparisons reached r ≥ 0.90 at all three packet
+offsets. Median phase locking was 0.987, 0.994, and 0.982 respectively.
+Rise/fall gains were 0.879/1.070, 0.917/0.954, and 0.812/0.778.
+The same estimate gave 0.737/1.358 against independent airflow.
+At 360 ms, its normal, deep, and aeration correlations were
+0.910, 0.903, and 0.854. In the synthetic box program, the shorter
+prediction reduced worst first-second error at 180 ms from 0.395 to
+0.139 mm and increased worst final-second error from 0.064 to 0.089 mm.
+Worst measured drift in those simulated holds was 0.010 and 0.013 mm
+respectively. These results use modeled hardware and packet delivery.
+
 ### Compare relative outward chest movement with strip extension
 
 ```powershell
