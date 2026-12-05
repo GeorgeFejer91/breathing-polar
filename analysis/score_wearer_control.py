@@ -520,6 +520,8 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 if not isinstance(event["airflow_verified"], bool):
                     raise ValueError("airflow_verified must be boolean")
                 detail["airflow_verified"] = event["airflow_verified"]
+                if "airflow_coverage" in event:
+                    detail["airflow_coverage"] = event["airflow_coverage"]
                 selected &= time >= event_bounds[0] + settle
                 summarize = hold
             elif kind == "transition":

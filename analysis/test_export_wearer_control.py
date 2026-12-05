@@ -635,7 +635,9 @@ class WearerExportTest(unittest.TestCase):
                 COMPARISON_LEVELS[1],
             )
 
-    def add_review_streams(self, *, incomplete=False, sequence_gap=False):
+    def add_review_streams(
+        self, *, incomplete=False, sequence_gap=False, flow_gap=None
+    ):
         times = [6.5, 6.7, 7.8, 12.1, 12.2, 15, 21, 21.1]
         commands = [
             "block voluntary box",
@@ -659,6 +661,9 @@ class WearerExportTest(unittest.TestCase):
         ]
         air_time = np.arange(221) / 10
         airflow = np.where((air_time >= 8) & (air_time <= 12), 0.0, 0.15)
+        if flow_gap is not None:
+            start, end = flow_gap
+            airflow[(air_time >= start) & (air_time <= end)] = np.nan
         with self.xdf.open("ab") as file:
             file.write(
                 xdf_stream(
@@ -704,10 +709,17 @@ class WearerExportTest(unittest.TestCase):
         }
         release["review"] = {"status": "rejected"}
         draft_path.write_text(json.dumps(draft), encoding="utf-8")
-        finalize(root, events)
+        with self.assertRaisesRegex(ValueError, "qualified maximum airflow gap"):
+            finalize(root, events)
+        self.assertFalse(events.exists())
+        finalize(root, events, max_airflow_gap_s=0.11)
         blocks = json.loads(events.read_bytes())["blocks"]
         self.assertEqual(len(blocks[0]["events"]), 1)
         self.assertEqual(blocks[0]["events"][0]["start_s"], 8)
+        coverage = blocks[0]["events"][0]["airflow_coverage"]
+        self.assertGreaterEqual(coverage["samples"], 39)
+        self.assertAlmostEqual(coverage["max_gap_s"], 0.1)
+        self.assertEqual(coverage["allowed_gap_s"], 0.11)
         result = score(
             load_samples(self.samples),
             blocks,
@@ -717,7 +729,33 @@ class WearerExportTest(unittest.TestCase):
         )
         tested_hold = result["blocks"][0]["events"][0]
         self.assertTrue(tested_hold["airflow_verified"])
+        self.assertEqual(tested_hold["airflow_coverage"], coverage)
         self.assertAlmostEqual(tested_hold["outputs"]["display"]["level_mae"], 0.2)
+
+    def test_blind_review_rejects_a_gap_anywhere_in_a_verified_hold(self):
+        for flow_gap in ((8, 8.5), (9.5, 10.1), (11.4, 12)):
+            with self.subTest(flow_gap=flow_gap):
+                self.make_recording()
+                self.add_review_streams(flow_gap=flow_gap)
+                root = self.xdf.with_name(f"review-{flow_gap[0]}")
+                draft_review(
+                    self.xdf, "session-markers", root, 0.005, "session-airflow", "L/s"
+                )
+                path = root / "review.json"
+                draft = json.loads(path.read_bytes())
+                hold, release = draft["review_blocks"][0]["opportunities"]
+                hold["review"] = {
+                    "status": "accepted",
+                    "start_s": 8,
+                    "end_s": 12,
+                    "airflow_verified": True,
+                }
+                release["review"] = {"status": "rejected"}
+                path.write_text(json.dumps(draft), encoding="utf-8")
+                events = root / "events.json"
+                with self.assertRaisesRegex(ValueError, "high: airflow gap"):
+                    finalize(root, events, max_airflow_gap_s=0.11)
+                self.assertFalse(events.exists())
 
     def test_review_refuses_a_truncated_or_missing_marker(self):
         for defect, message in (

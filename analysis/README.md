@@ -1666,6 +1666,14 @@ drift and gain measurements as separate observations in the Polar study.
 The archive has neither H10 nor Vernier waveforms.
 [Study and mask protocol](https://doi.org/10.1016/j.dib.2024.110386)
 
+To check the [wearer review's airflow coverage rule](#record-and-review-wearer-control-events),
+use the middle four seconds of the 26 windows at 0.25 L/s. On each
+window's original finite, unique airflow timestamps, include both
+window edges when finding the longest gap. At a 50 ms test limit,
+all 26 passed and the largest gap was 35 ms. Removing samples within
+0.25 s of each midpoint caused all 26 to fail. This checks coverage on
+recorded timestamps and synthetic dropouts.
+
 ### Compare fixed readouts on independent human plateaus
 
 Run `uv run analysis/audit_foster_holds.py <directory-with-FOSTER-CSVs>`.
@@ -3331,13 +3339,21 @@ For a transition omit `airflow_verified` and optionally record
 
 Keep the independent reviews and the adjudicated review according to
 the protocol. The following command builds the scorer's `events.json`
-from the adjudicated decisions and reviewed intervals. Unresolved
-opportunities, incomplete marker streams, and missing recorded airflow
-for an airflow-verified hold are all reported explicitly.
+from the adjudicated decisions and reviewed intervals. For verified holds,
+freeze a maximum allowable gap from the qualified airflow acquisition
+before scoring. The example uses 50 ms. The command uses finite samples
+on the original synchronized clock and checks gaps at the start, inside,
+and at the end of each reviewed hold. It records the sample count, largest
+gap, and allowed maximum in the event and scorer output. Reviewers
+still decide whether the airflow showed a hold.
 
 ```powershell
-uv run analysis/wearer_control_markers.py finalize session-review events.json
+uv run analysis/wearer_control_markers.py finalize session-review events.json --max-airflow-gap-s 0.05
 ```
+
+Unresolved opportunities, incomplete marker streams, and insufficient
+airflow coverage are reported explicitly. A belt plateau with unverified
+airflow can still be scored descriptively.
 
 Pass `events.json` and the separate `samples.csv` for the same recording
 to the [wearer-control scorer](#score-a-wearer-directed-recording).

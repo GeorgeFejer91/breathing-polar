@@ -245,9 +245,17 @@ def draft_review(
         staged.rename(destination)
 
 
-def finalized_events(draft, airflow_times):
+def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
     if draft.get("schema") != REVIEW_SCHEMA or not draft["review_blocks"]:
         raise ValueError("Expected a wearer-control review with operator blocks")
+    if max_airflow_gap_s is not None and not (
+        np.isfinite(max_airflow_gap_s) and max_airflow_gap_s > 0
+    ):
+        raise ValueError(
+            "The qualified maximum airflow gap must be positive and finite"
+        )
+    if not np.isfinite(airflow_times).all() or np.any(np.diff(airflow_times) <= 0):
+        raise ValueError("Airflow sample times must be finite and strictly increasing")
     output = []
     for block in draft["review_blocks"]:
         scored = {
@@ -281,17 +289,31 @@ def finalized_events(draft, airflow_times):
                 verified = review["airflow_verified"]
                 if not isinstance(verified, bool):
                     raise ValueError("airflow_verified must be an explicit boolean")
-                if verified and (
-                    not draft["airflow"]
-                    or np.count_nonzero(
-                        (airflow_times >= start) & (airflow_times <= end)
-                    )
-                    < 2
-                ):
-                    raise ValueError(
-                        "An airflow-verified hold needs recorded airflow during the interval"
-                    )
                 event["airflow_verified"] = verified
+                if verified:
+                    first = np.searchsorted(airflow_times, start)
+                    stop = np.searchsorted(airflow_times, end, side="right")
+                    observed = airflow_times[first:stop]
+                    label = opportunity["label"]
+                    if not draft["airflow"] or len(observed) < 2:
+                        raise ValueError(
+                            f"{label}: an airflow-verified hold needs recorded airflow"
+                        )
+                    if max_airflow_gap_s is None:
+                        raise ValueError(
+                            f"{label}: supply the qualified maximum airflow gap"
+                        )
+                    gap = float(np.max(np.diff(np.r_[start, observed, end])))
+                    if gap > max_airflow_gap_s + 1e-9:
+                        raise ValueError(
+                            f"{label}: airflow gap {gap:.6g} s exceeds the qualified limit "
+                            f"of {max_airflow_gap_s:.6g} s"
+                        )
+                    event["airflow_coverage"] = {
+                        "samples": len(observed),
+                        "max_gap_s": gap,
+                        "allowed_gap_s": max_airflow_gap_s,
+                    }
             elif event["kind"] == "transition":
                 after_hold = review.get("after_hold", False)
                 if not isinstance(after_hold, bool):
@@ -304,7 +326,7 @@ def finalized_events(draft, airflow_times):
     return {"blocks": output}
 
 
-def finalize(directory, destination):
+def finalize(directory, destination, *, max_airflow_gap_s=None):
     draft = json.loads((directory / "review.json").read_bytes())
     with (directory / "reference.csv").open(encoding="utf-8", newline="") as file:
         stamps = np.array(
@@ -316,7 +338,7 @@ def finalize(directory, destination):
                 and np.isfinite(float(row["value"]))
             ]
         )
-    result = finalized_events(draft, stamps)
+    result = finalized_events(draft, stamps, max_airflow_gap_s=max_airflow_gap_s)
     with destination.open("x", encoding="utf-8") as file:
         json.dump(result, file, indent=2, allow_nan=False)
         file.write("\n")
@@ -337,6 +359,11 @@ def main():
     finish = mode.add_parser("finalize")
     finish.add_argument("review_directory", type=Path)
     finish.add_argument("events", type=Path)
+    finish.add_argument(
+        "--max-airflow-gap-s",
+        type=float,
+        help="Qualified gap limit for an airflow-verified hold",
+    )
     args = parser.parse_args()
     try:
         if args.mode == "record":
@@ -355,7 +382,11 @@ def main():
                 args.airflow_channel,
             )
         else:
-            finalize(args.review_directory, args.events)
+            finalize(
+                args.review_directory,
+                args.events,
+                max_airflow_gap_s=args.max_airflow_gap_s,
+            )
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")
 

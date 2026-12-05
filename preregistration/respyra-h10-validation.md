@@ -197,6 +197,11 @@ movement after settling, then measure response delay on release. Count
 missed or reversed movements and unavailable output in the control results.
 Compare each wearer’s outcomes across posture and refit conditions.
 Use airflow for claims about whether a physiological hold occurred.
+Freeze the largest allowable gap from the qualified airflow acquisition
+before scoring. For each airflow-verified interval, retain the finite
+sample count and the largest gap, including the gaps at both boundaries.
+Intervals with insufficient airflow coverage can be described as belt
+observations with unverified airflow.
 Review sustained force and airflow disagreements with the existing
 [known-load reference check](../analysis/README.md#check-the-vernier-force-reference-before-scoring-holds)
 and acquisition notes while blinded to Polar. The

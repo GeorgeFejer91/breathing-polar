@@ -1703,7 +1703,8 @@ clipping at the screen edges reduced the displayed gain to 0.714.
 also showed a steady aeration signal. In **5 of 26** windows, the aeration
 signal still moved by more than one tenth of the wearer’s usual breathing
 range. Use airflow to help confirm when a hold occurred. Measure how
-faithfully Polar follows the held Vernier level separately.
+faithfully Polar follows the held Vernier level separately. Before
+counting a hold as verified, check that airflow was recorded throughout.
 
 **Technical calculation.** Screen the first minute of 20 seated
 recordings with instructed holds and measured mask airflow. Select
@@ -1715,10 +1716,13 @@ breathing span. The five windows above 0.10 spans stayed above that
 threshold after shifting the scoring window by ±0.5 s. At 0.20 and
 0.30 L/s the counts were 2 of 13 and 5 of 27. These exploratory
 thresholds apply to the archive’s airflow signal. Aeration can change
-with internal air redistribution or movement. The archive has no
+with internal air redistribution or movement. For the coverage check,
+all 26 original windows passed a 50 ms airflow gap limit, including
+their start and end. The longest gap was 35 ms. Removing half a second
+of samples from each window caused all 26 to fail. The archive has no
 Polar H10 or Vernier recordings.
 
-**Sources.** [Reproduce the aeration comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-quiet-airflow-with-held-aeration) · [PhysioNet aeration and airflow archive](https://doi.org/10.13026/e4dt-f689)
+**Sources.** [Reproduce the aeration comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-quiet-airflow-with-held-aeration) · [Review airflow coverage](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-and-review-wearer-control-events) · [PhysioNet aeration and airflow archive](https://doi.org/10.13026/e4dt-f689)
 
 ### Does strong waveform agreement transfer when the breathing pattern changes?
 
