@@ -161,6 +161,30 @@ distance from the axle. Score the waveform and small adjustments at the
 selected position before trying software compensation.
 [Off-axis model and comparison](../../analysis/README.md#check-acceleration-from-an-h10-mounted-away-from-the-axle)
 
+The [offset scorer](../../analysis/README.md#estimate-the-h10-offset-from-a-drum-gauge)
+uses a three-mark `--rotor-axis-setup` with `--record-raw-osc`, one
+independent four-contact timing mark, and two disjoint sweeps on the same
+fixed shaft. Record actual drum rotation in the third `PolarLinkageTravel`
+column as equivalent cord travel in millimeters, with positive rotation
+matching the Polar high mark. For a rotary encoder, multiply shaft
+angle in radians by the measured drum radius. Use an encoder or gauge
+that observes drum rotation downstream of any play in the cord or linkage.
+Keep the drum and Polar data running before, during and after both sweeps.
+
+Fit across repeated sweeps at more than one speed. Keep a second sequence
+at different speeds for checking, without remounting the sensor. Specify
+window times in seconds after the last timing contact and choose the
+displacement and residual tolerances before scoring. The example uses the
+same windows and tolerances as the generated recording.
+
+```powershell
+uv run analysis/check_rotor_sensor_offset.py bench.xdf bench-polar.setup.json --travel-source-id drum --radius-mm 15 --fit-window 4 10 --check-window 13 20 --clock-tolerance-s 0.002 --max-offset-uncertainty-mm 3 --max-residual-mg 3
+```
+
+Review the recovered offset in the drum's plane, the spread due to clock
+alignment and the independent sweep residual before using the numbers to
+reposition the sensor. Rerun the same comparison after moving the carrier.
+
 ## Test the combined expansion strips
 
 Use two independently positioned stages in place of the two chest

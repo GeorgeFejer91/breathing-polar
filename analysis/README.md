@@ -6081,6 +6081,49 @@ and without motion fit each did so in 8 of 19. Deep phase locking was
 The tape and airflow came from people. The device placement, mechanical
 response and displayed heights were modeled.
 
+### Estimate the H10 offset from a drum gauge
+
+Run the [bench recording procedure](../experiment/polar-linkage-bench/README.md#check-the-h10-position-relative-to-the-axle)
+with a fixed rotor, a measured drum radius and an independent rotary or
+travel gauge at the drum. Use the existing `PolarLinkageTravel` stream's
+third column for the drum's equivalent cord travel in mm. Keep the four
+independent contact marks before the two sweep windows. The scorer loads
+the exact OSC packets, the Polar rotor-axis setup and the XDF clock fits.
+It uses the device clock for native samples and the contact clock to
+bracket their relation to the drum gauge. [Independent timing-mark check](#identify-a-setup-timing-mark-in-raw-polar-packets)
+
+Resample the independent drum gauge at 100 Hz and use an 11-sample cubic
+fit for angle, speed and acceleration. Within each sweep the maximum
+gauge gap is 25 ms. Require continuous Polar coverage at the configured
+native rate. Project the Polar readings into the two calibrated drum
+axes. Let `θ` be drum travel divided by radius and `z` the projected pair
+written as a complex number. Fit `z = c exp(iθ) + b − (θ′² + iθ″) r/g`.
+Here `c` captures the magnitude and phase of the gravity response, `b`
+captures constant bias, and the real and imaginary parts of `r` are the
+offset in millimeters toward the setup up and turning directions.
+[Fixed-axis acceleration model](https://mechanicsmap.psu.edu/websites/12_rigid_body_kinematics/12-2_fixed_axis_rotation_vector/fixed_axis_rotation_vector.html)
+
+Sweep 33 placements across the independently measured timing bracket
+and five drift values across ±500 ppm. Choose the lowest fitting
+residual on the first sweep. Keep its clock and motion fit frozen on the
+second sweep, and also refit the offset there as a repeatability check.
+Report offset sensitivity across the full clock bracket and across clock
+models within the declared fitting residual limit. Qualify against that
+limit on both sweeps, the clock sensitivity among fitted models, and the
+offset difference on the validation sweep. The reported clock sensitivity
+comes from the sampled clock settings.
+
+In a generated 200 Hz XDF, Polar and the 100 Hz drum gauge used separate
+clocks. The 15 mm drum carried a virtual offset of 12 mm by −8 mm.
+Using the first sweep, the scorer recovered 11.96 mm by −7.95 mm. The
+faster check sweep gave 1.19 mg residual with the fitted offset and
+11.20 mg with the centered model. The check refit differed by 0.17 mm.
+Across the 28 fitting clock models the largest offset difference was
+1.26 mm, compared with 3.41 mm across the full clock sweep. A second
+generated XDF changed the offset between sweeps. The two fitted offsets
+differed by 13.56 mm and failed the repeatability check. Measuring the
+actual H10 position requires a recording from the assembled fixture.
+
 ### Record the exact OSC acceleration packets in the XDF
 
 When using OSC input, add `--record-raw-osc` to the live tracker

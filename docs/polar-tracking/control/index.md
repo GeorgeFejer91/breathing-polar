@@ -3145,6 +3145,29 @@ with correction. The actual H10 mounting offset remains to be measured.
 
 **Sources.** [Reproduce the sensor placement comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-acceleration-from-an-h10-mounted-away-from-the-axle) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/) · [Fixed-axis rotational acceleration](https://openstax.org/books/university-physics-volume-1/pages/10-3-relating-angular-and-translational-quantities)
 
+### How can the bench locate the H10 sensing element?
+
+**Plain language.** The part of the H10 that measures acceleration can
+sit away from the center of its housing. The bench can find its position
+relative to the axle by recording how the Polar readings
+change while an independent gauge measures the actual drum rotation.
+In a generated recording, the scorer recovered **11.96 mm by −7.95 mm**
+from a sensor placed at **12 mm by −8 mm** in the drum's plane.
+
+**Technical calculation.** Match native Polar XYZ samples to a drum
+gauge through the independent four-contact timing mark. In the fitted
+rotor plane, use gauge angle to account for gravity. Fit the remaining
+inward and tangential acceleration as a function of angular speed and
+acceleration. Choose the clock and offset on the first sweep. On a
+separate faster sweep, the generated recording gave **1.19 mg** residual
+with the fitted offset and **11.20 mg** with the centered model. The two
+offset estimates differed by **0.17 mm**. Moving the sensor between
+sweeps in a second generated recording produced a **13.56 mm** discrepancy
+and failed the repeatability check. The actual H10's
+position requires a physical bench recording.
+
+**Sources.** [Reproduce the offset measurement](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#estimate-the-h10-offset-from-a-drum-gauge) · [Physical bench procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#check-the-h10-position-relative-to-the-axle) · [Fixed-axis acceleration model](https://mechanicsmap.psu.edu/websites/12_rigid_body_kinematics/12-2_fixed_axis_rotation_vector/fixed_axis_rotation_vector.html)
+
 ### Can the feedback dot show a small change near a deep hold?
 
 **Plain language.** The wide drum can move farther than the marks used
