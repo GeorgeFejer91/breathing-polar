@@ -1752,6 +1752,58 @@ uv run analysis/benchmark_causal_despike.py
 The same command works with `python` in place of `uv run` when the declared
 dependencies and local pilot exports are available.
 
+### Fit trailing trends without changing the Polar setup scale
+
+```powershell
+uv run analysis/benchmark_causal_trend_filter.py
+```
+
+Keep the vibration-corrected Polar input, its marked rest adjustments,
+frozen scale, and 10 Hz inference times. On the latest five or nine
+ticks, fit heights by penalizing squared differences between adjacent
+levels or adjacent slopes. Use the newest fitted value. Compare penalty
+weights of 2 and 16 and include a five-tick median. The slope penalty
+vanishes on a clean ramp. For the robust slope fit, use three Huber
+reweighting passes with a 0.05-span residual threshold. All fits use
+current and earlier readings and reset on missing data. They preserve
+constant levels both inside and outside the setup range.
+[Penalized least-squares smoothing](https://doi.org/10.1021/ac034173t) · [Huber loss](https://doi.org/10.1214/aoms/1177703732)
+
+For the packet comparisons, take the first available output after each
+completed Polar packet and fit the last three or five such observations.
+Apply the fitted endpoint's correction to the original output until the
+next fresh packet. This prevents a repeated value from acting as several
+separate measurements in the fit. Use the same penalty weights. Compare
+the 24 fits with the median and the original readout.
+
+Select by quiet-window width on the 20 chronological development trials
+and initial uncued break using the existing limits on agreement, gain,
+height error and small movement recovery. A robust five-packet slope fit
+with weight 2 was selected. Evaluate it on the 24 reserved trials and
+the later uncued rests. The 12 repeat-difference pairs compare breathing
+segments from the same wearer under the same cue.
+
+| Reserved metric | Vibration-corrected tilt | Selected five-packet robust fit |
+|---|---:|---:|
+| Signed Vernier r | 0.778 | 0.775 |
+| Phase locking | 0.933 | 0.929 |
+| Rise / fall gain | 0.991 / 1.006 | 1.030 / 1.039 |
+| Peak / trough MAE in setup spans | 0.367 / 0.323 | 0.375 / 0.330 |
+| Median quiet-window width | 0.351 | 0.324 |
+| Low quiet windows meeting the height and width thresholds | 0 of 12 | 0 of 12 |
+| Small uncued movements, matched direction | 19 of 51 | 23 of 51 |
+| Changes in uncued pace | 2 of 65 | 2 of 65 |
+| Correlation of waveform differences under the same cue | 0.246 | 0.240 |
+
+The fit reduced paced r in both wearers and worsened peak and trough
+height error. In clean simulated four-second holds, it preserved the
+settled heights and both 0.06-span adjustments. Its worst first-second
+MAE was 0.115 spans. With periodic variation and single-tick spikes
+added to the input, its widest final second covered 0.200 spans versus
+0.169 on the original. The lower quiet-window width in the pilots did
+not restore correct held heights. The pilots used Vernier-driven
+feedback. Deliberate holds with Polar-driven feedback remain to be tested.
+
 ### Can nonlinear corrections transfer across wearers?
 
 Run `uv run analysis/benchmark_volitional_nonlinear.py`. The output is

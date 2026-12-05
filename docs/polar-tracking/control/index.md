@@ -1431,6 +1431,30 @@ We tried smoothing just the part of the pause-trained estimate that responds to 
 
 We also changed how the latest 12 raw accelerometer samples in each completed H10 packet are combined before estimating tilt. Three estimates that give outliers less weight all reduced paced correlation (0.747–0.751 versus 0.752 with an ordinary mean). The spatial median reduced typical movement in the 12 later quiet windows from 0.307 to 0.278 setup spans, but none met the 0.10-span steadiness threshold. When we injected a single 80 mg acceleration spike into every packet tail in a simulation, the spatial median reduced the largest late-hold error from 0.084 to about 0.0001 spans. It handled isolated spikes better, while the quiet-window discrepancies in the pilots persisted. [Robust packet benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_location.py)
 
+### Does fitting a short trend preserve the height of feedback?
+
+**Plain language.** We fitted a smoother path through recent Polar
+readings while allowing a steady level to stay where the wearer held it.
+The setting chosen on earlier data followed **23 of 51** small uncued
+movements in the right direction, up from **19 of 51**. It still passed
+**0 of 12** low, quiet windows for both height and steadiness. Correlation
+against Vernier changed from **0.778 to 0.775**, and peak and trough
+heights were slightly less accurate.
+
+**Technical calculation.** Penalize jumps between fitted heights or
+changes in their slopes over the latest five or nine 10 Hz ticks, or
+three or five completed packets. Use only the newest fitted value. The
+selected robust five-packet slope fit used penalty weight 2 and reduced
+the influence of deviations above 0.05 setup spans. Across 24 reserved
+trials, it gave phase locking of **0.929** versus **0.933** and rise/fall
+gains of 1.030 / 1.039 versus 0.991 / 1.006. Correlation of differences
+between attempts under the same cue was **0.240** versus 0.246. Simulated
+high and low levels stayed at their measured height once the fit settled.
+The fit took longer to reach those heights, with a first-second mean
+absolute error of up to **0.115 setup spans** in the clean simulation.
+
+**Sources.** [Reproduce the trailing trend comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-trailing-trends-without-changing-the-polar-setup-scale) · [Penalized least-squares smoothing](https://doi.org/10.1021/ac034173t) · [Play Polar and Vernier on a reserved trial](../../?plot=control&readout=control_packet_coupling&pilot=2&condition=normal&repeat=5#waveform-comparison)
+
 ### Can more samples make each Polar packet less noisy?
 
 **Plain language.** The live readout averages the last 12 measurements in each 36-sample H10 packet. We tried fitting a line across the whole packet and reading it at the midpoint of those same 12 measurements. This uses more samples without waiting for another packet. The fit chosen on earlier data reached **r = 0.759** against Vernier, up from **0.757**. Its feedback moved more when Vernier was steady and followed two fewer changes in uncued pace.
