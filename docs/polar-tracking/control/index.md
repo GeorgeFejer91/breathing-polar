@@ -2451,6 +2451,26 @@ mount and paired wearer measurements are pending.
 
 **Sources.** [Run the tilt measurement](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-support-tilt-with-fixed-strap-length) · [Read the XDF scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_support_tilt.py)
 
+### Can Polar distinguish a small reversal from the same support tilt?
+
+**Plain language.** Repeat the same support rotation twice. Move the strap
+in one run and keep it at the same length in the other. The scorer checks
+that the mount actually rotated the same way in both runs. It reports how
+much of the small strap movement reached the Polar and whether the
+display moved during the fixed-length control.
+
+**Technical calculation.** Compare the independently recorded anchor,
+drum and support measurements with feedback from the frozen Polar setup.
+Match support trajectories on the marked transition clock. In generated
+XDFs, the matched comparison recovered **0.34 mm** of a **0.48 mm** reversal
+in both directions. The checker flagged a **0.464 mm** transient in one
+fixed-length control, whose settled change was **0.08 mm**. A separate
+control with a temporary support mismatch was rejected even though its
+settled support angle matched. The test is ready for measurements on
+the physical assembly.
+
+**Sources.** [Run the paired reversal test](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#test-a-shallow-reversal-while-the-support-tilts) · [Read the XDF scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_tilt_reversals.py)
+
 ### How do late or missing packets affect the back strap signal?
 
 **Plain language.** When we made packets arrive unevenly, the readout using

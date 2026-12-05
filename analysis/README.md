@@ -3408,6 +3408,34 @@ dwells even when the settled residual was unchanged. In a separate serial
 and LSL loopback, the bridge recorded all 72 valid signed angle samples
 and omitted seven missing replies.
 
+### Score a reversal during matched support tilt
+
+Follow the [paired motion procedure](../experiment/polar-linkage-bench/README.md#test-a-shallow-reversal-while-the-support-tilts).
+The checker matches one marked reversal to one fixed-length control and
+verifies their independently measured starting positions and approach
+directions. It checks the input's measured step against 0.48 mm and
+checks anchor stability throughout the control. Each pair uses the same
+frozen Polar-only scale. Compare the measured support traces from the
+marked onset on their common time interval, using linear interpolation
+between covered gauge samples. A temporary mismatch invalidates the pair
+even when the two settled support readings agree.
+
+Report the unadjusted Polar step and the maximum apparent change in the
+control. The matched step subtracts the settled control change from the
+settled Polar step during the reversal. Divide by the measured input step
+to obtain the matched gain. Keep the unadjusted results visible alongside
+it. Report timing between the third successive reading at or above the
+0.24 mm threshold in each stream, using the original gauge and Polar
+timestamps. The control flag uses any observed excursion at that threshold
+while the independent anchor measurement stays fixed.
+
+Generated XDFs recovered a 0.34 mm matched step on a 0.48 mm input in
+both directions and found a transient control excursion that settled to
+0.08 mm. They also rejected a temporary support mismatch, a slipping
+control anchor, a short input stroke, and missing Polar output. A
+four-readout recording uses the same XDF timing and independent gauges
+for each verified branch.
+
 ### Score the combined-strip bench
 
 Follow the [two-input pulley layout](../experiment/polar-linkage-bench/README.md#test-the-combined-expansion-strips).

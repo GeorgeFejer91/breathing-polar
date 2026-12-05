@@ -151,7 +151,9 @@ def score_block(name, holds, sources, settings):
     }
 
 
-def score_xdf(xdf, setup_path, travel_id, angle_id, marker_id, tolerance, settings):
+def score_fixture_recording(
+    xdf, setup_path, travel_id, angle_id, marker_id, tolerance, settings, evaluate
+):
     if not np.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("Use a positive finite clock tolerance")
     setup = json.loads(setup_path.read_bytes())
@@ -173,7 +175,7 @@ def score_xdf(xdf, setup_path, travel_id, angle_id, marker_id, tolerance, settin
     tilt_time, tilt, _, tilt_error = recorded_stream(
         streams, ANGLE_TYPE, ANGLE_LABELS, tolerance, angle_id
     )
-    windows = tilt_windows(recorded_blocks(streams, marker_id, tolerance), setup_end)
+    blocks = recorded_blocks(streams, marker_id, tolerance)
     gauges = {
         "anchor": (time, travel[:, 0]),
         "support": (tilt_time, tilt[:, 0]),
@@ -182,12 +184,7 @@ def score_xdf(xdf, setup_path, travel_id, angle_id, marker_id, tolerance, settin
 
     def score(branch):
         sources = {**gauges, "polar": (emitted, angular_output(branch, calibration))}
-        return {
-            "tilt_blocks": [
-                score_block(name, holds, sources, settings)
-                for name, holds in windows.items()
-            ]
-        }
+        return evaluate(blocks, setup_end, sources, settings)
 
     return {
         **metadata,
@@ -199,8 +196,22 @@ def score_xdf(xdf, setup_path, travel_id, angle_id, marker_id, tolerance, settin
     }
 
 
-if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description=__doc__)
+def score_xdf(xdf, setup_path, travel_id, angle_id, marker_id, tolerance, settings):
+    def evaluate(blocks, setup_end, sources, settings):
+        windows = tilt_windows(blocks, setup_end)
+        return {
+            "tilt_blocks": [
+                score_block(name, holds, sources, settings)
+                for name, holds in windows.items()
+            ]
+        }
+
+    return score_fixture_recording(
+        xdf, setup_path, travel_id, angle_id, marker_id, tolerance, settings, evaluate
+    )
+
+
+def fixture_arguments(cli):
     cli.add_argument("xdf", type=Path)
     cli.add_argument("setup", type=Path)
     cli.add_argument("--travel-source-id", required=True)
@@ -214,8 +225,10 @@ if __name__ == "__main__":
     cli.add_argument("--quiet-angle-deg", type=float, required=True)
     cli.add_argument("--quiet-input-mm", type=float, required=True)
     cli.add_argument("--min-tilt-deg", type=float, required=True)
-    args = cli.parse_args()
-    settings = BenchSettings(
+
+
+def fixture_settings(args):
+    return BenchSettings(
         args.radius_mm,
         args.ratio,
         args.settle_s,
@@ -224,6 +237,12 @@ if __name__ == "__main__":
         args.quiet_input_mm,
         args.min_tilt_deg,
     )
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    fixture_arguments(cli)
+    args = cli.parse_args()
     print(
         json.dumps(
             score_xdf(
@@ -233,7 +252,7 @@ if __name__ == "__main__":
                 args.angle_source_id,
                 args.marker_source_id,
                 args.clock_tolerance_s,
-                settings,
+                fixture_settings(args),
             ),
             indent=2,
             allow_nan=False,

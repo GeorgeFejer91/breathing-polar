@@ -670,6 +670,36 @@ over the last second of each dwell. Repeat for both directions at
 high, middle and low strap positions. Record the support angle in both
 runs to verify that the perturbation was comparable.
 
+Record one movement block and one fixed-length control with the same
+pair name. For example, start with `block rise low-up` and repeat with
+`block still low-up`. Use `fall` for the other movement direction. Mark
+these events in each block, closing each event with `end` before starting
+the next, then end the block. The `approach` dwell records the original
+position before approaching the reversal start from the opposite direction.
+
+```text
+hold approach
+hold before
+transition change
+hold after
+```
+
+Mark `change` at the onset of the support rotation, even in the control.
+Keep the marked `before` and `after` dwells at least four seconds long.
+Record the same gauge and Polar streams as in the fixed-strap tilt check.
+Save completion with `quit` in the marker terminal. The scorer uses the
+original clock and independent gauge trace to check the match.
+
+```powershell
+uv run analysis/check_tilt_reversals.py reversal.xdf back-polar.setup.json --travel-source-id back-gauges --angle-source-id bench-angle --marker-source-id tilt-markers --radius-mm 15 --ratio 1.5 --clock-tolerance-s 0.005 --quiet-input-mm 0.02 --quiet-angle-deg 0.05 --min-tilt-deg 0.5 --step-tolerance-mm 0.05 --support-match-deg 0.15
+```
+
+Set the tolerances from the gauge resolution and the measured repeatability
+of the rig. The report gives the raw Polar step, control step, matched
+gain, true drum motion and largest apparent movement in the control.
+It also measures the delay between the confirmation of the input movement
+and confirmation on the Polar output. [Scoring details](../../analysis/README.md#score-a-reversal-during-matched-support-tilt)
+
 The simulation used half the programmed stroke, 0.24 mm at the strap,
 as its detection threshold. A change at that threshold in the
 fixed-strap control is false movement. Report the retained fraction
