@@ -487,3 +487,42 @@ The reversal report distinguishes shortfalls in the stage movement,
 the carriage, and the Polar readout. A box hold qualifies as a four-second
 input hold when its measured duration and input steadiness meet the
 report's criteria. Read its final height error alongside drift.
+
+### Run the single-input back strap check
+
+Generate the 2:1 program from the repository root.
+
+```powershell
+python analysis/plan_combiner_bench.py plan bench-back-2-to-1 --back-strap --ratio 2
+```
+
+The 3-minute 38-second program has six 0.48 mm input reversals, a block
+of changing depths and paces, and two box cycles. `target_a_mm` commands
+the raw strap-side stage in millimeters, with zero at the middle setup.
+Only this stage moves. Use the same physical orientation throughout the
+run, with a positive input increasing the expected drum travel. Check the
+installed reduction and the stage motion against the generated profile
+before use. The program generates positions for the controller.
+
+Use the existing gauge bridge with `input_a_mm` independently measured
+before the reduction and `carriage_mm` independently measured after the
+reduction. Report `NA` for the unused `input_b_mm` gauge. Add
+`PolarLinkageTravel`, `PolarControl` and `WearerMarkers` to LabRecorder.
+Complete the three-level Polar setup, then mark the actual onsets and ends
+of the programmed windows. Keep the same setup through the entire profile.
+
+```powershell
+python analysis/plan_combiner_bench.py mark bench-back-2-to-1/plan.json back-markers.csv
+python analysis/plan_combiner_bench.py windows bench-back-2-to-1/plan.json back.xdf back-windows.json --marker-source-id back-markers --setup-mm -3 0 3 --clock-tolerance-s 0.005 --min-cycle-excursion-mm 0.5
+python analysis/check_back_strap_bench.py back.xdf back-polar.setup.json back-windows.json --travel-source-id back-gauges --settle-s 0.5 --clock-tolerance-s 0.005 --repeat-tolerance-mm 0.01 --quiet-tolerance-mm 0.05
+```
+
+Substitute the measured carriage positions at the Polar setup anchors,
+the recorded source IDs, and the measured gauge tolerances. The report
+compares the commanded reversal with the observed input, divides the
+observed input by the reduction, and compares that expected drum travel
+with the carriage and Polar readings. A missing H10 reading leaves the
+independent gauge result available. The box report checks the actual
+four-second input and carriage holds and reports first- and last-second
+height errors. The waveforms report amplitude, phase and timing at each
+stage on the same recorded clock. [Scoring details](../../analysis/README.md#score-the-single-input-back-strap)

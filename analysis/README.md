@@ -2993,6 +2993,33 @@ This static check qualifies mechanical travel and level retention. Use
 concurrent Vernier and airflow in the wearer block to verify waveform
 agreement, voluntary movement and breath timing. [Bench scorer](check_polar_linkage.py)
 
+### Score the single-input back strap
+
+Run the [single-input bench program](../experiment/polar-linkage-bench/README.md#run-the-single-input-back-strap-check).
+The plan emits a raw strap-side target from a single stage at fixed
+reduction. At 2:1, the programmed 0.48 mm reversal corresponds to 0.24 mm
+at the carriage before any loss. Test that reversal going both ways at
+the middle and at carriage targets of ±4 mm relative to the middle.
+Score both the varied-pace drive and two four-second box cycles.
+The generated program has 568 points and 20 marked windows.
+
+`analysis/check_back_strap_bench.py` reads the existing `PolarControl` and
+`PolarLinkageTravel` XDF streams. Use the recorded clocks and physical
+middle to compute `expected carriage = middle + raw input / reduction`.
+The gauge comparison uses `input_a_mm` and `carriage_mm`. `input_b_mm`
+may be missing. Convert the Polar level to millimeters using the measured
+setup positions for scoring only, then use the last fresh emission at
+each gauge sample. Compare nominal, expected, carriage and Polar
+reversal magnitudes in that order. Check that the input really reversed
+and settled before reporting branch gains. If the H10 misses the hold,
+keep the measured upstream result and report the tracking coverage.
+
+The synthetic XDF loopback reported 0.24 mm expected travel, 0.14 mm
+carriage travel and 0.12 mm Polar-equivalent travel for all six reversals.
+It separated the injected 0.10 mm mechanical loss from the 0.02 mm
+readout loss and qualified all four recorded input and carriage holds.
+No physical fixture measurements entered that check.
+
 ### Score the combined-strip bench
 
 Follow the [two-input pulley layout](../experiment/polar-linkage-bench/README.md#test-the-combined-expansion-strips).

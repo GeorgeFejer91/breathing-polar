@@ -1,0 +1,180 @@
+import json
+import unittest
+from dataclasses import asdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from benchmark_optical_linkage import transmitted_travel
+from check_back_strap_bench import score_back_strap, score_xdf
+from plan_combiner_bench import build_plan, marker_guide, windows_from_xdf, write_plan
+from polar_voluntary_tracker import OUTLET_LABELS, ThreeLevelCalibration
+from stream_combiner_gauges import TRAVEL_LABELS, TRAVEL_TYPE
+from test_export_wearer_control import native_clock, xdf_chunk, xdf_stream
+from test_polar_voluntary_tracker import anchor
+from wearer_control_markers import CHANNEL, STREAM_TYPE
+
+
+class BackStrapBenchTests(unittest.TestCase):
+    def test_single_stage_plan_reverses_the_exact_strap_stroke(self):
+        frames, plan = build_plan(2, back_strap=True)
+        clocks, input_mm, unused = np.asarray(frames).T
+        np.testing.assert_array_equal(unused, 0)
+        self.assertEqual(len(plan["reversals"]), 6)
+        self.assertEqual(plan["mechanism"], "back_strap")
+        self.assertEqual(sum(len(w.get("holds", ())) for w in plan["windows"]), 4)
+        plateaus = [w for w in plan["windows"] if w["kind"] == "plateaus"]
+        for item in plan["reversals"]:
+            i, j, k = (item[key] for key in ("approach", "from", "to"))
+            starts = [plateaus[n]["nominal_start_s"] for n in (i, j, k)]
+            previous, following = np.diff(np.interp(starts, clocks, input_mm))
+            self.assertLess(previous * following, 0)
+            self.assertAlmostEqual(following, 0.48 * item["direction"])
+            self.assertAlmostEqual(item["target_input_step_mm"], 0.48)
+
+    def stage_measurement(self, *, have_polar=True):
+        clock = np.arange(14, step=0.02)
+        input_mm = np.where(clock < 4.5, 1.5, np.where(clock < 9, 0.0, 0.48))
+        carriage = np.where(clock < 4.5, 0.75, np.where(clock < 9, 0.0, 0.14))
+        polar_mm = np.where(clock < 9, carriage, 0.12 if have_polar else np.nan)
+        protocol = {
+            "mechanism": "back_strap",
+            "reduction": 2,
+            "setup_mm": [-3.0, 0.0, 3.0],
+            "min_cycle_excursion_mm": 0.10,
+            "plateaus": [
+                dict(condition="reversal", start_s=a, end_s=b)
+                for a, b in ((0, 4.4), (4.5, 8.9), (9, 13.4))
+            ],
+            "reversals": [
+                {
+                    "condition": "reversal",
+                    "direction": 1,
+                    "target_input_step_mm": 0.48,
+                    "approach": 0,
+                    "from": 1,
+                    "to": 2,
+                }
+            ],
+            "waveforms": [],
+            "box_holds": [],
+        }
+        return score_back_strap(
+            clock,
+            input_mm,
+            carriage,
+            clock,
+            0.5 + polar_mm / 6,
+            protocol,
+            0,
+            settle=0.25,
+            max_gap=0.08,
+            repeat_mm=0.01,
+            quiet_mm=0.03,
+        )
+
+    def test_reversal_separates_mechanical_loss_from_h10_readout_loss(self):
+        step = self.stage_measurement()["reversals"][0]
+        self.assertEqual(step["outcome"], "measured")
+        self.assertAlmostEqual(step["input_carriage_equivalent_mm"], 0.24)
+        self.assertAlmostEqual(step["carriage_step_mm"], 0.14)
+        self.assertAlmostEqual(step["mechanical_loss_mm"], 0.10)
+        self.assertAlmostEqual(step["readout_loss_mm"], 0.02)
+
+    def test_missing_polar_keeps_independent_gauge_result(self):
+        step = self.stage_measurement(have_polar=False)["reversals"][0]
+        self.assertEqual(step["outcome"], "polar_unavailable")
+        self.assertAlmostEqual(step["mechanical_loss_mm"], 0.10)
+        self.assertIsNone(step["readout_loss_mm"])
+
+    def test_whole_generated_plan_scores_marked_xdf_with_two_real_gauge_columns(self):
+        frames, plan = build_plan(2, back_strap=True)
+        planned_time, planned_input, _ = np.asarray(frames).T
+        start = 32
+        events = []
+        for w in plan["windows"]:
+            events.append(
+                (start + w["nominal_start_s"], f"block {w['kind']} {w['id']}")
+            )
+            for h in w.get("holds", []):
+                events.append((start + h["nominal_start_s"], f"hold {h['label']}"))
+                events.append((start + h["nominal_end_s"], "end"))
+            events.append((start + w["nominal_end_s"], "end"))
+        events.append((start + planned_time[-1] + 1, "complete"))
+        self.assertEqual(len(events), len(list(marker_guide(plan))))
+        marker_t, commands = zip(*events, strict=True)
+        markers = [
+            [json.dumps({"sequence": i, "command": command})]
+            for i, command in enumerate(commands, 1)
+        ]
+        times = np.arange(start - 1, marker_t[-1] + 1, 0.02)
+        raw_input = np.interp(times - start, planned_time, planned_input)
+        carriage = transmitted_travel(raw_input / 2, 0.10, relaxation=0)
+        gauge = np.column_stack((raw_input, np.full(len(times), np.nan), carriage))
+        readings = np.zeros((len(times), len(OUTLET_LABELS)))
+        readings[:, 0] = 0.5 + carriage / 7
+        calibration = ThreeLevelCalibration.fit(anchor(-0.2), anchor(0), anchor(0.2))
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            controls = root / "polar.setup.json"
+            controls.write_text(
+                json.dumps(
+                    {
+                        "calibration": asdict(calibration),
+                        "windows_lsl_s": {
+                            name: [native_clock(s, 2), native_clock(s + 1, 2)]
+                            for name, s in (("low", 1), ("middle", 3), ("high", 5))
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            archive = root / "test.xdf"
+            archive.write_bytes(
+                b"XDF:"
+                + xdf_chunk(1, b"<info><version>1.0</version></info>")
+                + xdf_stream(
+                    1,
+                    STREAM_TYPE,
+                    "markers",
+                    (CHANNEL,),
+                    marker_t,
+                    markers,
+                    strings=True,
+                )
+                + xdf_stream(2, "PolarControl", "polar", OUTLET_LABELS, times, readings)
+                + xdf_stream(3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, times, gauge)
+            )
+            destination = root / "run"
+            write_plan(destination, 2, back_strap=True)
+            compiled = windows_from_xdf(
+                archive,
+                json.loads((destination / "plan.json").read_bytes()),
+                "markers",
+                [-3, 0, 3],
+                0.005,
+                0.1,
+            )
+            protocol = root / "windows.json"
+            protocol.write_text(json.dumps(compiled), encoding="utf-8")
+            report = score_xdf(
+                archive,
+                controls,
+                protocol,
+                "gauges",
+                0.005,
+                settle=0.5,
+                max_gap=0.25,
+                repeat_mm=0.01,
+                quiet_mm=0.03,
+            )
+
+        self.assertEqual(report["mechanism"], "back_strap")
+        self.assertEqual(len(report["reversals"]), 6)
+        self.assertTrue(all(h["verified_input_hold"] for h in report["box_holds"]))
+        self.assertTrue(all(h["verified_carriage_hold"] for h in report["box_holds"]))
+        for step in report["reversals"]:
+            self.assertEqual(step["outcome"], "measured")
+            self.assertAlmostEqual(abs(step["carriage_step_mm"]), 0.14)
+            self.assertAlmostEqual(step["mechanical_loss_mm"], 0.10)
+            self.assertAlmostEqual(step["readout_loss_mm"], 0.02)

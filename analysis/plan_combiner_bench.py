@@ -22,6 +22,7 @@ RAMP_S = 1.25
 OUTER_MM = 4
 APPROACH_MM = 0.75
 REVERSAL_TAPE_MM = 0.5
+BACK_REVERSAL_TAPE_MM = 0.48
 
 
 class BenchPlan:
@@ -87,6 +88,26 @@ def append_reversals(plan, ratio):
                 )
 
 
+def append_back_reversals(plan, ratio):
+    for level, center in (("middle", 0), ("high", OUTER_MM), ("low", -OUTER_MM)):
+        for direction in (-1, 1):
+            condition = f"{level} back strap reversal {direction:+d}"
+            first = plan.plateaus
+            raw_center = ratio * center
+            for offset in (ratio * APPROACH_MM, 0, BACK_REVERSAL_TAPE_MM):
+                plan.plateau(condition, raw_center + direction * offset, 0)
+            plan.reversals.append(
+                {
+                    "condition": condition,
+                    "direction": direction,
+                    "target_input_step_mm": BACK_REVERSAL_TAPE_MM,
+                    "approach": first,
+                    "from": first + 1,
+                    "to": first + 2,
+                }
+            )
+
+
 def append_redistributions(plan):
     for level, center in (("middle", 0), ("high", OUTER_MM), ("low", -OUTER_MM)):
         a, b = center - 3, center + 3
@@ -102,30 +123,36 @@ def stage_from_tapes(chest, waist, ratio):
     return chest / (2 * ratio), 3 * waist / (2 * ratio)
 
 
-def append_varied_pace(plan, ratio):
-    plan.advance(RAMP_S, *stage_from_tapes(-3, -3, ratio))
+def append_varied_pace(plan, ratio, *, back_strap=False):
+    def targets(mean, exchange):
+        if back_strap:
+            return mean, 0
+        return stage_from_tapes(mean + 3 * exchange, mean - exchange, ratio)
+
+    plan.advance(RAMP_S, *targets(-3, 0))
     start = plan.time
     for period, depth in ((7, 6), (10, 10), (6, 7), (12, 12), (8, 8), (9, 6)):
         for i in range(1, 10 * period + 1):
             phase = 2 * math.pi * i / (10 * period)
             mean = -3 + depth * (1 - math.cos(phase)) / 2
             exchange = 0.8 * math.sin(phase)
-            plan.advance(
-                0.1, *stage_from_tapes(mean + 3 * exchange, mean - exchange, ratio)
-            )
+            plan.advance(0.1, *targets(mean, exchange))
     plan.window("waveforms", "varied depth and pace", start)
 
 
-def append_box(plan):
+def append_box(plan, *, back_ratio=None, cycles=4):
+    def targets(level):
+        return (back_ratio * level, 0) if back_ratio is not None else (level, level)
+
     low, high = -OUTER_MM, OUTER_MM
-    plan.advance(RAMP_S, low, low)
+    plan.advance(RAMP_S, *targets(low))
     start = plan.time
     holds = []
-    for cycle in range(1, 5):
+    for cycle in range(1, cycles + 1):
         for label, level in (("high", high), ("low", low)):
-            plan.advance(BOX_PHASE_S, level, level)
+            plan.advance(BOX_PHASE_S, *targets(level))
             onset = plan.time
-            plan.advance(BOX_PHASE_S, level, level)
+            plan.advance(BOX_PHASE_S, *targets(level))
             holds.append(
                 {
                     "label": f"box {cycle} {label}",
@@ -137,26 +164,34 @@ def append_box(plan):
     plan.window("waveforms", "four-second box", start)["holds"] = holds
 
 
-def build_plan(ratio):
+def build_plan(ratio, *, back_strap=False):
     if ratio not in (2, 3, 4):
         raise ValueError("Choose a 2:1, 3:1 or 4:1 reduction")
     plan = BenchPlan()
-    append_reversals(plan, ratio)
-    append_redistributions(plan)
-    append_varied_pace(plan, ratio)
-    append_box(plan)
-    return plan.frames, {
+    if back_strap:
+        append_back_reversals(plan, ratio)
+        append_varied_pace(plan, ratio, back_strap=True)
+        append_box(plan, back_ratio=ratio, cycles=2)
+    else:
+        append_reversals(plan, ratio)
+        append_redistributions(plan)
+        append_varied_pace(plan, ratio)
+        append_box(plan)
+    protocol = {
         "schema": SCHEMA,
         "reduction": ratio,
         "windows": plan.windows,
         "reversals": plan.reversals,
     }
+    if back_strap:
+        protocol["mechanism"] = "back_strap"
+    return plan.frames, protocol
 
 
-def write_plan(destination, ratio):
+def write_plan(destination, ratio, *, back_strap=False):
     if destination.exists():
         raise FileExistsError("Choose a new bench plan directory")
-    frames, plan = build_plan(ratio)
+    frames, plan = build_plan(ratio, back_strap=back_strap)
     with TemporaryDirectory(dir=destination.parent) as temp:
         staged = Path(temp) / "bench"
         staged.mkdir()
@@ -252,13 +287,16 @@ def windows_from_xdf(xdf, plan, marker_id, setup_mm, tolerance, min_excursion):
             }
             for h in holds
         )
-    return {
+    protocol = {
         "setup_mm": setup_mm,
         "min_cycle_excursion_mm": min_excursion,
         **result,
         "reversals": plan["reversals"],
         "box_holds": box_holds,
     }
+    if plan.get("mechanism") == "back_strap":
+        protocol.update(mechanism="back_strap", reduction=plan["reduction"])
+    return protocol
 
 
 if __name__ == "__main__":
@@ -267,6 +305,11 @@ if __name__ == "__main__":
     generate = commands.add_parser("plan")
     generate.add_argument("destination", type=Path)
     generate.add_argument("--ratio", type=int, choices=(2, 3, 4), required=True)
+    generate.add_argument(
+        "--back-strap",
+        action="store_true",
+        help="Generate the single-input back strap program",
+    )
     mark = commands.add_parser("mark")
     mark.add_argument("plan", type=Path)
     mark.add_argument("destination", type=Path)
@@ -280,7 +323,7 @@ if __name__ == "__main__":
     compile_windows.add_argument("--min-cycle-excursion-mm", type=float, required=True)
     args = parser.parse_args()
     if args.action == "plan":
-        write_plan(args.destination, args.ratio)
+        write_plan(args.destination, args.ratio, back_strap=args.back_strap)
     elif args.action == "mark":
         plan = json.loads(args.plan.read_bytes())
         planned_windows(plan)

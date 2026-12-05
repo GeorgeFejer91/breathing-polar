@@ -2167,6 +2167,25 @@ control with a physical strap.
 
 **Sources.** [Reproduce the packet and hold benchmarks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_trends.py) · [Original standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Replay the measured Polar and Vernier comparison](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
 
+### How will the back-strap bench test detect lost movement?
+
+**Plain language.** The new single-input program moves the strap by
+0.48 mm at low, middle, and high levels in both directions. A gauge
+measures what moved before the reduction. A second gauge measures what
+reached the drum. Comparing those two readings with the H10 shows where
+a shallow breath could disappear. The same program includes two box
+cycles and a block that changes pace and depth.
+
+**Technical calculation.** At 2:1 reduction, the 0.48 mm input should turn
+the drum by 0.24 mm of cord travel. In a synthetic XDF, the scorer read
+0.14 mm at the carriage and 0.12 mm from the H10-equivalent trace. It
+recovered the injected 0.10 mm linkage loss and the separate 0.02 mm
+readout loss in all six checks. It also checked the duration, stability
+and final height of the four recorded box holds. Physical measurements
+are still needed to qualify the strap and test voluntary control.
+
+**Sources.** [Generate and record the single-input program](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#run-the-single-input-back-strap-check) · [Read the scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_back_strap_bench.py)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal
