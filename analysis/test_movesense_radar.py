@@ -7,11 +7,26 @@ from benchmark_movesense_radar import (
     RadarArrays,
     causal_gravity,
     frozen_maps,
+    reference_bin,
     score_readout,
 )
 
 
 class MovesenseRadarTest(unittest.TestCase):
+    def test_chest_range_selection_uses_the_setup_and_known_distance(self):
+        time = np.arange(200) / 10
+        ranges = np.arange(4) * 0.317
+        heatmap = np.ones((len(time), 2, len(ranges)), dtype=complex)
+        heatmap[:, :, 0] = 100
+        heatmap[:, :, 3] = 100
+        heatmap[:, :, 1] = 2
+        heatmap[time >= 12, :, 2] = 10
+        self.assertEqual(reference_bin(heatmap, ranges, time, "example_zero"), 0)
+        self.assertEqual(reference_bin(heatmap, ranges, time, "closest_chest"), 2)
+        self.assertEqual(
+            reference_bin(heatmap, ranges, time, "strongest_near_chest"), 1
+        )
+
     def test_tracker_is_prefix_invariant_after_fixed_accelerometer_setup(self):
         time = np.arange(500) / 10
         native_time = np.arange(-3, 1330) / 26

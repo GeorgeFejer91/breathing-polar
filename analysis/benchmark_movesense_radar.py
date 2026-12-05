@@ -24,6 +24,28 @@ SMOOTH_S = 0.25
 RADAR_FLAT_SPAN = 0.25
 METHODS = ("sensor_y", "band_axis", "motion_penalized_axis")
 DIAGNOSTIC_SHIFT = 5  # frames of the archive's 10 Hz radar clock
+RADAR_REFERENCES = ("example_zero", "closest_chest", "strongest_near_chest")
+NOMINAL_CHEST_M = 0.5
+
+
+def reference_bin(heatmap, ranges, time, strategy):
+    """Select a range using radar and the documented geometry alone."""
+    if strategy == "example_zero":
+        return 0
+    if strategy == "closest_chest":
+        return int(np.argmin(np.abs(ranges - NOMINAL_CHEST_M)))
+    if strategy != "strongest_near_chest":
+        raise ValueError(f"Unknown radar reference: {strategy}")
+    candidates = np.flatnonzero((ranges >= 0.20) & (ranges <= 0.85))
+    setup = (time >= 0.5) & (time < SETUP_S)
+    if not len(candidates) or not setup.any():
+        raise ValueError("Missing near-chest radar bins or radar setup")
+    power = np.median(
+        np.mean(np.abs(heatmap[setup][:, :, candidates]) ** 2, axis=1), axis=0
+    )
+    if not np.isfinite(power).all():
+        raise ValueError("Invalid near-chest radar setup power")
+    return int(candidates[np.argmax(power)])
 
 
 class RadarArrays(pickle.Unpickler):
@@ -71,7 +93,7 @@ def causal_gravity(time, acc_time, xyz):
     return gravity
 
 
-def read_session(source, base):
+def read_session(source, base, *, radar_reference="example_zero"):
     radar_stamps = np.loadtxt(
         source.open(base + "radar_timestamps.csv"), dtype="datetime64[ns]"
     )
@@ -89,13 +111,15 @@ def read_session(source, base):
     if not np.isfinite(parsed["xyz"]).all():
         raise ValueError("Invalid chest acceleration")
     gravity = causal_gravity(time, acc_time, parsed["xyz"])
-    heatmap, _ = RadarArrays(
+    heatmap, ranges = RadarArrays(
         io.BytesIO(zlib.decompress(source.read(base + "radar_rFFTs.zlib")))
     ).load()
     if heatmap.ndim != 3 or len(heatmap) != len(time):
         raise ValueError("Radar frames and recorded timestamps differ")
-    # Follow the public example's virtual-channel average at the first stored range bin.
-    phasor = np.mean(heatmap[:, :, 0], axis=1)
+    if ranges.shape != (heatmap.shape[2],) or not np.isfinite(ranges).all():
+        raise ValueError("Invalid radar range coordinates")
+    index = reference_bin(heatmap, ranges, time, radar_reference)
+    phasor = np.mean(heatmap[:, :, index], axis=1)
     available = np.isfinite(phasor) & (np.abs(phasor) > 0)
     phase = np.full(len(time), np.nan)
     for frame in spans(available):
@@ -109,7 +133,7 @@ def read_session(source, base):
             usecols=(1,),
         )
         marks = seconds(mark, origin)
-    return time, gravity, phase, marks
+    return time, gravity, phase, marks, float(ranges[index])
 
 
 def frozen_maps(gravity, time):
@@ -259,7 +283,7 @@ def summarize(rows):
     return output
 
 
-def run(path):
+def run(path, *, radar_reference="example_zero"):
     rows, skipped = [], []
     sessions, calibration = {}, {}
     with ZipFile(path) as source:
@@ -271,12 +295,20 @@ def run(path):
         for base in bases:
             subject, posture, condition, _ = base.split("/")
             try:
-                time, gravity, radar, marks = read_session(source, base)
+                time, gravity, radar, marks, range_m = read_session(
+                    source, base, radar_reference=radar_reference
+                )
                 if condition == "Rest":
                     if marks[0] < SETUP_S + 1:
                         raise ValueError("Hold begins before the setup separation")
                     calibration[subject, posture] = frozen_maps(gravity, time)
-                sessions[subject, posture, condition] = time, gravity, radar, marks
+                sessions[subject, posture, condition] = (
+                    time,
+                    gravity,
+                    radar,
+                    marks,
+                    range_m,
+                )
             except (ValueError, KeyError) as error:
                 skipped.append({"recording": base.rstrip("/"), "reason": str(error)})
     for (subject, posture, condition), (
@@ -284,6 +316,7 @@ def run(path):
         gravity,
         radar,
         marks,
+        range_m,
     ) in sessions.items():
         strategies = {"same_posture_rest": calibration.get((subject, posture), {})}
         if posture == "Lying":
@@ -309,13 +342,78 @@ def run(path):
                 "posture": posture,
                 "condition": condition,
                 "methods": methods,
+                "radar_range_m": range_m,
             }
         )
     return {"recordings": rows, "skipped": skipped, "summary": summarize(rows)}
 
 
+def compare_chest_ranges(path):
+    """Compare all radar reference choices on the same recorded accelerometer trials."""
+    runs = {
+        strategy: run(path, radar_reference=strategy) for strategy in RADAR_REFERENCES
+    }
+    matched = {}
+    for strategy, result in runs.items():
+        selected = {}
+        for row in result["recordings"]:
+            data = row["methods"].get("same_posture_rest", {}).get("band_axis")
+            if data is not None and data["absolute_within_region_r"] is not None:
+                key = (row["wearer"], row["posture"], row["condition"])
+                selected[key] = row["radar_range_m"], data
+        matched[strategy] = selected
+
+    shared = set.intersection(*(set(rows) for rows in matched.values()))
+    grouped = {}
+    for key in sorted(shared):
+        _, posture, condition = key
+        grouped.setdefault(f"{posture}/{condition}", []).append(key)
+
+    comparison = {}
+    for group, keys in grouped.items():
+        summary = {"recordings": len(keys), "references": {}}
+        for strategy, rows in matched.items():
+            distances, records = zip(*(rows[key] for key in keys), strict=True)
+            summary["references"][strategy] = {
+                "distances_m": {
+                    distance: distances.count(distance)
+                    for distance in sorted(set(distances))
+                },
+                "median_absolute_r": float(
+                    np.median([row["absolute_within_region_r"] for row in records])
+                ),
+                "above_absolute_r_0.90": sum(
+                    row["absolute_within_region_r"] >= 0.9 for row in records
+                ),
+                "flat_holds": sum(row.get("radar_flat", False) for row in records),
+            }
+        flat = [
+            key
+            for key in keys
+            if all(rows[key][1].get("radar_flat") for rows in matched.values())
+        ]
+        if flat:
+            summary["common_flat_holds"] = len(flat)
+            summary["median_acc_hold_range"] = float(
+                np.median(
+                    [
+                        matched["example_zero"][key][1]["output_hold_range"]
+                        for key in flat
+                    ]
+                )
+            )
+        comparison[group] = summary
+    return comparison
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("archive", type=Path)
+    cli.add_argument("--compare-chest-ranges", action="store_true")
     args = cli.parse_args()
-    print(json.dumps(run(args.archive), indent=2, allow_nan=False))
+    result = (
+        compare_chest_ranges(args.archive)
+        if args.compare_chest_ranges
+        else run(args.archive)
+    )
+    print(json.dumps(result, indent=2, allow_nan=False))

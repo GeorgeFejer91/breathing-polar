@@ -1366,6 +1366,23 @@ The audit shows the strain channel can stay nearly flat during visible movement.
 
 **Sources.** [Handley et al., recording protocol and marker locations](https://doi.org/10.3390/s26185793) · [Versioned marker and spirometer recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Reproduce the standing chest-depth comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_standing_chest_depth.py)
 
+### Does looking at the chest improve the radar comparison?
+
+**Plain language.** We checked whether an earlier comparison underestimated chest accelerometry because it used the radar example’s first distance channel. That channel is labeled 0 m in the archive, while the study places the chest about 0.5 m from the radar. Reading the nearest stored distance improved the median correlation in all four conditions. In seated rest it rose from **0.246 to 0.301**. The chest accelerometer calculation and the recordings in each comparison stayed fixed.
+
+| Recorded condition | Matched recordings | Example 0 m bin | Closest to 0.5 m | Strongest nearby bin |
+|---|---:|---:|---:|---:|
+| Lying, at rest | 108 | 0.514 | 0.552 | 0.550 |
+| Sitting, at rest | 105 | 0.246 | 0.301 | 0.301 |
+| Lying, after exercise | 109 | 0.228 | 0.314 | 0.314 |
+| Sitting, after exercise | 106 | 0.174 | 0.206 | 0.206 |
+
+**Technical calculation.** In the public Movesense recordings, average the radar’s virtual channels at the selected range and unwrap their phase. Compare the original bin, the bin nearest the published chest distance (nominally 0.634 m), and the strongest bin from 0.20 to 0.85 m by median channel-averaged power during setup. Neither alternative uses acceleration to select the radar bin. Compare the same chest-accelerometer axis and fixed scale against each radar trace outside marked holds. The table shows median absolute Pearson correlation because anatomical polarity was unavailable. With the nearest bin, only one of 428 matched recordings reached absolute r of 0.90.
+
+The nearest bin classified 78 seated holds as steady by the radar motion criterion, compared with 56 using the example’s bin. On the holds that all three radar choices classified as steady, the accelerometer’s median movement during four seconds was **0.186 setup spans** lying down and **0.258** sitting. Radar measures motion along its line of sight, and the archive contains Movesense acceleration. The Polar–Vernier comparison and airflow-verified wearer control still require the paired study.
+
+**Sources.** [Reproduce the matched range-bin comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_movesense_radar.py) · [Radar placement and recorded protocol](https://doi.org/10.1038/s41597-026-07172-9) · [Versioned archive and reference example](https://doi.org/10.5281/zenodo.18599983)
+
 ### Known-input holds and independent recordings
 
 In a simulated H10 recording, five progressively higher held angles

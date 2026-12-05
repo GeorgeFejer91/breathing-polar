@@ -2043,6 +2043,33 @@ scales. The two sensors measure different aspects of chest motion.
 These results support testing posture, holds and usable range with
 independently marked Polar–Vernier recordings. [Benchmark](benchmark_movesense_radar.py)
 
+### Compare radar distance channels on matched recordings
+
+```powershell
+uv run analysis/benchmark_movesense_radar.py path/to/db_records.zip --compare-chest-ranges
+```
+
+The [source study](https://doi.org/10.1038/s41597-026-07172-9) placed its
+radars approximately 0.5 m from the thorax. Its released helper averages
+the complex virtual channels at index zero. Check the stored range
+coordinates in the [same archive version](https://doi.org/10.5281/zenodo.18599983).
+Compare the helper’s index with the bin nearest 0.5 m and with the bin
+whose median channel-averaged power is greatest within 0.20–0.85 m in
+the first 12 s. Freeze that bin and process all three phases with the
+same unwrapping, smoothing, clock and scoring rules as above. The
+closest bin is labeled 0.634 m. Radar choices use no acceleration input.
+
+Hold the accelerometer calculation fixed. Restrict results to trials
+with the same-posture rest setup, the respiratory-band axis and a
+defined correlation under all three radar choices. The closest bin
+raised median absolute r from 0.514 to 0.552 lying at rest, from 0.246
+to 0.301 sitting at rest, from 0.228 to 0.314 lying after exercise and
+from 0.174 to 0.206 sitting after exercise. One of 428 matched recordings
+reached absolute r ≥ 0.90 at the closest bin. Among 55 lying and 49
+seated holds that all three radar choices rated steady, the estimated
+level moved by a median 0.186 and 0.258 setup spans, respectively.
+See the [published matched comparison](../docs/polar-tracking/control/index.md#does-looking-at-the-chest-improve-the-radar-comparison).
+
 ### Minimize the worst effect of posture in both directions
 
 The calibration fits a fixed set of acceleration weights. It minimizes
