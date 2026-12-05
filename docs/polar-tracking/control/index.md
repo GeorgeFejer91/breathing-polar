@@ -2522,6 +2522,28 @@ one-sensor mount first.
 
 **Sources.** [Reproduce the two-sensor comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-two-polars-at-the-same-sample-time) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Can a weighted pivot stay level while the wearer moves?
+
+**Plain language.** A small weight below the mount's pivot can help
+keep the Polar level when the support tips. The modeled pivot passed
+all **446** steady holds under recorded torso motion. The fragile part
+was the cord pull. An opposing torque of **0.025 mN·m** preserved all
+**444** small reversals, while **0.100 mN·m** left only **14 of 444**
+large enough to count. The same pull caused zero false settled steps
+when the strap stayed at a fixed length. A bench test needs to check
+both conditions so it can catch real movements that disappear.
+
+**Technical calculation.** Model a 75 g assembly with its center of
+mass 25 mm below the pivot. Use the 3:2 drive and 0.10 mm of modeled
+play. Require the 0.48 mm commanded reversal to produce at least
+0.24 mm at the readout. With the lightest damping, recorded standing
+spirometry gave waveform **r = 0.842** and phase locking **0.872**
+under uneven delivery, using the simulated drum and H10. The cord
+loads are simulated. The bench target is to measure the net load
+on the assembled pivot and verify small, held changes in both directions.
+
+**Sources.** [Reproduce the weighted-pivot comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-a-gravity-weighted-support-under-cord-load) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Bench load check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-cord-load-on-a-weighted-pivot)
+
 ### How do late or missing packets affect the back strap signal?
 
 **Plain language.** When we made packets arrive unevenly, the readout using

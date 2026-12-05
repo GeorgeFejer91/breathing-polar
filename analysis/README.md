@@ -3566,6 +3566,53 @@ residual angle with an independent support-angle gauge. Then unlock the
 drum and run the paired reversal and hold program with carriage travel
 recorded independently. [Polar timestamp documentation](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Check a gravity-weighted support under cord load
+
+Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.
+Put the sensing drum on a separate pivot around the front-to-back axis.
+The model uses a 75 g assembly, a center of mass 25 mm below the pivot
+and a 37 mm radius of gyration. Gravity supplies the restoring torque.
+Model the spring attached to the chassis as 8% of the total restoring
+stiffness, with damping ratios of 0.20, 0.50 and 0.85. The spring and
+damper react to chassis-relative displacement and speed. For lateral
+acceleration, shift the apparent vertical for both pendulum and H10.
+Initialize each recorded segment at its modeled equilibrium. Include
+0.10 mm of drum play and the 3:2 drive. Read 200 Hz, whole-mg samples
+in 36-sample packets and show their final 30 ms at 50 Hz. The equations
+assume small pivot angles and ideal cord geometry. Actual friction,
+wearable mounting, torque, and translational acceleration still require
+measurement. [Pendulum dynamics](https://openstax.org/books/university-physics-volume-1/pages/15-4-pendulums) · [Pendulum translation and tilt](https://dcc.ligo-wa.caltech.edu/public/0072/P050030/000/P050030-00.pdf#page=83)
+
+Without added load the three pivot models passed all 446 four-second
+holds and all 444 small reversals within one second. The rigid support
+passed 401 holds and 400 reversals within one second. With the lightest
+damping, waveform r and phase locking were 0.842 and 0.872 with uneven
+delivery. The scores were 0.842 and 0.872 for the single-sensor reference
+model with quarter tilt transfer. Score 236 matched expirations across
+13 reserved participants against recorded spirometry. The pivot,
+accelerometer signals and packet delivery are modeled.
+
+Add an opposing torque during each 0.48 mm reversal and apply the same
+torque during its matched fixed-length control. The lightest damping
+model gave these results under the same recorded tilt and uneven delivery.
+
+| Opposing torque | Correct settled steps | Correct responses within one second | False settled steps |
+| --- | ---: | ---: | ---: |
+| 0.025 mN·m | 444 / 444 | 444 / 444 | 0 / 444 |
+| 0.050 mN·m | 443 / 444 | 440 / 444 | 0 / 444 |
+| 0.100 mN·m | 14 / 444 | 12 / 444 | 0 / 444 |
+
+A static calculation alone would allow about 0.213 mN·m before the
+apparent level shifts by 0.24 mm. The small reversal test is more
+sensitive. For example, with fixed chassis angle a 0.10 mN·m load
+opposing a reversal left a minimum step of 0.225 mm. The same load on
+the fixed-length control produced at most 0.1125 mm. A lateral acceleration
+of 0.015 g at 0.8 Hz caused up to 0.167 mm of transient error with light
+damping. These loads are test inputs, with no measured equivalent in the
+pilots. The [bench load check](../experiment/polar-linkage-bench/README.md#check-cord-load-on-a-weighted-pivot)
+specifies how to apply the modeled torque with the drum position measured
+independently.
+
 ### Measure support tilt separately from drum travel
 
 Follow the [fixed-strap tilt procedure](../experiment/polar-linkage-bench/README.md#check-support-tilt-with-fixed-strap-length).

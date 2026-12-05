@@ -707,3 +707,26 @@ as well. The simulation passed the half-stroke threshold with either
 0.05 mm or 0.10 mm of play at one-quarter tilt transfer, with better
 amplitude retention at 0.05 mm.
 [Combined replay results](../../docs/polar-tracking/control/index.md#will-a-small-breath-adjustment-survive-support-motion)
+
+### Check cord load on a weighted pivot
+
+Use this check if the back-strap fixture's drum carrier has its own
+gravity-weighted pivot. Lock the strap input at a known level and leave
+the weighted pivot free. Measure the chassis angle, the weighted carrier
+angle and drum travel separately. Measure the radial distance from the
+pivot to the perpendicular line of a small test force. At a 50 mm lever
+arm, incremental masses of about 0.051 g, 0.102 g and 0.204 g apply
+0.025, 0.050 and 0.100 mN·m. Use the actual force and lever-arm
+measurements to calculate torque. Apply the load to the carrier, with
+no change to the strap input or drum travel.
+
+Repeat the 0.48 mm reversal in both directions at low, middle and high
+levels. Ramp the test load over the same half-second as the reversal
+with the torque directed against the indicated change. Apply the same
+torque during the matched fixed-length control. Record the force or
+test weight and lever arm for each pair. A fixed-length control can
+look steady while the same torque hides a real reversal.
+Report the settled movement and response time for both takes and
+retain the four-second hold checks. In the model, all 444 reversals
+remained visible with 0.025 mN·m of opposing torque. Test larger loads
+to locate the assembled fixture's limit. [Weighted-pivot simulation](../../analysis/README.md#check-a-gravity-weighted-support-under-cord-load)

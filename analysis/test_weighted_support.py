@@ -1,0 +1,55 @@
+import unittest
+
+import numpy as np
+from benchmark_standing_chest_depth import DT
+from benchmark_straight_back_reversals import trial_profiles
+from benchmark_weighted_support import (
+    GRAVITY_STIFFNESS,
+    SPRING_SHARE,
+    combined_stress,
+    loaded_reversals,
+    pivot_angle,
+)
+
+
+class WeightedSupportTest(unittest.TestCase):
+    def test_constant_tilt_and_force_have_the_expected_static_equilibrium(self):
+        chassis = np.repeat(0.12, 100)
+        torque = 0.00015
+        expected = 0.12 * SPRING_SHARE + torque * (1 - SPRING_SHARE) / GRAVITY_STIFFNESS
+        np.testing.assert_allclose(
+            pivot_angle(chassis, 0.5, applied_torque=torque), expected
+        )
+
+    def test_slow_translation_cancels_for_a_settled_free_pivot(self):
+        chassis = np.zeros(150)
+        estimate = pivot_angle(chassis, 0.5, lateral_g=0.03, spring_share=0)
+        np.testing.assert_allclose(estimate, 0, atol=1e-12)
+
+    def test_later_support_motion_cannot_change_earlier_outputs(self):
+        time = np.arange(600) * DT
+        chassis = 0.12 * np.sin(time * 2)
+        alternative = chassis.copy()
+        alternative[300:] += 0.15
+        quiet = pivot_angle(chassis, 0.5)
+        changed = pivot_angle(alternative, 0.5)
+        np.testing.assert_array_equal(quiet[:300], changed[:300])
+        self.assertGreater(abs(quiet[-1] - changed[-1]), 0.01)
+
+    def test_small_load_can_hide_a_true_reversal_before_it_creates_a_false_one(self):
+        unloaded = loaded_reversals(0.5, 0)
+        loaded = loaded_reversals(0.5, 0.10)
+        self.assertEqual(unloaded["reversals_above_threshold"], 6)
+        self.assertLess(loaded["reversals_above_threshold"], 6)
+        self.assertLess(loaded["largest_false_change_mm"], 0.24)
+
+    def test_combined_recording_applies_equal_load_to_reversal_and_control(self):
+        _, _, moved, _ = next(trial_profiles())
+        result = combined_stress([np.zeros_like(moved)])
+        self.assertEqual(result["0.05"]["settled_steps"], 6)
+        self.assertEqual(result["0.1"]["settled_steps"], 0)
+        self.assertEqual(result["0.1"]["false_settled_steps"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
