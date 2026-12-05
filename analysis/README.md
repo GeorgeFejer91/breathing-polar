@@ -2407,6 +2407,59 @@ prediction reduced worst first-second error at 180 ms from 0.395 to
 Worst measured drift in those simulated holds was 0.010 and 0.013 mm
 respectively. These results use modeled hardware and packet delivery.
 
+### Compare local packet forecasts at two output rates
+
+```powershell
+uv run analysis/benchmark_linkage_forecast.py <circumference-flow-root> <circumference-transfer-root>
+```
+
+Keep the same rotor, tape weights, 0.10 mm carriage play, setup scale,
+36-sample packets and modeled 200 Hz device rate. Compare 10 and 50
+output updates per second without changing when new packets arrive.
+For each completed packet, fit a line or quadratic to its final 40,
+60, 90, 120 or 180 ms of measured level. Predict at the output tick or
+halfway to the next tick to account for the held display value. Limit
+the difference from the last 30 ms level to 0.25 or 0.50 setup spans.
+That limit applies to the timing correction. A constant level gives a
+constant output at any supported height, including beyond the setup
+range. The forecast receives no target, reference or breathing period.
+
+Use the ten development wearers to select a forecast at each output
+rate. Require normal and deep correlations within 0.01 of the live
+10 Hz timing readout and absolute rise/fall gain errors within 0.15 of
+that readout. Select the eligible configuration with the highest
+development panting correlation. Score each frozen candidate on the
+other twenty wearers and on the independent seated archive. As before,
+score three packet start offsets and aggregate first within each
+person. An immediate-reading control uses the present modeled rotor
+angle at every output tick as if each update could receive a new
+measurement. Read the box hold entry error separately from final
+height and drift.
+
+| Readout and modeled output rate | Normal r | Deep r | Panting r | Seated airflow r | Seated aeration r |
+|---|---:|---:|---:|---:|---:|
+| Current timing adjustment at 10 Hz | 0.927 | 0.948 | −0.097 | 0.895 | 0.919 |
+| Selected 90 ms line at 10 Hz | 0.930 | 0.956 | 0.641 | 0.895 | 0.912 |
+| Existing short prediction at 50 Hz | 0.921 | 0.951 | 0.707 | 0.898 | 0.923 |
+| Selected 180 ms quadratic at 50 Hz | 0.927 | 0.955 | 0.720 | 0.871 | 0.892 |
+| Immediate-reading control at 50 Hz | 0.936 | 0.961 | 0.886 | 0.913 | 0.935 |
+
+Development selected a 90 ms line with midpoint timing at 10 Hz and a
+180 ms quadratic at the tick at 50 Hz. Both limited the added correction
+to 0.50 setup spans. The scored counts were 19 normal, 19 deep,
+20 panting, 36 seated airflow and 29 seated aeration. At 50 Hz, the
+existing short prediction reached r ≥ 0.90 for panting at every packet
+offset in 5/20, with median rise/fall gains of 0.443/0.396. The
+quadratic reached that threshold in 4/20 and had gains of 0.650/0.582.
+Its phase locking was 0.769 versus 0.864 for the shorter prediction.
+
+The 50 Hz short prediction reduced worst first-second box error from
+0.395 to 0.204 mm relative to the 10 Hz timing adjustment. Its final-second
+error was 0.097 versus 0.064 mm, and its drift was 0.014 versus 0.010 mm.
+The selected quadratic's final-second error was 0.163 mm. Faster
+output and both local fits were evaluated with a simulated packet
+clock. This comparison still needs physical timing and wearer data.
+
 ### Compare relative outward chest movement with strip extension
 
 ```powershell

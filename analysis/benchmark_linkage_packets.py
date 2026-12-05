@@ -45,19 +45,28 @@ def gravity(travel):
     return 1000 * np.column_stack((np.cos(a), np.sin(a), np.zeros_like(a)))
 
 
-def packet_outputs(travel, anchors, rate, count, phase, *, noise_mg=0):
-    """Run the actual tracker on packets released on a supported synthetic clock."""
+def simulated_packets(travel, anchors, rate, count, phase, *, noise_mg=0):
+    """Convert recorded 100 Hz travel to full packets of rounded rotor XYZ."""
     native = np.arange(len(travel) * rate // SOURCE_HZ)
     xyz = gravity(travel[native * SOURCE_HZ // rate])
     if noise_mg:
         xyz += np.random.default_rng(42).normal(0, noise_mg, xyz.shape)
     xyz = np.rint(xyz)
     ends = np.arange(phase + count - 1, len(xyz), count)
-    stamps = ends * NS // rate
-    ticks = np.arange(0, len(travel) * NS // SOURCE_HZ, NS // TRACKER_HZ)
     calibration = ThreeLevelCalibration.fit(
         *(np.repeat(a[None, :], 12, axis=0) for a in np.rint(gravity(anchors)))
     )
+    return calibration, ends * NS // rate, xyz[ends[:, None] + np.arange(1 - count, 1)]
+
+
+def packet_outputs(
+    travel, anchors, rate, count, phase, *, noise_mg=0, update_hz=TRACKER_HZ
+):
+    """Run the actual tracker on packets released on a supported synthetic clock."""
+    calibration, stamps, packets = simulated_packets(
+        travel, anchors, rate, count, phase, noise_mg=noise_mg
+    )
+    ticks = np.arange(0, len(travel) * NS // SOURCE_HZ, NS // update_hz)
     readers = [
         PacketReadout(calibration, rate, lead=lead, short=short)
         for short in (False, True)
@@ -67,10 +76,7 @@ def packet_outputs(travel, anchors, rate, count, phase, *, noise_mg=0):
     index = 0
     for row, tick in enumerate(ticks):
         while index < len(stamps) and stamps[index] <= tick:
-            end = ends[index] + 1
-            packet = Packet(
-                NS + int(stamps[index]), stamps[index] / NS, xyz[end - count : end]
-            )
+            packet = Packet(NS + int(stamps[index]), stamps[index] / NS, packets[index])
             for reader in readers:
                 reader.observe_packet(packet)
             index += 1
@@ -143,10 +149,10 @@ def summarize(group):
     return summary
 
 
-def depth_trials(directory):
+def depth_trials(directory, *, cohort="held_out", compare_method=compare):
     group = {}
     geometry = 0
-    for recordings, tapes, limits in prepare(directory)["held_out"]:
+    for recordings, tapes, limits in prepare(directory)[cohort]:
         clock, _, _, normal = recordings["norm"]
         warmup = clock < SETUP_S
         drive = setup_drive(tapes["norm"][warmup], (2, 3, 4), 20, -2.5)
@@ -173,12 +179,15 @@ def depth_trials(directory):
                 drive.position(tapes[style]), PLAY_MM, relaxation=0
             )
             record_scores(
-                group, compare(time, travel, drive, anchors, {style: (reserved, scale)})
+                group,
+                compare_method(
+                    time, travel, drive, anchors, {style: (reserved, scale)}
+                ),
             )
     return {"geometry": geometry, "scores": summarize(group)}
 
 
-def independent_reference(directory):
+def independent_reference(directory, *, compare_method=compare):
     group = {}
     for _, raw, published in source_recordings(directory):
         experiment, error = prepare_flow(raw)
@@ -203,11 +212,13 @@ def independent_reference(directory):
             cycles, span = aeration_breaths(time[active], aeration[1])
             if len(cycles) >= 3:
                 references["aeration"] = (cycles, span)
-        record_scores(group, compare(time[active], travel, drive, anchors, references))
+        record_scores(
+            group, compare_method(time[active], travel, drive, anchors, references)
+        )
     return summarize(group)
 
 
-def box_bench():
+def box_scenario():
     frames, plan = build_plan(4)
     frame_times, a, b = np.asarray(frames).T
     box = next(w for w in plan["windows"] if w["condition"] == "four-second box")
@@ -218,7 +229,11 @@ def box_bench():
     holds = [
         (h["nominal_start_s"] - start, h["nominal_end_s"] - start) for h in box["holds"]
     ]
-    anchors = (-2, 0, 2)
+    return source, wanted, travel, holds, (-2, 0, 2)
+
+
+def box_bench():
+    source, wanted, travel, holds, anchors = box_scenario()
     result = {}
     for delivery, (rate, count) in DELIVERY.items():
         errors = dict.fromkeys(READOUTS, 0.0)

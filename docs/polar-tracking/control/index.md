@@ -1607,6 +1607,44 @@ against the same carriage measurements.
 
 **Sources.** [Reproduce packet timing, gains and holds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-the-weighted-mount-through-the-live-packet-tracker) · [Record all four readouts](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-shorter-packet-readouts-in-a-live-recording) · [Measured H10 packet size at 200 Hz](https://arxiv.org/html/2611.30774v1#S2.SS1)
 
+### Do more frequent feedback updates help during fast breathing?
+
+**Plain language.** During panting, a breath lasted about 0.76 seconds at
+the median in the archive. We tested whether updating the feedback more
+often would help even when there were still 180 ms between new packets.
+At 50 updates per second, the existing short prediction reached
+**r = 0.707** for panting and **r = 0.923** against the separate seated
+aeration reference. A more aggressive fit improved panting slightly and
+gave worse settled heights in the simulated box holds.
+
+| Readout | Panting r | Seated aeration r |
+|---|---:|---:|
+| Live timing at 10 Hz | −0.097 | 0.919 |
+| Local line at 10 Hz | 0.641 | 0.912 |
+| Short prediction at 50 Hz | 0.707 | 0.923 |
+| Local quadratic at 50 Hz | 0.720 | 0.892 |
+| Immediate readings at 50 Hz | 0.886 | 0.935 |
+
+**Technical calculation.** Keep the modeled 200 Hz sensor and 36-sample
+packets. On ten development wearers, select the local fit that best
+follows panting while preserving normal and deep agreement and gains.
+The selected 10 Hz forecast fits the last 90 ms, and the 50 Hz forecast
+fits a quadratic over all 180 ms. Both act on measured motion alone.
+On 19 held-out wearers the 10 Hz line reached r = 0.930 and 0.956
+for normal and deep breathing. On the 20 panting recordings, the
+50 Hz short prediction's rise/fall gains were 0.443/0.396.
+The immediate-reading control assumes a new rotor measurement at every
+output tick.
+
+For the 50 Hz short prediction, worst first-second box error was
+0.204 mm versus 0.395 mm for the current 10 Hz timing adjustment.
+The final-second errors were 0.097 and 0.064 mm, respectively.
+The faster output and box holds are simulations. The physical comparison
+still needs independently recorded carriage motion, and the wearer
+validation still needs Vernier and airflow.
+
+**Sources.** [Reproduce the two-rate comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-local-packet-forecasts-at-two-output-rates) · [Original normal, deep and panting recordings](https://doi.org/10.13026/25q9-y416)
+
 ### Can one setup leave enough room for both shallow and deep breaths?
 
 **Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.
