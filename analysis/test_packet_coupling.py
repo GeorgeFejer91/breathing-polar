@@ -17,9 +17,33 @@ from benchmark_polar_correlation import load_trials
 from benchmark_vibration_motion import build as guarded_motion
 from benchmark_vibration_motion import simulation as motion_simulation
 from export_control_replay import COUPLING_COLUMN
+from polar_packet_readout import Packet
+from polar_repeat_setup import MAX_AGE
+from polar_vibration import VibrationCorrection
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT, read_recording
 from threadpoolctl import threadpool_limits
 from verify_rest_gain_live import incremental_parent
+
+
+def streamed_vibration(timeline, raw, parent, gain_start):
+    model = VibrationCorrection()
+    stop = gain_start + 20
+    design, setup = [], []
+    latest = 0
+    result = np.full_like(parent, np.nan)
+    for i, now in enumerate(timeline.clock):
+        while latest < len(timeline.packet) and timeline.packet[latest] <= now:
+            model.observe(Packet(latest + 1, timeline.packet[latest], raw[latest]))
+            latest += 1
+        if gain_start <= now < stop:
+            design.append(model.snapshot())
+            setup.append(parent[i])
+        elif now >= stop:
+            if model.coefficient is None:
+                model.fit(design, np.array(setup))
+            fresh = model.received is not None and now - model.received <= MAX_AGE
+            result[i] = parent[i] + (model.correction() if fresh else 0)
+    return result
 
 
 class PacketCouplingTests(unittest.TestCase):
@@ -80,6 +104,15 @@ class PacketCouplingTests(unittest.TestCase):
                     tilt_training=True,
                     recipe=REPLAY_RECIPE,
                 )
+                start = timeline.windows[settings["gain_setup_trial"] - 1][-2]
+                streamed = streamed_vibration(
+                    timeline, xyz.reshape(-1, PACKET_SAMPLES, 3), parent, start
+                )
+                after = timeline.clock >= start + 20
+                np.testing.assert_allclose(
+                    settings["gain"] * streamed[after], full[after, 1],
+                    atol=1e-10, rtol=0, equal_nan=True,
+                )
                 prior = levels(
                     short,
                     changed,
@@ -139,6 +172,16 @@ class PacketCouplingTests(unittest.TestCase):
         np.testing.assert_allclose(values[3], matrices[3])
         np.testing.assert_allclose(values[4], (matrices[3] + matrices[4]) / 2)
         np.testing.assert_array_equal(previous_contiguous(stamps, 2), [0, 0, 0, 3, 3])
+
+    def test_live_vibration_history_rejects_an_unsupported_packet_width(self):
+        model = VibrationCorrection()
+        rows = np.zeros((36, 3))
+        model.observe(Packet(1, 0.0, rows))
+        self.assertTrue(np.isfinite(model.snapshot()).all())
+        model.observe(Packet(2, 0.36, rows[:-1]))
+        self.assertTrue(np.isnan(model.snapshot()).all())
+        model.observe(Packet(3, 0.72, rows))
+        self.assertEqual(len(model.matrices), 1)
 
 
 if __name__ == "__main__":

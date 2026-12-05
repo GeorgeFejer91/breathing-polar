@@ -19,6 +19,7 @@ from polar_repeat_live import (
     PAUSE_LEVELS,
     REST_GAIN_LEVELS,
     STAGE_LEVELS,
+    VIBRATION_LEVELS,
     PacketInput,
     capture_setup,
     emit,
@@ -38,6 +39,7 @@ class SimulatedMini:
         self.now = 180.0
         self.start = self.now
         self.count = 0
+        self.add_vibration = False
 
     def clock(self):
         return self.now
@@ -64,8 +66,12 @@ class SimulatedMini:
                 gain_start = self.windows["gain_setup"][0]
                 angle = 0.07 + 0.06 * np.sin(2 * np.pi * (stamp - gain_start) / 10)
             xyz = np.array([np.sin(angle), 0.002 * np.cos(stamp), np.cos(angle)])
+            rows = np.tile(xyz * 1000, (36, 1))
+            if self.add_vibration:
+                flutter = np.sin(np.arange(36) * 2 * np.pi * 15 / 100)
+                rows += flutter[:, None] * (np.array([4.0, 3.0, 2.0]) + [20 * angle, np.sin(stamp), 0])
             out.append(
-                Packet(int(self.count * 360000000), stamp, np.tile(xyz * 1000, (36, 1)))
+                Packet(int(self.count * 360000000), stamp, rows)
             )
         self.now = end
         return out
@@ -97,6 +103,7 @@ class RepeatLiveTests(unittest.TestCase):
             ("--hold-stable-setup", "hold_stable", HOLD_STABLE_LEVELS, 1, HOLD_STABLE_LEVELS[1]),
             ("--rest-gain-setup", "rest_gain", REST_GAIN_LEVELS, 0, "setup-choice"),
             ("--rest-gain-setup", "rest_gain", REST_GAIN_LEVELS, 1, REST_GAIN_LEVELS[1]),
+            ("--vibration-setup", "vibration", VIBRATION_LEVELS, 2, VIBRATION_LEVELS[2]),
         )
         for flag, mode, labels, chosen, request in cases:
             with self.subTest(mode=mode, mapping=request), tempfile.TemporaryDirectory() as folder:
@@ -116,6 +123,7 @@ class RepeatLiveTests(unittest.TestCase):
                     ]
                 )
                 feed = SimulatedMini({})
+                feed.add_vibration = mode == "vibration"
                 primary, peer = Mock(), Mock()
 
                 def setup(inlet, source, clock, windows, cues, **options):
@@ -167,8 +175,10 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertGreater(details["parameters"]["pause_gain"], 0)
                     self.assertEqual(len(details["parameters"]["pause_coefficients"]), 10)
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
-                new_pair = labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS) and chosen == 1
-                if labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS):
+                normal_modes = (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS, VIBRATION_LEVELS)
+                recenter = labels in (REST_GAIN_LEVELS, VIBRATION_LEVELS)
+                new_pair = labels in normal_modes and chosen > 0
+                if labels in normal_modes:
                     self.assertEqual(w["normal_paced_setup"] == w["paced_setup"], not new_pair)
                     self.assertEqual(details["normal_uses_original_breaths"], not new_pair)
                     self.assertAlmostEqual(np.ptp(w["normal_paced_setup"]), 20)
@@ -181,7 +191,7 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertEqual(details["static_level_radius_setup_spans"], 0.05)
                     self.assertEqual(details["marked_level_check"][labels[0]], details["marked_level_check"][labels[1]])
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
-                if labels == REST_GAIN_LEVELS:
+                if recenter:
                     adjust = details["adjustment"]
                     self.assertLess(w["normal_paced_setup"][1], w["first_rest"][0])
                     self.assertLess(w["first_rest"][1], w["gain_setup"][0])
@@ -198,7 +208,7 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertAlmostEqual(
                         transition["scheduled_lsl_s"], transition["announced_lsl_s"]
                     )
-                extra = len(CUES) + 3 if labels == REST_GAIN_LEVELS else 0
+                extra = len(CUES) + 3 if recenter else 0
                 self.assertEqual(len(details["cue_transitions"]), len(CUES) + 2 + (len(CUES) + 1 if new_pair else 0) + extra)
                 self.assertGreater(len(peer.push_sample.call_args_list), 0)
                 for active, paired in zip(
@@ -213,9 +223,16 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertTrue(np.isfinite(paired.args[0]).all())
                     if labels == NORMAL_LEVELS:
                         self.assertAlmostEqual(paired.args[0][1] - paired.args[0][0], shift)
-                    if labels == REST_GAIN_LEVELS:
-                        raw, corrected = paired.args[0]
+                    if recenter:
+                        raw, corrected = paired.args[0][:2]
                         self.assertAlmostEqual(corrected, first + adjust["gain"] * (raw - first))
+                if feed.add_vibration:
+                    model = details["vibration_correction"]
+                    self.assertEqual(len(model["coefficients"]), 6)
+                    self.assertEqual(model["packet_history"], 5)
+                    self.assertEqual(model["setup_tilt_lead_s"], 0.3)
+                    waves = np.array([call.args[0] for call in peer.push_sample.call_args_list])
+                    self.assertTrue(np.any(abs(waves[:, 2] - waves[:, 1]) > 1e-5))
 
     def test_operator_rest_blanks_only_adjustment_and_rearms_after_a_rejected_mark(self):
         state = RestGainAdjustment()
@@ -255,6 +272,12 @@ class RepeatLiveTests(unittest.TestCase):
             np.testing.assert_equal(output.push_sample.call_args.args[0][0], pair[selected])
             np.testing.assert_equal(peer.push_sample.call_args.args[0], [0.8, np.nan])
             self.assertEqual(output.push_sample.call_args.kwargs, peer.push_sample.call_args.kwargs)
+
+    def test_failed_vibration_setup_blanks_all_three_channels(self):
+        primary, peer = Mock(), Mock()
+        emit((np.nan,) * len(VIBRATION_LEVELS), 2, None, 20, primary, peer, lambda: 21, Mock())
+        self.assertTrue(np.isnan(primary.push_sample.call_args.args[0][0]))
+        np.testing.assert_equal(peer.push_sample.call_args.args[0], [np.nan] * 3)
 
     def test_lost_packets_during_rest_abort_before_paced_setup(self):
         windows, transitions = {}, []

@@ -590,6 +590,41 @@ Polar rest anchors and frozen gain, starts after the original setup,
 and keeps unclipped heights on the shared trial clock. It also scores
 all 18 recorded quiet intervals for the display’s window viewer.
 
+### Record the vibration-corrected comparison live
+
+Configure Polar Stream Mini for raw H10 acceleration at 100 Hz. The
+correction uses complete notifications of 36 XYZ samples. Substitute the
+configured OSC address and use a new session name.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --vibration-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --feedback-mapping polar_vibration_corrected --csv .for-ai-local/session-polar.csv
+uv run analysis/polar_control_display.py --source-id session-polar --csv .for-ai-local/session-display.csv
+```
+
+Follow the [rest and gain setup](#try-the-live-gain-and-marked-rest-adjustment).
+The tracker learns the vibration correction during the two normal-depth
+gain breaths, from how far measured tilt moves in the next 0.3 seconds
+within that completed capture. The default `--feedback-mapping setup-choice`
+shows live rest + gain. Selecting `polar_vibration_corrected` displays the
+corrected waveform. Both selections record normal-midpoint tilt, live
+rest + gain and the corrected waveform at every inference tick.
+
+LabRecorder can capture the raw H10 stream, paired Polar output, display,
+Vernier and a separate airflow reference. Use the existing
+[synchronized export](#prepare-a-wearer-control-xdf-for-scoring) with the
+setup and rest-action sidecars. The setup JSON records the fitted vibration
+coefficients. The corrected channel is blank when the required native
+features are unavailable or the rest gain is disarmed. A valid parent
+reading can still appear in the comparison. The scorer excludes blocks
+that cross a rest adjustment.
+
+On the original two pilot clocks, the streaming calculation matched the
+replay at equal timestamps. Synthetic software tests checked live output
+selection and XDF export. The archive score was r = 0.778 on paced trials
+and zero of 12 later low, quiet windows. Testing the physical tracker and
+wearer-directed holds, depth and pace under this mode still requires a
+new synchronized recording.
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing

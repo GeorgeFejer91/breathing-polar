@@ -21,6 +21,7 @@ from benchmark_marked_rest_offset import interval
 from benchmark_polar_correlation import load_trials
 from benchmark_polar_only import packet_grid
 from polar_repeat_setup import HZ, MAX_AGE
+from polar_signal_processing import ridge_coefficients
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT, previous_indices
 from threadpoolctl import threadpool_limits
 
@@ -80,16 +81,6 @@ def motion_bank(stamps, mean, native, hz):
             strict=True,
         )
     )
-
-
-def ridge_coefficients(design, residual, penalty):
-    """Estimate a correction on setup only. Center for fitting, then omit the intercept."""
-    x = design - np.mean(design, axis=0)
-    y = residual - np.mean(residual)
-    scale = np.maximum(1e-10, np.sqrt(np.mean(x**2, axis=0)))
-    x /= scale
-    ridge = penalty * len(x) * np.eye(x.shape[1])
-    return np.linalg.solve(x.T @ x + ridge, x.T @ y) / scale
 
 
 def fit_diagnostic(

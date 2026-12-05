@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from polar_gravity_correction import nuisance_direction, remove_direction
 from polar_repeat_live import TWO_BREATH_MODES, run_two_breath
+from polar_vibration import VIBRATION_HZ
 
 OUTPUT_HZ = 10
 MAX_INPUT_AGE_S = 0.75
@@ -760,6 +761,13 @@ def arguments(argv=None):
         help="compare normal-midpoint feedback and a positive setup gain aligned to explicitly marked ten-second rests",
     )
     modes.add_argument(
+        "--vibration-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const="vibration",
+        help="record rest-gain feedback and its optional vibration correction from 100 Hz H10 packets",
+    )
+    modes.add_argument(
         "--projection-matched-timing",
         dest="comparison_mode",
         action="store_const",
@@ -823,6 +831,8 @@ def arguments(argv=None):
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())
     if requested != "setup-choice" and requested not in allowed:
         cli.error("--feedback-mapping must match the selected comparison setup")
+    if args.comparison_mode == "vibration" and args.osc_acc_rate != VIBRATION_HZ:
+        cli.error("--vibration-setup needs 100 Hz H10 acceleration")
     if args.posture_depth_check and args.comparison_mode != "posture":
         cli.error("--posture-depth-check requires --posture-setup")
     if args.comparison_mode in TWO_BREATH_MODES and args.min_anchor_gap_deg != 0:

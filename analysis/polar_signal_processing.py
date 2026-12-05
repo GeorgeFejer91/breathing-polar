@@ -7,6 +7,16 @@ from scipy.signal import butter, lfilter, sosfilt, sosfilt_zi
 HZ = 10
 
 
+def ridge_coefficients(design, residual, penalty):
+    """Estimate a correction on setup only. Center for fitting, then omit the intercept."""
+    x = design - np.mean(design, axis=0)
+    y = residual - np.mean(residual)
+    scale = np.maximum(1e-10, np.sqrt(np.mean(x**2, axis=0)))
+    x /= scale
+    ridge = penalty * len(x) * np.eye(x.shape[1])
+    return np.linalg.solve(x.T @ x + ridge, x.T @ y) / scale
+
+
 def trailing_mean(values, count):
     prefix = np.concatenate((np.zeros_like(values[:1]), values.cumsum(axis=0)))
     stop = np.arange(1, len(values) + 1)

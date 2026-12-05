@@ -13,7 +13,7 @@ import numpy as np
 from check_rest_gain_recording import verify_rest_gain
 from convert_xdf_to_csv import channel_labels
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
-from polar_rest_adjustment import REST_GAIN_EPOCH
+from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
@@ -144,6 +144,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             "normal_midpoint",
             "hold_stable",
             "rest_gain",
+            "vibration",
         )
         or "comparison_channels" in setup
     )
@@ -159,7 +160,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         chosen not in labels
         or np.isinf(peer).any()
         or (
-            mode != "rest_gain"
+            mode not in REST_GAIN_MODES
             and (
                 not np.array_equal(np.isfinite(peer[:, 0]), expected)
                 or not np.array_equal(np.isfinite(peer[:, 1]), expected & corrected)
@@ -171,6 +172,8 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
+    if mode == "vibration" and np.any(np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])):
+        raise ValueError("Vibration feedback requires a current, armed rest-gain estimate")
     if mode == "normal_midpoint":
         shift = setup.get("parameters", {}).get("normal_output_shift")
         if (
@@ -285,12 +288,12 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
             mode,
             tolerance,
         )
-        if mode == "rest_gain":
+        if mode in REST_GAIN_MODES:
             rest_report, (epochs_time, epochs) = verify_rest_gain(
-                setup["rest_gain_check"],
+                setup[f"{mode}_check"],
                 setup_path,
                 polar,
-                peer,
+                peer[:, :2],
                 polar_clock,
                 polar_time,
                 tolerance,

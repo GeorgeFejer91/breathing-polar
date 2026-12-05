@@ -19,10 +19,7 @@ from benchmark_adaptive_feedback import (
     uncued_pace,
 )
 from benchmark_marked_rest_offset import interval
-from benchmark_native_correction import ridge_coefficients
 from benchmark_packet_coupling import (
-    LEAD_TICKS,
-    REPLAY_RECIPE,
     WINDOWS,
     levels,
     packet_descriptors,
@@ -30,7 +27,9 @@ from benchmark_packet_coupling import (
 from benchmark_polar_only import packet_grid
 from benchmark_quiet_levels import PRIMARY
 from polar_repeat_setup import HZ, MAX_AGE
+from polar_signal_processing import ridge_coefficients
 from polar_stage_centers import packet_static_level
+from polar_vibration import LEAD_TICKS, REPLAY_RECIPE
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT
 from threadpoolctl import threadpool_limits
 from verify_rest_gain_live import box_hold

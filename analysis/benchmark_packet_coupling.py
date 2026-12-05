@@ -20,22 +20,19 @@ from benchmark_adaptive_feedback import (
     uncued_pace,
 )
 from benchmark_marked_rest_offset import anchor_level, interval
-from benchmark_native_correction import ridge_coefficients
 from benchmark_paired_deviations import evaluate
 from benchmark_polar_only import packet_grid
 from benchmark_volitional_feedback import OUTCOMES
 from polar_repeat_setup import HZ, MAX_AGE
+from polar_signal_processing import ridge_coefficients
+from polar_vibration import REPLAY_RECIPE, describe, fit_tilt_lead, spectral_matrices
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT
 from threadpoolctl import threadpool_limits
 from verify_rest_gain_live import incremental_parent
 
-AXIS_PAIRS = np.triu_indices(3, k=1)
-NOISE_G = 0.001
 GROUPS = ("power", "coupling", "both", "power change", "coupling change", "both change")
 WINDOWS = (1, 3, 5)
 PENALTIES = (0.1, 1, 10)
-LEAD_TICKS = 3  # 0.3 s on the 10 Hz feedback clock
-REPLAY_RECIPE = ("both", 5, 0.1)
 NAMES = (
     BASE,
     *(
@@ -43,21 +40,6 @@ NAMES = (
         for g, w, p in product(GROUPS, WINDOWS, PENALTIES)
     ),
 )
-
-
-def spectral_matrices(samples, hz):
-    """In-band variances and cross products from each complete native packet."""
-    width = samples.shape[1]
-    x = np.linspace(-1, 1, width)
-    basis, _ = np.linalg.qr(np.column_stack((np.ones(width), x, x**2)))
-    shifted = samples - samples[:, :1]
-    residual = shifted - basis @ (basis.T @ shifted)
-    taper = np.hanning(width)
-    spectrum = np.fft.rfft(residual * taper[None, :, None], axis=1)
-    frequencies = np.fft.rfftfreq(width, 1 / hz)
-    selected = spectrum[:, (frequencies >= 5) & (frequencies <= 30)]
-    power_scale = 2 / (width * (taper @ taper))
-    return power_scale * (selected.conj().transpose(0, 2, 1) @ selected).real
 
 
 def trailing_matrices(stamps, matrices, count):
@@ -75,16 +57,6 @@ def previous_contiguous(stamps, count):
         np.where(np.r_[True, np.diff(stamps) > MAX_AGE], ordinal, 0)
     )
     return np.maximum(beginning, ordinal - count)
-
-
-def describe(matrices):
-    variances = np.maximum(matrices.diagonal(axis1=1, axis2=2), 0)
-    power = np.log(variances + NOISE_G**2)
-    left, right = AXIS_PAIRS
-    coupling = matrices[:, left, right] * np.exp(
-        -0.5 * (power[:, left] + power[:, right])
-    )
-    return np.column_stack((power, coupling))
 
 
 def packet_descriptors(timeline, streams):
@@ -114,14 +86,7 @@ def levels(timeline, streams, parent, settings, *, tilt_training=False, recipe=N
         or not np.isfinite(parent[setup]).all()
     ):
         raise ValueError("Expected complete normal-breath setup")
-    fit = setup
-    if tilt_training:
-        fit = slice(setup.start, setup.stop - LEAD_TICKS)
-        observed_ahead = slice(fit.start + LEAD_TICKS, setup.stop)
-        residual = parent[observed_ahead] - parent[fit]
-    else:
-        cue = 0.5 + 0.25 * np.sin(2 * np.pi * 0.1 * (clock[setup] - start))
-        residual = cue - parent[setup]
+    cue = 0.5 + 0.25 * np.sin(2 * np.pi * 0.1 * (clock[setup] - start))
     gain = settings["gain"]
     results = [gain * parent]
     slices = {"power": slice(0, 3), "coupling": slice(3, 6), "both": slice(0, 6)}
@@ -131,8 +96,13 @@ def levels(timeline, streams, parent, settings, *, tilt_training=False, recipe=N
         kind, _, change = group.partition(" ")
         j = (WINDOWS.index(count) + len(WINDOWS) * bool(change)) * 6
         design = aligned[:, j : j + 6][:, slices[kind]]
-        neutral = 0 if change else np.mean(design[fit], axis=0)
-        coef = ridge_coefficients(design[fit], residual, penalty)
+        if tilt_training:
+            neutral, coef = fit_tilt_lead(design[setup], parent[setup], penalty)
+        else:
+            neutral = np.mean(design[setup], axis=0)
+            coef = ridge_coefficients(design[setup], cue - parent[setup], penalty)
+        if change:
+            neutral = 0
         adjustment = np.where(
             fresh & (clock >= start + 20), (design - neutral) @ coef, 0.0
         )

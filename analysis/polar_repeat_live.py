@@ -7,7 +7,12 @@ from contextlib import nullcontext
 
 import numpy as np
 from polar_packet_readout import AVERAGE_S, MAX_AGE_S, PacketCadence
-from polar_rest_adjustment import REST_GAIN_LEVELS, REST_SECONDS, RestGainAdjustment
+from polar_rest_adjustment import (
+    REST_GAIN_LEVELS,
+    REST_GAIN_MODES,
+    REST_SECONDS,
+    RestGainAdjustment,
+)
 from polar_rest_operator import OperatorRests, listen_for_rests
 from polar_stage_centers import (
     HOLD_RADIUS,
@@ -18,9 +23,11 @@ from polar_stage_centers import (
     limit_timing_to_packet,
     packet_static_level,
 )
+from polar_vibration import VIBRATION_CHANNEL, VibrationCorrection
 
 TWO_BREATH_LEVELS = ("polar_repeat_setup", "polar_repeat_setup_gain")
 MATCHED_LEVELS = ("polar_repeat_setup_gain", "polar_projection_matched")
+VIBRATION_LEVELS = (*REST_GAIN_LEVELS, VIBRATION_CHANNEL)
 TWO_BREATH_MODES = {
     "two_breath": TWO_BREATH_LEVELS,
     "projection_matched": MATCHED_LEVELS,
@@ -29,6 +36,7 @@ TWO_BREATH_MODES = {
     "normal_midpoint": NORMAL_LEVELS,
     "hold_stable": HOLD_STABLE_LEVELS,
     "rest_gain": REST_GAIN_LEVELS,
+    "vibration": VIBRATION_LEVELS,
 }
 HZ = 10
 PERIOD_S = 1 / HZ
@@ -48,18 +56,21 @@ CUES = (
 class PacketInput:
     """Reduce only complete, cadence-confirmed packets available at their local receipt."""
 
-    def __init__(self, sample_rate, log):
+    def __init__(self, sample_rate, log, *, vibration=False):
         self.window = max(1, round(AVERAGE_S * sample_rate))
         self.cadence = PacketCadence(sample_rate)
         self.recent = np.empty((0, 3))
         self.xyz = self.received = None
         self.log = log
+        self.vibration = VibrationCorrection() if vibration else None
 
     def observe(self, packet):
         status = self.cadence.check(packet)
         if status == "unconfirmed":
             self.recent = np.empty((0, 3))
             self.xyz = self.received = None
+            if self.vibration is not None:
+                self.vibration.clear_packets()
         elif status == "confirmed":
             self.recent = np.concatenate((self.recent, packet.xyz_mg))[-self.window :]
             self.received = packet.received_s
@@ -68,6 +79,8 @@ class PacketInput:
                 if len(self.recent) == self.window
                 else None
             )
+            if self.vibration is not None:
+                self.vibration.observe(packet)
         xyz = (
             self.xyz if status == "confirmed" and self.xyz is not None else ("", "", "")
         )
@@ -103,7 +116,9 @@ def begin_capture(inlet, source, clock):
 
 
 def collect_setup_ticks(
-    inlet, source, clock, start, cue_start, transitions, announcements, tick_count
+    inlet, source, clock, start, cue_start, transitions, announcements, tick_count,
+    *,
+    spectral_ticks=None,
 ):
     """Mark cues as they happen, then sample only packets that had arrived at each scheduled tick."""
     stop = cue_start + transitions[-1][0]
@@ -112,6 +127,7 @@ def collect_setup_ticks(
         [source.xyz.copy()],
         [source.cadence.excess_delay],
     )
+    snapshots = [source.vibration.snapshot()] if spectral_ticks is not None else None
     for offset, message in transitions:
         deadline = cue_start + offset
         now = clock()
@@ -126,6 +142,8 @@ def collect_setup_ticks(
                     receipts.append(packet.received_s)
                     xyz.append(source.xyz.copy())
                     delays.append(source.cadence.excess_delay)
+                    if snapshots is not None:
+                        snapshots.append(source.vibration.snapshot())
             now = clock()
             if source.current(now) is None:
                 raise ValueError("Stale Polar packet during setup")
@@ -144,6 +162,8 @@ def collect_setup_ticks(
         raise ValueError(
             "A setup inference tick lacked a fresh, completed Polar packet"
         )
+    if snapshots is not None:
+        spectral_ticks.extend(np.asarray(snapshots)[idx])
     return ticks, receipts, xyz, idx
 
 
@@ -299,8 +319,13 @@ def capture_rest_gain(inlet, source, tracker, clock, windows, announcements):
         begin = start + NORMAL_WARMUP_S
         windows[label] = (begin, begin + duration)
         print("Breathe comfortably during six seconds of sensor warm-up.", flush=True)
+        spectral_ticks = (
+            [] if label == "gain_setup" and source.vibration is not None else None
+        )
         ticks, _, xyz, idx = collect_setup_ticks(
-            inlet, source, clock, start, begin, transitions, announcements, (NORMAL_WARMUP_S + duration) * HZ
+            inlet, source, clock, start, begin, transitions, announcements,
+            (NORMAL_WARMUP_S + duration) * HZ,
+            spectral_ticks=spectral_ticks,
         )
         tracker.step(None)
         parent = np.array([tracker.step(row)[1] for row in xyz[idx]])
@@ -310,6 +335,8 @@ def capture_rest_gain(inlet, source, tracker, clock, windows, announcements):
             adjustment.finish_rest(ticks, parent, clock())
         else:
             adjustment.fit_gain(ticks, parent, begin)
+            if spectral_ticks is not None:
+                source.vibration.fit(spectral_ticks[-duration * HZ:], parent)
     return adjustment, ticks[-1]
 
 
@@ -320,7 +347,7 @@ def emit(levels, chosen, receipt, inference, outlet, peer, clock, writer, *, par
     elif partial:
         levels = tuple(v if v is not None and np.isfinite(v) else missing for v in levels)
     elif any(v is None or not np.isfinite(v) for v in levels):
-        levels = (missing, missing)
+        levels = (missing,) * len(levels)
     value = levels[chosen]
     timestamp = clock()
     local_proxy = missing if receipt is None else receipt
@@ -347,6 +374,7 @@ def track(
     projection_matched=False,
     hold_stable=False,
     operator_rests=None,
+    vibration_gain=None,
 ):
     """Emit once per scheduled tick. A missed tick breaks the estimator's finite history."""
     start = clock()
@@ -371,6 +399,9 @@ def track(
             levels = (normal, limit_timing_to_packet(normal, packet_static_level(tracker, reading)))
         elif operator_rests is not None:
             levels = operator_rests.step(levels[1], inference)
+            if vibration_gain is not None:
+                corrected = levels[1] + vibration_gain * source.vibration.correction()
+                levels = (*levels, corrected)
         emit(levels, chosen, source.received, inference, outlet, peer, clock, writer, partial=operator_rests is not None)
         previous = inference
         # Never backdate a sample or emit bursts to catch up with the old schedule.
@@ -386,15 +417,14 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
     labels = TWO_BREATH_MODES[mode]
     matched = mode == "projection_matched"
     hold_stable = mode == "hold_stable"
-    rest_gain = mode == "rest_gain"
+    rest_gain = mode in REST_GAIN_MODES
+    vibration = mode == "vibration"
     normal_midpoint = mode == "normal_midpoint" or hold_stable or rest_gain
     pause_augmented = mode == "pause_augmented" or normal_midpoint
     rest_adjusted = mode == "stage_centers" or pause_augmented
-    active = (
-        labels[1 if mode in ("projection_matched", "pause_augmented", "normal_midpoint") else 0]
-        if args.feedback_mapping == "setup-choice"
-        else args.feedback_mapping
-    )
+    second_by_default = ("projection_matched", "pause_augmented", "normal_midpoint", "vibration")
+    default = labels[1 if mode in second_by_default else 0]
+    active = default if args.feedback_mapping == "setup-choice" else args.feedback_mapping
     chosen = labels.index(active)
     packet_path = path.with_suffix(".packets.csv")
     setup_path = path.with_suffix(".setup.json")
@@ -417,7 +447,7 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                 "z_g",
             )
         )
-        source = PacketInput(args.osc_acc_rate, packet_log)
+        source = PacketInput(args.osc_acc_rate, packet_log, vibration=vibration)
         summary = {
             "transport": "Polar Stream Mini raw ACC OSC on loopback",
             "udp_port": args.osc_port,
@@ -440,7 +470,7 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             paced_midpoint = "mean of paced cycle P10/P90 midpoints"
             summary["midpoint_rules"] = dict(
                 zip(
-                    labels,
+                    labels[:2],
                     (
                         paced_midpoint if pause_augmented else "range P05/P95 midpoint",
                         paced_midpoint,
@@ -459,6 +489,8 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             summary["rest_actions"] = rests_path.name
             summary["midpoint_rules"][labels[0]] = summary["midpoint_rules"][labels[1]]
             summary["midpoint_rules"][labels[1]] = "first marked resting level, with explicit ten-second recentering"
+        if vibration:
+            summary["midpoint_rules"][labels[2]] = summary["midpoint_rules"][labels[1]]
         meta = {
             "axis_stream": args.osc_acc_address,
             "sample_rate_hz": args.osc_acc_rate,
@@ -497,8 +529,12 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                 adjustment, previous = capture_rest_gain(inlet, source, tracker, clock, windows, announcements)
                 summary["adjustment"] = adjustment.parameters()
                 summary["setup_duration_s"].update(first_rest=REST_SECONDS, gain_setup=CUE_S)
+            if vibration:
+                summary["vibration_correction"] = source.vibration.parameters()
         except (ValueError, SystemExit, OSError, EOFError) as exc:
-            emit(None, chosen, None, clock(), outlet, peer, clock, writer)
+            emit(
+                (np.nan,) * len(labels), chosen, None, clock(), outlet, peer, clock, writer
+            )
             meta.update(status="setup_failed", reason=str(exc))
             with setup_path.open("x", encoding="utf-8") as file:
                 json.dump(meta, file, indent=2, allow_nan=False)
@@ -520,6 +556,12 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
                            for k, v in normal_marks["levels"].items()},
                 "steps": {k: gain * v if v is not None else None for k, v in normal_marks["steps"].items()},
                 "ordering": normal_marks["ordering"],
+            }
+        if vibration:
+            ordering[labels[2]] = {
+                "levels": None,
+                "steps": None,
+                "ordering": "unmeasured during the pre-fit anchors",
             }
         anchor_keys = (
             labels
@@ -561,4 +603,5 @@ def run_two_breath(args, inlet, outlet, peer, clock, capture_anchor, comparison_
             projection_matched=matched,
             hold_stable=hold_stable,
             operator_rests=operator,
+            vibration_gain=summary["adjustment"]["gain"] if vibration else None,
         )

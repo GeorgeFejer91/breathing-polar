@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
-from polar_rest_adjustment import REST_GAIN_EPOCH
+from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import (
     COMPARISON_LEVELS,
     COMPARISON_MODES,
@@ -131,7 +131,7 @@ class WearerExportTest(unittest.TestCase):
             )
             if mode == "normal_midpoint":
                 corrected = baseline - 0.125
-            if mode == "rest_gain":
+            if mode in REST_GAIN_MODES:
                 inference = native_clock(polar_time - 0.01, 2)
                 gain_end = inference[0] - 0.1
                 first = {
@@ -176,6 +176,10 @@ class WearerExportTest(unittest.TestCase):
                 corrected[25:end] = np.nan
                 corrected[end:] = first["median"] + 1.3 * (baseline[end:] - recent["median"])
             estimates = np.column_stack((baseline, corrected))
+            if mode == "vibration":
+                vibration = corrected + 0.04
+                vibration[10] = np.nan
+                estimates = np.column_stack((estimates, vibration))
             polar = estimates[:, labels.index(feedback)].copy()
             comparison = xdf_stream(
                 4,
@@ -190,7 +194,7 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
-            if mode == "rest_gain":
+            if mode in REST_GAIN_MODES:
                 setup[f"{mode}_check"].update(
                     comparison_channels=list(labels),
                     max_age_s=0.75,
@@ -232,7 +236,7 @@ class WearerExportTest(unittest.TestCase):
         missing = np.full(len(polar), np.nan)
         inference = native_clock(polar_time - 0.01, 2)
         sample, receipt = missing, missing
-        if mode == "rest_gain":
+        if mode in REST_GAIN_MODES:
             receipt = native_clock(polar_time - 0.05, 2)
             receipt[-1] = np.nan  # Fresh output stops when the packet source is lost.
             sample = receipt.copy()
@@ -441,6 +445,22 @@ class WearerExportTest(unittest.TestCase):
                 )
                 self.assertTrue(all("unscored_reason" in r for r in results[1:3]))
                 self.samples.unlink()
+
+    def test_vibration_exports_the_live_mapping_and_retains_rest_revisions(self):
+        labels = COMPARISON_MODES["vibration"]
+        self.make_recording(feedback=labels[2], mode="vibration")
+        report = self.export()["vibration_comparison"]
+        self.assertEqual(report["feedback_mapping"], labels[2])
+        samples = load_samples(self.samples)
+        np.testing.assert_array_equal(samples[REST_GAIN_EPOCH][:, 1], [1, 0, 2])
+        np.testing.assert_equal(samples[labels[2]][:, 1], samples["polar"][:, 1])
+        self.assertTrue(np.isnan(samples[labels[2]][10, 1]))
+        self.assertTrue(np.isfinite(samples[labels[1]][10, 1]))
+        self.assertTrue(np.isnan(samples[labels[2]][25, 1]))
+        blocks = [{"name": "hold", "condition": "synthetic", "start_s": 20, "end_s": 21}]
+        result = score(samples, blocks, settle=0, max_age=0.25, min_excursion=0.1)["blocks"][0]
+        self.assertEqual(result["rest_gain_calibration_revision"], 2)
+        self.assertIn(labels[2], result["waveforms"])
 
     def test_rest_gain_export_rejects_unlogged_or_changed_adjustments(self):
         self.make_recording(feedback="polar_stage_normal_center", mode="rest_gain")

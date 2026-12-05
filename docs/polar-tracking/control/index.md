@@ -1300,6 +1300,8 @@ The table uses settings selected on 20 earlier trials and compares 24 reserved p
 
 The replay calls the tilt-trained readout **Vibration-corrected tilt**. Its quiet-window viewer includes all 18 measured intervals, with **0 of 18** rated steady. [Plot a reserved paced trial alongside Vernier](../../?plot=control&readout=control_packet_coupling&pilot=2&condition=normal&repeat=5#waveform-comparison) · [Plot a recorded quiet window](../../?plot=control&quiet=control_packet_coupling&quietWindow=2-final-108#quiet-window-replay)
 
+The live tracker can record Vibration-corrected tilt alongside the original tilt and live rest + gain. The opt-in mode uses the same five-packet calculation and fits the correction during the two completed gain-setup breaths. It sends a blank corrected value when the required native packet is missing or while a marked rest is in progress. A software comparison reproduced the archived waveform from both pilots, and a synthetic XDF round trip preserved all three readings and the rest marks. Physical testing with the H10 and wearer-directed holds remains pending. [Run the live comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-the-vibration-corrected-comparison-live)
+
 **Sources.** [Reproduce the cross-axis vibration benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_coupling.py) · [Research on respiratory effects in chest vibration](https://pubmed.ncbi.nlm.nih.gov/41051471/)
 
 ### Can measured movement keep the vibration correction out of holds?
