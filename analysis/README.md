@@ -2247,6 +2247,40 @@ the modeled Polar feedback with measured standing spirometry. The
 physical bench and wearer tests use independent gauges and Vernier.
 [Published comparison](../docs/polar-tracking/control/index.md#which-live-readout-best-follows-standing-breathing)
 
+**Fixed advance from confirmed motion.** Run
+`python analysis/benchmark_confirmed_packet_lead.py --optics PATH_TO_PARENT`
+with the two existing pilot CSV exports in `data/xdf-csv`. Within each
+packet, compare the last 30 ms with the first 30 ms of the final 90 ms.
+Also compare the last 30 ms with the end of the preceding contiguous
+packet, using device-clock spacing. If the two directions agree, use
+the smaller speed. Hold the resulting correction until the next packet,
+with a fixed advance of 60, 100 or 150 ms and a correction limit of
+0.125 setup spans. This preserves the extrapolating static scale.
+The live 30 ms readout supplies the base level and the valid ticks.
+A missing packet never makes a stored correction grow.
+
+Use the same standing setup and 200 Hz schedules as in the preceding
+comparison. Score the same 0.48 mm reversals, their matched posture-only
+controls, and fixed-support four-second holds. For the two original H10
+pilots, use their 100 Hz packets, reconstructed receipts, nominal device
+spacing and the same Polar-only calibration and 10 Hz output as the
+packet update benchmark. Across 24 reserved paced trials the strongest
+confirmed-advance candidate reached Vernier r = 0.4804 and PLV = 0.8324.
+The last-30-ms control reached r = 0.4939 and PLV = 0.8412. The
+vibration-corrected comparator reached r = 0.7777 and PLV = 0.9328.
+
+With variable delay, all three fixed advances recognized all 444 simulated
+small reversals within one second, with a median of 0.7 s versus 0.8 s
+for the last 30 ms readout. With packet loss they all settled correctly
+and gave zero false responses in matched controls. The short forecast
+gave four false responses in those controls. Both four-second hold levels
+recovered within 0.09 mm in the final two seconds. On 236 complete standing
+expirations, the 60 ms model gave variable-delay waveform r = 0.829, depth
+r = 0.690 and PLV = 0.780. Last 30 ms gave 0.820, 0.705 and 0.873.
+The paired sample set uses the 200 Hz outputs, so it differs slightly from
+the earlier comparison that matched both rates.
+[Published comparison](../docs/polar-tracking/control/index.md#does-a-fixed-prediction-avoid-false-movement-during-packet-loss)
+
 **Torso span placement and mixtures.** Run
 `python analysis/benchmark_torso_span_placement.py --data PATH_TO_PARENT`.
 Compare eight distances between physical front and back markers and nine

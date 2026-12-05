@@ -2453,6 +2453,45 @@ participants. A physical Polar–Vernier comparison remains pending.
 
 **Sources.** [Reproduce the standing packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_packets.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### Does a fixed prediction avoid false movement during packet loss?
+
+**Plain language.** Estimate how fast the strap is moving only when the
+latest packet and the change since the preceding packet point in the
+same direction. Update the prediction when a new packet arrives. In the
+back-strap simulation this made small movements appear slightly sooner
+and prevented the false movements seen with the short forecast during
+packet loss. The two recorded Polar–Vernier pilots favored the existing
+vibration-corrected tilt readout.
+
+| Readout | Simulated response with variable delay | False moves during loss |
+|---|---:|---:|
+| Last 30 ms | 0.8 s | 0 / 444 |
+| Short forecast | 0.7 s | 4 / 444 |
+| Fixed 60 ms advance | 0.7 s | 0 / 444 |
+
+All three fixed advances kept the last two seconds of the simulated box
+holds within 0.09 mm of the imposed high or low level after delivery
+resumed. The 60 ms advance reached waveform **r = 0.829** and phase locking
+**0.780** with variable delay against recorded standing spirometry. The
+last 30 ms readout reached **0.820** and **0.873**. The smoothed readout
+without prediction remained the development choice across the waveform,
+phase and depth measures. On 24 reserved trials from the two actual H10
+pilots, the 60 ms advance reached **r = 0.480** against Vernier. The
+vibration-corrected Polar comparator reached **0.778**.
+
+**Technical calculation.** Use the last 30 ms of each packet as the base
+level. Compare it with the first 30 ms of the final 90 ms and with the
+end of the preceding contiguous packet. Take the smaller signed speed
+when they agree. Multiply by a fixed 60, 100 or 150 ms, then limit the
+correction to 0.125 setup spans. The base level keeps its full range.
+Apply the live freshness rules and preserve missing ticks. The reversal
+bench uses 444 matched motion and no-motion pairs at 200 Hz. The standing
+comparison uses 236 matched expirations from 13 participants reserved from
+selection. The original 100 Hz pilots used Vernier feedback. A wearer
+test is still needed for voluntary control under Polar feedback.
+
+**Sources.** [Reproduce the fixed-advance comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_confirmed_packet_lead.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Original pilot data](../../data/)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

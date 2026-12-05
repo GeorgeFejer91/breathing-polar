@@ -93,7 +93,16 @@ def modeled_travel(displacement, support):
     return travel
 
 
-def measure_travel(apparent_travel, anchors, rate, phase, schedule, transition=None):
+def measure_travel(
+    apparent_travel,
+    anchors,
+    rate,
+    phase,
+    schedule,
+    transition=None,
+    *,
+    replay=replay_packets,
+):
     # Reuse the most recent 50 Hz input to construct the 100 Hz model source.
     calibration, t, packets = simulated_packets(
         np.repeat(apparent_travel, 2), anchors, rate, PACKET_SAMPLES, phase
@@ -102,7 +111,7 @@ def measure_travel(apparent_travel, anchors, rate, phase, schedule, transition=N
     observed = np.isfinite(packets).all(axis=(1, 2))
     keep, receipts = delivery_clock(t, schedule, transition)
     available = keep & observed
-    levels = replay_packets(
+    levels = replay(
         calibration,
         rate,
         t[available] + NS,
@@ -113,7 +122,9 @@ def measure_travel(apparent_travel, anchors, rate, phase, schedule, transition=N
     return clock, DRIVE.distance(level_to_mm(levels, anchors))
 
 
-def measure(displacement, support, rate, phase, schedule, transition):
+def measure(
+    displacement, support, rate, phase, schedule, transition, *, replay=replay_packets
+):
     return measure_travel(
         modeled_travel(displacement, support),
         ANCHORS,
@@ -121,6 +132,7 @@ def measure(displacement, support, rate, phase, schedule, transition):
         phase,
         schedule,
         transition,
+        replay=replay,
     )
 
 
@@ -136,23 +148,33 @@ def standing_readouts(outputs):
     return readouts
 
 
-def standing_waves(time, displacement, support, anchors, phase):
+def standing_waves(
+    time,
+    displacement,
+    support,
+    anchors,
+    phase,
+    *,
+    observe=measure_travel,
+    label_outputs=standing_readouts,
+    rates=RATES,
+):
     travel = modeled_travel(displacement, support)
     waves = {"optical width": displacement}
     grid = np.round(time, 9)
-    for rate in RATES:
+    for rate in rates:
         for schedule in STANDING_ARRIVAL:
-            ticks, outputs = measure_travel(travel, anchors, rate, phase, schedule)
+            ticks, outputs = observe(travel, anchors, rate, phase, schedule)
             waves.update(
                 {
                     f"{rate} Hz {schedule} {name}": previous_sample(ticks, output, grid)
-                    for name, output in standing_readouts(outputs).items()
+                    for name, output in label_outputs(outputs).items()
                 }
             )
     return waves
 
 
-def standing_scores(people, axis):
+def standing_scores(people, axis, *, build_waves=standing_waves, modes=STANDING_MODES):
     records = {}
     for wearer, track in people.items():
         setup = modeled_travel(track["setup_input"], track["setup_angle"][:, axis])
@@ -160,7 +182,7 @@ def standing_scores(people, axis):
         heights = DRIVE.distance(anchors)
         scale = (float(heights[1]), float(np.ptp(heights)))
         scales = {
-            **dict.fromkeys(STANDING_MODES, scale),
+            **dict.fromkeys(modes, scale),
             "optical width": (0.0, track["span"]),
             "reference": track["reference_scale"],
         }
@@ -169,7 +191,7 @@ def standing_scores(people, axis):
             track["trials"]
         ):
             phase = index % 3 * (PACKET_SAMPLES // 3)
-            waves = standing_waves(time, displacement, angles[:, axis], anchors, phase)
+            waves = build_waves(time, displacement, angles[:, axis], anchors, phase)
             if trial := paired_trial(
                 (time, waves, sync),
                 reference,
@@ -182,15 +204,13 @@ def standing_scores(people, axis):
             records[wearer] = {"trials": trials, "scales": scales, "setup_sign": {}}
     if not records:
         raise ValueError("No paired standing motion and spirometry trials")
-    result = summarize(
-        records, required=STANDING_MODES, outputs=STANDING_MODES, oriented_sites=()
-    )
+    result = summarize(records, required=modes, outputs=modes, oriented_sites=())
     scores = {}
     for name, row in result.items():
         score = {
             "waveform_r": row["median_trial_waveform_r"]["median"],
             "depth_r": row["depth_r"]["median"],
-            **summarize_transport(records, name, outputs=STANDING_MODES),
+            **summarize_transport(records, name, outputs=modes),
             "expirations": row["covered_expirations"],
             "wearers_at_r_0p90": sum(
                 value["median_trial_waveform_r"] >= 0.90
@@ -272,16 +292,16 @@ def score_transport(clock, moved, held, direction):
     }
 
 
-def reversals(blocks, rate, schedule):
-    rows = {name: [] for name in READOUTS}
+def reversals(blocks, rate, schedule, *, observe=measure, names=READOUTS):
+    rows = {name: [] for name in names}
     for index, support in enumerate(blocks):
         phase = index % 3 * (PACKET_SAMPLES // 3)
         for _, direction, moved, held in trial_profiles():
-            clock, moved_output = measure(
+            clock, moved_output = observe(
                 moved, support, rate, phase, schedule, TRANSITION
             )
-            _, held_output = measure(held, support, rate, phase, schedule, TRANSITION)
-            for name, a, b in zip(READOUTS, moved_output.T, held_output.T, strict=True):
+            _, held_output = observe(held, support, rate, phase, schedule, TRANSITION)
+            for name, a, b in zip(names, moved_output.T, held_output.T, strict=True):
                 rows[name].append(score_transport(clock, a, b, direction))
     summary = {}
     for name, scores in rows.items():
@@ -300,18 +320,18 @@ def reversals(blocks, rate, schedule):
     return summary
 
 
-def box(rate, schedule):
+def box(rate, schedule, *, observe=measure, names=READOUTS):
     clock = np.arange(0, 18, DT)
     # A two-second lead-in followed by a four-second rise, hold, fall and hold.
     path = np.interp(clock, [0, 2, 6, 10, 14, 18], [-12, -12, 12, 12, -12, -12])
     holds = []
     for begin, height in ((6, 12), (14, -12)):
-        counts = {name: [] for name in READOUTS}
+        counts = {name: [] for name in names}
         for phase in (0, PACKET_SAMPLES // 3, 2 * PACKET_SAMPLES // 3):
-            t, outputs = measure(
+            t, outputs = observe(
                 path, np.zeros_like(path), rate, phase, schedule, begin
             )
-            for name, output in zip(READOUTS, outputs.T, strict=True):
+            for name, output in zip(names, outputs.T, strict=True):
                 entry = output[(t >= begin) & (t < begin + 2)]
                 tail = output[(t >= begin + 2) & (t < begin + 4)]
                 counts[name].append(

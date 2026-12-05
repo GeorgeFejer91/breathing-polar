@@ -48,7 +48,7 @@ class PilotCalibration:
     level = levels
 
 
-def build_levels(streams, timeline, parent, tracker, settings, *, aligned):
+def native_packets(streams, timeline, tracker):
     stamps, xyz, rate = streams["Accelerometer"]
     receipts = stamps[PACKET_SAMPLES - 1 :: PACKET_SAMPLES]
     np.testing.assert_array_equal(receipts, timeline.packet)
@@ -58,7 +58,13 @@ def build_levels(streams, timeline, parent, tracker, settings, *, aligned):
     # nominal device interval and keep the reconstructed receipt proxy.
     endpoints = np.arange(1, len(receipts) + 1) * (PACKET_SAMPLES * NS // int(rate))
     packets = xyz.reshape(-1, PACKET_SAMPLES, 3)
-    calibration = PilotCalibration(tracker)
+    return PilotCalibration(tracker), rate, endpoints, receipts, packets
+
+
+def build_levels(streams, timeline, parent, tracker, settings, *, aligned):
+    calibration, rate, endpoints, receipts, packets = native_packets(
+        streams, timeline, tracker
+    )
     heights = calibration.levels(packets)
     base = calibration.levels(packets[:, -3:].mean(axis=1))
     clock = timeline.clock
