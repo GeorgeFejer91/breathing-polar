@@ -1323,6 +1323,25 @@ The irregular comparison uses five recordings against a synchronous BIOPAC strai
 
 **Sources.** [Reproduce the rotating mount and packet-timing comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_linkage_axis.py) · [Optical chest recordings and marker layout](https://doi.org/10.1038/sdata.2017.52) · [Linkage bench design](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench)
 
+### Does combining two strips capture more of each breath?
+
+**Plain language.** A chest can expand sideways as well as lengthwise. We simulated using both movements to turn one Polar pod. With the strip locations fixed, the simulated readout reached median **r = 0.814** during ordinary breathing across 16 recordings from five other wearers. After exercise, three of four recordings from the geometry development group reached 0.90. The median was **0.909**, and the fourth recording reached **0.128**. Both comparisons use a recorded BIOPAC strain belt. The two-strip design improved waveform and height agreement during ordinary and post-exercise breathing, while the lengthwise strip tracked transitions around holds more closely.
+
+| Breathing recordings with both setups accepted | Wearers / windows | One-strip r | Two-strip r | Two-strip phase locking | Two-strip level RMSE |
+|---|---:|---:|---:|---:|---:|
+| Irregular breathing | 4 / 4 | 0.633 | 0.694 | 0.681 | 0.526 |
+| Ordinary breathing, other wearers | 3 / 9 | 0.204 | 0.796 | 0.935 | 0.412 |
+| After exercise | 4 / 4 | 0.833 | 0.909 | 0.935 | 0.180 |
+| Around four-second high holds | 4 / 12 | 0.967 | 0.928 | — | — |
+
+**Technical calculation.** Average the change in length across the third marker row and along the second marker column, counting from the head and from the side used in the original strip comparison. Drive the same modeled 15 mm drum with its axle at 30°. This table uses the newest sample in each simulated 100 ms packet and a causal 0.25 s smoother. Require at least 5° of observed rotor excursion in setup. Fit scale only during the first 30 s of the breathing records or from the first marked high hold and its preceding baseline. The references use their own scales and never enter tracking. Score BIOPAC strain during breathing and separate optical belt-marker height around holds. Table results compare identical recordings that met setup requirements for both readouts. Level and drift errors are in setup spans.
+
+Among 28 candidate paths evaluated on five irregular recordings, direct optical length for the selected pair reached **r = 0.731**, versus **0.683** for the lengthwise strip. Selecting the path using other wearers for each irregular test gave **r = 0.706** for direct length in all five and **0.681** for the rotor in the four who passed setup. Effective drum travel exceeded 7.5 mm in one of five irregular recordings with the pair and in all five with the lengthwise strip.
+
+On the 12 matched hold windows the two-strip readout reduced median held height error from **0.098 to 0.093** setup spans, while drift error rose from **0.026 to 0.068** and release gain increased from **1.29 to 1.35**. The simulation uses previously recorded supine motion and whole-mg rounding, with no mechanical slack or actual H10 packet noise. Testing a real mount with high and low holds and wearer-selected breathing depth still requires Polar-driven feedback recorded alongside Vernier.
+
+**Sources.** [Reproduce the two-strip and matched-window comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_combined_linkage.py) · [Optical recordings and belt channel](https://pmc.ncbi.nlm.nih.gov/articles/PMC5404625/)
+
 ### How much breath depth does local chest tilt capture in standing people?
 
 **Plain language.** We compared skin motion at the lower breastbone with the air a person breathed out. On the same 321 breaths from 21 standing people, local tilt moved in the expected direction on 246 breaths. Its correlation with breath depth was 0.325 for the median person. Using markers around the whole chest raised that correlation to 0.895. A sensor can pick up individual breaths yet still give a poor estimate of which breaths were deeper. This was an optical recording of ordinary breathing. The archive has no H10 signal or instructed holds.

@@ -66,11 +66,11 @@ def read_linkage(local, angle_deg):
     return np.arctan2(across, along), np.hypot(across, along)
 
 
-def on_clock(raw, n, *, quantized, bundle=SOURCE_BLOCK):
-    """Read only the latest 120 ms of completed virtual packets."""
+def on_clock(raw, n, *, quantized, bundle=SOURCE_BLOCK, tail_samples=12):
+    """Read the most recent samples available at each completed virtual packet."""
     end = np.arange(bundle - 1, len(raw), bundle)
     last = end / SOURCE_HZ
-    tail = raw[np.maximum(0, end[:, None] - np.arange(11, -1, -1))]
+    tail = raw[np.maximum(0, end[:, None] - np.arange(tail_samples - 1, -1, -1))]
     if quantized:
         tail = np.rint(1000 * tail) / 1000
     packets = tail.mean(axis=1)
@@ -169,7 +169,8 @@ def read_assemblies(grid, pre, low, high, clock, quantized, bundle):
                 )
 
 
-def records(archive, *, irregular, quantized, bundle):
+def optical_trials(archive):
+    """Yield the published trial number, optical channels and aligned BIOPAC channels."""
     with ZipFile(archive) as source:
         for member in sorted(source.namelist()):
             if Path(member).suffix.lower() != ".mat":
@@ -178,52 +179,56 @@ def records(archive, *, irregular, quantized, bundle):
             with source.open(member) as file:
                 data = loadmat(file, variable_names=("vicon_s", "mp36_s"))
             xyz, biopac = data["vicon_s"], data["mp36_s"]
-            if xyz.shape != (60, biopac.shape[1]):
+            if xyz.shape == (60, biopac.shape[1]):
+                yield number, xyz, biopac
+
+
+def records(archive, *, irregular, quantized, bundle):
+    for number, xyz, biopac in optical_trials(archive):
+        clock = 0.35 + np.arange(int((xyz.shape[1] / SOURCE_HZ - 1) * 10)) / 10
+        native = np.arange(xyz.shape[1]) / SOURCE_HZ
+        grid = xyz.T[:, :48].reshape(-1, 4, 4, 3)
+        if irregular:
+            pre, low, high = native < 30, clock < 30, None
+            raw_ref = biopac[1]
+            bouts = ()
+        else:
+            bouts = quiet_holds(biopac[0], biopac[3])
+            if len(bouts) < 2:
                 continue
-            clock = 0.35 + np.arange(int((xyz.shape[1] / SOURCE_HZ - 1) * 10)) / 10
-            native = np.arange(xyz.shape[1]) / SOURCE_HZ
-            grid = xyz.T[:, :48].reshape(-1, 4, 4, 3)
+            first, _ = bouts[0]
+            pre = window(native, first - 6, first - 1.5)
+            low = window(clock, first - 6, first - 1.5)
+            high = window(clock, first + 1.5, first + 5.5)
+            raw_ref = xyz[[56, 59]].mean(axis=0)
+        ref, span = anchor(np.interp(clock, native, raw_ref), low, high)
+        if abs(span) < 1e-8:
+            continue
+        ref = ema(ref / span, 0.25)
+        for name, trace, visibility, excursion, lean in read_assemblies(
+            grid, pre, low, high, clock, quantized, bundle
+        ):
             if irregular:
-                pre, low, high = native < 30, clock < 30, None
-                raw_ref = biopac[1]
-                bouts = ()
+                mask = clock >= 30
+                check = {
+                    **waveform(ref[mask], trace[mask]),
+                    **cycle_score(clock[mask], ref[mask], trace[mask], 0.20),
+                }
+                yield name, number, excursion, visibility, check
             else:
-                bouts = quiet_holds(biopac[0], biopac[3])
-                if len(bouts) < 2:
-                    continue
-                first, _ = bouts[0]
-                pre = window(native, first - 6, first - 1.5)
-                low = window(clock, first - 6, first - 1.5)
-                high = window(clock, first + 1.5, first + 5.5)
-                raw_ref = xyz[[56, 59]].mean(axis=0)
-            ref, span = anchor(np.interp(clock, native, raw_ref), low, high)
-            if abs(span) < 1e-8:
-                continue
-            ref = ema(ref / span, 0.25)
-            for name, trace, visibility, excursion, lean in read_assemblies(
-                grid, pre, low, high, clock, quantized, bundle
-            ):
-                if irregular:
-                    mask = clock >= 30
-                    check = {
-                        **waveform(ref[mask], trace[mask]),
-                        **cycle_score(clock[mask], ref[mask], trace[mask], 0.20),
-                    }
-                    yield name, number, excursion, visibility, check
-                else:
-                    for start, end in bouts[1:]:
-                        check = hold_scores(clock, ref, trace, start, end)
-                        held = window(clock, start + 1.5, start + 5.5)
-                        check["max_lean_error"] = (
-                            float(np.max(lean[held])) if lean is not None else 0.0
-                        )
-                        yield (
-                            name,
-                            HOLD_WEARERS[number - 1],
-                            excursion,
-                            visibility,
-                            check,
-                        )
+                for start, end in bouts[1:]:
+                    check = hold_scores(clock, ref, trace, start, end)
+                    held = window(clock, start + 1.5, start + 5.5)
+                    check["max_lean_error"] = (
+                        float(np.max(lean[held])) if lean is not None else 0.0
+                    )
+                    yield (
+                        name,
+                        HOLD_WEARERS[number - 1],
+                        excursion,
+                        visibility,
+                        check,
+                    )
 
 
 def summarize(rows, *, irregular):

@@ -1812,6 +1812,47 @@ the ±7.5 mm design range on both strips. This comparison supports
 testing more travel and different placements alongside packet timing.
 See the [published methods and results](../docs/polar-tracking/control/index.md#can-a-rotating-mount-preserve-held-levels-across-recline-angles).
 
+### Combine chest expansion across and along the torso
+
+```powershell
+uv run analysis/benchmark_combined_linkage.py "Irregular Breathing.zip" "Breath Hold.zip" --free "Free Breathing.zip" --post "Post Exercise.zip" --packet-ms 100 --tail-ms 10
+```
+
+Use the [four optical chest archives](https://doi.org/10.6084/m9.figshare.c.3258022).
+Compare eight single strips, 16 equally weighted across-and-along pairs,
+and four wider path averages. Each length is a sum of distances between
+adjacent 3D torso markers along that strip. A two-strip linkage would
+combine half the travel from each strip at the same rotor. At a 30°
+axle angle and 15 mm radius, compare direct optical length with the
+gravity angle of one quantized virtual accelerometer in supine posture.
+Release only completed packets and apply the same 0.25 s exponential
+smoother to all traces. The default 360 ms/120 ms simulation uses the
+latest 120 ms of acceleration. `--packet-ms 100` tests more frequent
+delivery. Add `--tail-ms 10` to use the newest sample only.
+
+Select geometry by median signed correlation of direct length with the
+strain belt during irregular recordings. Check that choice by leaving
+each irregular wearer out of selection, then freeze the full-set geometry
+for ordinary breathing and separate post-exercise and hold recordings.
+Ordinary breathing uses only wearers absent from the irregular group.
+Post-exercise uses a separate task with the same wearer group. Use the
+paper's strain-belt exclusions for ordinary and post-exercise trials.
+Freeze each channel's scale at its first 30 s quantiles or at the first
+marked high hold and its preceding baseline. Screen hold labels with
+the nasal trace and scale each candidate using only its own readings.
+The benchmark reports medians by
+wearer as well as a comparison restricted to shared setup success.
+
+The pair `cross_3+along_2` achieved irregular r = 0.731 for direct
+length. The direct-length selection tested on one unseen irregular wearer
+at a time gave r = 0.706. With the newest sample at 100 ms delivery the
+same five folds yielded rotor r = 0.681 across four accepted wearers.
+The fixed pair's shorter history reached r = 0.814 in ordinary breathing
+across 16 accepted recordings from five new wearers and r = 0.909 after
+exercise across four separate recordings. On matched high holds it
+increased drift error and overshot release despite a small improvement
+in held level error. See the [matched tables and reference roles](../docs/polar-tracking/control/index.md#does-combining-two-strips-capture-more-of-each-breath).
+
 ### Test how mount play and relaxation affect wearer control
 
 ```powershell

@@ -36,9 +36,16 @@ class LinkageAxisTests(unittest.TestCase):
     def test_incomplete_packet_cannot_change_earlier_ticks(self):
         rng = np.random.default_rng(42)
         raw = rng.normal(size=(144, 3))
-        np.testing.assert_array_equal(
-            on_clock(raw[:111], 8, quantized=True), on_clock(raw, 8, quantized=True)
-        )
+        for tail_samples in (1, 12):
+            np.testing.assert_array_equal(
+                on_clock(raw[:111], 8, quantized=True, tail_samples=tail_samples),
+                on_clock(raw, 8, quantized=True, tail_samples=tail_samples),
+            )
+
+    def test_latest_sample_comes_from_the_last_completed_packet(self):
+        raw = np.arange(100, dtype=float)[:, None]
+        actual = on_clock(raw, 4, quantized=True, bundle=10, tail_samples=1)
+        np.testing.assert_array_equal(actual[:, 0], [29, 39, 49, 59])
 
 
 if __name__ == "__main__":
