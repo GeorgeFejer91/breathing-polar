@@ -80,3 +80,47 @@ openscad.com --export-format binstl -o drum.stl -D 'part="drum"' fixture.scad
 
 The supplied meshes are a bench prototype. Electrical connection,
 printed fit, friction and measured travel still need a physical check.
+
+## Test the combined expansion strips
+
+Use two independently positioned stages in place of the two chest
+strips, with a cord joining their attachment points around one moving
+pulley. Put both attachments above the pulley. At each side, align the
+attachment path with the cord leg tangent to the pulley. Guide the
+pulley axle on a linear carriage parallel to those two cord legs. Attach
+the H10 drum's drive tether to this carriage. The original drum and
+return cord can stay on the bench board. Adjust the carriage preload so
+both legs of the averaging cord and the drum cords stay taut in both
+directions. Check return under load over the intended range and measure
+the travel from the moving carriage itself.
+
+With all three positions increasing down the board, cord length is
+`(p − a) + (p − b) + constant`. The two straight legs and the wrap
+around a fixed-radius pulley give carriage displacement
+`Δp = (Δa + Δb) / 2` when the cord length stays fixed. Moving one input
+by 1 mm should move the carriage by 0.5 mm and turn the 15 mm H10
+drum by about 1.91°. [Moving-pulley constraint](https://www.ce.jhu.edu/dalrymple/classes/202/Pulley_Lab.pdf)
+
+Use three calibrated displacement measurements on the fixed board, one
+for each input and one for the carriage. At the middle Polar setup
+position, use each input reading as its zero. Use the same positive
+direction for inputs and carriage. Record the **measured** carriage
+positions at the low, middle and high Polar anchors. Stages set to
+−3, 0 and +3 mm together give nominal setup positions for a first run.
+
+| Test | Example input positions A and B in mm | Ideal carriage response |
+|---|---|---|
+| A only, including reversal | (0, 0) → (4, 0) → (0, 0) | 2 mm out and back |
+| B only, including reversal | (0, 0) → (0, 4) → (0, 0) | 2 mm out and back |
+| High and low holds outside setup | (4, 4), then (−4, −4) | Hold at +4 and −4 mm |
+| Exchange at fixed low, middle and high mean | (−6, −2) ↔ (−2, −6), (4, −4) ↔ (−4, 4), (2, 6) ↔ (6, 2) | Stay at −4, 0 and +4 mm during each exchange |
+
+Hold each plateau for at least four seconds after settling. Repeat
+the single-input runs for small displacements and both directions, down
+to what the gauges can resolve. During an exchange, move both inputs
+together. Begin recording the exchange window before motion and end it
+after the inputs settle. The score uses the recorded input mean over the
+whole interval, so sequential movements with the same final mean are
+visible. Use the [XDF scoring instructions](../../analysis/README.md#score-the-combined-strip-bench)
+to separate carriage error, H10 tracking error and unintended H10 motion
+during verified constant-mean exchanges.

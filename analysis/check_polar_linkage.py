@@ -19,6 +19,14 @@ EDGE_S = 0.5
 HOLD_S = 4.0
 
 
+def level_to_mm(level, anchors):
+    """Use the measured width on each side of the middle anchor, without clipping."""
+    low, middle, high = anchors
+    values = np.asarray(level, dtype=float)
+    scale = np.where(values >= 0.5, high - middle, middle - low)
+    return middle + 2 * scale * (values - 0.5)
+
+
 def bench_scores(time, level, protocol, calibration, settle, max_gap, repeat_mm):
     """Use one frozen scale through the entire recording, including refits and leans."""
     low, middle, high = anchors = np.asarray(protocol["setup_mm"], dtype=float)
@@ -96,13 +104,12 @@ def bench_scores(time, level, protocol, calibration, settle, max_gap, repeat_mm)
             ending = float(np.median(late))
             angle_scale = high_angle if ending >= 0.5 else -low_angle
             late_angle = 2 * angle_scale * (ending - 0.5)
-            scale_mm = (high - middle) if ending >= 0.5 else (middle - low)
             details = hold(clock, np.full(len(clock), expected), output)
             row.update(
                 late_level=ending,
                 late_angle_degrees=float(np.rad2deg(late_angle)),
                 equivalent_displacement_error_mm=float(
-                    middle + 2 * scale_mm * (ending - 0.5) - position
+                    level_to_mm(ending, anchors) - position
                 ),
                 angle_error_degrees=float(
                     np.rad2deg(late_angle - (position - middle) / radius)
@@ -163,15 +170,8 @@ def bench_scores(time, level, protocol, calibration, settle, max_gap, repeat_mm)
     }
 
 
-def score_xdf(xdf, setup_path, protocol_path, settle, max_gap, repeat_mm, tolerance):
+def fixture_emissions(streams, setup_path, tolerance):
     setup = json.loads(setup_path.read_bytes())
-    protocol = json.loads(protocol_path.read_bytes())
-    streams, _ = load_xdf(
-        str(xdf),
-        synchronize_clocks=False,
-        dejitter_timestamps=False,
-        select_streams=[{"type": "PolarControl"}],
-    )
     time, readings, polar_clock, clock_error = recorded_stream(
         streams,
         "PolarControl",
@@ -190,16 +190,39 @@ def score_xdf(xdf, setup_path, protocol_path, settle, max_gap, repeat_mm, tolera
     ):
         raise ValueError("Expected one ordered low, middle and high Polar calibration")
     setup_end = correct_clock(setup_windows[-1], polar_clock)[-1]
+    metadata = {
+        "polar_clock_fit_max_residual_s": clock_error,
+        "min_anchor_gap_deg": setup.get("min_anchor_gap_deg"),
+    }
+    return (
+        time,
+        readings[:, 0],
+        setup_end,
+        ThreeLevelCalibration(**setup["calibration"]),
+        metadata,
+    )
+
+
+def score_xdf(xdf, setup_path, protocol_path, settle, max_gap, repeat_mm, tolerance):
+    protocol = json.loads(protocol_path.read_bytes())
+    streams, _ = load_xdf(
+        str(xdf),
+        synchronize_clocks=False,
+        dejitter_timestamps=False,
+        select_streams=[{"type": "PolarControl"}],
+    )
+    time, level, setup_end, calibration, metadata = fixture_emissions(
+        streams, setup_path, tolerance
+    )
     if any(row["start_s"] < setup_end for row in protocol["plateaus"]):
         raise ValueError("Score fixture plateaus after the independent Polar setup")
     return {
-        "polar_clock_fit_max_residual_s": clock_error,
-        "min_anchor_gap_deg": setup.get("min_anchor_gap_deg"),
+        **metadata,
         **bench_scores(
             time,
-            readings[:, 0],
+            level,
             protocol,
-            ThreeLevelCalibration(**setup["calibration"]),
+            calibration,
             settle,
             max_gap,
             repeat_mm,

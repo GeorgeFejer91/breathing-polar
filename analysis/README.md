@@ -2180,6 +2180,58 @@ This static check qualifies mechanical travel and level retention. Use
 concurrent Vernier and airflow in the wearer block to verify waveform
 agreement, voluntary movement and breath timing. [Bench scorer](check_polar_linkage.py)
 
+### Score the combined-strip bench
+
+Follow the [two-input pulley layout](../experiment/polar-linkage-bench/README.md#test-the-combined-expansion-strips).
+Use the same Polar three-position setup as in the single-input bench
+check. In LabRecorder, record its `PolarControl` output and a continuous
+stream of independent gauge measurements. Use LSL stream type
+`PolarLinkageTravel` and channel labels `input_a_mm`, `input_b_mm` and
+`carriage_mm`, in that order. Timestamp each triplet when the gauges
+are sampled. Enter the actual setup carriage positions in the protocol.
+Zero the two input measurements at the middle setup position.
+
+The protocol contains `setup_mm`, `plateaus` and `redistributions`.
+Each interval has `condition`, `start_s` and `end_s` on the same
+synchronized recording clock. Repeat a plateau's condition name for
+related steps to report each input's gain. Use the actual observed times.
+For example, the abbreviated protocol below records three A-only
+plateaus and one later exchange. The complete fixture run repeats the
+test for B and includes high and low plateaus and exchanges.
+
+```json
+{
+  "setup_mm": [-3, 0, 3],
+  "plateaus": [
+    {"condition": "A only", "start_s": 30, "end_s": 36},
+    {"condition": "A only", "start_s": 38, "end_s": 44},
+    {"condition": "A only", "start_s": 46, "end_s": 52}
+  ],
+  "redistributions": [
+    {"condition": "middle exchange", "start_s": 60, "end_s": 66}
+  ]
+}
+```
+
+```powershell
+python analysis/check_polar_combiner.py bench.xdf bench-polar.setup.json windows.json --settle-s 0.75 --max-gap-s 0.25 --clock-tolerance-s 0.005 --repeat-tolerance-mm 0.05 --redistribution-tolerance-mm 0.05
+```
+
+Provide `--travel-source-id` if more than one gauge stream is present.
+The scorer corrects clock offsets for both streams and checks coverage
+on their original sample clocks. Choose tolerances supported by the
+independently measured gauge resolution and noise.
+
+The plateau report separates carriage error from H10 tracking error
+and reports drift in millimeters using the frozen setup scale, including
+beyond setup. A gain of 0.5 means one input moves the carriage or H10
+equivalent travel by half its own movement. An exchange qualifies only
+when the recorded inputs moved in opposite directions and their mean
+stayed inside the tolerance throughout the exchange. The report gives
+the observed peak-to-peak ranges of that mean, the carriage and the
+Polar readout, and it records missing coverage separately.
+[Bench scorer](check_polar_combiner.py) · [LSL clock synchronization](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
+
 ### Test frozen chest tilt against radar across postures
 
 The public Movesense study recorded 110 people lying and sitting, at
