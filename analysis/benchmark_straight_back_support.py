@@ -56,7 +56,7 @@ def gravity_angles(back_up, front, gravity, axles=AXLES):
     return np.arctan2(perpendicular, (back_up @ gravity)[:, None])
 
 
-def read_tracks(data, axes, *, axles=AXLES):
+def read_tracks(data, axes, *, axles=AXLES, route="straight"):
     time, waves, sync, raw = read_routes(data, axes)
     up, front = back_frame(data["xyz"])
     angles = gravity_angles(up, front, axes[0], axles=axles)
@@ -64,10 +64,10 @@ def read_tracks(data, axes, *, axles=AXLES):
     available = supported(time, relative_seconds(data["time_back"]) - stamps[0])
     angle = np.column_stack([sample(stamps - stamps[0], row, time) for row in angles.T])
     angle[~available] = np.nan
-    return time, waves["straight"], raw["straight"], angle, sync
+    return time, waves[route], raw[route], angle, sync
 
 
-def load_wearer(folder, *, axles=AXLES):
+def load_wearer(folder, *, axles=AXLES, route="straight"):
     cameras = trial_files(folder / "Full Marker Set", ".npy")
     references = trial_files(folder / "Spirometer Files", ".txt")
     if "test1" not in cameras or "test1" not in references:
@@ -82,7 +82,7 @@ def load_wearer(folder, *, axles=AXLES):
     axes = setup_axes(
         {name: points[setup_frames] for name, points in first["xyz"].items()}
     )
-    time, length, raw, angle, _ = read_tracks(first, axes, axles=axles)
+    time, length, raw, angle, _ = read_tracks(first, axes, axles=axles, route=route)
     initial = time < SETUP_S
     anchor = calibration(length[initial])
     reference = np.loadtxt(references["test1"], skiprows=1)
@@ -97,7 +97,9 @@ def load_wearer(folder, *, axles=AXLES):
     setup_angle = angle[initial] - neutral
     trials = []
     for name in sorted((cameras.keys() & references.keys()) - {"test1"}):
-        time, _, raw, angle, sync = read_tracks(load(name), axes, axles=axles)
+        time, _, raw, angle, sync = read_tracks(
+            load(name), axes, axles=axles, route=route
+        )
         event = sync_event(sync)
         if event is not None:
             trials.append(
@@ -257,12 +259,15 @@ def report(root):
     )
 
 
-def cohorts(root, *, axles=AXLES):
+def cohorts(root, *, axles=AXLES, route="straight"):
     folders = sorted(
         (p for p in root.glob("Spiro*") if p.is_dir() and p.name[5:].isdigit()),
         key=lambda p: int(p.name[5:]),
     )
-    people = [(folder.name, load_wearer(folder, axles=axles)) for folder in folders]
+    people = [
+        (folder.name, load_wearer(folder, axles=axles, route=route))
+        for folder in folders
+    ]
     ready = [(name, track) for name, track in people if track and track["trials"]]
     development, held_out = (
         dict(ready[:DEVELOPMENT_WEARERS]),

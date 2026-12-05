@@ -2218,6 +2218,40 @@ mount and its hold behavior still need physical testing.
 
 **Sources.** [Reproduce the geometry and packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_back_path_geometry.py) · [Original standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Marker placements](https://doi.org/10.3390/s26185793)
 
+### Does adding a middle guide improve the live readout?
+
+**Plain language.** A strap routed through a middle guide can register
+motion even when the two outer anchors stay fixed. In this comparison,
+the guide gave little improvement in waveform tracking and made a
+simulated held breath appear to change height. Combining half of the
+guide's path with half of the straight path reduced those false changes.
+
+| Route | Waveform r with variable delay | False held-height changes |
+|---|---:|---:|
+| Straight | 0.822 | 0 / 234 |
+| Half guided | 0.821 | 39 / 234 |
+| Guided | 0.818 | 108 / 234 |
+
+With the same 30 ms readout, depth agreement ranged from 0.707 to 0.715
+and phase locking from 0.868 to 0.873. One guided case required **20.65 mm**
+of modeled drum travel. All straight and half-guided cases fit within
+the modeled ±20 mm range. The straight path with smoothing and no
+prediction was the development choice when also scoring the guide test.
+
+**Technical calculation.** Match 236 expirations from 13 reserved standing
+participants using spirometry. Use 3:2 reduction, 0.05 mm of play and
+18.75% support tilt transfer for every route. Compare the same packets and
+10 Hz inference with four live readouts. The table shows the last 30 ms
+readout at 200 Hz with variable delays. In the hold simulation, perturb
+only the guide by 2 mm in either direction at three recorded setup
+widths and at each of three packet phases. A displayed change of at least
+0.24 mm is a false step. Route selection used eight development participants
+and required zero false steps before ranking the waveform and depth scores.
+The guide motion and Polar mount were simulated. Wearer control against
+Vernier remains to be measured.
+
+**Sources.** [Reproduce the live route comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_back_guide_packets.py) · [Original standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
 ### Can a moving strap guide make a held breath look like movement?
 
 **Plain language.** The bench test fixes the two outer anchors at a high

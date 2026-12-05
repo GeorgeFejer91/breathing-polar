@@ -79,16 +79,18 @@ def delivery_clock(endpoints, schedule, transition):
     return kept, (clock + delays)[kept]
 
 
-def modeled_travel(displacement, support):
+def modeled_travel(
+    displacement, support, *, play=PLAY_MM, tilt_transfer=SUPPORT_TRANSFER
+):
     valid = np.isfinite(displacement) & np.isfinite(support)
     travel = np.full(len(displacement), np.nan)
     edges = np.flatnonzero(np.diff(np.r_[False, valid, False]))
     for start, stop in edges.reshape(-1, 2):
         sent = transmitted_travel(
-            DRIVE.position(displacement[start:stop]), PLAY_MM, relaxation=0
+            DRIVE.position(displacement[start:stop]), play, relaxation=0
         )
         travel[start:stop] = (
-            sent + ROTOR_RADIUS_MM * SUPPORT_TRANSFER * support[start:stop]
+            sent + ROTOR_RADIUS_MM * tilt_transfer * support[start:stop]
         )
     return travel
 
@@ -202,6 +204,10 @@ def standing_scores(people, axis, *, build_waves=standing_waves, modes=STANDING_
                 trials[index] = trial
         if trials:
             records[wearer] = {"trials": trials, "scales": scales, "setup_sign": {}}
+    return summarize_standing(records, modes)
+
+
+def summarize_standing(records, modes):
     if not records:
         raise ValueError("No paired standing motion and spirometry trials")
     result = summarize(records, required=modes, outputs=modes, oriented_sites=())

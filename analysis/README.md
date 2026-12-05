@@ -2216,6 +2216,40 @@ tested positive transfer failed at least one pair. Repeated packet phases
 share the same motion records and do not increase the participant count.
 [Published comparison](../docs/polar-tracking/control/index.md#how-much-support-tilt-can-the-back-strap-tolerate)
 
+**Straight and guided routes through the live packet tracker.** Run
+`python analysis/benchmark_back_guide_packets.py --data PATH_TO_PARENT`.
+Use the straight distance between the outside markers, the sum of the
+two distances through the middle guide, and their fixed 50:50 average.
+All three use the same front-to-back axle, 3:2 reduction, 0.05 mm of play
+and 18.75% support tilt transfer. Freeze angular anchors from the first
+20 seconds of the first recording and scale spirometry separately.
+Compare four live readouts with regular and varying delays at 200 Hz,
+36 samples per packet and 10 Hz inference. Match optical trials,
+waveform samples and expirations across every route and delivery mode.
+Report mechanical travel before applying rotor play or support rotation.
+
+For simulated guide-induced errors during holds, use measured marker
+positions nearest the 5th, 50th and 95th percentiles of setup width.
+Hold the outer markers and support fixed. Move the guide by 2 mm
+toward or away from the back and replay at three packet phases. With
+the last-30-ms readout, count a false step at 0.24 mm or more from the
+medians of the last seconds before and after the movement. This checks
+how guide movement alone can change the displayed height. Among routes
+with zero false steps on development participants, select the route and
+readout based on the weaker of their two delivery scores. Each score
+weights waveform r, depth r, phase locking, fall gain and the peak and
+trough levels equally. Report the same outcomes on the 13 reserved people.
+
+The development rule selected the straight route and the smoothed readout
+without prediction. On 236 complete expirations across 39 reserved trials,
+the 30 ms readout under variable delay gave waveform r of 0.822, 0.821 and
+0.818 for straight, half-guided and guided routes. The simulated guide-only
+motions crossed the false-step threshold 0, 39 and 108 times among 234
+tests per route. Maximum modeled travel was 17.87, 19.26 and 20.65 mm.
+The guided route exceeded ±20 mm for one of the 13 people. No waveform
+saturation was applied to the numerical comparison.
+[Published comparison](../docs/polar-tracking/control/index.md#does-adding-a-middle-guide-improve-the-live-readout)
+
 **Straight back strap with delayed and missing packets.** Run
 `python analysis/benchmark_straight_back_packets.py --data PATH_TO_PARENT`.
 Reuse the 74 optical motion blocks and 444 paired reversals above at 3:2

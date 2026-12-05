@@ -552,6 +552,12 @@ the three alternate scores under `packet_comparison.alternatives`.
 
 ### Test center-guide movement during a hold
 
+For the first paired comparison, the straight route is the candidate from
+the live-readout simulation. Adding a center guide gave similar standing
+waveforms and produced 108 false height changes in 234 simulated guide-only
+perturbations. Use this extra bench block to quantify that effect if testing
+a guided variant. [Live route comparison](../../docs/polar-tracking/control/index.md#does-adding-a-middle-guide-improve-the-live-readout)
+
 Append the guide test to the same back strap program. Use the ratio installed
 on the bench.
 
