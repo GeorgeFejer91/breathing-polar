@@ -1,14 +1,14 @@
 import unittest
 
 import numpy as np
-from benchmark_phase_preserving_timing import (
+from benchmark_relative_timing import (
     delayed_branch,
     reflected_filters,
     timing_branches,
 )
 
 
-class PhasePreservingTimingTest(unittest.TestCase):
+class RelativeTimingTest(unittest.TestCase):
     def test_components_reconstruct_the_original_linear_timing(self):
         rng = np.random.default_rng(42)
         points = rng.normal(size=(90, 2))

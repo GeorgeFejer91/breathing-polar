@@ -1220,7 +1220,7 @@ this readout before testing actual wearer-directed holds.
 
 ### Compare the timing of breathing and sideways tilt
 
-Run `uv run analysis/benchmark_phase_preserving_timing.py` on the two
+Run `uv run analysis/benchmark_relative_timing.py` on the two
 original H10 and Vernier recordings. Split the fitted linear timing part
 of vibration-corrected tilt along the breath-height direction and its
 perpendicular. The first branch includes measured height. The second
