@@ -3219,6 +3219,73 @@ Increasing display updates cannot supply measurements during a radio backlog.
 For a physical comparison, measure source-to-screen delay independently and
 retain coverage alongside the Vernier and airflow scores.
 
+### Test a forecast that accounts for packet delay
+
+```powershell
+uv run analysis/benchmark_linkage_delay_forecast.py <chamber-2-zip> <circumference-flow-root> <circumference-transfer-root>
+uv run analysis/benchmark_pilot_packet_updates.py --aligned --arrival-forecast
+```
+
+Keep the same modeled mount and measured receipt schedules. At 50 Hz,
+fit either a line or a quadratic to the last 60, 90 or 120 ms of Polar
+levels from the latest complete packet. A quadratic that slows to zero
+velocity stops predicting at that turning point until there is new motion
+evidence. Only add the correction when both changes between the last
+three 15 ms averages agree with the fitted direction. Compare elapsed time
+since receipt alone with elapsed time plus the existing tracker’s causal
+estimate of added transport delay. The estimate uses prior receipt intervals
+and cannot measure a delay already present at the start of the capture.
+Limit extrapolation to 240 ms and the correction to ±0.25 setup spans.
+The underlying level remains uncapped and stationary inputs stay level.
+Preserve the live short readout’s existing availability and expiry decisions.
+
+On the ten development wearers, keep fits within 0.01 correlation and
+0.03 peak phase locking of the existing short lead for normal and deep
+breaths, with no more than 0.08 additional rise or fall gain error.
+Require at least the baseline's quiet box coverage and no increase in
+final-second error or drift. Select the eligible fit with the strongest
+development panting correlation, once with delay and once without it.
+Both selected fits used a 120 ms line. The 60 ms braking fit had
+about 1.06 mm final-second box error and was rejected.
+
+| Quiet 50 Hz readout | Normal r | Deep r | Panting r | Seated airflow r | Aeration r | Aeration peak phase locking |
+|---|---:|---:|---:|---:|---:|---:|
+| Existing short lead | 0.906 | 0.940 | 0.536 | 0.892 | 0.904 | 0.936 |
+| Guarded line from receipt | 0.907 | 0.945 | 0.551 | 0.888 | 0.910 | 0.919 |
+| Guarded line with estimated delay | 0.914 | 0.952 | 0.579 | 0.889 | 0.914 | 0.925 |
+
+With delay compensation, the rise and fall gains were 0.814/1.001
+for normal breaths, 0.924/0.956 for deep breaths, 0.323/0.312 for
+panting and 0.769/0.764 for seated aeration. All three readouts had
+complete feedback on every eligible quiet breath and all 48 quiet
+box holds. The delay-compensated line's worst first- and final-second
+hold errors were 0.250 and 0.089 mm, compared with 0.237 and 0.101 mm
+for the short lead. Worst drift was 0.013 and 0.015 mm, respectively.
+During forced overlap, the delay-compensated line still had full output
+on only 11.7% of aeration breaths and recent feedback throughout only
+8 of 48 box holds. This comparison evaluates a shorter forecast,
+with physical sensor-to-screen freshness and wearer validation still open.
+
+On the 24 reserved native pilot trials, freeze both 120 ms lines and
+use the original Polar setup and synchronized 50 Hz display grid. The
+pilot records have 100 Hz acceleration and a reconstructed receipt
+clock. Their delay estimate therefore uses a receipt proxy and nominal
+device cadence. The direction check averages three two-sample groups
+at this rate. The two lines reached Vernier r = 0.460 without
+the delay estimate and 0.458 with it, with phase locking of 0.805 and
+0.802. The delay-compensated line's rise and fall gains were 0.582 and
+0.583. Both lines passed zero of 12 quiet windows and recovered zero
+of 48 uncued pace changes. Vibration-corrected tilt reached r = 0.778
+and phase locking of 0.933 on the same trials.
+
+Add a quarter of the difference between the delay-compensated line
+and its final-30-ms baseline to the vibration-corrected signal. This
+gave Vernier r = 0.776, phase locking of 0.933 and rise/fall gains of
+1.007/1.002. It recovered 7 of 48 uncued pace changes versus 5 for
+vibration-corrected tilt alone, with 19 of 51 small adjustments in the
+right direction for each. Both passed zero of 12 quiet windows. The
+published replay retains the vibration-corrected tilt comparator.
+
 ### Replay native pilot packets at 10 and 50 output updates per second
 
 ```powershell

@@ -182,7 +182,9 @@ def apply_schedule(stamps, delay, offset_s):
     return valid, received
 
 
-def outputs(travel, anchors, traces, *, noise_mg=0, updates=UPDATES):
+def outputs(
+    travel, anchors, traces, *, noise_mg=0, updates=UPDATES, extra_readouts=None
+):
     for phase, offset_s in TRIALS:
         calibration, stamps, packets = simulated_packets(
             travel, anchors, RATE, COUNT, phase, noise_mg=noise_mg
@@ -204,7 +206,19 @@ def outputs(travel, anchors, traces, *, noise_mg=0, updates=UPDATES):
                     latest = np.searchsorted(received, clock, side="right") - 1
                     age = clock - stamps[valid][np.maximum(latest, 0)] / NS
                     overdue = (latest >= 0) & (age > MAX_AGE_S)
-                    for mode, readings in zip(MODES, levels.T, strict=True):
+                    readouts = dict(zip(MODES, levels.T, strict=True))
+                    if extra_readouts is not None:
+                        readouts.update(
+                            extra_readouts(
+                                calibration,
+                                stamps[valid] + NS,
+                                received,
+                                packets[valid],
+                                clock,
+                                readouts["short lead"],
+                            )
+                        )
+                    for mode, readings in readouts.items():
                         yield (
                             (f"{condition}, {hz} Hz", mode),
                             hz,
@@ -214,7 +228,7 @@ def outputs(travel, anchors, traces, *, noise_mg=0, updates=UPDATES):
                         )
 
 
-def compare(time, travel, drive, anchors, references, *, traces):
+def compare(time, travel, drive, anchors, references, *, traces, output_method=outputs):
     span = np.ptp(drive.distance(anchors))
     eligible = {
         key: score_breaths(time, np.zeros(len(time)), breaths, span, scale)[
@@ -223,7 +237,7 @@ def compare(time, travel, drive, anchors, references, *, traces):
         for key, (breaths, scale) in references.items()
     }
     results = {}
-    for recipe, hz, _, output, overdue in outputs(travel, anchors, traces):
+    for recipe, hz, _, output, overdue in output_method(travel, anchors, traces):
         mm = level_to_mm(output, anchors)
         trace = drive.distance(np.repeat(mm, SOURCE_HZ // hz)[: len(time)])
         scores = results.setdefault(recipe, {})
@@ -272,10 +286,10 @@ def summarize_coverage(group):
     return result
 
 
-def score_holds(traces):
+def score_holds(traces, *, output_method=outputs):
     time, wanted, travel, holds, anchors = box_scenario()
     cases = {}
-    for (delivery, mode), _, clock, output, overdue in outputs(
+    for (delivery, mode), _, clock, output, overdue in output_method(
         travel, anchors, traces, noise_mg=1
     ):
         summary = cases.setdefault(

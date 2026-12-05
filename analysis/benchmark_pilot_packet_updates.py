@@ -16,6 +16,7 @@ from benchmark_adaptive_feedback import (
     summarize,
     uncued_pace,
 )
+from benchmark_linkage_delay_forecast import Forecast, extra_readouts
 from benchmark_linkage_forecast import local_forecast
 from benchmark_linkage_packets import NS, READOUTS, replay_packets
 from benchmark_packet_coupling import levels as vibration_levels
@@ -36,6 +37,8 @@ LABELS = (
 )
 VIBRATION = "vibration-corrected tilt"
 NAMES = (BASE, VIBRATION, *(f"{rate} Hz {label}" for rate in RATES for label in LABELS))
+ARRIVAL_FORECASTS = (Forecast(120, "linear", False), Forecast(120, "linear", True))
+ARRIVAL_BLEND = "vibration plus quarter of arrival-delay forecast"
 
 
 class PilotCalibration:
@@ -61,7 +64,9 @@ def native_packets(streams, timeline, tracker):
     return PilotCalibration(tracker), rate, endpoints, receipts, packets
 
 
-def build_levels(streams, timeline, parent, tracker, settings, *, aligned):
+def build_levels(
+    streams, timeline, parent, tracker, settings, *, aligned, forecasts=()
+):
     calibration, rate, endpoints, receipts, packets = native_packets(
         streams, timeline, tracker
     )
@@ -107,29 +112,59 @@ def build_levels(streams, timeline, parent, tracker, settings, *, aligned):
         result.append(
             np.column_stack((scaled, *(vibration[:, 1] + w * lead for w in BLENDS)))
         )
+        if hz == 50 and forecasts:
+            extra = extra_readouts(
+                calibration,
+                endpoints,
+                receipts,
+                packets,
+                ticks,
+                live[:, READOUTS.index("short lead")],
+                forecasts=forecasts,
+                rate=rate,
+            )
+            newest = np.column_stack(list(extra.values()))[np.maximum(latest, 0)]
+            newest[(latest < 0) | ~np.isfinite(parent)] = np.nan
+            scaled_extra = gain * newest
+            result.append(scaled_extra)
+            if ARRIVAL_FORECASTS[-1] in forecasts:
+                arrival = forecasts.index(ARRIVAL_FORECASTS[-1])
+                correction = (
+                    scaled_extra[:, arrival] - scaled[:, READOUTS.index("last 30 ms")]
+                )
+                result.append(vibration[:, 1] + 0.25 * correction)
     return np.column_stack(result)
 
 
-def report(data, replay, *, aligned=False):
+def report(data, replay, *, aligned=False, forecasts=()):
     trials, estimates = [], {}
+    names = (*NAMES, *(f"50 Hz {f.label}" for f in forecasts))
+    if ARRIVAL_FORECASTS[-1] in forecasts:
+        names = (*names, ARRIVAL_BLEND)
 
     def build(streams, timeline, parent, tracker, settings):
         return build_levels(
-            streams, timeline, parent, tracker, settings, aligned=aligned
+            streams,
+            timeline,
+            parent,
+            tracker,
+            settings,
+            aligned=aligned,
+            forecasts=forecasts,
         )
 
     def observe(trial, _indices, _reference, wave):
         if trial.repeat >= 5:
-            full = np.full((len(trial.elapsed_ms), len(NAMES)), np.nan)
+            full = np.full((len(trial.elapsed_ms), len(names)), np.nan)
             full[trial.score_span] = wave
             trials.append(trial)
             estimates[trial.pilot, trial.number] = full
 
     pilots = read_pilots(data, replay, build, chronological=True, observe_trial=observe)
-    development, _ = summarize(pilots, development=True, names=NAMES)
-    selected, eligible = choose(development, names=NAMES)
-    reserved, rests = summarize(pilots, development=False, names=NAMES)
-    paired = evaluate(trials, estimates, NAMES)["balanced"]
+    development, _ = summarize(pilots, development=True, names=names)
+    selected, eligible = choose(development, names=names)
+    reserved, rests = summarize(pilots, development=False, names=names)
+    paired = evaluate(trials, estimates, names)["balanced"]
     trial_r = np.stack(
         [
             scores[:, OUTCOMES.index("r")]
@@ -138,7 +173,7 @@ def report(data, replay, *, aligned=False):
             if repeat >= 5
         ]
     )
-    for i, name in enumerate(NAMES):
+    for i, name in enumerate(names):
         reserved[name]["uncued_pace"] = uncued_pace(rests, i)
         reserved[name]["repeat_difference_r"] = paired["methods"][name]["delta_r"]
         reserved[name]["trials_at_r_0_90"] = int(np.sum(trial_r[:, i] >= 0.90))
@@ -167,11 +202,21 @@ if __name__ == "__main__":
     cli.add_argument(
         "--aligned", action="store_true", help="align the two output grids to scoring"
     )
+    cli.add_argument(
+        "--arrival-forecast",
+        action="store_true",
+        help="evaluate the two frozen fits using the reconstructed pilot packet clock",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
         print(
             json.dumps(
-                report(args.data, args.replay, aligned=args.aligned),
+                report(
+                    args.data,
+                    args.replay,
+                    aligned=args.aligned,
+                    forecasts=ARRIVAL_FORECASTS if args.arrival_forecast else (),
+                ),
                 indent=2,
                 allow_nan=False,
             )

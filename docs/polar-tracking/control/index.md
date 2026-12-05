@@ -1945,6 +1945,31 @@ physical recordings.
 
 **Sources.** [Reproduce the timing and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-measured-h10-packet-delays) · [Public chamber captures](https://doi.org/10.5281/zenodo.23750299) · [Wireless timing study](https://arxiv.org/abs/2611.30774)
 
+### Can Polar catch up when a packet is briefly delayed?
+
+**Plain language.** We tested a short prediction based on how the wearer
+was already moving. It starts from the latest measured level and uses the
+last 120 ms of motion to estimate where the wearer is now. It only adds a
+prediction when three recent groups of samples agree on direction. When
+those samples stay level, the display stays at that level, including above
+or below the setup range.
+
+**Technical calculation.** With quiet wireless timings, the prediction
+that accounted for packet delay reached **r = 0.914 for normal breathing**,
+**0.952 for deep breathing** and **0.579 for panting** against airflow-derived
+volume. Against seated aeration, it reached r = 0.914, peak phase locking
+of 0.925, and rise/fall gains of 0.77/0.76. All 48 quiet simulated holds
+kept recent feedback, with 0.089 mm worst final-second error. Under forced
+Wi-Fi overlap, only 8 of 48 holds had recent feedback throughout. On
+the 24 reserved trials from the original H10 pilots, the forecast reached
+r = 0.458 against Vernier. Adding a quarter of its timing correction to
+vibration-corrected tilt gave r = 0.776, compared with 0.778 for that tilt
+signal alone. Both passed zero of 12 quiet windows. These recordings used
+a chest strap and reconstructed packet timing. The chest-and-waist mount
+still needs a paired wearer recording.
+
+**Sources.** [Reproduce the prediction and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-forecast-that-accounts-for-packet-delay) · [Public H10 arrival traces](https://doi.org/10.5281/zenodo.23750299)
+
 ### Can we replay the exact packets used for feedback?
 
 **Plain language.** The live tracker can now save the acceleration
