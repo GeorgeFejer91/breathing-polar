@@ -84,6 +84,11 @@ class PairedPolarClockTest(unittest.TestCase):
         self.assertTrue(aligned["qualified"])
         self.assertFalse(shifted["qualified"])
         self.assertEqual(aligned["mapping"], shifted["mapping"])
+        self.assertLessEqual(aligned["rotor_reference_recorder_lower_s"], TIMES[0, 0])
+        self.assertGreater(
+            aligned["raw_acc"]["rotor"]["last_device_endpoint_ns"],
+            aligned["mapping"]["rotor_reference_ns"],
+        )
         self.assertAlmostEqual(
             aligned["mapping"]["rotor_seconds_per_support_second"],
             1 / 1.000375,

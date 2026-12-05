@@ -3092,6 +3092,25 @@ the fit. The bench check still needs two physical H10 recordings.
 
 **Sources.** [Run the two-sensor clock check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#qualify-the-relative-clocks-of-two-polar-sensors) · [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Can two Polars produce live feedback during a hold?
+
+**Plain language.** The live readout compares the drum's angle with the
+angle of its support. When both tip together, the tip cancels out. A change
+in the drum's angle relative to the support still moves the feedback. In a
+Windows software test, the readout stayed within **0.001 setup spans** of
+both commanded heights for four seconds each, even beyond the setup marks.
+It blanked when the support feed dropped out and recovered when it returned.
+
+**Technical calculation.** At each 50 Hz tick, average a shared **30 ms**
+sample window using only arrived data and the frozen clock map. In a separate
+simulation with imposed changes in depth and pace, the pair reached
+**r = 0.990** and phase locking of **0.976**. The drum sensor alone reached
+**r = 0.807** and phase locking of **0.103** under the same shared tilt.
+The reference was the imposed drum height. A hardware comparison still
+needs an independent drum gauge and a wearer comparison against Vernier.
+
+**Sources.** [Live instructions and benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#show-clock-aligned-feedback-from-two-polars) · [LSL clock behavior](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

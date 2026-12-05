@@ -109,6 +109,15 @@ def inspect_xdf(xdf, rotor, support, *, tolerance_s, max_skew_s):
             contact_matched_trains(picked, train, tolerance_s) for train in edges
         ]
         counts = [len(candidates) for candidates in matches]
+        info = next(
+            stream["info"]
+            for stream in streams
+            if stream["info"]["type"] == [RAW_ACC_TYPE]
+            and stream["info"]["source_id"] == [raw["source_id"]]
+        )
+        raw["stream_uid"] = info.get("uid", [None])[0]
+        raw["last_device_endpoint_ns"] = decoded[-1][1].sensor_ns
+        raw["sample_rate_hz"] = setup["sample_rate_hz"]
         report["raw_acc"][role] = raw
         report["matching_trains"][role] = counts
         if counts == [1, 1, 1]:
@@ -120,6 +129,7 @@ def inspect_xdf(xdf, rotor, support, *, tolerance_s, max_skew_s):
         report.update(
             fit_relative_clock(results["rotor"], results["support"], max_skew_s)
         )
+        report["rotor_reference_recorder_lower_s"] = float(edges[0, 0, 0] - tolerance_s)
     return report
 
 

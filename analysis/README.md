@@ -4854,6 +4854,70 @@ at the test events. Absolute transport and screen delay require their own
 measurement. Repeat across startup or reconnect when testing clock stability.
 [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Show clock-aligned feedback from two Polars
+
+Use the development display to compare a drum-mounted Polar with a second
+Polar attached to its support. The support measures shared tipping of the
+mount. The readout measures how far the drum turned relative to that support,
+and converts the angle using the rotor's fixed three-mark scale. The scale
+continues beyond the setup marks.
+
+1. Run separate raw OSC trackers and use `--rotor-axis-setup` on the drum
+   tracker. Capture the three scale marks with the support held still. Leave
+   both raw tracker streams running through clock qualification and feedback.
+   Record on the same PC and use the same boot session for both steps.
+   [Raw packet tracker](#live-three-level-polar-calibration) · [LSL clock behavior](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
+2. Record the [three-shared-motion clock check](#qualify-the-relative-clocks-of-two-polar-sensors)
+   and save its qualified JSON output as `clock.json`. With the drum locked
+   at its middle mark, record three substantially different still poses.
+   Use the median XYZ in mg from each device in the same three settled
+   windows. Put the three rows per sensor, in pose order, into
+   `locked-poses.json` under `rotor_locked_mg` and `support_locked_mg`.
+   The [native packet export](#record-the-exact-osc-acceleration-packets-in-the-xdf)
+   provides both recorder receipt timestamps and XYZ values.
+3. Use a new output stem. Select its LSL source ID explicitly in the display
+   and recorder. Save the original raw streams and setup sidecars alongside
+   the paired output for the hardware comparison.
+
+```powershell
+python analysis/run_paired_polar.py rotor.setup.json support.setup.json clock.json locked-poses.json --csv paired.csv
+python analysis/polar_control_display.py --source-id paired --csv paired-display.csv
+python analysis/benchmark_live_paired_motion.py
+```
+
+Convert the support's native timestamps to the rotor clock. At each 50 Hz
+tick, take the newest 30 ms window covered by both streams. Interpolate the
+support onto the rotor's sample times inside that window and use only packets
+already received. Average each sensor's XYZ over the same times, then use
+the signed relative angle after rotating the support axes into the rotor's
+coordinates. The conservative capture time uses the first contact's lower
+bound, 500 ppm of rotor rate uncertainty, and the specified relative skew
+allowance. A reading older than
+750 ms or an angle with inadequate in-plane acceleration produces a blank.
+A clock reversal ends the run and requires a fresh setup. A clock report
+from an earlier raw stream instance is rejected.
+
+In the Windows UDP-to-LSL loopback, the output stayed within **0.001 setup
+spans** of both imposed heights, 1.8 and −0.7, over four seconds each while
+the modeled support moved. The feedback output blanked during support loss
+and recovered after continuous packets resumed.
+
+The separate 52-second model varies the intended depth and pace under
+common support motion. The signed correlation and phase scores use the
+unshifted output ticks and imposed drum position. Hold RMSE uses the
+settled portion of the high and low plateaus.
+
+| Live readout under modeled support motion | Waveform r | Phase locking | Hold RMSE (setup spans) |
+| --- | ---: | ---: | ---: |
+| Same drum sensor alone | 0.807 | 0.103 | 0.4835 |
+| Aligned two-Polar readout | 0.990 | 0.976 | 0.0008 |
+
+Both covered 99.2% of the waveform ticks. Phase coverage was 94.3% for the
+pair. The model fixes the clock map from known timing and applies motion
+shared by the two devices. The hardware comparison needs the same
+independently measured drum travel for both readouts. Use new paired
+wearer recordings to assess Vernier agreement and voluntary control.
+
 ### Check a gravity-weighted support under cord load
 
 Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.

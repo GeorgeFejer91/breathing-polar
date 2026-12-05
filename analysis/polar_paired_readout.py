@@ -1,0 +1,150 @@
+"""Use arrived rotor and support samples on one time axis for live feedback."""
+
+from collections import deque
+from dataclasses import dataclass
+from typing import NamedTuple
+
+import numpy as np
+from polar_packet_readout import MAX_AGE_S, SHORT_AVERAGE_S, PacketCadence
+
+NS = 1_000_000_000
+ROTOR_DRIFT_BOUND = 0.0005
+
+
+@dataclass(frozen=True)
+class PairedClock:
+    rotor_reference_ns: int
+    support_reference_ns: int
+    rotor_offset_s: float
+    rotor_seconds_per_support_second: float
+    rotor_reference_recorder_lower_s: float
+    relative_skew_allowance_s: float = 0.0
+
+    def __post_init__(self):
+        if (
+            min(self.rotor_reference_ns, self.support_reference_ns) <= 0
+            or not np.isfinite(
+                (
+                    self.rotor_offset_s,
+                    self.rotor_seconds_per_support_second,
+                    self.rotor_reference_recorder_lower_s,
+                    self.relative_skew_allowance_s,
+                )
+            ).all()
+            or self.rotor_seconds_per_support_second <= 0
+            or self.relative_skew_allowance_s < 0
+        ):
+            raise ValueError("Expected a finite qualified relative clock")
+
+    def capture_lower_s(self, rotor_s):
+        return (
+            self.rotor_reference_recorder_lower_s
+            + rotor_s
+            - abs(rotor_s) * ROTOR_DRIFT_BOUND
+            - self.relative_skew_allowance_s
+        )
+
+
+class Reading(NamedTuple):
+    level: float
+    sample_time_s: float
+    receipt_time_s: float
+
+
+class _History:
+    def __init__(self, rate, reference, offset, scale):
+        self.cadence = PacketCadence(rate)
+        self.reference = reference
+        self.offset = offset
+        self.scale = scale
+        self.period_s = scale / rate
+        self.packets = deque()
+
+    def observe(self, packet):
+        status = self.cadence.check(packet)
+        if status != "confirmed":
+            self.packets.clear()
+            return status
+        endpoint = self.offset + self.scale * (packet.sensor_ns - self.reference) / NS
+        time = endpoint + self.period_s * np.arange(1 - len(packet.xyz_mg), 1)
+        if self.packets and time[0] <= self.packets[-1][0][-1]:
+            self.packets.clear()
+        self.packets.append((time, packet.xyz_mg, packet.received_s))
+        while self.packets[0][0][-1] < endpoint - MAX_AGE_S - SHORT_AVERAGE_S:
+            self.packets.popleft()
+        return status
+
+    def samples(self, inference_s):
+        arrived = [(t, x, r) for t, x, r in self.packets if r <= inference_s]
+        if not arrived:
+            return None
+        time, xyz, receipts = zip(*arrived, strict=True)
+        return (
+            np.concatenate(time),
+            np.concatenate(xyz),
+            np.concatenate(
+                [np.full(len(t), r) for t, r in zip(time, receipts, strict=True)]
+            ),
+        )
+
+
+class PairedPacketReadout:
+    def __init__(self, calibration, clock, rotor_rate, support_rate):
+        if rotor_rate not in (100, 200) or support_rate not in (100, 200):
+            raise ValueError("Use the native 100 or 200 Hz Polar profile")
+        self.calibration = calibration
+        self.clock = clock
+        self.rotor = _History(rotor_rate, clock.rotor_reference_ns, 0.0, 1.0)
+        self.support = _History(
+            support_rate,
+            clock.support_reference_ns,
+            clock.rotor_offset_s,
+            clock.rotor_seconds_per_support_second,
+        )
+        self.count = round(SHORT_AVERAGE_S * rotor_rate)
+        self.clock_reset = False
+
+    def observe(self, packet, *, support):
+        if not self.clock_reset:
+            history = self.support if support else self.rotor
+            self.clock_reset = history.observe(packet) == "out_of_order"
+
+    def step(self, inference_s):
+        """Average a common trailing window with no input received after this tick."""
+        if self.clock_reset:
+            return None
+        rotor = self.rotor.samples(inference_s)
+        support = self.support.samples(inference_s)
+        if rotor is None or support is None:
+            return None
+        rt, rv, rr = rotor
+        st, sv, sr = support
+        end = np.searchsorted(rt, st[-1], side="right")
+        if end < self.count:
+            return None
+        window = slice(end - self.count, end)
+        r_time = rt[window]
+        first = np.searchsorted(st, r_time[0], side="right") - 1
+        last = np.searchsorted(st, r_time[-1], side="left")
+        if first < 0 or r_time[-1] < 0:
+            return None
+        s_time = st[first : last + 1]
+        if np.any(np.diff(r_time) > 1.5 * self.rotor.period_s) or np.any(
+            np.diff(s_time) > 1.5 * self.support.period_s
+        ):
+            return None
+        sample = self.clock.capture_lower_s(r_time[-1])
+        receipt = max(rr[end - 1], sr[last])
+        if not inference_s - MAX_AGE_S <= sample <= receipt:
+            return None
+        matched = np.array(
+            [np.interp(r_time, s_time, axis) for axis in sv[first : last + 1].T]
+        )
+        level = float(
+            self.calibration.levels(rv[window].mean(axis=0), matched.mean(axis=1))
+        )
+        return (
+            Reading(level, float(sample), float(receipt))
+            if np.isfinite(level)
+            else None
+        )

@@ -301,6 +301,13 @@ Preserve usable display headroom separately from the signal representation.
   a 30 ms jump on the reserved sequence without changing the fit. Use the
   check with two physical H10s locked together before testing paired
   motion cancellation against the displacement gauge.
+- [x] [Compare live clock-aligned Polar feedback with the rotor alone](../analysis/README.md#show-clock-aligned-feedback-from-two-polars).
+  The Windows OSC-to-LSL loopback preserved two four-second over-range
+  holds within 0.001 setup spans and blanked on support loss.
+  The 52-second imposed-motion model gave paired r = 0.990, phase
+  locking = 0.976 and settled hold error = 0.0008 setup spans RMS.
+  Run the paired and single-sensor readouts against the same physical
+  gauge before comparing them on a new wearer with Vernier and airflow.
 - [x] [Use shaft inclination to estimate support motion](../analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft).
   A locked-drum setup rejected a simulated lean in its learned direction.
   With measured torso motion applied to a virtual mount at full transfer,
