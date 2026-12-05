@@ -339,6 +339,12 @@ Preserve usable display headroom separately from the signal representation.
   Forced overlap left zero of twelve complete holds at every offset.
   The clock report measures phase early and late. Use it during the next
   two-H10 physical qualification before wearer testing.
+- [x] [Compare four back strap paths on matched breaths](../analysis/README.md#compare-back-strap-paths-with-paired-polar-timing).
+  The raised guide reached standing waveform r = 0.869 versus 0.865
+  for the straight span. It lowered normalized fall gain from 0.896 to
+  0.866 and added up to 0.432 mm of false feedback during imposed holds
+  when the guide alone moved. Start physical qualification with the
+  straight span and reserve Vernier and airflow for prospective scoring.
 - [x] [Use shaft inclination to estimate support motion](../analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft).
   A locked-drum setup rejected a simulated lean in its learned direction.
   With measured torso motion applied to a virtual mount at full transfer,

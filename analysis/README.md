@@ -5121,6 +5121,51 @@ streams by 45 ms after about 65 seconds. Measure phase over the intended
 session length on the two physical sensors.
 [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Compare back strap paths with paired Polar timing
+
+```powershell
+python analysis/benchmark_paired_back_routes.py --optics <standing-archive> --chamber <chamber-2-zip>
+```
+
+Compare a straight two-anchor span, a strap that follows a middle guide,
+a path that contacts the middle marker only when it projects outward,
+and a guide raised 10 mm. Use the same 3:2 drive, 0.10 mm of modeled play,
+20° support-axis offset, and live 30 ms paired readout. Use the quiet H10
+packet captures with aligned endpoints or a 90 ms separation. Use the
+development participants to choose the axle and each route's first
+20 seconds to set its own modeled scale. Spirometry supplies an
+independent scoring scale and reference. Score zero-shift agreement on
+the same finite samples and 236 complete expirations across 39 reserved
+trials from 13 people.
+
+| Back path | Aligned waveform r | Aligned phase locking | Aligned depth r | Aligned fall gain | Aligned peak / trough error (setup spans) | Staggered waveform r |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Straight | 0.865 | 0.868 | 0.767 | 0.896 | 0.404 / 0.484 | 0.842 |
+| Middle guide | 0.857 | 0.852 | 0.782 | 0.884 | 0.456 / 0.490 | 0.840 |
+| Outward contact | 0.865 | 0.868 | 0.767 | 0.890 | 0.404 / 0.484 | 0.842 |
+| Raised guide | 0.869 | 0.857 | 0.789 | 0.866 | 0.400 / 0.469 | 0.848 |
+
+Each aligned route reached waveform r ≥ 0.90 in three of 13 wearers.
+Fall gain compares the expiratory drop with spirometry on their
+independent setup scales. The four unprocessed optical lengths reached
+waveform r from 0.883 to 0.886 on this matched set.
+
+For the guide-movement challenge, take a 211 mm span and 2 mm guide gap
+from the rounded medians in the earlier back-path comparison. Impose
+four-second holds at +30 and −30 mm of anchor travel around neutral with
+shared support motion. Move the guide alone 2 mm outward halfway through
+each hold. Compare the final second with an identical replay with no
+guide movement. The straight path showed zero false step. The ordinary
+guide and contact path showed 0.108 mm on the upper hold and zero on
+the lower hold. The raised guide showed 0.432 and 0.420 mm, respectively.
+All routes kept feedback throughout both holds and registered the next
+0.72 mm command as a 0.577–0.714 mm movement toward neutral. These
+figures describe imposed motion with modeled play and one ordering of the
+quiet radio traces. The raised guide's small gain in waveform correlation
+came with lower normalized fall gain and more false movement during the
+holds. Use the straight span as the first physical comparison.
+[Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes) · [Earlier back-path comparison](../docs/polar-tracking/control/index.md#would-a-straight-span-between-two-back-anchors-work) · [Published comparison](../docs/polar-tracking/control/index.md#does-a-middle-guide-help-the-paired-back-strap)
+
 ### Check a gravity-weighted support under cord load
 
 Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.

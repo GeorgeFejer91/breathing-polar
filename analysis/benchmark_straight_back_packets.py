@@ -176,6 +176,17 @@ def standing_waves(
     return waves
 
 
+def standing_setup(track, axis, setup_transfer):
+    setup = modeled_travel(
+        track["setup_input"],
+        track["setup_angle"][:, axis],
+        tilt_transfer=setup_transfer,
+    )
+    anchors = np.nanquantile(setup, [0.05, 0.50, 0.95])
+    heights = DRIVE.distance(anchors)
+    return anchors, (float(heights[1]), float(np.ptp(heights)))
+
+
 def standing_scores(
     people,
     axis,
@@ -187,14 +198,7 @@ def standing_scores(
 ):
     records = {}
     for wearer, track in people.items():
-        setup = modeled_travel(
-            track["setup_input"],
-            track["setup_angle"][:, axis],
-            tilt_transfer=setup_transfer,
-        )
-        anchors = np.nanquantile(setup, [0.05, 0.50, 0.95])
-        heights = DRIVE.distance(anchors)
-        scale = (float(heights[1]), float(np.ptp(heights)))
+        anchors, scale = standing_setup(track, axis, setup_transfer)
         scales = {
             **dict.fromkeys(modes, scale),
             "optical width": (0.0, track["span"]),

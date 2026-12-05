@@ -3202,6 +3202,27 @@ the calibrated device clocks, including how it changes over the capture.
 
 **Sources.** [Run the packet-boundary comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-aligned-and-staggered-polar-packet-boundaries) · [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Does a middle guide help the paired back strap?
+
+**Plain language.** A strap that crosses the back in a straight line
+measures how far apart its two anchors move. A raised guide adds a
+third point that can move during a hold. In the simulation, raising
+the guide gave a small improvement in following the breathing waveform.
+When the guide alone moved 2 mm during a hold, it caused about 0.43 mm
+of false breathing movement. The straight strap showed no false step
+and still picked up the next small change in strap length.
+
+**Technical calculation.** Compare four modeled paths over the same
+236 recorded expirations from 13 reserved participants. With aligned
+packet boundaries, the straight and raised-guide paths reached
+spirometry waveform **r = 0.865 and 0.869**, phase locking **0.868 and
+0.857**, and normalized fall gain **0.896 and 0.866**, respectively.
+All paths kept feedback through both simulated four-second holds. New
+wearer recordings with Vernier are needed to measure actual breath holds
+and voluntary changes in depth and pace under Polar feedback.
+
+**Sources.** [Run the paired strap-path comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-back-strap-paths-with-paired-polar-timing) · [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

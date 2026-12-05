@@ -148,13 +148,16 @@ def summarize_holds(traces, geometry):
     return result
 
 
-def standing_waves(time, width, body, _anchors, phase, *, axis, geometry, quiet):
+def standing_waves(
+    time, width, body, _anchors, phase, *, axis, geometry, quiet, phases=PHASE_ROWS
+):
     travel, apparent = standing_motion(width, body, axis)
     index = phase // (COUNT // 3)
     rotor_phase, offset_s = TRIALS[index]
     delays = quiet if index % 2 == 0 else quiet[::-1]
     waves = {"optical width": width}
-    for relative, name in zip(PHASE_ROWS, MODES, strict=True):
+    for relative in phases:
+        name = MODES[PHASE_ROWS.index(relative)]
         ticks, levels, _ = packet_phase_readout(
             travel, apparent, rotor_phase, relative, delays, offset_s, geometry
         )
