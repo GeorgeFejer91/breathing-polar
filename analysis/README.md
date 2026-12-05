@@ -1748,6 +1748,49 @@ this return toward zero during holds when high-pass filtering is active.
 These records do not supply a qualified absolute hold reference for
 testing the Polar candidates. [BIOPAC guidance on respiration holds](https://www.biopac.com/wp-content/uploads/Respiration-QA.pdf#page=5)
 
+### Does setting up on one hold help the chest signal follow later breaths?
+
+Run `python analysis/benchmark_auricle_chest_holds.py <WFDB headers>`
+on the same six Auricle 1.0.1 records after verifying the 12 file hashes.
+The recorded X, Y and Z voltages are averaged in completed 100 ms
+blocks. The two projections then use a trailing three-block average.
+Both use the first eligible 30 seconds of annotated rest after a
+10-second settling period for a fixed center and 5th–95th percentile
+span. The rest projection uses the main direction of variation there.
+The hold projection uses the direction from the 1.5–0.5 s before the
+first eligible annotated hold to seconds 2–3 of that hold. The same
+movement sets polarity for the rest projection. Require a setup movement
+of at least 0.10 spans along the hold direction. Setup uses the chest
+accelerometer and activity marks. The belt is scaled independently on
+the corresponding rest and used for scoring on the original clock.
+
+| Fixed projection | Rest signed r | Rest PLV | Matched depth r | Detectable hold entries | Detectable entries that stayed steady |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rest direction | 0.075 | 0.395 | 0.193 | 7/14 | 1/7 |
+| First hold direction | −0.018 | 0.334 | 0.373 | 11/14 | 1/11 |
+
+The 39 eligible rest segments are summarized by participant median,
+then by the median across six participants. Match
+depth from trough to peak at the belt's timestamps and use 0.10 spans as
+the minimum prominence for cycle landmarks. Median peak and trough
+absolute errors were 1.000 and 1.235 setup spans for the rest direction
+and 1.320 and 1.888 for the hold direction. Even a retrospective linear
+fit of all three smoothed channels to the belt separately within each
+rest segment gave median r = 0.481. The diagnostic only bounds
+same-time linear projections of these inputs in these windows.
+
+Across the 14 later holds, a detectable entry changed the chest output
+by at least 0.10 setup spans. To count it as steady, both the change
+between seconds 2–3 and 6–7 and the 5th–95th percentile range in the
+intervening four seconds had to stay within 0.10 spans. On the 11
+detectable entries using the hold direction, the median absolute change
+between those windows was 0.49 chest spans and 0.82 belt spans. On the
+nine entries where both signals had a detectable change, eight agreed
+on direction. The hold marks identify the instructed activity. Absolute
+chest level and airflow are unverified, and the belt itself drifts during
+these holds. The investigators used BIOPAC sensors without live
+Polar feedback. [Auricle 1.0.1](https://doi.org/10.13026/pmet-th75)
+
 ### Compare raw chest depth with belt height during recorded holds
 
 Run `python analysis/benchmark_optical_hold_levels.py <dataset-directory>` on

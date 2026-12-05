@@ -2770,6 +2770,28 @@ Polar H10 or Vernier recordings.
 
 **Sources.** [Reproduce the aeration comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-quiet-airflow-with-held-aeration) · [Review airflow coverage](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-and-review-wearer-control-events) · [PhysioNet aeration and airflow archive](https://doi.org/10.13026/e4dt-f689)
 
+### Can one practice hold teach a chest sensor how to follow later breaths?
+
+**Plain language.** Using one practice hold to set the sensor direction
+helped it respond at the start of **11 of 14** later holds, compared
+with **7 of 14** when the direction came from quiet breathing. Only one
+response in each case stayed steady for four seconds. The practice-hold
+setup also tracked ordinary breathing poorly. A setup can teach the
+sensor which way to move and still leave it sensitive to other motion.
+
+**Technical calculation.** Orient both fixed projections with the first
+annotated hold and set their scale from earlier quiet rest without the
+belt. Across six people and 39 later rest segments, practice-hold versus
+rest direction gave median signed **r = −0.018 versus 0.075**, and phase
+locking of **0.334 versus 0.395**. Even fitting the three axes directly
+to the belt within each rest segment gave median **r = 0.481**.
+Hold steadiness required at most 0.10 of the setup span in both drift
+and four-second spread. The BIOPAC belt also drifted during the annotated
+holds. A paired test with qualified Vernier and measured airflow is
+needed to verify held levels and wearer control with Polar feedback.
+
+**Sources.** [Reproduce the later-breath and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#does-setting-up-on-one-hold-help-the-chest-signal-follow-later-breaths) · [Auricle recordings and protocol](https://doi.org/10.13026/pmet-th75)
+
 ### Does the feedback reach a held level and stay there?
 
 **Plain language.** A trace can reach the right height by the end of a

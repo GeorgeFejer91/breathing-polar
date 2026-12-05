@@ -223,7 +223,7 @@ Preserve usable display headroom separately from the signal representation.
   after four seconds across 21 annotated bouts. It does not qualify as
   an absolute hold reference. Add a raw Vernier static-load check and
   qualify the acquisition chain on the physical fixture before scoring
-  sustained levels. The [depth-camera hold comparison](../analysis/README.md#compare-raw-chest-depth-with-belt-height-during-recorded-holds) found six of eight late low-belt windows on the opposite side of the midpoint across the full clock-offset sweep. A moving baseline raised pre-hold r from 0.217 to 0.373 and passed zero late holds. Keep held-level scoring essential even when waveform agreement improves.
+  sustained levels. The [depth-camera hold comparison](../analysis/README.md#compare-raw-chest-depth-with-belt-height-during-recorded-holds) found six of eight late low-belt windows opposite the midpoint across the clock-offset sweep. A moving baseline raised pre-hold r from 0.217 to 0.373 and passed zero late holds. An [accelerometer-only practice hold setup](../analysis/README.md#does-setting-up-on-one-hold-help-the-chest-signal-follow-later-breaths) responded to 11/14 later BIOPAC holds, with 1/11 steady within 0.10 setup spans. Rest waveform r was −0.018. Keep the known-load and paired wearer tests as the next qualification of held level.
 - [x] [Compare simulated placements on measured human chest motion](../analysis/README.md#screen-strap-placement-with-optical-chest-motion).
   Nine optical placements showed a trade-off between shape agreement
   and sensitivity to small torso rotations. A forward-lean calibration

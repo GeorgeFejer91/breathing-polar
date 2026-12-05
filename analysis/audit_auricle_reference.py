@@ -18,6 +18,11 @@ CHANNELS = ("Respiration_Belt", "Activity_Annotations")
 
 
 def decode_record(header):
+    time, decoded = read_channels(header, CHANNELS)
+    return time, decoded["Respiration_Belt"], np.round(decoded["Activity_Annotations"])
+
+
+def read_channels(header, channels, *, average_channels=()):
     """Read the release's interleaved little-endian WFDB format 32."""
     lines = header.read_text(encoding="ascii").splitlines()
     name, count, rate, samples = lines[0].split()
@@ -30,22 +35,31 @@ def decode_record(header):
     ):
         raise ValueError(f"{header.name}: expected one WFDB format 32 data file")
     by_name = {line[-1]: i for i, line in enumerate(signals)}
-    if set(CHANNELS) - by_name.keys():
-        raise ValueError(f"{header.name}: missing belt or activity annotations")
+    missing = set(channels) - by_name.keys()
+    if missing:
+        raise ValueError(
+            f"{header.name}: missing channels {', '.join(sorted(missing))}"
+        )
     data = header.with_suffix(".dat")
     if data.stat().st_size != samples * count * 4:
         raise ValueError(f"{header.name}: data length does not match header")
     raw = np.memmap(data, dtype="<i4", mode="r", shape=(samples, count))
     stride = rate // HZ
-    decoded = []
-    for channel in CHANNELS:
+    blocks = samples // stride
+    decoded = {}
+    for channel in channels:
         index = by_name[channel]
         gain, zero = map(float, re.split("[()]", signals[index][2])[:2])
-        digital = raw[stride - 1 :: stride, index].astype(float)
+        digital = (
+            raw[: blocks * stride, index].astype(float).reshape(blocks, stride)
+            if channel in average_channels
+            else raw[stride - 1 :: stride, index].astype(float)
+        )
         digital[digital == np.iinfo(np.int32).min] = np.nan
-        decoded.append((digital - zero) / gain)
-    time = (np.arange(1, len(decoded[0]) + 1) * stride - 1) / rate
-    return time, decoded[0], np.round(decoded[1])
+        values = digital.mean(axis=1) if channel in average_channels else digital
+        decoded[channel] = (values - zero) / gain
+    time = (np.arange(1, blocks + 1) * stride - 1) / rate
+    return time, decoded
 
 
 def residual(parameters, time, values):
