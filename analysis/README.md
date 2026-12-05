@@ -3236,6 +3236,85 @@ correlation result does not establish accurate gains or physical
 H10 performance. The source has no Vernier recordings or
 wearer-directed holds.
 
+### Set chest and waist weights from setup motion alone
+
+```powershell
+uv run analysis/benchmark_circumference_setup_weights.py <depth-archive> <transfer-archive>
+```
+
+Use the two checksummed PhysioNet releases described above. Preserve the
+original 20 reserved wearers in the depth and pace archive. Use the first
+20 s of normal breathing there and seconds 2–20 of the 80-person transfer
+archive. Freeze the weight after setup. Score later normal, deep and fast
+breathing in the first archive and complete breaths in seconds 20–55 in
+the second. Evaluate airflow-derived volume and electrical impedance
+tomography (EIT) aeration with their own breath eligibility and setup
+scales. Keep recordings with usable aeration even if too few airflow
+breaths qualify. Comparisons among weights within each readout and
+reference use the same recordings.
+
+Compare chest fractions of 0.25 and 0.50 with a fraction calculated from
+each person's two setup tape signals. For full balance, divide the waist
+5th–95th percentile span by the sum of the chest and waist spans. For
+halfway balance, average that fraction with 0.25. For the short
+variability rule, find trough–peak–trough cycles on the equally weighted
+tapes with an 11-sample centered setup-only smoother and prominence of
+0.10 setup spans. Keep setup breaths whose summed rise falls within one
+sample standard deviation of its mean. Use the waist standard deviation
+divided by the sum of the two deviations. Revert to 0.25 if fewer than
+three breaths qualify or either deviation is at most 0.05 mm. This short
+trial adapts one idea from qualitative diagnostic calibration, which
+used five minutes of natural breathing. [Natural-breathing calibration](https://doi.org/10.1152/jappl.1989.66.1.410) · [Analysis of the variability rule](https://doi.org/10.1152/jappl.2001.90.3.1025)
+
+Each sample is a fixed positive sum of chest and waist motion. A static
+input stays at its current level and movement can extend past the setup
+range. The experiment uses both measured tapes for setup. A corresponding
+Polar-only setup would require measuring both motions and setting their
+relative contribution. The 40 mm rotor model uses the setup-only ratio
+selection of 2:1, 3:1 or 4:1, 0.10 mm lost motion and the latest sample in
+each 180 ms packet. Qualify travel over the later recording before
+including it in the modeled scores. This post hoc coverage check is
+distinct from the setup-only weight and gear selection.
+
+| Weighting | Fast tape r, 20 people | Depth-increase gain, tape | Fast modeled r, 18 matched people | Depth-increase gain, model |
+|---|---:|---:|---:|---:|
+| 25% chest | 0.904 | 0.944 | 0.663 | 0.916 |
+| 50% chest | 0.929 | 1.182 | 0.599 | 1.062 |
+| Balance the ranges | 0.938 | 1.313 | 0.551 | 1.140 |
+| Halfway toward balance | 0.930 | 1.120 | 0.622 | 1.013 |
+| Short variability with fallback | 0.918 | 0.992 | 0.663 | 0.957 |
+
+Here r is signed Pearson correlation within breaths, summarized across
+breaths and people. A depth-increase gain of 1 matches the change from
+normal to deep breathing after scaling on the normal setup. The median
+full-balance chest fraction was 0.615 and changed by 0.033 between the
+first and second 20 s windows. Only 2 of 20 and 17 of 80 setup records
+supported the short variability rule. Modeled readability and travel
+qualified in 20 of 20 at 25% chest, 19 halfway toward balance and 18 at
+full balance.
+
+On the same 18 wearers, remove the modeled 0.10 mm of lost motion while
+keeping 180 ms delivery, or keep the play and deliver every sample at
+10 ms. With 25% chest, fast-breath r rose from 0.663 to 0.730 with zero
+play and to 0.912 with faster delivery. With halfway balance, it rose
+from 0.622 to 0.701 and 0.931, respectively. At 10 ms, fast rise/fall
+gains were 0.528/0.530 with fixed weights and 0.446/0.451 with halfway
+balance. Faster delivery in this model recovered more waveform agreement
+than removing play. Gain errors remained even when r exceeded 0.90.
+
+In the transfer archive, the fixed, halfway and full-balance 180 ms
+readouts gave r = 0.900, 0.900 and 0.886 against airflow in 32 matched
+recordings. Their rise/fall gains were 0.684/1.283, 0.691/1.257 and
+0.680/1.232. Against aeration in 47 matched recordings, r was 0.932,
+0.931 and 0.924, with peak phase locking of 0.989, 0.989 and 0.986.
+Aeration rise/fall gains were 0.787/0.766, 0.770/0.768 and 0.749/0.745.
+Keep the fixed 25% chest setting as the first bench comparator for fast
+breathing and coverage. Halfway balance is a setup-only alternative for
+testing depth fidelity. Both archives measure tapes and independent
+references. A paired Polar–Vernier recording during active feedback is
+still needed to measure wearer-directed amplitude, timing and holds.
+[Depth and pace recordings](https://doi.org/10.13026/25q9-y416) · [Transfer recordings](https://doi.org/10.13026/d767-e709)
+
 ### Separate linkage amplitude from reference disagreement
 
 Run `uv run analysis/benchmark_circumference_timing.py <archive-directory>`

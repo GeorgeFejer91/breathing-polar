@@ -1908,6 +1908,37 @@ deliberate four-second holds.
 
 **Sources.** [Reproduce the transfer and amplitude scoring](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-the-chest-and-waist-drive-to-a-separate-respiratory-archive) · [PhysioNet expiratory occlusion archive](https://doi.org/10.13026/d767-e709)
 
+### Can setup motion choose how much chest and waist movement to use?
+
+**Plain language.** We tested whether a short period of normal breathing
+could tell us how heavily to weight the chest and waist. Balancing the
+two tapes improved agreement with airflow for fast breathing from
+**r = 0.904 to 0.938**. It also exaggerated the change from normal to
+deep breathing, reproducing 131% of the depth increase versus 94%
+with fixed weights. In the 180 ms drum simulation, fast-breath agreement
+fell from **0.663 to 0.551** with full balancing. Moving halfway toward
+balance brought the simulated deep-breath change to 101% of the reference,
+while fast-breath agreement fell to 0.622. The fixed weights remain the
+first comparison for the physical fixture.
+
+**Technical calculation.** Set the weights once from 20 s of normal
+tape motion or from seconds 2–20 in the separate archive. Use the ratio
+of waist range to combined range for the chest fraction. Compare full and
+halfway adjustment with fixed 25% and 50% chest weights and a short
+breath-variability rule. The variability rule qualified in 2 of 20 and
+17 of 80 setup records. Score signed correlation within breaths, depth
+gain, rise and fall gain, and peak phase locking on matching recordings.
+At a simulated 10 ms delivery interval, fixed and halfway weights reached
+fast-breath r of **0.912 and 0.931**. Their rise/fall gains were
+**0.528 / 0.530** and **0.446 / 0.451**. The weight stays fixed through
+tracking. If both tape levels stay steady, so does their weighted value.
+The software scale extends beyond the setup range. These were tape
+recordings and simulated H10 delivery. Paired Polar and Vernier recordings
+during wearer-controlled feedback are still needed to verify peak and
+trough heights and deliberate holds.
+
+**Sources.** [Reproduce the setup-weight comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#set-chest-and-waist-weights-from-setup-motion-alone) · [Depth and pace recordings](https://doi.org/10.13026/25q9-y416) · [Transfer recordings](https://doi.org/10.13026/d767-e709) · [Natural-breathing calibration](https://doi.org/10.1152/jappl.1989.66.1.410)
+
 ### Where does the difference between rise and fall gain come from?
 
 **Plain language.** On the same 164 breathing cycles, the airflow-derived
