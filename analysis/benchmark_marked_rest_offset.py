@@ -53,14 +53,18 @@ def interval(clock, start, stop):
     return slice(i, j)
 
 
-def anchor_level(polar, clock, start, stop, tracking_start):
+def anchor_samples(polar, clock, start, stop, tracking_start):
     """Read only the marked Polar samples that precede tracking."""
     if not (9.9 <= stop - start <= 10.1 and stop <= tracking_start):
         raise ValueError("Expected a complete ten-second anchor before scoring")
     ix = interval(clock, start, stop)
     if not np.isfinite(polar[ix]).all():
         raise ValueError("Missing Polar data during the marked anchor")
-    return float(np.median(polar[ix]))
+    return polar[ix]
+
+
+def anchor_level(polar, clock, start, stop, tracking_start):
+    return float(np.median(anchor_samples(polar, clock, start, stop, tracking_start)))
 
 
 def error_power(error, slots):

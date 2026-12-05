@@ -724,6 +724,39 @@ errors was 0.1997 setup spans squared. Offset contributed 0.1351 and lag-like er
 keeps the existing rest offsets, held-out Vernier timestamps and 12 later
 quiet low windows. [Published comparison](../docs/polar-tracking/control/index.md#can-vibration-adjust-timing-while-preserving-held-height)
 
+### Compare fixed and marked Polar height anchors
+
+Run `uv run analysis/benchmark_level_anchor.py`. Keep the causal packet
+clock, vibration correction and frozen gain from the released comparison.
+Compare its current per-mark median rest with three height settings. The
+first locks the offset at the original first rest. The second centers the
+Polar 10th–90th percentile midpoints of the two completed normal setup
+breaths at 0.5. The third aligns the 20th percentile of each completed
+10-second mark with the same percentile of the first rest, using the original
+gain and first-rest offset. Those lower samples are a proxy drawn from
+unstructured rest. The original task did not request end-exhale holds at
+the marks. All candidates use only earlier Polar samples for setup and tracking.
+
+Across the 24 reserved trials, r was 0.777691 and PLV was 0.932760 for all
+four offsets. Pooled waveform RMSE in setup spans was 0.445 for the marked
+median, 0.766 for the fixed rest, 0.711 for the fixed midpoint and 0.568 for
+the marked 20th percentile. A diagnostic fitted subtractive mean errors from
+the same Vernier samples. The optimistic residual was 0.381 with one fixed
+offset per wearer and 0.255 with one offset per trial. These residuals use
+pooled squared sample error and provide floors for offset-only changes at
+this gain on these recordings. The held-out waveform score still uses only
+the four earlier Polar-based estimates. Each scored zero of 12 later low
+quiet intervals for both width and mean absolute height error at most 0.10.
+
+The simulation isolates the height adjustment after the shared waveform
+calculation. A single fixed offset carried levels of −0.25, 1.30, 0.32 and
+0.44 for four seconds each without drift or clipping. When a later mark kept
+its low level and its upper part rose by 0.30, the median adjustment moved by
+−0.30 while the 20th-percentile adjustment stayed fixed. Shifting the whole
+mark by 0.30 produced a −0.30 adjustment. This is correct for a mount shift
+and cancels a real height change if the wearer starts the mark at a different
+level. [Published comparison](../docs/polar-tracking/control/index.md#does-setting-the-polar-height-once-improve-the-feedback)
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing

@@ -1095,6 +1095,37 @@ We also tested a fixed curve with five height anchors from the same setup pair, 
 
 **Sources.** [Polar-only gain fits and best possible order-preserving calibration](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_feedback_gain_curve.py) · [Rest anchors, peak and trough errors, and uncued scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_marked_rest_offset.py)
 
+### Does setting the Polar height once improve the feedback?
+
+**Plain language.** We tried setting the display height once from either
+the first marked rest or the middle of two normal setup breaths. A fixed
+height adjustment moves the entire trace up or down. In simulation, deep
+and shallow movements retained their size, and four-second high, low and
+intermediate plateaus stayed flat. In the two pilot recordings, both fixed
+settings made the peaks and troughs farther from Vernier than the current
+marked-rest adjustment.
+
+| Height anchor | Peak / trough error | Quiet error |
+|---|---:|---:|
+| Median at each rest | 0.367 / 0.323 | 0.470 |
+| First rest only | 0.626 / 0.621 | 0.353 |
+| Two setup breaths | 0.609 / 0.646 | 0.426 |
+| 20th percentile at each rest | 0.461 / 0.407 | 0.498 |
+
+**Technical calculation.** Errors are in setup spans. The comparison uses
+the same vibration-corrected Polar trace, gain and 24 reserved paced trials
+for all four settings. Each setting adds a constant within each scored block,
+so all four have the same r of **0.778** and phase locking of **0.933**.
+The quiet column is the median absolute error across 12 naturally quiet low
+intervals. Zero intervals passed both height and steadiness under any setting.
+Even with Vernier available afterward to choose the best fixed offset for
+each wearer, the pooled paced error was **0.381 setup spans RMS**, compared
+with **0.445** for the current method. Allowing a different hindsight offset
+for every trial lowered that to **0.255**. Together, these show the size of
+the trial-to-trial height changes and the error that remains within each trial.
+
+**Sources.** [Replay the current Polar trace against Vernier](../../?plot=control&readout=control_packet_coupling#waveform-comparison) · [Benchmark and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_level_anchor.py) · [Calculation details](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-fixed-and-marked-polar-height-anchors)
+
 ### Can I try the rest adjustment as live Polar feedback?
 
 Yes. The research tracker can send the adjusted height directly to the participant display. After the usual Polar setup, it measures the strap during ten seconds of comfortable rest and two further normal setup breaths. It uses those measurements to set the resting height and how far the feedback moves. Holding the same tilt holds the same settled height. The wearer can move beyond both setup guides. The screen has a linear central range and compresses larger excursions into its outer margins.
