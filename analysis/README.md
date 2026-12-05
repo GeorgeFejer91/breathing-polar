@@ -2658,6 +2658,14 @@ and reports held levels, direction of small movements, and changes in
 uncued pace alongside waveform and depth agreement.
 [Packet state results](../docs/polar-tracking/control/index.md#can-tracking-position-and-speed-recover-uncued-changes)
 
+Run `uv run analysis/benchmark_state_blend.py` to fit linear and tree
+blends on the other wearer's earlier waveform and evaluate them on the
+reserved trials. The retrospective comparison verifies the largest
+attainable signed correlation, the smallest peak and trough errors,
+and whether steady traces can also match the measured reference height
+inside the range of available outputs at each tick.
+[Transferred blend results](../docs/polar-tracking/control/index.md#can-polar-choose-which-readout-to-trust)
+
 ### Can gain and rest position recover measured peak and trough heights?
 
 Run `uv run analysis/benchmark_feedback_gain_curve.py` for fixed, uncapped

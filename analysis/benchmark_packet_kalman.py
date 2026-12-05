@@ -166,23 +166,29 @@ def score_simulation():
     return result
 
 
+def packet_levels(streams, timeline, tracker, gain):
+    """Reconstruct the frozen static levels and packet uncertainty used by the state filters."""
+    stamps, raw, rate = streams["Accelerometer"]
+    native = raw.reshape(-1, PACKET_SAMPLES, 3)[:, -TAIL:] / 1000
+    np.testing.assert_array_equal(
+        stamps[PACKET_SAMPLES - 1 :: PACKET_SAMPLES], timeline.packet
+    )
+    if rate != 100:
+        raise ValueError("Expected the two 100 Hz H10 recordings")
+    static = gain * packet_static_level(tracker, timeline.xyz)
+    raw_level = gain * packet_static_level(tracker, native)
+    start, stop = timeline.periods["pre_baseline"]
+    setup = (timeline.packet >= start) & (timeline.packet < stop)
+    noise = measurement_variance(tail_variance(raw_level), setup)
+    return static, noise
+
+
 def report(data, replay):
     variance = []
 
     def build(streams, timeline, parent, tracker, settings):
-        stamps, raw, rate = streams["Accelerometer"]
-        native = raw.reshape(-1, PACKET_SAMPLES, 3)[:, -TAIL:] / 1000
-        np.testing.assert_array_equal(
-            stamps[PACKET_SAMPLES - 1 :: PACKET_SAMPLES], timeline.packet
-        )
-        if rate != 100:
-            raise ValueError("Expected the two 100 Hz H10 recordings")
         gain = settings["gain"]
-        static = gain * packet_static_level(tracker, timeline.xyz)
-        raw_level = gain * packet_static_level(tracker, native)
-        start, stop = timeline.periods["pre_baseline"]
-        setup = (timeline.packet >= start) & (timeline.packet < stop)
-        noise = measurement_variance(tail_variance(raw_level), setup)
+        static, noise = packet_levels(streams, timeline, tracker, gain)
         variance.append(np.quantile(noise, (0.05, 0.5, 0.95)).tolist())
         waves = emitted_levels(timeline.packet, static, noise, timeline.clock)
         current = gain * parent

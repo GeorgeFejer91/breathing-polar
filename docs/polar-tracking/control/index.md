@@ -1241,6 +1241,29 @@ On simulated clean high and low plateaus, the packet setting that best tracked r
 
 **Sources.** [Reproduce packet state tracking and the hold test](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_kalman.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can Polar choose which readout to trust?
+
+**Plain language.** We taught a blend when to favor either the live readout or the packet-timed readout that picked up more uncued pace changes. Each blend learned from the other wearer’s earlier recordings and saw only Polar data during tracking. The tree model followed **7 of 48** pace changes and **25 of 51** small rises or falls. Its typical waveform error fell, while correlation dropped from **0.757 to 0.735** and it passed **0 of 12** low, steady-window checks. [Adaptive mixtures research](https://www.cs.toronto.edu/~hinton/absps/jjnh91.pdf)
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Level RMSE (spans) | Low, steady windows passed | Small movements matched | Pace changes recovered |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Current live readout | 0.757 | 0.925 | 0.929 / 0.932 | 0.398 | 0 / 12 | 21 / 51 | 4 / 48 |
+| Packet estimate that tracked pace best | 0.592 | 0.903 | 0.677 / 0.654 | 0.425 | 2 / 12 | 31 / 51 | 9 / 48 |
+| Equal blend | 0.720 | 0.917 | 0.804 / 0.796 | 0.398 | 1 / 12 | 25 / 51 | 6 / 48 |
+| Linear blend learned from the other wearer | 0.725 | 0.920 | 0.859 / 0.837 | 0.426 | 1 / 12 | 25 / 51 | 5 / 48 |
+| Tree blend learned from the other wearer | 0.735 | 0.914 | 0.893 / 0.868 | 0.380 | 0 / 12 | 25 / 51 | 7 / 48 |
+
+**What could perfect selection recover?** We allowed a retrospective calculation to pick any value between the available estimates at each instant, using the whole Vernier waveform. With the two favored traces it could reach a mean **r of 0.829**. Using all 40 packet states plus the live readout raised the limit to **0.894**, with per-pilot means of **0.922** and **0.866**. Widening that range by about **0.004 setup spans at each edge** would let the hindsight calculation reach a mean correlation of 0.90. This measures the flexibility of the tested readouts with the belt already known.
+
+| Readouts available at each tick | Highest mean Vernier r | Trials that could reach 0.90 | Lowest mean peak / trough error (spans) | Windows that could stay steady | Steady and within 0.10 spans of Vernier throughout |
+|---|---:|---:|---:|---:|---:|
+| Live readout and pace-tracking packet state | 0.829 | 6 / 24 | 0.240 / 0.261 | 2 / 12 | 0 / 12 |
+| Live readout and all 40 packet states | 0.894 | 14 / 24 | 0.166 / 0.213 | 9 / 12 | 2 / 12 |
+
+**Technical calculation.** Both learned blends use the current difference between the two readouts, packet age and noise, and the previous two seconds of Polar movement. The training label is the mixing weight that gets closest to Vernier at that moment. Donor training uses earlier paced trials and the first uncued break. Correlation is scored on 24 reserved trials and movement on later uncued rests. The choice of packet setting came from the preceding pace comparison on these same pilots, so the results are exploratory. In the retrospective check, separate calculations maximize correlation, minimize peak or trough error, and minimize movement during a hold. To check steadiness at the measured height, intersect the range at every tick with a band 0.10 spans on either side of Vernier and ask whether a trace with a 5th-to-95th percentile spread of at most 0.10 spans can fit. A flat trace at the wrong height explains why the two hold columns differ.
+
+**Sources.** [Reproduce the transferred blends and pointwise bounds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_state_blend.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.

@@ -8,6 +8,25 @@ from scipy.optimize import minimize
 
 
 class PacketBandTests(unittest.TestCase):
+    def test_varying_box_widths_match_an_independent_search(self):
+        rng = np.random.default_rng(16)
+        midpoint = rng.normal(size=16)
+        radius = rng.uniform(0, 0.6, len(midpoint))
+        radius[0] = 0
+        reference = 0.5 * midpoint + rng.normal(size=len(midpoint))
+        r, witness, certificate = band_fit(midpoint, reference, radius)
+        direct = minimize(
+            lambda v: -np.corrcoef(v, reference)[0, 1],
+            midpoint,
+            method="SLSQP",
+            bounds=list(zip(midpoint - radius, midpoint + radius, strict=True)),
+            options={"ftol": 1e-13, "maxiter": 300},
+        )
+        self.assertTrue(direct.success)
+        self.assertAlmostEqual(r, -direct.fun, places=9)
+        self.assertTrue(np.all(abs(midpoint - witness) <= radius + 1e-12))
+        self.assertLess(max(certificate.values()), 1e-8)
+
     def test_projection_matches_direct_search_over_each_tick(self):
         rng = np.random.default_rng(42)
         static = rng.normal(size=16)

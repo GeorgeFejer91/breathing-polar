@@ -36,14 +36,16 @@ METHOD = "control_hold_stable"
 def band_fit(static, belt, radius):
     """Return attained r, witness and KKT errors, or certify absence of positive r."""
     s, y = np.asarray(static, float), np.asarray(belt, float)
+    radius = np.asarray(radius, dtype=float)
     if (
         s.ndim != 1
         or y.shape != s.shape
         or len(y) < 2
         or not np.isfinite(y).all()
         or not np.isfinite(s).all()
-        or not np.isfinite(radius)
-        or radius < 0
+        or radius.shape not in ((), s.shape)
+        or not np.isfinite(radius).all()
+        or np.any(radius < 0)
     ):
         raise ValueError("Expected finite paired samples and a nonnegative radius")
     # Subtract a sample first so a constant input stays exactly constant even
@@ -56,16 +58,19 @@ def band_fit(static, belt, radius):
     centered = s - s[0]
     centered -= centered.mean()
     scale = np.linalg.norm(centered) / np.sqrt(len(s))
-    if radius == 0:
+    if np.all(radius == 0):
         r = float(centered @ y / (len(s) * scale)) if scale else None
         return r, s.copy(), {}
     # When all intervals share an open interior, a scaled copy of any belt fits.
-    inner = radius - np.ptp(s) / 2
+    left, right = np.max(s - radius), np.min(s + radius)
+    inner = (right - left) / 2
     if inner > 0:
-        witness = (np.min(s) + np.ptp(s) / 2) + (0.5 * inner / np.max(abs(y))) * y
+        witness = (left + inner) + (0.5 * inner / np.max(abs(y))) * y
         return 1.0, witness, {}
+    if scale == 0:
+        scale = np.max(radius)
     x, rad = centered / scale, radius / scale
-    if np.mean(x * y) + rad * np.mean(abs(y)) <= 0:
+    if np.mean(x * y + rad * abs(y)) <= 0:
         # No waveform with positive covariance exists. A zero cone projection
         # alone does not distinguish an attainable r=0 from a negative optimum.
         return None, None, {}
@@ -100,7 +105,7 @@ def band_fit(static, belt, radius):
     certificate = {
         "intercept_error": float(abs(e.mean())),
         "orthogonality_error": float(abs(np.mean(e * projected))),
-        "box_support_error": float(abs(np.mean(e * x) + rad * np.mean(abs(e)))),
+        "box_support_error": float(abs(np.mean(e * x + rad * abs(e)))),
         "reconstruction_error": float(abs(r - np.sqrt(max(0.0, 1.0 - np.mean(e**2))))),
     }
     if not np.isfinite(r) or max(certificate.values()) > 1e-7:

@@ -115,7 +115,9 @@ def smoothed_levels(streams, timeline, parent, tracker, settings):
     )
 
 
-def pilot_data(streams, trials, settings, *, build_levels=smoothed_levels):
+def pilot_data(
+    streams, trials, settings, *, build_levels=smoothed_levels, observe_trial=None
+):
     timeline, belt = prepare_baselines(streams)
     clock = timeline.clock
     parent, tracker = incremental_parent(timeline)
@@ -141,6 +143,8 @@ def pilot_data(streams, trials, settings, *, build_levels=smoothed_levels):
             raise ValueError(
                 f"Missing comparison samples in pilot {trial.pilot}, trial {trial.number}"
             )
+        if observe_trial is not None:
+            observe_trial(trial, take, vernier, wave)
         paced.append((trial.repeat, vernier_scores(vernier, wave)))
 
     periods = [
@@ -303,7 +307,7 @@ def simulations(columns):
     return result
 
 
-def read_pilots(data, replay, build_levels, *, chronological=False):
+def read_pilots(data, replay, build_levels, *, chronological=False, observe_trial=None):
     setup = json.loads((replay / "pilot-rest-gain.json").read_bytes())
     paths = sorted(data.glob("*/metadata.json"))
     if len(paths) != 2:
@@ -323,6 +327,7 @@ def read_pilots(data, replay, build_levels, *, chronological=False):
             [t for t in trials if t.pilot == p],
             setup["pilots"][str(p)],
             build_levels=build_levels,
+            observe_trial=observe_trial,
         )
         for p, path in enumerate(paths, 1)
     ]
