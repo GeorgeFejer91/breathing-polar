@@ -2366,6 +2366,24 @@ throughout. Compare successive rows for depth and pace changes. A gap
 can leave a cycle or its gain unscored. Read the continuous scores
 together with the high and low hold results from the plateau test.
 
+The [repeatable bench program](../experiment/polar-linkage-bench/README.md#run-the-same-motion-program-at-each-ratio)
+can compile measured XDF markers into the scoring protocol above.
+Its `reversals` entries link three adjacent plateaus. The scorer checks
+that the gauges show the expected input moving toward the middle
+plateau and then reversing. The measured mean step must match the
+commanded size within `--repeat-tolerance-mm`. It reports signed gains
+from input mean to carriage, from input mean to Polar, and from
+carriage to Polar when carriage motion exceeds the measurement
+tolerance. At 4:1, the nominal reversal is 0.125 mm at the carriage.
+
+The `box_holds` windows come from separately marked high and low
+holds within the waveform block. They qualify as verified input
+holds with at least four seconds of recorded coverage and a measured
+input mean range within `--redistribution-tolerance-mm`. For each
+hold the report keeps measured level, level error, drift and
+peak-to-peak output movement on the frozen setup scale. Box hold
+scores use the whole marked hold, including any settling after it begins.
+
 [Bench scorer](check_polar_combiner.py) · [LSL clock synchronization](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
 
 ### Test frozen chest tilt against radar across postures

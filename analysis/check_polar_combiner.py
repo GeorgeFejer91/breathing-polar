@@ -76,6 +76,7 @@ def plateaus(windows, time, travel, emitted, polar, settle, max_gap):
                 input_a_mm=float(a),
                 input_b_mm=float(b),
                 expected_mm=float(mean),
+                input_mean_range_mm=float(gauge["range"][3]),
                 carriage_mm=float(carriage),
                 mechanical_error_mm=float(carriage - mean),
                 carriage_drift_mm=float(carriage - gauge["early"][2]),
@@ -126,6 +127,77 @@ def input_steps(rows, repeat_mm):
             }
         )
     return steps
+
+
+def input_motion(previous, current, repeat_mm):
+    a = current["input_a_mm"] - previous["input_a_mm"]
+    b = current["input_b_mm"] - previous["input_b_mm"]
+    changing = (abs(a) > repeat_mm, abs(b) > repeat_mm)
+    if all(changing) and a * b <= 0:
+        return None
+    return {(True, False): "A", (False, True): "B", (True, True): "both"}.get(changing)
+
+
+def reversal_scores(rows, specifications, repeat_mm):
+    results = []
+    for spec in specifications:
+        a, b, c = (spec[key] for key in ("approach", "from", "to"))
+        if (
+            any(type(index) is not int for index in (a, b, c))
+            or not 0 <= a < b < c < len(rows)
+            or (b - a, c - b) != (1, 1)
+            or spec["direction"] not in (-1, 1)
+            or spec["input"] not in ("A", "B", "both")
+        ):
+            raise ValueError(
+                "Reversals must identify three adjacent plateaus, inputs and direction"
+            )
+        target = (
+            float(spec["target_mean_step_mm"])
+            if "target_mean_step_mm" in spec
+            else None
+        )
+        if target is not None and (not np.isfinite(target) or target <= 0):
+            raise ValueError("Give reversal target step sizes as positive millimeters")
+        approach, start, end = rows[a], rows[b], rows[c]
+        result = {
+            **spec,
+            "verified_reversal": False,
+            "status": "unobserved_input",
+            "actual_input_change_mm": None,
+            "carriage_gain": None,
+            "polar_gain": None,
+            "tracking_gain": None,
+        }
+        results.append(result)
+        if any("expected_mm" not in row for row in (approach, start, end)):
+            continue
+        initial = start["expected_mm"] - approach["expected_mm"]
+        final = end["expected_mm"] - start["expected_mm"]
+        direction = spec["direction"]
+        result["actual_input_change_mm"] = final
+        if initial * direction >= -repeat_mm or final * direction <= repeat_mm:
+            result["status"] = "expected_reversal_missing"
+            continue
+        if target is not None and abs(abs(final) - target) > repeat_mm:
+            result["status"] = "wrong_step_size"
+            continue
+        if any(
+            input_motion(x, y, repeat_mm) != spec["input"]
+            for x, y in ((approach, start), (start, end))
+        ):
+            result["status"] = "wrong_input_motion"
+            continue
+        carriage = end["carriage_mm"] - start["carriage_mm"]
+        result.update(
+            verified_reversal=True, status="verified", carriage_gain=carriage / final
+        )
+        if "polar_mm" in start and "polar_mm" in end:
+            output = end["polar_mm"] - start["polar_mm"]
+            result["polar_gain"] = output / final
+            if abs(carriage) > repeat_mm:
+                result["tracking_gain"] = output / carriage
+    return results
 
 
 def redistributions(
@@ -315,6 +387,25 @@ def score_combiner(
         "single_input_steps": input_steps(settled, repeat_mm),
         "redistributions": sweeps,
     }
+    if "reversals" in protocol:
+        result["reversals"] = reversal_scores(settled, protocol["reversals"], repeat_mm)
+    if "box_holds" in protocol:
+        holds = plateaus(
+            intervals(protocol, "box_holds", setup_end, 0),
+            time,
+            readings,
+            emitted,
+            polar,
+            0,
+            max_gap,
+        )
+        for hold in holds:
+            hold["duration_s"] = hold["end_s"] - hold["start_s"]
+            hold["verified_input_hold"] = (
+                hold["duration_s"] >= HOLD_S - 1e-8
+                and hold.get("input_mean_range_mm", np.inf) <= quiet_mm
+            )
+        result["box_holds"] = holds
     if "waveforms" in protocol:
         try:
             excursion = float(protocol["min_cycle_excursion_mm"])

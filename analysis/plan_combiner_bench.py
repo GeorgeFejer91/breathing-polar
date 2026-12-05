@@ -1,0 +1,298 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["numpy==2.4.2", "pylsl==1.18.2", "pyxdf==1.17.5", "scipy==1.17.0"]
+# ///
+"""Generate two-stage bench commands and compile observed XDF markers for scoring."""
+
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from pyxdf import load_xdf
+from wearer_control_markers import STREAM_TYPE, record, recorded_blocks
+
+SCHEMA = "polar-combiner-plan-v1"
+KINDS = ("plateaus", "redistributions", "waveforms")
+PLATEAU_S = 6
+BOX_PHASE_S = 4
+RAMP_S = 1.25
+OUTER_MM = 4
+APPROACH_MM = 0.75
+REVERSAL_TAPE_MM = 0.5
+
+
+class BenchPlan:
+    def __init__(self):
+        self.frames = [(0.0, 0.0, 0.0)]
+        self.windows = []
+        self.reversals = []
+        self.plateaus = 0
+
+    @property
+    def time(self):
+        return self.frames[-1][0]
+
+    def advance(self, seconds, a, b):
+        self.frames.append((round(self.time + seconds, 6), a, b))
+
+    def window(self, kind, condition, start):
+        window = {
+            "id": f"w{len(self.windows) + 1:02d}",
+            "kind": kind,
+            "condition": condition,
+            "nominal_start_s": start,
+            "nominal_end_s": self.time,
+        }
+        self.windows.append(window)
+        return window
+
+    def plateau(self, condition, a, b):
+        self.advance(RAMP_S, a, b)
+        start = self.time
+        self.advance(PLATEAU_S, a, b)
+        self.window("plateaus", condition, start)
+        self.plateaus += 1
+
+
+def stage_targets(midpoint, offset, active):
+    if active == "A":
+        return midpoint + 2 * offset, midpoint
+    if active == "B":
+        return midpoint, midpoint + 2 * offset
+    return midpoint + offset, midpoint + offset
+
+
+def append_reversals(plan, ratio):
+    step = REVERSAL_TAPE_MM / ratio
+    for level, center in (("middle", 0), ("high", OUTER_MM), ("low", -OUTER_MM)):
+        for active in ("A", "B", "both"):
+            for direction in (-1, 1):
+                condition = f"{level} {active} reversal {direction:+d}"
+                first = plan.plateaus
+                for offset in (direction * APPROACH_MM, 0, direction * step):
+                    plan.plateau(condition, *stage_targets(center, offset, active))
+                plan.reversals.append(
+                    {
+                        "condition": condition,
+                        "input": active,
+                        "direction": direction,
+                        "target_mean_step_mm": step,
+                        "approach": first,
+                        "from": first + 1,
+                        "to": first + 2,
+                    }
+                )
+
+
+def append_redistributions(plan):
+    for level, center in (("middle", 0), ("high", OUTER_MM), ("low", -OUTER_MM)):
+        a, b = center - 3, center + 3
+        plan.advance(RAMP_S, a, b)
+        start = plan.time
+        plan.advance(1.5, a, b)
+        plan.advance(3, b, a)
+        plan.advance(1.5, b, a)
+        plan.window("redistributions", f"{level} exchange", start)
+
+
+def stage_from_tapes(chest, waist, ratio):
+    return chest / (2 * ratio), 3 * waist / (2 * ratio)
+
+
+def append_varied_pace(plan, ratio):
+    plan.advance(RAMP_S, *stage_from_tapes(-3, -3, ratio))
+    start = plan.time
+    for period, depth in ((7, 6), (10, 10), (6, 7), (12, 12), (8, 8), (9, 6)):
+        for i in range(1, 10 * period + 1):
+            phase = 2 * math.pi * i / (10 * period)
+            mean = -3 + depth * (1 - math.cos(phase)) / 2
+            exchange = 0.8 * math.sin(phase)
+            plan.advance(
+                0.1, *stage_from_tapes(mean + 3 * exchange, mean - exchange, ratio)
+            )
+    plan.window("waveforms", "varied depth and pace", start)
+
+
+def append_box(plan):
+    low, high = -OUTER_MM, OUTER_MM
+    plan.advance(RAMP_S, low, low)
+    start = plan.time
+    holds = []
+    for cycle in range(1, 5):
+        for label, level in (("high", high), ("low", low)):
+            plan.advance(BOX_PHASE_S, level, level)
+            onset = plan.time
+            plan.advance(BOX_PHASE_S, level, level)
+            holds.append(
+                {
+                    "label": f"box {cycle} {label}",
+                    "nominal_start_s": onset,
+                    "nominal_end_s": plan.time,
+                }
+            )
+    plan.advance(RAMP_S, 0, 0)
+    plan.window("waveforms", "four-second box", start)["holds"] = holds
+
+
+def build_plan(ratio):
+    if ratio not in (2, 3, 4):
+        raise ValueError("Choose a 2:1, 3:1 or 4:1 reduction")
+    plan = BenchPlan()
+    append_reversals(plan, ratio)
+    append_redistributions(plan)
+    append_varied_pace(plan, ratio)
+    append_box(plan)
+    return plan.frames, {
+        "schema": SCHEMA,
+        "reduction": ratio,
+        "windows": plan.windows,
+        "reversals": plan.reversals,
+    }
+
+
+def write_plan(destination, ratio):
+    if destination.exists():
+        raise FileExistsError("Choose a new bench plan directory")
+    frames, plan = build_plan(ratio)
+    with TemporaryDirectory(dir=destination.parent) as temp:
+        staged = Path(temp) / "bench"
+        staged.mkdir()
+        with (staged / "stage-targets.csv").open(
+            "w", encoding="utf-8", newline=""
+        ) as file:
+            writer = csv.writer(file)
+            writer.writerow(("elapsed_s", "target_a_mm", "target_b_mm"))
+            writer.writerows((f"{t:.6f}", f"{a:.6f}", f"{b:.6f}") for t, a, b in frames)
+        (staged / "plan.json").write_text(
+            json.dumps(plan, indent=2) + "\n", encoding="utf-8"
+        )
+        staged.rename(destination)
+
+
+def planned_windows(plan):
+    if plan.get("schema") != SCHEMA:
+        raise ValueError("Expected a generated combiner plan")
+    ids = set()
+    for window in plan["windows"]:
+        if window["kind"] not in KINDS or window["id"] in ids:
+            raise ValueError("Expected unique planned windows with known kinds")
+        ids.add(window["id"])
+    if not ids:
+        raise ValueError("The bench plan has no windows")
+    return plan["windows"]
+
+
+def marker_guide(plan):
+    for w in planned_windows(plan):
+        label = f"{w['id']} {w['condition']}"
+        yield (
+            f"Start {label} at observed onset (planned {w['nominal_start_s']:g} s)",
+            f"block {w['kind']} {w['id']}",
+        )
+        for hold in w.get("holds", []):
+            yield (
+                f"Start {hold['label']} hold (planned {hold['nominal_start_s']:g} s)",
+                f"hold {hold['label']}",
+            )
+            yield (
+                f"End {hold['label']} hold (planned {hold['nominal_end_s']:g} s)",
+                "end",
+            )
+        yield f"End {label} (planned {w['nominal_end_s']:g} s)", "end"
+    yield "Save completion while LabRecorder is still recording", "quit"
+
+
+def windows_from_xdf(xdf, plan, marker_id, setup_mm, tolerance, min_excursion):
+    windows = planned_windows(plan)
+    if (
+        len(setup_mm) != 3
+        or not all(math.isfinite(x) for x in setup_mm)
+        or not setup_mm[0] < setup_mm[1] < setup_mm[2]
+    ):
+        raise ValueError("Provide three measured, ordered carriage anchors")
+    if not all(math.isfinite(n) and n > 0 for n in (tolerance, min_excursion)):
+        raise ValueError("Set positive, finite clock and cycle tolerances")
+    streams, _ = load_xdf(
+        str(xdf),
+        synchronize_clocks=False,
+        dejitter_timestamps=False,
+        select_streams=[{"type": STREAM_TYPE, "source_id": marker_id}],
+    )
+    blocks = recorded_blocks(streams, marker_id, tolerance)
+    expected = [(window["kind"], window["id"]) for window in windows]
+    found = [(block["condition"], block["name"]) for block in blocks]
+    if found != expected or any(b["score_cycles"] or b["cues"] for b in blocks):
+        raise ValueError(
+            "Recorded markers must match every planned window once and in order"
+        )
+    result = {kind: [] for kind in KINDS}
+    box_holds = []
+    for window, observed in zip(windows, blocks, strict=True):
+        result[window["kind"]].append(
+            {
+                "condition": window["condition"],
+                "start_s": observed["start_s"],
+                "end_s": observed["end_s"],
+            }
+        )
+        holds = observed["opportunities"]
+        expected_holds = [("hold", h["label"]) for h in window.get("holds", [])]
+        if [(h["kind"], h["label"]) for h in holds] != expected_holds:
+            raise ValueError(
+                f"Recorded holds must match the planned holds in {window['id']}"
+            )
+        box_holds.extend(
+            {
+                "condition": h["label"],
+                "start_s": h["start_mark_s"],
+                "end_s": h["end_mark_s"],
+            }
+            for h in holds
+        )
+    return {
+        "setup_mm": setup_mm,
+        "min_cycle_excursion_mm": min_excursion,
+        **result,
+        "reversals": plan["reversals"],
+        "box_holds": box_holds,
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    generate = commands.add_parser("plan")
+    generate.add_argument("destination", type=Path)
+    generate.add_argument("--ratio", type=int, choices=(2, 3, 4), required=True)
+    mark = commands.add_parser("mark")
+    mark.add_argument("plan", type=Path)
+    mark.add_argument("destination", type=Path)
+    compile_windows = commands.add_parser("windows")
+    compile_windows.add_argument("plan", type=Path)
+    compile_windows.add_argument("xdf", type=Path)
+    compile_windows.add_argument("destination", type=Path)
+    compile_windows.add_argument("--marker-source-id", required=True)
+    compile_windows.add_argument("--setup-mm", type=float, nargs=3, required=True)
+    compile_windows.add_argument("--clock-tolerance-s", type=float, required=True)
+    compile_windows.add_argument("--min-cycle-excursion-mm", type=float, required=True)
+    args = parser.parse_args()
+    if args.action == "plan":
+        write_plan(args.destination, args.ratio)
+    elif args.action == "mark":
+        plan = json.loads(args.plan.read_bytes())
+        planned_windows(plan)
+        record(args.destination, guidance=marker_guide(plan))
+    else:
+        windows = windows_from_xdf(
+            args.xdf,
+            json.loads(args.plan.read_bytes()),
+            args.marker_source_id,
+            args.setup_mm,
+            args.clock_tolerance_s,
+            args.min_cycle_excursion_mm,
+        )
+        with args.destination.open("x", encoding="utf-8") as file:
+            file.write(json.dumps(windows, indent=2, allow_nan=False) + "\n")

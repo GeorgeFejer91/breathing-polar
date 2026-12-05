@@ -256,3 +256,47 @@ carriage and the feedback. Keep the condition name fixed across related
 one-input plateaus so `single_input_steps` reports their gains. For a
 combined step, divide the change between its two recorded plateau
 levels by the change in the measured input mean.
+
+### Run the same motion program at each ratio
+
+From the repository root, generate a fresh plan for each reduction.
+
+```powershell
+python analysis/plan_combiner_bench.py plan bench-4-to-1 --ratio 4
+```
+
+The output contains `stage-targets.csv` and `plan.json`. The CSV has
+elapsed seconds and the two stage positions in millimeters from the
+measured middle setup. Interpolate linearly between successive points.
+Check that the stage controller can follow the listed speeds and reach
+the required positions before loading the profile. The program itself
+does not drive the stages. It runs for about nine minutes and includes
+18 reversals in both directions at three levels, three constant-average
+exchanges, a changing-depth and pace block, and four box cycles.
+In each box cycle, increasing movement, the high hold, decreasing
+movement and the low hold each take four seconds. The high and low
+carriage targets are ±4 mm at every ratio. The small reversal sizes
+are 0.5 mm of combined tape motion divided by the selected reduction.
+
+Start the guided marker process and add its `WearerMarkers` outlet to
+LabRecorder, along with `PolarControl` and `PolarLinkageTravel`. Use the
+Polar-only three-level setup before starting the profile. The marker
+prompts begin once a recorder subscribes to the marker stream. Press Enter
+at the actual start and end of each prompted window, including the box
+holds. The displayed clock times are positions in the command file.
+After the final window, confirm completion before stopping LabRecorder.
+
+```powershell
+python analysis/plan_combiner_bench.py mark bench-4-to-1/plan.json bench-markers.csv
+python analysis/plan_combiner_bench.py windows bench-4-to-1/plan.json bench.xdf bench-windows.json --marker-source-id bench-markers --setup-mm -3 0 3 --clock-tolerance-s 0.005 --min-cycle-excursion-mm 0.5
+```
+
+Provide the measured setup positions and tolerances in the second
+command. The example uses −3, 0, and +3 mm. Compiling windows checks
+the sequence of recorded marks and recovers their synchronized XDF
+timestamps. Compare the commanded stage positions with the actual
+gauge streams using the [combined bench scorer](../../analysis/README.md#score-the-combined-strip-bench).
+The reversal report distinguishes shortfalls in the stage movement,
+the carriage, and the Polar readout. A box hold qualifies as a four-second
+input hold when its measured duration and input steadiness meet the
+report's criteria. Read its final height error alongside drift.

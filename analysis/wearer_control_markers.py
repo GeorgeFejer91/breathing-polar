@@ -93,7 +93,20 @@ class MarkerProtocol:
         return self.blocks
 
 
-def record(path):
+def operator_commands(guidance):
+    if guidance is None:
+        while True:
+            yield input("> ").strip()
+    else:
+        for label, command in guidance:
+            while input(f"{label} [Enter] ").strip():
+                print(
+                    "Press Enter when the event occurs. Ctrl+C ends an incomplete run."
+                )
+            yield command
+
+
+def record(path, guidance=None):
     import pylsl
 
     with path.open("x", encoding="utf-8", newline="") as file:
@@ -109,12 +122,23 @@ def record(path):
         print(
             f"LSL output ready: {STREAM_NAME} ({path.stem}). Begin after LabRecorder is recording."
         )
-        print(COMMANDS)
+        if guidance is None:
+            print(COMMANDS)
+        else:
+            print("Waiting for the recorder to subscribe to the marker stream.")
+            try:
+                while not outlet.wait_for_consumers(0.5):
+                    pass
+            except KeyboardInterrupt:
+                raise ValueError(
+                    "Marker capture ended before the recorder subscribed"
+                ) from None
+        commands = operator_commands(guidance)
         protocol = MarkerProtocol()
         while True:
             try:
-                line = input("> ").strip()
-            except (EOFError, KeyboardInterrupt):
+                line = next(commands)
+            except (EOFError, KeyboardInterrupt, StopIteration):
                 raise ValueError("Marker capture ended before quit") from None
             stamp = pylsl.local_clock()
             if not line:
@@ -132,6 +156,21 @@ def record(path):
                 return
 
 
+def recorded_blocks(streams, marker_id, tolerance):
+    marker_time, markers, _, _ = recorded_stream(
+        streams, STREAM_TYPE, (CHANNEL,), tolerance, marker_id, dtype=str
+    )
+    protocol = MarkerProtocol()
+    for stamp, payload in zip(marker_time, markers[:, 0], strict=True):
+        event = json.loads(payload)
+        if event["sequence"] != protocol.sequence + 1:
+            raise ValueError(
+                "Recorder missed, duplicated or reordered an operator marker"
+            )
+        protocol.accept(float(stamp), event["command"])
+    return protocol.finished()
+
+
 def draft_review(
     xdf, marker_id, destination, tolerance, airflow_id=None, airflow_channel=None
 ):
@@ -146,18 +185,7 @@ def draft_review(
         dejitter_timestamps=False,
         select_streams=selectors,
     )
-    marker_time, markers, _, _ = recorded_stream(
-        streams, STREAM_TYPE, (CHANNEL,), tolerance, marker_id, dtype=str
-    )
-    protocol = MarkerProtocol()
-    for stamp, payload in zip(marker_time, markers[:, 0], strict=True):
-        event = json.loads(payload)
-        if event["sequence"] != protocol.sequence + 1:
-            raise ValueError(
-                "Recorder missed, duplicated or reordered an operator marker"
-            )
-        protocol.accept(float(stamp), event["command"])
-    blocks = protocol.finished()
+    blocks = recorded_blocks(streams, marker_id, tolerance)
     belt_time, force, _, _ = recorded_stream(
         streams, "Respiration", ("Force",), tolerance
     )

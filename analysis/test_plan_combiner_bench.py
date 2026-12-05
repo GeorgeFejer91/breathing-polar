@@ -1,0 +1,290 @@
+import csv
+import json
+import unittest
+from dataclasses import asdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, call, patch
+
+import numpy as np
+from check_polar_combiner import TRAVEL_LABELS, TRAVEL_TYPE, reversal_scores, score_xdf
+from plan_combiner_bench import build_plan, marker_guide, windows_from_xdf
+from polar_voluntary_tracker import OUTLET_LABELS, ThreeLevelCalibration
+from test_export_wearer_control import native_clock, xdf_chunk, xdf_stream
+from test_polar_voluntary_tracker import anchor
+from wearer_control_markers import CHANNEL, STREAM_TYPE, record
+
+
+class CombinerPlanTests(unittest.TestCase):
+    def test_guided_marker_records_each_operator_confirmation_at_its_own_time(self):
+        _, plan = build_plan(4)
+        plan["windows"] = plan["windows"][:1]
+        provider = Mock()
+        provider.local_clock.side_effect = [10.25, 16.3, 17.1]
+        subscriber = provider.StreamOutlet.return_value.wait_for_consumers
+        subscriber.side_effect = [False, True]
+        with (
+            TemporaryDirectory() as work,
+            patch.dict("sys.modules", {"pylsl": provider}),
+            patch("builtins.input", side_effect=["", "", ""]),
+            patch("builtins.print"),
+        ):
+            path = Path(work) / "bench-markers.csv"
+            record(path, guidance=marker_guide(plan))
+            with path.open(newline="", encoding="utf-8") as file:
+                rows = list(csv.DictReader(file))
+        self.assertEqual(subscriber.call_count, 2)
+        self.assertLess(
+            max(
+                i
+                for i, observed in enumerate(provider.mock_calls)
+                if observed == call.StreamOutlet().wait_for_consumers(0.5)
+            ),
+            provider.mock_calls.index(call.local_clock()),
+        )
+        self.assertEqual(
+            [float(row["lsl_timestamp_s"]) for row in rows], [10.25, 16.3, 17.1]
+        )
+        self.assertEqual(
+            [json.loads(row["marker"])["command"] for row in rows],
+            ["block plateaus w01", "end", "complete"],
+        )
+
+    def test_planned_reversals_keep_tape_size_and_test_both_signs(self):
+        frames, plan = build_plan(4)
+        self.assertTrue(np.all(np.diff(np.asarray(frames)[:, 0]) > 0))
+        self.assertEqual(len(plan["reversals"]), 18)
+        self.assertTrue(
+            any(row["condition"] == "four-second box" for row in plan["windows"])
+        )
+        rows = [w for w in plan["windows"] if w["kind"] == "plateaus"]
+        times, a, b = np.asarray(frames).T
+        for reversal in plan["reversals"]:
+            approach, start, end = [
+                rows[reversal[k]] for k in ("approach", "from", "to")
+            ]
+            target = np.interp(
+                [w["nominal_start_s"] for w in (approach, start, end)],
+                times,
+                (a + b) / 2,
+            )
+            first, second = np.diff(target)
+            self.assertLess(first * second, 0)
+            self.assertAlmostEqual(second, reversal["direction"] * 0.125)
+            self.assertGreaterEqual(end["nominal_end_s"] - end["nominal_start_s"], 5.9)
+        self.assertLessEqual(np.max(np.abs((a + b) / 2)), 5.0)
+
+    def test_xdf_compiles_observed_marks_instead_of_the_command_times(self):
+        _, plan = build_plan(3)
+        events = []
+        times = []
+        for j, window in enumerate(plan["windows"]):
+            start = 100 + j * 24.0
+            events.append(f"block {window['kind']} {window['id']}")
+            times.append(start)
+            for i, hold in enumerate(window.get("holds", [])):
+                events.extend([f"hold {hold['label']}", "end"])
+                times.extend([start + 2 + i * 2, start + 3.5 + i * 2])
+            events.append("end")
+            times.append(start + 21)
+        times.append(times[-1] + 1)
+        events.append("complete")
+        payload = [
+            [json.dumps({"sequence": i, "command": command})]
+            for i, command in enumerate(events, 1)
+        ]
+        with TemporaryDirectory() as work:
+            xdf = Path(work) / "bench.xdf"
+
+            def save():
+                xdf.write_bytes(
+                    b"XDF:"
+                    + xdf_chunk(1, b"<info><version>1.0</version></info>")
+                    + xdf_stream(
+                        6,
+                        STREAM_TYPE,
+                        "bench-markers",
+                        (CHANNEL,),
+                        times,
+                        payload,
+                        strings=True,
+                    )
+                )
+
+            save()
+            result = windows_from_xdf(
+                xdf, plan, "bench-markers", [-3.1, 0.1, 3.2], 0.005, 0.5
+            )
+            self.assertAlmostEqual(result["plateaus"][0]["start_s"], 100)
+            self.assertEqual(result["setup_mm"], [-3.1, 0.1, 3.2])
+            self.assertEqual(len(result["reversals"]), 18)
+            self.assertEqual(len(result["box_holds"]), 8)
+            payload[0] = [
+                json.dumps({"sequence": 1, "command": "block plateaus wrong-id"})
+            ]
+            save()
+            with self.assertRaisesRegex(ValueError, "planned window"):
+                windows_from_xdf(
+                    xdf, plan, "bench-markers", [-3.1, 0.1, 3.2], 0.005, 0.5
+                )
+
+    def test_reversal_report_distinguishes_actual_input_and_tracking_loss(self):
+        rows = [
+            dict(input_a_mm=-0.75, input_b_mm=-0.75, carriage_mm=-0.75, polar_mm=-0.75),
+            dict(input_a_mm=0, input_b_mm=0, carriage_mm=0, polar_mm=0),
+            dict(
+                input_a_mm=-0.125, input_b_mm=-0.125, carriage_mm=-0.08, polar_mm=-0.04
+            ),
+        ]
+        for row in rows:
+            row["expected_mm"] = (row["input_a_mm"] + row["input_b_mm"]) / 2
+        spec = [
+            dict(
+                approach=0,
+                **{"from": 1},
+                to=2,
+                input="both",
+                direction=-1,
+                condition="middle",
+                target_mean_step_mm=0.125,
+            )
+        ]
+        result = reversal_scores(rows, spec, 0.05)[0]
+        self.assertTrue(result["verified_reversal"])
+        self.assertAlmostEqual(result["carriage_gain"], 0.64)
+        self.assertAlmostEqual(result["polar_gain"], 0.32)
+        self.assertAlmostEqual(result["tracking_gain"], 0.5)
+        rows[-1].pop("polar_mm")
+        self.assertIsNone(reversal_scores(rows, spec, 0.05)[0]["polar_gain"])
+        rows[-1]["input_b_mm"] = 0
+        self.assertFalse(reversal_scores(rows, spec, 0.05)[0]["verified_reversal"])
+        rows[-1].update(input_a_mm=-0.25, input_b_mm=-0.25, expected_mm=-0.25)
+        self.assertEqual(
+            reversal_scores(rows, spec, 0.05)[0]["status"], "wrong_step_size"
+        )
+
+    def test_complete_plan_scores_holds_reversals_exchanges_and_pace_from_xdf(self):
+        frames, plan = build_plan(4)
+        nominal, target_a, target_b = np.asarray(frames).T
+        grid = np.arange(0.02, nominal[-1] + 0.25, 0.1)
+        time = grid + 100
+        a = np.interp(grid, nominal, target_a)
+        b = np.interp(grid, nominal, target_b)
+        carriage = (a + b) / 2
+        marker_times = []
+        commands = []
+        for w in plan["windows"]:
+            marker_times.append(100.02 + w["nominal_start_s"])
+            commands.append(f"block {w['kind']} {w['id']}")
+            for hold in w.get("holds", []):
+                marker_times.extend(
+                    [100 + hold["nominal_start_s"], 100 + hold["nominal_end_s"]]
+                )
+                commands.extend([f"hold {hold['label']}", "end"])
+            marker_times.append(99.98 + w["nominal_end_s"])
+            commands.append("end")
+        marker_times.append(time[-1] + 1)
+        commands.append("complete")
+        payload = [
+            [json.dumps({"sequence": i, "command": c})]
+            for i, c in enumerate(commands, 1)
+        ]
+        measured_level = 0.5 + 0.6 * carriage / 6
+        native_time = [native_clock(t, 2) for t in time]
+        calibration = ThreeLevelCalibration.fit(*(anchor(x / 15) for x in (-3, 0, 3)))
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            setup = root / "bench-polar.setup.json"
+            setup.write_text(
+                json.dumps(
+                    {
+                        "windows_lsl_s": {
+                            name: [native_clock(90 + i, 2), native_clock(90.5 + i, 2)]
+                            for i, name in enumerate(("low", "middle", "high"))
+                        },
+                        "calibration": asdict(calibration),
+                    }
+                )
+            )
+            xdf = root / "bench.xdf"
+            xdf.write_bytes(
+                b"XDF:"
+                + xdf_chunk(1, b"<info><version>1.0</version></info>")
+                + xdf_stream(
+                    6,
+                    STREAM_TYPE,
+                    "bench-markers",
+                    (CHANNEL,),
+                    marker_times,
+                    payload,
+                    strings=True,
+                )
+                + xdf_stream(
+                    3,
+                    TRAVEL_TYPE,
+                    "gauges",
+                    TRAVEL_LABELS,
+                    time,
+                    np.column_stack((a, b, carriage)),
+                )
+                + xdf_stream(
+                    2,
+                    "PolarControl",
+                    "bench-polar",
+                    OUTLET_LABELS,
+                    time,
+                    np.column_stack(
+                        (measured_level, native_time, native_time, native_time)
+                    ),
+                )
+            )
+            windows = root / "windows.json"
+            observed = windows_from_xdf(
+                xdf, plan, "bench-markers", [-3, 0, 3], 0.005, 0.5
+            )
+
+            def score():
+                windows.write_text(json.dumps(observed))
+                return score_xdf(
+                    xdf,
+                    setup,
+                    windows,
+                    "gauges",
+                    0.005,
+                    settle=0.75,
+                    max_gap=0.25,
+                    repeat_mm=0.05,
+                    quiet_mm=0.05,
+                )
+
+            report = score()
+            observed["box_holds"][0]["end_s"] -= 0.15
+            self.assertFalse(score()["box_holds"][0]["verified_input_hold"])
+        self.assertEqual(len(report["reversals"]), 18)
+        for movement in report["reversals"]:
+            self.assertTrue(movement["verified_reversal"])
+            self.assertAlmostEqual(movement["carriage_gain"], 1)
+            self.assertAlmostEqual(movement["polar_gain"], 0.6)
+        self.assertTrue(
+            all(
+                w["verified_constant_mean"] and w["polar_steady"]
+                for w in report["redistributions"]
+            )
+        )
+        self.assertEqual(len(report["waveforms"]), 2)
+        self.assertTrue(
+            all(w["overall"]["signed_r"] > 0.99 for w in report["waveforms"])
+        )
+        self.assertTrue(
+            all(row["polar_range_mm"] < 0.001 for row in report["plateaus"])
+        )
+        self.assertEqual(len(report["box_holds"]), 8)
+        for i, hold in enumerate(report["box_holds"]):
+            self.assertTrue(hold["verified_input_hold"])
+            self.assertAlmostEqual(hold["duration_s"], 4)
+            self.assertAlmostEqual(hold["carriage_mm"], (-1) ** i * 4)
+            self.assertAlmostEqual(hold["polar_mm"], (-1) ** i * 2.4)
+
+
+if __name__ == "__main__":
+    unittest.main()
