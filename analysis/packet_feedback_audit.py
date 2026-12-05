@@ -6,7 +6,12 @@ import io
 from collections import defaultdict
 
 import numpy as np
-from polar_packet_readout import PACKET_TICK_COLUMNS, PacketReadout, packet_readouts
+from polar_packet_readout import (
+    PACKET_TICK_COLUMNS,
+    SHORT_AVERAGE_S,
+    PacketReadout,
+    packet_readouts,
+)
 from polar_paired_readout import PAIRED_ROLES, PairedPacketReadout
 from polar_voluntary_tracker import step_readouts
 
@@ -63,7 +68,11 @@ def verify_paired_feedback(polar, decoded, logs, setup):
         raise ValueError("Paired inference began before clock qualification finished")
     rate = [setup["paired_inputs"][role]["sample_rate_hz"] for role in PAIRED_ROLES]
     readout = PairedPacketReadout.from_measurements(
-        setup["calibration"], setup["locked_poses"], timing, *rate
+        setup["calibration"],
+        setup["locked_poses"],
+        timing,
+        *rate,
+        window_s=setup.get("paired_window_s", SHORT_AVERAGE_S),
     )
     if not np.allclose(
         readout.calibration.support_to_rotor,
@@ -103,6 +112,7 @@ def verify_paired_feedback(polar, decoded, logs, setup):
             )
     finite = np.isfinite(replay[:, 0])
     return {
+        "window_s": readout.window_s,
         "verified_ticks": len(inference),
         "verified_finite_ticks": int(finite.sum()),
         "max_abs_level_error": float(np.max(abs(replay[finite, 0] - polar[finite, 0])))

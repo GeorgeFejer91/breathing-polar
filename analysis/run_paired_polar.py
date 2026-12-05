@@ -16,8 +16,13 @@ from pathlib import Path
 
 import pylsl
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
-from polar_packet_readout import PACKET_TICK_COLUMNS
-from polar_paired_readout import PAIRED_ROLES, PairedPacketReadout, paired_packet_logs
+from polar_packet_readout import PACKET_TICK_COLUMNS, SHORT_AVERAGE_S
+from polar_paired_readout import (
+    PAIRED_ROLES,
+    PAIRED_WINDOW_MS,
+    PairedPacketReadout,
+    paired_packet_logs,
+)
 from polar_voluntary_tracker import OUTLET_LABELS, OUTLET_NAME
 
 OUTPUT_HZ = 50
@@ -100,7 +105,17 @@ def publish(readout, raw_inputs, outlet, writer, journal, clock, duration):
         time.sleep(max(0.0, scheduled + 1 / OUTPUT_HZ - clock()))
 
 
-def run(rotor, support, timing, poses, destination, duration, *, start_on_enter=False):
+def run(
+    rotor,
+    support,
+    timing,
+    poses,
+    destination,
+    duration,
+    *,
+    start_on_enter=False,
+    window_s=SHORT_AVERAGE_S,
+):
     sidecar = destination.with_suffix(".setup.json")
     logs = paired_packet_logs(destination.parent, destination.stem)
     if any(path.exists() for path in (destination, sidecar, *logs.values())):
@@ -120,6 +135,7 @@ def run(rotor, support, timing, poses, destination, duration, *, start_on_enter=
         timing,
         rotor["sample_rate_hz"],
         support["sample_rate_hz"],
+        window_s=window_s,
     )
     info = pylsl.StreamInfo(
         OUTLET_NAME,
@@ -152,6 +168,7 @@ def run(rotor, support, timing, poses, destination, duration, *, start_on_enter=
             "support_to_rotor": readout.calibration.support_to_rotor.tolist(),
             "paired_clock": timing,
             "paired_inputs": paired_inputs,
+            "paired_window_s": readout.window_s,
         }
         with sidecar.open("x", encoding="utf-8") as file:
             json.dump(metadata, file, indent=2, allow_nan=False)
@@ -190,6 +207,13 @@ def main():
     cli.add_argument("--csv", type=Path, required=True)
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
+        "--window-ms",
+        type=int,
+        choices=PAIRED_WINDOW_MS,
+        default=round(1000 * SHORT_AVERAGE_S),
+        help="shared trailing average in milliseconds (default 30)",
+    )
+    cli.add_argument(
         "--start-on-enter",
         action="store_true",
         help="wait for LabRecorder before using packets",
@@ -213,6 +237,7 @@ def main():
             args.csv,
             args.duration_s,
             start_on_enter=args.start_on_enter,
+            window_s=args.window_ms / 1000,
         )
     except KeyboardInterrupt:
         return 0

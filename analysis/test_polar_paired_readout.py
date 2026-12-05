@@ -40,6 +40,34 @@ def packet(index, *, support=False, delivery_s=None, tilt_rate=0.11, level=1.8):
 
 
 class PairedPacketReadoutTest(unittest.TestCase):
+    def test_shared_window_can_trade_smoothing_for_a_faster_measured_change(self):
+        baseline = paired_readout()
+        fast = PairedPacketReadout(
+            baseline.calibration, baseline.clock, RATE, RATE, window_s=0.005
+        )
+        slow = PairedPacketReadout(
+            baseline.calibration, baseline.clock, RATE, RATE, window_s=0.120
+        )
+        for index in range(5):
+            rotor = packet(index, level=1.8)
+            support = packet(index, support=True)
+            if index == 3:
+                # Only the last four samples have reached the new low position.
+                rotor.xyz_mg[-4:] = packet(index, level=-0.7).xyz_mg[-4:]
+            for state in (fast, slow):
+                state.observe(rotor, support=False)
+                state.observe(support, support=True)
+            if index == 3:
+                self.assertAlmostEqual(
+                    fast.step(support.received_s).level, -0.7, places=5
+                )
+                self.assertGreater(slow.step(support.received_s).level, 1.0)
+            if index == 4:
+                for state in (fast, slow):
+                    self.assertAlmostEqual(
+                        state.step(support.received_s).level, 1.8, places=5
+                    )
+
     def test_sustains_each_over_range_level_while_the_support_keeps_moving(self):
         state = paired_readout()
         for index in range(50):

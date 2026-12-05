@@ -4923,6 +4923,57 @@ shared by the two devices. The hardware comparison needs the same
 independently measured drum travel for both readouts. Use new paired
 wearer recordings to assess Vernier agreement and voluntary control.
 
+### Compare paired averaging windows and short timing corrections
+
+```powershell
+python analysis/benchmark_paired_live_windows.py --optics <standing-archive>
+```
+
+Feed the live matcher quantized 200 Hz packets of 36 samples with staggered
+rotor and support boundaries. Use the same registered mount, 3:2 drive
+and 0.10 mm of modeled play for every paired setting. Compare 5, 15, 30,
+60 and 120 ms of co-timed samples. Also test a fixed 60 or 120 ms lead
+added to the 30 ms readout when the two most recent measured changes agree
+in direction. The lead uses the smaller absolute velocity and stays fixed
+until another shared observation. Choose the paired setting on eight
+development participants using the existing six-measure control score
+under both delivery schedules. [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+
+The table uses uneven delivery on 39 reserved standing trials from 13
+participants. Waveform correlation uses common samples, and depth
+correlation compares 236 common expirations. The independently aligned
+spirometer supplies the standing reference. The hold columns summarize
+three imposed profiles at ±20 mm with shared support motion and independent
+2 mg RMS noise on each axis. They report the 95th percentile of
+settled height error and the smallest recovered 0.48 mm reversal.
+
+| Readout | Waveform r | PLV | Depth r | Hold error (mm) | Minimum reversal (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One sensor, quarter tilt transfer | 0.844 | 0.866 | 0.727 | 0.897 | 0.081 |
+| Pair, 5 ms | 0.814 | 0.752 | 0.710 | 0.102 | 0.480 |
+| Pair, 15 ms | 0.811 | 0.752 | 0.718 | 0.077 | 0.476 |
+| Pair, 30 ms | 0.807 | 0.797 | 0.716 | 0.061 | 0.475 |
+| Pair, 60 ms | 0.796 | 0.891 | 0.709 | 0.050 | 0.476 |
+| Pair, 120 ms | 0.766 | 0.904 | 0.718 | 0.040 | 0.484 |
+| Pair, 30 ms with 60 ms lead | 0.825 | 0.665 | 0.695 | 0.067 | 0.472 |
+| Pair, 30 ms with 120 ms lead | 0.840 | 0.616 | 0.690 | 0.072 | 0.471 |
+
+The development score selected 120 ms. With regular delivery on the
+reserved trials, the 60 ms pair reached waveform r = 0.864, depth r =
+0.786 and PLV = 0.846. With uneven delivery, its fall gain was 0.839 on the
+independently set scale and its peak and trough errors were 0.454 and
+0.464 setup spans. Adding 30 mg to the rotor alone increased the 60 ms hold
+error to 0.250 mm. That acceleration remains in the relative reading.
+
+For the [live physical comparison](#show-clock-aligned-feedback-from-two-polars),
+add `--window-ms 60` to the paired tracker command. The setup JSON records
+the effective window in seconds after conversion to whole native samples.
+The [paired raw replay](#audit-paired-polar-feedback-against-vernier) uses
+that window to verify the recorded feedback. A Windows 60 ms loopback
+replayed all 688 feedback ticks exactly, including missing output during
+support loss. Compare 30 ms and 60 ms on the same hardware with an
+independent displacement gauge, then score against Vernier in a wearer take.
+
 ### Check a gravity-weighted support under cord load
 
 Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.

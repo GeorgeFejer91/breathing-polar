@@ -145,7 +145,7 @@ def observe(
     return time, level_to_mm(levels, SETUP_TRAVEL)
 
 
-def simulated_drums():
+def wide_drum_inputs():
     ticks = np.arange(round(PROFILE_S[-1] / DT)) * DT
     travel = positions(ticks)
     pitch = np.deg2rad(28 + 22 * np.sin(2 * np.pi * 0.13 * ticks))
@@ -155,6 +155,11 @@ def simulated_drums():
         tip,
     )
     measured[:, 1] += 65 * np.sin(2 * np.pi * 0.23 * ticks)
+    return travel, measured, ticks
+
+
+def simulated_drums():
+    travel, measured, ticks = wide_drum_inputs()
     geometry = setup(20)
     cases = {}
     for label, amount in (("shared motion", 0), ("30 mg rotor-only acceleration", 30)):

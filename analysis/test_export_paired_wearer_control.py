@@ -11,6 +11,7 @@ from export_wearer_control import export_xdf
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE
 from polar_control_display import DISPLAY_CHANNELS
 from polar_packet_readout import PACKET_TICK_COLUMNS
+from polar_paired_readout import PairedPacketReadout
 from polar_voluntary_tracker import OUTLET_LABELS
 from score_wearer_control import load_samples, score
 from test_export_wearer_control import xdf_stream
@@ -33,8 +34,19 @@ class PairedWearerExportTest(unittest.TestCase):
         self.samples = base / "scoring.csv"
         self.logs = {role: base / f"paired.{role}.packets.csv" for role in ROLES}
 
-    def recording(self, *, changed_level=False, early_receipt=False, wrong_uid=False):
+    def recording(
+        self,
+        *,
+        changed_level=False,
+        early_receipt=False,
+        wrong_uid=False,
+        window_s=None,
+    ):
         model = paired_readout()
+        if window_s is not None:
+            model = PairedPacketReadout(
+                model.calibration, model.clock, RATE, RATE, window_s=window_s
+            )
         clock = asdict(model.clock)
         timing = {
             "qualified": True,
@@ -74,6 +86,8 @@ class PairedWearerExportTest(unittest.TestCase):
                 for i, name in enumerate(("low", "middle", "high"))
             },
         }
+        if window_s is not None:
+            metadata["paired_window_s"] = window_s
         self.setup.write_text(json.dumps(metadata), encoding="utf-8")
         self.display.write_text(
             json.dumps(
@@ -97,6 +111,9 @@ class PairedWearerExportTest(unittest.TestCase):
             ]
             tick = max(p.received_s for _, p in frames) + 0.001
             for role, frame in frames:
+                if role == "rotor" and i == 18:
+                    old = packet(i, level=0.5)
+                    frame.xyz_mg[:-6] = old.xyz_mg[:-6]
                 # The OSC sender stores XYZ as float32.
                 frame = replace(frame, xyz_mg=frame.xyz_mg.astype(np.float32))
                 model.observe(frame, support=role == "support")
@@ -262,6 +279,19 @@ class PairedWearerExportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Paired.*replay.*level"):
             self.export()
         self.assertFalse(self.samples.exists())
+
+    def test_paired_replay_uses_the_averaging_window_frozen_at_acquisition(self):
+        self.recording(window_s=0.060)
+        report = self.export()
+        replay = report["paired_osc_capture"]["feedback_replay"]
+        self.assertEqual(replay["window_s"], 0.060)
+        self.assertLess(replay["max_abs_level_error"], 1e-10)
+        self.samples.unlink()
+        setup = json.loads(self.setup.read_bytes())
+        setup["paired_window_s"] = 0.030
+        self.setup.write_text(json.dumps(setup), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Paired.*replay.*level"):
+            self.export()
 
     def test_support_packet_cannot_be_consumed_before_its_receipt(self):
         self.recording(early_receipt=True)

@@ -3128,6 +3128,23 @@ measure the paired method's actual agreement with Vernier.
 
 **Sources.** [Run the paired export and audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#audit-paired-polar-feedback-against-vernier)
 
+### What changes when two Polars average over a longer window?
+
+**Plain language.** Averaging more samples steadied the feedback during
+simulated holds. With a 60 ms window, hold error was **0.050 mm**, compared
+with **0.061 mm** for 30 ms. The 60 ms window still recovered **0.476 mm**
+of an imposed **0.48 mm** adjustment.
+
+**Technical calculation.** On 39 reserved standing trials with simulated
+Polar packets and unequal delivery, the 60 ms window raised phase locking
+from **0.797 to 0.891**. Its waveform correlation with recorded spirometry
+fell from **0.807 to 0.796**. A 120 ms lead brought correlation to **0.840**
+and phase locking to **0.616**. The live tracker can record a fixed averaging
+window for the physical comparison. Vernier agreement and wearer control
+require new recordings.
+
+**Sources.** [Reproduce the live-window comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-paired-averaging-windows-and-short-timing-corrections) · [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

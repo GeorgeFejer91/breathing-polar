@@ -12,6 +12,7 @@ from polar_voluntary_tracker import ThreeLevelCalibration
 NS = 1_000_000_000
 ROTOR_DRIFT_BOUND = 0.0005
 PAIRED_ROLES = ("rotor", "support")
+PAIRED_WINDOW_MS = (5, 15, 30, 60, 120)
 
 
 def paired_packet_logs(parent, source_id):
@@ -59,12 +60,13 @@ class Reading(NamedTuple):
 
 
 class _History:
-    def __init__(self, rate, reference, offset, scale):
+    def __init__(self, rate, reference, offset, scale, retained_s):
         self.cadence = PacketCadence(rate)
         self.reference = reference
         self.offset = offset
         self.scale = scale
         self.period_s = scale / rate
+        self.retained_s = retained_s
         self.packets = deque()
 
     def observe(self, packet):
@@ -77,7 +79,7 @@ class _History:
         if self.packets and time[0] <= self.packets[-1][0][-1]:
             self.packets.clear()
         self.packets.append((time, packet.xyz_mg, packet.received_s))
-        while self.packets[0][0][-1] < endpoint - MAX_AGE_S - SHORT_AVERAGE_S:
+        while self.packets[0][0][-1] < endpoint - self.retained_s:
             self.packets.popleft()
         return status
 
@@ -96,24 +98,40 @@ class _History:
 
 
 class PairedPacketReadout:
-    def __init__(self, calibration, clock, rotor_rate, support_rate):
+    def __init__(
+        self, calibration, clock, rotor_rate, support_rate, *, window_s=SHORT_AVERAGE_S
+    ):
         if rotor_rate not in (100, 200) or support_rate not in (100, 200):
             raise ValueError("Use the native 100 or 200 Hz Polar profile")
+        if not np.isfinite(window_s) or window_s < 1 / rotor_rate:
+            raise ValueError("The paired window needs at least one rotor sample")
         self.calibration = calibration
         self.clock = clock
-        self.rotor = _History(rotor_rate, clock.rotor_reference_ns, 0.0, 1.0)
+        self.count = round(window_s * rotor_rate)
+        self.window_s = self.count / rotor_rate
+        retained_s = MAX_AGE_S + self.window_s
+        self.rotor = _History(
+            rotor_rate, clock.rotor_reference_ns, 0.0, 1.0, retained_s
+        )
         self.support = _History(
             support_rate,
             clock.support_reference_ns,
             clock.rotor_offset_s,
             clock.rotor_seconds_per_support_second,
+            retained_s,
         )
-        self.count = round(SHORT_AVERAGE_S * rotor_rate)
         self.clock_reset = False
 
     @classmethod
     def from_measurements(
-        cls, rotor_calibration, poses, timing, rotor_rate, support_rate
+        cls,
+        rotor_calibration,
+        poses,
+        timing,
+        rotor_rate,
+        support_rate,
+        *,
+        window_s=SHORT_AVERAGE_S,
     ):
         if not timing.get("qualified"):
             raise ValueError("Paired feedback needs a qualified clock fit")
@@ -127,7 +145,7 @@ class PairedPacketReadout:
             poses["support_locked_mg"],
             poses["rotor_locked_mg"],
         )
-        return cls(calibration, clock, rotor_rate, support_rate)
+        return cls(calibration, clock, rotor_rate, support_rate, window_s=window_s)
 
     def observe(self, packet, *, support):
         if not self.clock_reset:

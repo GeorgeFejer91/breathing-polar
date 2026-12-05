@@ -312,6 +312,12 @@ Preserve usable display headroom separately from the signal representation.
   Windows loopback reproduced all 686 ticks after XDF packaging. The
   generated independent belt hold exposed 0.400 spans of level error.
   Run the same audit and blinded airflow review on the next wearer take.
+- [x] [Compare live paired window lengths and short leads](../analysis/README.md#compare-paired-averaging-windows-and-short-timing-corrections).
+  On 39 reserved standing trials with uneven delivery, 60 ms raised PLV
+  from 0.797 to 0.891 with waveform r = 0.796. It improved the imposed
+  hold error from 0.061 to 0.050 mm and retained 0.476 mm of a 0.48 mm
+  adjustment. Compare the selectable 60 ms window with 30 ms on the
+  physical fixture before new Vernier and airflow recording.
 - [x] [Use shaft inclination to estimate support motion](../analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft).
   A locked-drum setup rejected a simulated lean in its learned direction.
   With measured torso motion applied to a virtual mount at full transfer,
