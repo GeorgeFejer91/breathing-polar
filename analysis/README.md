@@ -2075,6 +2075,55 @@ Vernier was recorded in this archive.
 
 [Reproduce the comparison](benchmark_circumference_linkage.py) · [PhysioNet recordings and protocol](https://doi.org/10.13026/25q9-y416)
 
+### Keep one neutral through the full chest-and-waist travel
+
+```powershell
+python analysis/benchmark_linkage_headroom.py <PhysioNet-root>
+```
+
+Use the same checksummed chest and waist archive and the same 25% chest
+weight. Set the mechanical neutral once from the first 20 s of normal
+breathing, using the median tape position as the setup midpoint. Keep
+the recorded positions of all three files relative to that midpoint.
+Check both the minimum and maximum, including extremes outside the
+central 90%, and require at least 5° of normal setup motion. Also report
+whether the same design would still fit with a 0.5 mm error on either
+side of the carriage neutral. File-to-file tape placement and recording
+zero are assumed comparable. The archive provides no independent
+measurement of tape placement between trials.
+
+Compare the current centered 4:1 drive with constant 2:1 to 6:1
+transmissions and carriage neutrals at zero or ±2.5 mm. A progressive
+drive uses a smaller reduction over its first 2, 3, 4, 6 or 8 mm and a
+larger positive reduction beyond that. Its fixed inverse restores the
+input scale. For each family, favor full range and setup coverage on
+the ten development participants, then central-range coverage, then
+the strongest outer movement per millimeter of tape motion. Remaining
+ties favor less neutral bias, smaller inner reductions and a shorter
+inner section. Score the frozen designs on the other twenty.
+
+Also model two preset arrangements. First observe setup at 2:1 with
+whole-mg rounding and 100 ms delivery. Choose the largest offered
+reduction that still projects at least 5° from that observed setup:
+2:1 or 3:1 for a centered 30 mm range, or 2:1, 3:1 or 4:1 for a
+40 mm range with the neutral biased 2.5 mm toward the low end. Use that
+fixed ratio throughout the subsequent recordings. The two configurations
+qualified 18/20 and 20/20 for modeled range and setup. A 0.5 mm error
+in neutral reduced the counts to 17/20 and 20/20.
+
+Stress-test movement with a fixed play model, no relaxation, and
+100 ms packets. In the simulated four-second high and low plateaus at
+±12 mm tape travel, compare the response to a 0.5 mm reversal after
+entering each level. At 0.10 mm carriage play, the selected 30 mm
+constant 2:1 drive retained at least 59% of the movement at the two
+levels. The 15 mm progressive drive kept 82% at the middle and at least
+22% at the outer levels. Judge drift and level accuracy independently.
+All modeled levels settled in the first second, including those with
+position error from play. This is a simulation of the mechanism and
+readout, with no measured slack, strap relaxation, or wearer trial.
+
+[Reproduce the fixed-neutral and reversal checks](benchmark_linkage_headroom.py) · [PhysioNet recordings](https://doi.org/10.13026/25q9-y416)
+
 ### Compare relative outward chest movement with strip extension
 
 ```powershell

@@ -1420,6 +1420,24 @@ Using the reported 15 mm rotor and the current fixture's 15 mm range, a fourfold
 
 **Sources.** [Original circumference and airflow recordings](https://doi.org/10.13026/25q9-y416) · [Reproduce the linkage and packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_circumference_linkage.py)
 
+### Can one setup leave enough room for both shallow and deep breaths?
+
+**Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.
+
+| Modeled drive | Range and setup | With 0.5 mm error |
+|---|---:|---:|
+| 15 mm, centered 4:1 | 8/20 | 6/20 |
+| 15 mm, one selected ratio | 8/20 | 7/20 |
+| 15 mm, progressive drive | 10/20 | 8/20 |
+| 30 mm, 2:1 or 3:1 presets | 18/20 | 17/20 |
+| 40 mm, 2:1, 3:1 or 4:1 presets | 20/20 | 20/20 |
+
+**Technical calculation.** Keep the same 25% chest and 75% waist input and the original file offsets. Count every recorded minimum and maximum across the three trials against the same physical travel limits. Select the constant and progressive designs on ten participants. For the preset designs, choose a fixed ratio from the first 20 seconds of normal breathing as observed by the simulated rotor. Hold that ratio and the neutral fixed. The 40 mm design biases the neutral 2.5 mm toward the low end to leave more room for deep inhalation. Its modeled 100 ms output with 0.10 mm of carriage play reached median within-breath **r = 0.917** for normal breathing and **0.947** for deep breathing against airflow-derived volume, with 19 recordings scored in each style. Peak-based phase locking was **0.995** and **0.992**. Median deep rise and fall gains were **0.92** and **0.94**.
+
+Small changes near a held level still depend on mechanical play. In the simulated 0.5 mm reversal test at high and low levels, 0.10 mm of carriage play left at least **59%** of the movement with a constant 2:1 drive and **22%** with the progressive drive. The wider range needs a different cord wrap or transmission, followed by measurement of both end limits and reversals. The archived trials had no deliberate holds. Levels and travel limits in this section are modeled from tape motion, whose zero is assumed comparable across the three recordings.
+
+**Sources.** [Original circumference and airflow recordings](https://doi.org/10.13026/25q9-y416) · [Reproduce the fixed-neutral and reversal checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_linkage_headroom.py)
+
 ### Can a mount read outward chest movement relative to nearby points?
 
 **Plain language.** We modeled a mount with feet on the chest and a contact point between them. The contact turns the Polar as the chest bulges relative to the feet. This geometry rejects rigid movement of all the points together. The version chosen using both irregular breathing and holds followed ordinary breaths reasonably well in the optical recordings. During holds it could overshoot on release by about three times the motion measured at the belt.

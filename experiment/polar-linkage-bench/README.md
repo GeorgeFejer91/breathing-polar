@@ -146,3 +146,22 @@ and B after those reductions and check both rises and falls. With the
 same motion, compare the effects of completed 100 and 360 ms packets
 when they are available. Record the full travel, including whether the
 physical neutral leaves room for high and low breaths.
+
+For a wider-range prototype, use the
+[fixed-neutral travel test](../../analysis/README.md#keep-one-neutral-through-the-full-chest-and-waist-travel).
+The 30 and 40 mm ranges are design targets. At a 15 mm effective radius
+they require about ±57° and ±76° of usable rotation. The supplied cord
+layout is budgeted for about ±29°. Measure usable wrap and free travel
+from both ends on any revised layout. Measure its actual ratio and lost
+motion with an independent stage before connecting the H10.
+
+At setup, begin with a 2:1 reduction after the weighted chest and waist
+inputs are combined. Use normal movement to choose the largest preset
+that gives at least 5° of setup span on the H10. For the 40 mm target,
+compare 2:1, 3:1 and 4:1 and mark a neutral 2.5 mm toward the low end.
+Perform the regular three-position Polar setup after setting the ratio
+and neutral. Keep both fixed during the run. At the middle and at the
+high and low levels, reverse by 0.5 mm of combined tape motion and hold
+each position for four seconds. At 4:1 this reversal corresponds to
+0.125 mm nominal carriage movement. The independent gauge and the H10
+report how much of that movement actually reaches the feedback.
