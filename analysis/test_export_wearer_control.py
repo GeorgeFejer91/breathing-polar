@@ -109,6 +109,7 @@ class WearerExportTest(unittest.TestCase):
         compressed=False,
         source_fault=None,
         record_from=0,
+        output_hz=10,
     ):
         time = np.arange(221) / 10
         effort = np.interp(
@@ -117,8 +118,9 @@ class WearerExportTest(unittest.TestCase):
             [0, 0, 0.5, 0.5, 1, 1, 2.2, 2.2, -0.5, -0.5, 0.5],
         )
         force = 25 + np.where(effort < 0.5, -10, -20) * (effort - 0.5)
-        polar_time = time[65:] + 0.025
-        polar = effort[65:].copy()
+        ticks = np.arange(6.5 * output_hz, 22 * output_hz + 1) / output_hz
+        polar_time = ticks + 0.025
+        polar = np.interp(ticks, time, effort)
         polar[-1] = np.nan
         comparison = b""
         if feedback is not None:
@@ -224,6 +226,7 @@ class WearerExportTest(unittest.TestCase):
                 )
             if mode == "packet_short":
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
+                setup["output_hz"] = output_hz
             if mode not in OSC_MODES:
                 setup[f"{mode}_check"]["corrected_calibration"] = (
                     {} if corrected_available else None
@@ -392,6 +395,19 @@ class WearerExportTest(unittest.TestCase):
 
     def test_short_packet_mode_scores_all_four_on_the_same_hold_windows(self):
         self.assert_comparison_scores_holds("packet_short")
+
+    def test_short_packet_export_keeps_all_fifty_hz_emissions_and_display_links(self):
+        labels = COMPARISON_MODES["packet_short"]
+        self.make_recording(feedback=labels[-1], mode="packet_short", output_hz=50)
+        report = self.export()
+        self.assertEqual(report["linked_display_frames"], 775)
+        self.assertEqual(report["packet_short_comparison"]["feedback_mapping"], labels[-1])
+        samples = load_samples(self.samples)
+        np.testing.assert_allclose(np.diff(samples["polar"][:, 0]), 0.02, atol=1e-10)
+        np.testing.assert_allclose(samples["polar"], samples[labels[-1]])
+        for label in labels:
+            np.testing.assert_array_equal(samples["polar"][:, 0], samples[label][:, 0])
+            self.assertTrue(np.isnan(samples[label][-1, 1]))
 
     def test_short_packet_export_rejects_dropouts_in_an_alternate_column(self):
         labels = COMPARISON_MODES["packet_short"]

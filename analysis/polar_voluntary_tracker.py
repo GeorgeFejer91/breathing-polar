@@ -397,9 +397,19 @@ def capture_anchor(inlet, clock, duration, *, contiguous=False):
 
 
 def live(
-    inlet, outlet, clock, writer, readout, duration, *, comparison=None, packet_log=None
+    inlet,
+    outlet,
+    clock,
+    writer,
+    readout,
+    duration,
+    *,
+    comparison=None,
+    packet_log=None,
+    output_hz=OUTPUT_HZ,
 ):
     started = clock()
+    interval = 1 / output_hz
     readouts = (readout,) if comparison is None else comparison[1]
     active = readouts.index(readout)
     missing = float("nan")
@@ -446,7 +456,7 @@ def live(
                 timestamp=emitted,
             )
         writer.writerow((emitted, "polar", "" if level is None else level, ""))
-        time.sleep(max(0.0, scheduled + 1 / OUTPUT_HZ - clock()))
+        time.sleep(max(0.0, scheduled + interval - clock()))
 
 
 def main(args):
@@ -662,6 +672,7 @@ def main(args):
         setup = {
             "axis_stream": axis_source,
             "sample_rate_hz": sample_rate,
+            "output_hz": args.output_hz,
             "windows_lsl_s": windows,
             "calibration": asdict(calibration),
             "min_anchor_gap_deg": args.min_anchor_gap_deg,
@@ -697,6 +708,7 @@ def main(args):
                 args.duration_s,
                 comparison=comparison,
                 packet_log=packet_log,
+                output_hz=args.output_hz,
             )
     except KeyboardInterrupt:
         print("Recording stopped.")
@@ -721,6 +733,13 @@ def arguments(argv=None):
         "--osc-port",
         type=int,
         help="local Polar Stream Mini OSC destination port (default 9000)",
+    )
+    cli.add_argument(
+        "--output-hz",
+        type=int,
+        choices=(OUTPUT_HZ, 50),
+        default=OUTPUT_HZ,
+        help="feedback updates per second (50 is available for three-level OSC setups)",
     )
     cli.add_argument("--csv", required=True, type=Path, help="new Polar emission CSV")
     cli.add_argument("--anchor-s", type=float, default=1.5)
@@ -846,6 +865,8 @@ def arguments(argv=None):
         cli.error("--short-packet-comparison requires --osc-acc-address and --osc-acc-rate")
     elif args.osc_acc_rate is not None or args.osc_port is not None:
         cli.error("--osc-acc-rate and --osc-port require --osc-acc-address")
+    if args.output_hz != OUTPUT_HZ and args.comparison_mode not in PACKET_MODES:
+        cli.error("--output-hz 50 requires a three-level OSC packet setup")
     requested = args.feedback_mapping
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())
     if requested != "setup-choice" and requested not in allowed:

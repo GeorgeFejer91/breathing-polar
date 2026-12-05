@@ -459,6 +459,8 @@ To score all four packet readouts from one physical run, enable
 `--short-packet-comparison` in the
 [live tracker](../../analysis/README.md#compare-shorter-packet-readouts-in-a-live-recording)
 and include its `PolarControlComparison` stream in LabRecorder.
+Use `--output-hz 50` to qualify the faster tracker output on the same
+motion program. The default is 10 Hz.
 The scorer compares their entry and final height against the same
 independently measured carriage position.
 

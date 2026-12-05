@@ -1639,11 +1639,19 @@ output tick.
 For the 50 Hz short prediction, worst first-second box error was
 0.204 mm versus 0.395 mm for the current 10 Hz timing adjustment.
 The final-second errors were 0.097 and 0.064 mm, respectively.
-The faster output and box holds are simulations. The physical comparison
-still needs independently recorded carriage motion, and the wearer
-validation still needs Vernier and airflow.
+These agreement and box-hold scores come from simulations. The physical
+comparison still needs independently recorded carriage motion, and the
+wearer validation still needs Vernier and airflow.
 
-**Sources.** [Reproduce the two-rate comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-local-packet-forecasts-at-two-output-rates) · [Original normal, deep and panting recordings](https://doi.org/10.13026/25q9-y416)
+The live tracker now offers 50 Hz output as an option with the
+three-level Polar-only setup. In a Windows software loopback the tracker
+emitted 49.0 updates per second and the feedback window showed 49.1
+distinct updates per second. It held the simulated levels, blanked
+during an injected packet gap, and recovered when packets returned.
+This tests the software path from synthetic packets to the display
+buffer. Timing from the physical H10 to the screen still needs measuring.
+
+**Sources.** [Reproduce the two-rate comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-local-packet-forecasts-at-two-output-rates) · [Run the live tracker at 50 Hz](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-shorter-packet-readouts-in-a-live-recording) · [Original normal, deep and panting recordings](https://doi.org/10.13026/25q9-y416)
 
 ### Can one setup leave enough room for both shallow and deep breaths?
 

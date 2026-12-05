@@ -1,4 +1,7 @@
+import io
 import unittest
+from contextlib import redirect_stderr
+from unittest.mock import Mock, patch
 
 import numpy as np
 from benchmark_voluntary_anchors import synthetic_posture_report
@@ -6,8 +9,10 @@ from polar_voluntary_tracker import (
     MAGNITUDE_SMOOTHING_S,
     CausalReadout,
     ThreeLevelCalibration,
+    arguments,
     fit_magnitude_calibration,
     fit_posture_calibration,
+    live,
 )
 
 
@@ -18,6 +23,73 @@ def axes(angle):
 
 def anchor(angle):
     return axes(np.full(20, angle))
+
+
+class OutputCadenceTest(unittest.TestCase):
+    def test_only_three_level_packet_modes_support_faster_output(self):
+        csv_arg = ["--csv", "test.csv"]
+        osc = ["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "200", *csv_arg]
+
+        self.assertEqual(arguments(["--stream", "Polar", *csv_arg]).output_hz, 10)
+        for setup in ([], ["--short-packet-comparison"]):
+            self.assertEqual(
+                arguments([*osc, *setup, "--output-hz", "50"]).output_hz, 50
+            )
+        for source in (["--stream", "Polar", *csv_arg], [*osc, "--two-breath-setup"]):
+            with (
+                redirect_stderr(io.StringIO()) as errors,
+                self.assertRaises(SystemExit),
+            ):
+                arguments([*source, "--output-hz", "50"])
+            self.assertIn("--output-hz", errors.getvalue())
+
+    def test_live_output_cadence_uses_true_emission_times(self):
+        for options, rate in (({}, 10), ({"output_hz": 50}, 50)):
+            with self.subTest(rate=rate):
+                now = 0.0
+
+                def advance(delay):
+                    nonlocal now
+                    now += delay
+
+                def pull_packets():
+                    # The fourth processing tick finishes after two 50 Hz intervals.
+                    advance(0.047 if outlet.push_sample.call_count == 3 else 0.003)
+                    return []
+
+                inlet = Mock()
+                inlet.pull_packets.side_effect = pull_packets
+                inlet.pull_chunk.return_value = ([], [])
+                outlet = Mock()
+                writer = Mock()
+                readout = Mock(sample_time=0.0, received=0.0)
+                readout.step.return_value = 1.9
+                with patch("polar_voluntary_tracker.time.sleep", side_effect=advance):
+                    live(
+                        inlet,
+                        outlet,
+                        lambda: now,
+                        writer,
+                        readout,
+                        0.995,
+                        **({"packet_log": Mock(), **options} if options else {}),
+                    )
+
+                emissions = np.array(
+                    [
+                        call.kwargs["timestamp"]
+                        for call in outlet.push_sample.call_args_list
+                    ]
+                )
+                self.assertEqual(len(emissions), rate if rate == 10 else 49)
+                np.testing.assert_allclose(np.diff(emissions[:3]), 1 / rate, atol=1e-12)
+                if rate == 50:
+                    self.assertAlmostEqual(emissions[3], 0.107)
+                np.testing.assert_allclose(np.diff(emissions[4:]), 1 / rate, atol=1e-12)
+                self.assertEqual(
+                    [call.args[0] for call in writer.writerow.call_args_list],
+                    [(stamp, "polar", 1.9, "") for stamp in emissions],
+                )
 
 
 class VoluntaryPolarTrackerTest(unittest.TestCase):

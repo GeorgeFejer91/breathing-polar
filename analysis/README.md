@@ -3284,7 +3284,7 @@ hold, depth and pace observations. [Development protocol](../preregistration/res
 ### Compare shorter packet readouts in a live recording
 
 ```powershell
-uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --short-packet-comparison --csv session-polar.csv --feedback-mapping polar_packet_short_lead
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --short-packet-comparison --output-hz 50 --csv session-polar.csv --feedback-mapping polar_packet_short_lead
 ```
 
 Keep the same three Polar-only setup anchors for all four readouts.
@@ -3292,8 +3292,12 @@ Record `respyra_polar_control` and `respyra_polar_comparison` in
 LabRecorder, with the independent measurement and marker streams.
 The comparison stream contains `polar_direct`, `polar_packet_lead`,
 `polar_packet_short`, and `polar_packet_short_lead`, in that order.
-The mapping flag selects the displayed value. The setup JSON records
-the choice, and all four values share each emission tick.
+The mapping flag selects the displayed value. The setup JSON records the
+choice and the requested output rate. All four values share each emission
+tick. Omitting `--output-hz 50` uses the 10 Hz default. The opt-in rate
+applies to the three-level OSC packet setups. It lets the tracker update
+more often between packets. The configured H10 sampling rate and packet
+arrival schedule stay the same.
 
 At 200 Hz, the short direct readout averages the last six confirmed
 samples. The short prediction also checks the preceding two groups
@@ -3303,13 +3307,20 @@ quarter of the setup excursion. The underlying level extrapolates
 past the setup anchors and a stable input clears the trend. The same
 implementation runs the [modeled mount replay](#replay-the-weighted-mount-through-the-live-packet-tracker).
 
-A 200 Hz software loopback with variable-size notifications exercised
-the actual OSC and LSL interfaces. All four outputs held the same
-high, middle and low levels, blanked during an injected dropout and
-recovered together. The [bench scorer](#score-the-combined-strip-bench)
-and [wearer-recording export](#prepare-a-wearer-control-xdf-for-scoring)
+A Windows loopback sent synthetic 200 Hz acceleration in packets of
+34–38 samples through OSC and LSL. At the 50 Hz setting, the tracker
+logged 1,020 emissions at 49.0 Hz and the native feedback window showed
+49.1 distinct updates per second over a 13-second interval. All four
+readouts sustained the same high, middle and low levels, blanked during
+an injected packet gap, and recovered together. These figures describe
+software emissions and buffer swaps. H10-to-screen timing and physical
+hold tracking still need measurement.
+
+The [bench scorer](#score-the-combined-strip-bench) and
+[wearer-recording export](#prepare-a-wearer-control-xdf-for-scoring)
 check the original ticks and require the selected output and dropout
-masks to match before scoring alternative readouts.
+masks to match before scoring alternative readouts. A synthetic XDF
+check retained all four 50 Hz readouts and the links to the displayed one.
 
 ### Compare magnitude correction during live tracking
 
