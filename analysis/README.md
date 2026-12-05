@@ -891,6 +891,58 @@ breathing, the learned sideways difference could leave the false
 change in place. The simulation tests a known geometry. The pilots
 used Vernier-driven feedback with no independently verified holds.
 
+### Use recent sideways tilt to correct a delayed shift
+
+Run the same `uv run analysis/benchmark_off_path_control.py` command.
+Keep the straight and five-bin paths with linear extensions, the original
+time and gain settings, and each path's instantaneous correction at
+penalty 0.03. At each 10 Hz tick, subtract an additional fixed coefficient
+times the difference between the past and present sideways residuals.
+Compare lags of 0.2, 0.4, 0.8 and 1.2 s. After a gap, use the first fresh
+residual in place of unavailable history.
+
+Fit the additional coefficient from the part of measured height left
+after the instantaneous correction. Use changes within each complete
+10 s relaxation segment, differences between the two setup breaths at
+matched elapsed times, or both. Exclude the first lag interval in each
+segment or breath. Center each group and give it equal weight. Add 0.03
+of the combined variance of the residual and its lag difference to the
+regression denominator. Use the same sensitivity bound as the immediate
+correction, applied to the sum of the absolute current and lagged
+weights. At a constant measured position the lag difference becomes zero
+after the specified lag. The settled output keeps the same Polar height
+scale and continues responding beyond the setup range.
+
+The selection rule used the same 20 earlier trials and chose the five-bin
+path with 0.8 s of history fit from relaxation. Score the 24 reserved
+trials at zero additional lag against Vernier. A quiet window passes if
+the Polar 5th–95th percentile width and mean absolute height error are
+each at most 0.10 setup spans.
+
+| Readout | Vernier r | Phase locking | Peak / trough MAE | Median quiet width / MAE | Joint quiet passes |
+|---|---:|---:|---:|---:|---:|
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.367 / 0.323 | 0.351 / 0.470 | 0 of 12 |
+| Selected five-bin instantaneous correction | 0.774 | 0.932 | 0.322 / 0.326 | 0.319 / 0.396 | 0 of 12 |
+| Selected five-bin correction with history | 0.772 | 0.932 | 0.320 / 0.326 | 0.315 / 0.383 | 0 of 12 |
+
+The selected history followed two of 65 pace changes and 18 of 51 small
+level changes. All 24 history settings passed zero joint quiet windows.
+The highest observed reserved correlation was 0.785 for the straight
+path with 0.2 s of history and relaxation, compared with 0.786 for the
+strongest instantaneous setting observed on those same trials. As a
+hindsight diagnostic, fit independent weights for the original waveform,
+the current sideways residual and all four lag differences to each
+trial's own Vernier. The best mean r was 0.829, compared with 0.812 for
+the immediate family. These bounds cover only the stated linear fits.
+
+In simulation, a disturbance appeared in the sideways residual 0.4 s
+before it shifted measured height by half the residual. With the settled
+weight fixed at 0.5, the peak error during the changes fell from 0.350
+spans for the immediate correction to 0.014 with the matching lag. Both
+held the last level at 1.400 spans. This simulation supplies a known delay.
+The pilots did not measure strap movement independently or test holds
+while the wearer saw Polar feedback.
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing

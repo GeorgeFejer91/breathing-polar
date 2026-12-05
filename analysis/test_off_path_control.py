@@ -1,7 +1,13 @@
 import unittest
 
 import numpy as np
-from benchmark_off_path_control import correct_level, fit_weight, limited_weight
+from benchmark_off_path_control import (
+    correct_level,
+    fit_delay,
+    fit_weight,
+    limited_weight,
+    past_difference,
+)
 
 
 class OffPathControlTest(unittest.TestCase):
@@ -33,3 +39,26 @@ class OffPathControlTest(unittest.TestCase):
         np.testing.assert_array_equal(
             correct_level(points, path, 0.5, extend=True), points[:, 0]
         )
+
+    def test_past_difference_resets_on_missing_samples_and_respects_prefix(self):
+        residual = np.array([3.0, 4.0, 6.0, np.nan, -2.0, -2.0, -2.0, 0.0])
+        expected = [0.0, -1.0, -3.0, np.nan, 0.0, 0.0, 0.0, -2.0]
+        np.testing.assert_equal(past_difference(residual, 2), expected)
+        np.testing.assert_equal(past_difference(residual[:6], 2), expected[:6])
+
+    def test_delayed_motion_fit_can_separate_a_settling_lean(self):
+        residual = np.array([0.0, 0.0, 1.0, 1.0, 1.0, -1.0, -1.0, -1.0])
+        false_height = np.array([0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.5, -0.5])
+        motion = past_difference(residual, 2)
+        values = np.column_stack((false_height, residual, motion))
+        gamma = fit_delay([values], beta=0.5, limit=1.0, penalty=0.0)
+        self.assertAlmostEqual(gamma, 0.5)
+        body_height = np.array([-1.0, -1.0, -1.0, 0.8, 0.8, 0.8, 1.7, 1.7])
+        np.testing.assert_allclose(
+            body_height + false_height - (0.5 * residual + gamma * motion), body_height
+        )
+
+    def test_delayed_weight_keeps_current_and_past_coefficients_bounded(self):
+        values = np.array([[-10.0, 0.0, -1.0], [10.0, 0.0, 1.0]])
+        self.assertAlmostEqual(fit_delay([values], 0.6, 1.0, 0.0), 0.8)
+        self.assertAlmostEqual(fit_delay([values], -0.6, 1.0, 0.0), 0.2)

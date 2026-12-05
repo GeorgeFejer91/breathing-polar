@@ -1816,6 +1816,28 @@ residual to each trial's Vernier reached mean r of 0.812.
 
 **Sources.** [Reproduce the sideways-tilt comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-sideways-tilt-relative-to-the-setup-breathing-path) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
 
+### Does earlier sideways tilt help correct a shift?
+
+**Plain language.** A sideways movement might register on the Polar before
+it shifts the measured breath height. We compared recent sideways readings
+with the current one to see if they could help. With a known 0.4 s delay
+in simulation, the largest height error fell from **0.350 to 0.014** setup
+spans. Both estimates settled at the imposed height of 1.400 spans.
+
+**Technical calculation.** At 10 Hz, add a fixed correction for how far
+the sideways residual moved in the last 0.2, 0.4, 0.8 or 1.2 s. Fit it
+from Polar relaxation, differences between the two setup breaths, or
+both. Use straight and five-bin paths with linear extensions. The
+setting chosen on 20 earlier trials used the five-bin path, relaxation
+and 0.8 s of history. On 24 reserved trials it reduced median quiet
+movement from **0.319 to 0.315** spans and reduced Vernier correlation
+from **0.774 to 0.772** against the immediate correction. Both had phase
+locking of 0.932. All 24 history settings passed **0 of 12** low quiet
+windows for both height and steadiness. A fit with hindsight using all
+four delays and each trial's Vernier reached mean r of **0.829**.
+
+**Sources.** [Reproduce the history and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#use-recent-sideways-tilt-to-correct-a-delayed-shift)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.
