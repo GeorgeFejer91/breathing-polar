@@ -16,23 +16,37 @@ import numpy as np
 import pylsl
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
 from polar_control_display import DISPLAY_CHANNELS
+from polar_packet_readout import MAX_AGE_S
+from polar_paired_readout import PAIRED_ROLES
 from polar_voluntary_tracker import COMPARISON_MODES, COMPARISON_TYPE, OUTLET_LABELS
 from pylsl.util import LostError, TimeoutError
 from wearer_control_markers import CHANNEL, STREAM_TYPE
+
+
+class RawCapture(NamedTuple):
+    address: str
+    uid: str | None = None
+    endpoint_floor_ns: int | None = None
 
 
 class Stream(NamedTuple):
     kind: str | None
     source_id: str | None
     labels: tuple[str, ...]
+    raw: RawCapture | None = None
 
 
-def stream_plan(setup, polar_id, display_id, marker_id, airflow_id, airflow_label):
+def stream_plan(
+    setup,
+    polar_id,
+    display_id,
+    marker_id,
+    airflow_id,
+    airflow_label,
+    *,
+    reference_marker_id=None,
+):
     raw_id = setup.get("raw_osc_source_id")
-    if not raw_id or not setup.get("axis_stream", "").startswith("/"):
-        raise ValueError(
-            "This preflight requires a completed Polar OSC setup with raw packet capture"
-        )
     comparison_id = setup.get("comparison_source_id")
     modes = [
         mode
@@ -46,11 +60,57 @@ def stream_plan(setup, polar_id, display_id, marker_id, airflow_id, airflow_labe
     specs = {
         "vernier": Stream("Respiration", None, ("Force",)),
         "airflow": Stream(None, airflow_id, (airflow_label,)),
-        "raw_packets": Stream(RAW_ACC_TYPE, raw_id, RAW_ACC_LABELS),
         "polar": Stream("PolarControl", polar_id, OUTLET_LABELS),
         "display": Stream("PolarDisplay", display_id, DISPLAY_CHANNELS),
         "markers": Stream(STREAM_TYPE, marker_id, (CHANNEL,)),
     }
+    if reference_marker_id:
+        if marker_id == reference_marker_id:
+            raise ValueError(
+                "Use separate outlets for Vernier reference and study markers"
+            )
+        specs["reference_markers"] = Stream(
+            STREAM_TYPE, reference_marker_id, (CHANNEL,)
+        )
+    if setup.get("feedback_mapping") == "paired_rotor":
+        clock = setup["paired_clock"]
+        inputs = setup["paired_inputs"]
+        if (
+            not clock.get("qualified")
+            or set(inputs) != set(PAIRED_ROLES)
+            or raw_id
+            or comparison_id
+        ):
+            raise ValueError(
+                "Use a completed paired setup with two clock-qualified raw captures"
+            )
+        for role in PAIRED_ROLES:
+            capture = clock["raw_acc"][role]
+            source = inputs[role]
+            raw_id, address = source["raw_osc_source_id"], source["axis_stream"]
+            if (
+                not raw_id
+                or not address.startswith("/")
+                or raw_id != capture["source_id"]
+                or not capture.get("stream_uid")
+                or source["sample_rate_hz"] != capture["sample_rate_hz"]
+            ):
+                raise ValueError(f"Expected a clock-qualified {role} raw stream")
+            raw = RawCapture(
+                address, capture["stream_uid"], capture["last_device_endpoint_ns"]
+            )
+            specs[f"{role}_raw"] = Stream(RAW_ACC_TYPE, raw_id, RAW_ACC_LABELS, raw)
+        if specs["rotor_raw"].source_id == specs["support_raw"].source_id:
+            raise ValueError("The rotor and support need separate raw streams")
+    else:
+        address = setup.get("axis_stream", "")
+        if not raw_id or not address.startswith("/"):
+            raise ValueError(
+                "This preflight requires a completed Polar OSC setup with raw packet capture"
+            )
+        specs["raw_packets"] = Stream(
+            RAW_ACC_TYPE, raw_id, RAW_ACC_LABELS, RawCapture(address)
+        )
     if comparison_id:
         specs["comparison"] = Stream(
             COMPARISON_TYPE, comparison_id, COMPARISON_MODES[modes[0]]
@@ -58,12 +118,17 @@ def stream_plan(setup, polar_id, display_id, marker_id, airflow_id, airflow_labe
     return specs
 
 
-def choose_stream(matches):
+def choose_stream(matches, *, required_uid=None):
     if len(matches) != 1:
         raise ValueError(
             "multiple matching LSL outlets" if matches else "no matching LSL outlet"
         )
-    return matches[0]
+    stream = matches[0]
+    if required_uid and stream.uid() != required_uid:
+        raise ValueError(
+            "The live outlet is a different instance from the clock-qualified capture"
+        )
+    return stream
 
 
 def timing(stamps, *, allow_ties=False):
@@ -97,7 +162,42 @@ def check_samples(stamps, rows, columns):
     )
 
 
-def observe(specs, axis_address, duration, max_airflow_gap):
+def check_paired_feedback(stamps, rows):
+    stamp = np.asarray(stamps)
+    rows = np.asarray(rows, dtype=float)
+    level, capture, receipt, inference = rows.T
+    available = np.isfinite(level)
+    if (
+        not np.isfinite(inference).all()
+        or np.any(inference > stamp)
+        or not np.isfinite(capture[available]).all()
+        or not np.isfinite(receipt[available]).all()
+        or np.any(capture[available] < inference[available] - MAX_AGE_S)
+        or np.any(capture[available] > receipt[available])
+        or np.any(receipt[available] > inference[available])
+        or not np.isnan(rows[~available, :3]).all()
+    ):
+        raise ValueError(
+            "Paired feedback timing violates its causal order or freshness bound"
+        )
+    age = stamp[available] - capture[available]
+    return {
+        "median_capture_age_upper_s": float(np.median(age)),
+        "p95_capture_age_upper_s": float(np.quantile(age, 0.95)),
+    }
+
+
+def visible_span(stamps, levels, max_gap_s):
+    stamps = np.asarray(stamps, dtype=float)
+    finite = np.isfinite(levels)
+    joined = finite[:-1] & finite[1:] & (np.diff(stamps) <= max_gap_s)
+    boundaries = np.flatnonzero(np.r_[True, ~joined, True])
+    return float(np.max(stamps[boundaries[1:] - 1] - stamps[boundaries[:-1]]))
+
+
+def observe(
+    specs, duration, max_airflow_gap, *, min_unclipped=None, max_display_gap=None
+):
     discovered = pylsl.resolve_streams(wait_time=2.0)
     problems, reports = {}, {}
     with ExitStack() as stack:
@@ -110,6 +210,8 @@ def observe(specs, axis_address, duration, max_airflow_gap):
                 and (spec.source_id is None or info.source_id() == spec.source_id)
             ]
             try:
+                if spec.raw and spec.raw.uid:
+                    choose_stream(available, required_uid=spec.raw.uid)
                 options = []
                 for info in available:
                     inlet = pylsl.StreamInlet(info, max_buflen=1, recover=False)
@@ -157,12 +259,20 @@ def observe(specs, axis_address, duration, max_airflow_gap):
             if role in problems:
                 continue
             try:
-                if role == "markers":
+                spec = specs[role]
+                if spec.kind == STREAM_TYPE:
                     reports[role]["samples"] = len(stamps)
                     continue
-                if role == "raw_packets":
+                if spec.raw:
                     reports[role].update(timing(stamps, allow_ties=True))
-                    packets = decode_capture(stamps, rows, axis_address)
+                    packets = decode_capture(stamps, rows, spec.raw.address)
+                    floor = spec.raw.endpoint_floor_ns
+                    if floor is not None:
+                        device_ns = [packet.sensor_ns for _, packet in packets]
+                        if device_ns[0] < floor or np.any(np.diff(device_ns) <= 0):
+                            raise ValueError(
+                                "The raw Polar device clock reset or did not advance"
+                            )
                     reports[role]["xyz_samples"] = sum(
                         len(p.xyz_mg) for _, p in packets
                     )
@@ -175,13 +285,27 @@ def observe(specs, axis_address, duration, max_airflow_gap):
                     else (0,)
                 )
                 reports[role].update(check_samples(stamps, rows, columns))
+                if role == "polar" and "rotor_raw" in specs:
+                    reports[role].update(check_paired_feedback(stamps, rows))
                 if role == "display":
                     reports[role]["clipped_frames"] = sum(row[1] == 1 for row in rows)
-                if role == "airflow" and max_airflow_gap is not None:
-                    if reports[role]["max_gap_s"] > max_airflow_gap:
-                        problems[role] = (
-                            "observed sample gap exceeds the specified airflow limit"
-                        )
+                    if max_display_gap is not None:
+                        display = np.asarray(rows, dtype=float)
+                        unclipped = np.where(display[:, 1] == 0, display[:, 0], np.nan)
+                        span = visible_span(stamps, unclipped, max_display_gap)
+                        reports[role]["longest_unclipped_span_s"] = span
+                        if min_unclipped is not None and span < min_unclipped:
+                            problems[role] = (
+                                "No continuous visible, unclipped display interval of the requested length"
+                            )
+                if (
+                    role == "airflow"
+                    and max_airflow_gap is not None
+                    and reports[role]["max_gap_s"] > max_airflow_gap
+                ):
+                    problems[role] = (
+                        "observed sample gap exceeds the specified airflow limit"
+                    )
             except ValueError as error:
                 problems[role] = str(error)
     return {
@@ -200,12 +324,25 @@ def main():
     cli.add_argument("--airflow-channel", required=True)
     cli.add_argument("--duration-s", type=float, default=6.0)
     cli.add_argument("--max-airflow-gap-s", type=float)
+    cli.add_argument("--reference-marker-id")
+    cli.add_argument("--min-unclipped-s", type=float)
+    cli.add_argument("--max-display-gap-s", type=float)
     args = cli.parse_args()
-    limits = [args.duration_s] + (
-        [] if args.max_airflow_gap_s is None else [args.max_airflow_gap_s]
-    )
+    limits = [args.duration_s] + [
+        value
+        for value in (
+            args.max_airflow_gap_s,
+            args.max_display_gap_s,
+            args.min_unclipped_s,
+        )
+        if value is not None
+    ]
     if not np.isfinite(limits).all() or min(limits) <= 0:
-        cli.error("duration and airflow gap must be positive finite values")
+        cli.error("time limits must be positive and finite")
+    if args.min_unclipped_s is not None and (
+        args.max_display_gap_s is None or args.min_unclipped_s >= args.duration_s
+    ):
+        cli.error("set --max-display-gap-s and monitor longer than --min-unclipped-s")
     try:
         setup = json.loads(args.setup.read_bytes())
         display = json.loads(args.display.read_bytes())
@@ -223,11 +360,16 @@ def main():
             args.marker_source_id,
             args.airflow_source_id,
             args.airflow_channel,
+            reference_marker_id=args.reference_marker_id,
         )
     except (OSError, KeyError, ValueError) as error:
         cli.error(str(error))
     result = observe(
-        specs, setup["axis_stream"], args.duration_s, args.max_airflow_gap_s
+        specs,
+        args.duration_s,
+        args.max_airflow_gap_s,
+        min_unclipped=args.min_unclipped_s,
+        max_display_gap=args.max_display_gap_s,
     )
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["ready_for_rehearsal"] else 1

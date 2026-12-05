@@ -339,6 +339,11 @@ Preserve usable display headroom separately from the signal representation.
   Forced overlap left zero of twelve complete holds at every offset.
   The clock report measures phase early and late. Use it during the next
   two-H10 physical qualification before wearer testing.
+- [x] [Check both clock-qualified Polar inputs before a wearer take](../analysis/README.md#check-both-polar-inputs-before-a-paired-wearer-take).
+  The Windows rehearsal found all eight outlets, observed 5.9 seconds of
+  uninterrupted simulated display feedback, and rejected repeated blanks
+  and a stale support identity. Use these checks and inspect a short XDF
+  with the assembled strap and independent references before scoring.
 - [x] [Compare four back strap paths on matched breaths](../analysis/README.md#compare-back-strap-paths-with-paired-polar-timing).
   The raised guide reached standing waveform r = 0.869 versus 0.865
   for the straight span. It lowered normalized fall gain from 0.896 to

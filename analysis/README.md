@@ -7081,6 +7081,42 @@ selection and the resulting short XDF separately. Use the physical clock,
 Vernier loading and display checks in the study protocol to qualify the
 actual devices and observed feedback. [LabRecorder guidance](https://github.com/labstreaminglayer/App-LabRecorder) · [Equipment timing and recording](../preregistration/respyra-h10-validation.md#equipment-timing-and-recording)
 
+### Check both Polar inputs before a paired wearer take
+
+Run the same preflight on the acquisition PC once the paired tracker and
+the display are running. Include both raw Polar streams, the emitted
+feedback, display swaps, Vernier force, independent airflow and block
+markers in LabRecorder. If recording separate Vernier setup marks, start
+that operator logger and include its source in the preflight and recorder.
+
+```powershell
+python analysis/wearer_control_preflight.py paired.setup.json paired-display.display.json session-markers --reference-marker-id vernier-reference --airflow-source-id session-airflow --airflow-channel Flow --duration-s 6 --max-airflow-gap-s 0.050 --max-display-gap-s 0.100 --min-unclipped-s 4
+```
+
+Use the gap limits qualified for your acquisition. The receipt check uses
+the original two stream instances and the raw packet addresses in the
+paired setup. It flags a reused source ID with a different stream UID,
+an invalid packet sequence, and a device clock that resets or fails to
+advance. The emitted feedback carries the conservative capture-time
+bound, packet receipt, and inference time. The preflight checks their
+ordering and reports median and p95 upper bounds on capture age at
+emission. This age ends at software emission.
+
+The optional four-second check measures the longest span of consecutive
+visible, unclipped display swaps within the specified gap limit. A blank
+or clipped frame, or a gap above that limit, splits the span. Check a
+short XDF as well to verify that LabRecorder captured all selected streams.
+Use the photodiode and independent references for physical display timing
+and actual hold validation. [Live paired tracker](#show-clock-aligned-feedback-from-two-polars) · [Photodiode check](#check-display-timing-with-a-photodiode)
+
+A Windows OSC-to-LSL rehearsal with the live 60 ms paired tracker and
+simulated display and references found all eight outlets. It observed
+about 5.9 seconds of uninterrupted visible feedback. It rejected a
+display that blanked repeatedly and a support outlet whose instance
+differed from the qualified capture. The generated XDF replay matched
+all 686 emitted ticks exactly. The preflight checks readiness for a
+rehearsal. Use the actual instruments and references for wearer validation.
+
 ### Prepare a wearer-control XDF for scoring
 
 Start LabRecorder before marking the first setup level. Select the Vernier

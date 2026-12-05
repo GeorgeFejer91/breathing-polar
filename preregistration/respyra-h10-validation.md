@@ -101,6 +101,11 @@ control-gain tolerances before recording the confirmation cohort.
    specify which average drives the display before the take and retain
    the raw packets and inference journal. Score voluntary control for
    the average actually shown to the wearer.
+   Run the [paired live outlet check](../analysis/README.md#check-both-polar-inputs-before-a-paired-wearer-take)
+   with both raw Polar streams, Vernier, airflow, and the planned marker
+   outlets. Before scoring holds, verify that the display can sustain a
+   four-second interval of visible, unclipped feedback at the qualified
+   display-gap limit. Verify the selected streams in a short XDF.
    The [photodiode timing check](../analysis/README.md#check-display-timing-with-a-photodiode)
    links a physical light transition to the recorded Polar emission and
    software swap. Use the shared mechanical event for sensor-to-light timing.

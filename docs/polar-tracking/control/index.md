@@ -3128,6 +3128,25 @@ measure the paired method's actual agreement with Vernier.
 
 **Sources.** [Run the paired export and audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#audit-paired-polar-feedback-against-vernier)
 
+### Can the paired setup sustain four seconds of visible feedback?
+
+**Plain language.** Before a wearer test, the live check can confirm that
+the display stays visible without clipping for four seconds. It also
+checks that the two Polars are still streaming from the same connections
+used to align their clocks, and that Vernier and airflow are sending samples.
+
+**Technical calculation.** Check both raw stream identities and packet
+sequences. Use the live Polar capture, receipt, inference and emission
+times to check timing. Measure consecutive visible and unclipped display
+swaps within the chosen gap limit. The Windows rehearsal found all
+eight outlets and about **5.9 seconds** of uninterrupted simulated
+display feedback. It rejected repeated blanks and a stale support stream
+identity. The generated XDF reproduced **686** emitted ticks exactly.
+The rehearsal used simulated references and display swaps. Physical
+timing and voluntary holds require wearer recordings.
+
+**Sources.** [Run the paired live check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-both-polar-inputs-before-a-paired-wearer-take) · [LSL stream discovery and collection](https://labstreaminglayer.readthedocs.io/info/intro.html)
+
 ### What changes when two Polars average over a longer window?
 
 **Plain language.** Averaging more samples steadied the feedback during
