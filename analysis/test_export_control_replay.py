@@ -17,6 +17,7 @@ from benchmark_setup_tempo import readouts as tempo_readouts
 from benchmark_volitional_feedback import OUTCOMES, pilot_inputs, vernier_scores
 from export_control_replay import (
     COLUMNS,
+    COUPLING_COLUMN,
     MOTION_COLUMNS,
     TRIAL_METRICS,
     control_values,
@@ -337,8 +338,10 @@ class ControlReplayTest(unittest.TestCase):
         self.assertEqual(changes["thresholds"], {"small": .05, "large": .20})
         self.assertEqual(changes["opportunities"], {"small": 55, "large": 93})
         self.assertEqual(list(changes["methods"]), list(COLUMNS))
-        self.assertTrue(all(results[size]["covered"] == count for results in changes["methods"].values()
-                            for size, count in changes["opportunities"].items()))
+        self.assertTrue(all(results[size]["covered"] == count for method, results in changes["methods"].items()
+                            if method != COUPLING_COLUMN for size, count in changes["opportunities"].items()))
+        self.assertEqual({size: row["covered"] for size, row in changes["methods"][COUPLING_COLUMN].items()},
+                         {"small": 51, "large": 80})
         matched_changes = changes["methods"]["control_projection_matched"]
         self.assertEqual((matched_changes["small"]["correct"], matched_changes["large"]["correct"]), (23, 72))
         # Independently reproduced by benchmark_curved_setup on the same marked rest intervals.

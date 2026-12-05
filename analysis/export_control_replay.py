@@ -49,11 +49,12 @@ MOTION_COLUMNS = {
     "control_packet_history": "completed-packet history",
     "control_local_motion": "localized motion 1/0.03",
 }
+COUPLING_COLUMN = "control_packet_coupling"
 COLUMNS = (
     *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
     "control_stage_range", "control_stage_cue", "control_stage_pause", "control_stage_normal_center",
-    "control_hold_stable",
+    "control_hold_stable", COUPLING_COLUMN,
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -231,14 +232,12 @@ def rest_change_scores(windows):
             "methods": methods}
 
 
-def quiet_rest_windows(folder, original, scored, pilot):
-    streams = read_recording(folder)
-    t, belt = prepare_baselines(streams)
+def quiet_rest_windows(folder, original, scored, pilot, streams, t, belt, coupling):
     final = t.periods["post_baseline"]
-    continuous = control_values(
+    continuous = np.column_stack((control_values(
         t.packet, t.xyz, {30: t.range_setup}, t.windows, t.clock, folder,
         streams["Accelerometer"], rest_end=final[1],
-    )
+    ), coupling))
     for trial, ix in scored:
         if not np.allclose(continuous[ix], original[ix], rtol=0, atol=1e-10, equal_nan=True):
             raise ValueError(f"Continuous rest scoring changed original trial {trial.number}")
@@ -303,7 +302,10 @@ def quiet_plot_asset(windows, scores):
 
 
 def build(data, replay):
+    from benchmark_packet_coupling import replay_levels
+
     observed = load_trials(replay, include_setup=True)
+    setup = json.loads((replay / "pilot-rest-gain.json").read_bytes())["pilots"]
     held_out, score_rows = [], []
     quiet_windows = []
     quiet_plots = []
@@ -328,8 +330,15 @@ def build(data, replay):
     for pilot, (inputs, scored) in enumerate(pilot_inputs(data, observed, with_raw=True), 1):
         windows, clock = inputs[3:5]
         by_number = {number: (start, end) for number, _, _, start, end in windows}
-        values = control_values(*inputs)
-        groups, plotted, changes = quiet_rest_windows(inputs[5], values, scored, pilot)
+        folder = inputs[5]
+        streams = read_recording(folder)
+        timeline, reference = prepare_baselines(streams)
+        np.testing.assert_array_equal(timeline.clock[:len(clock)], clock)
+        coupling = replay_levels(streams, timeline, setup[str(pilot)])
+        values = np.column_stack((control_values(*inputs), coupling[:len(clock)]))
+        groups, plotted, changes = quiet_rest_windows(
+            folder, values, scored, pilot, streams, timeline, reference, coupling,
+        )
         quiet_windows.append(groups)
         quiet_plots.extend(plotted)
         rest_changes.extend(changes)

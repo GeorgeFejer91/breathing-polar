@@ -1298,6 +1298,8 @@ Even when the recorded Vernier supplied the start and end times, the estimated d
 
 The table uses settings selected on 20 earlier trials and compares 24 reserved paced trials. With the combined tilt-trained setting, r moved from **0.777 to 0.771** in Pilot 1 and from **0.736 to 0.785** in Pilot 2. The repeat-difference column compares the actual Vernier differences between 12 pairs of attempts with the same cue. Level errors are in setup spans. The best observed paced result across all settings was **r = 0.788**, selected retrospectively on the reserved trials. All variants passed **0 of 12** later low, quiet-window checks. The strength-change setting recovered three of 48 uncued pace changes, the combined tilt-trained setting recovered five, and the live readout recovered four. The quiet-window check uses archived low Vernier levels. Testing deliberate high and low holds under Polar-driven feedback requires a new recording.
 
+The replay calls the tilt-trained readout **Vibration-corrected tilt**. Its quiet-window viewer includes all 18 measured intervals, with **0 of 18** rated steady. [Plot a reserved paced trial alongside Vernier](../../?plot=control&readout=control_packet_coupling&pilot=2&condition=normal&repeat=5#waveform-comparison) · [Plot a recorded quiet window](../../?plot=control&quiet=control_packet_coupling&quietWindow=2-final-108#quiet-window-replay)
+
 **Sources.** [Reproduce the cross-axis vibration benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_coupling.py) · [Research on respiratory effects in chest vibration](https://pubmed.ncbi.nlm.nih.gov/41051471/)
 
 ### Can a different tilt calculation recover control?

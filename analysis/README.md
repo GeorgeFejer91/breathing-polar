@@ -584,6 +584,12 @@ trials. The combined tilt-trained setting gave a repeat-difference
 r of 0.246, versus 0.247 for the parent, and every setting passed zero
 of 12 later low, quiet windows. [Matched results](../docs/polar-tracking/control/index.md#can-vibrations-shared-across-polar-axes-improve-feedback)
 
+`uv run analysis/export_control_replay.py` exports the earlier-selected
+tilt-trained calculation as `control_packet_coupling`. It uses the
+Polar rest anchors and frozen gain, starts after the original setup,
+and keeps unclipped heights on the shared trial clock. It also scores
+all 18 recorded quiet intervals for the display’s window viewer.
+
 ### Beat-linked motion as a timing correction
 
 Run `uv run analysis/benchmark_volitional_beats.py`. The available Polar

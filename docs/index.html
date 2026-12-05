@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=live-rest-gain"></script>
+  <script type="module" src="replay/replay.js?v=packet-coupling"></script>
 </head>
 <body>
   <main>
@@ -544,6 +544,10 @@
       <p><strong>Plain language.</strong> The Polar H10 estimates where the display would settle if the strap stayed at its current tilt. Recent movement can shift the display by up to 0.05 setup spans above or below that height. The height itself can pass either setup guide. The wearer uses Polar for setup and tracking. Vernier supplies the comparison measurements.</p>
       <p><strong>Technical calculation.</strong> At each 10 Hz tick, use the latest fresh three-axis packet mean to calculate its settled level S with the normal-breath midpoint and fixed gain. Apply the existing pause-trained timing estimate P as S + clip(P − S, −0.05, 0.05). While fresh packets have identical XYZ, every level lies within the same 0.10-span interval. A gap longer than 0.75 seconds makes the reading unavailable. In the 24 reserved trials, signed correlation with Vernier was 0.676 and rise/fall gains were 0.612/0.603.</p>
       <p><strong>Sources.</strong> <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_stage_centers.py">Polar tracking calculation</a> · <a href="polar-tracking/control/#can-polar-limit-movement-after-a-stop">Measured and simulated hold results</a> · <a href="?plot=control&amp;readout=control_hold_stable&amp;pilot=2&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot a measured trial</a></p>
+      <h4 id="control-packet-coupling">Vibration-corrected tilt</h4>
+      <p><strong>Plain language.</strong> Starts with Live rest + gain. It adjusts that line using the strength of small vibrations and how often the Polar axes move together. The adjustment learns from the wearer's own tilt during setup. Vernier supplies the comparison.</p>
+      <p><strong>Technical calculation.</strong> Average the detrended 5–30 Hz spectral matrices from up to five contiguous 36-sample H10 packets. Use the three log powers and three normalized cross products to predict the parent tilt change 0.3 seconds ahead during setup, with ridge penalty 0.1. Freeze the resulting additive correction for playback. The setup and rest marks determine when a trace is available.</p>
+      <p><strong>Sources.</strong> <a href="polar-tracking/control/#can-vibrations-shared-across-polar-axes-improve-feedback">Vernier agreement, gain, and quiet-window results</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_coupling.py">Polar-only calculation</a> · <a href="?plot=control&amp;readout=control_packet_coupling&amp;pilot=2&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot a reserved trial</a></p>
       <h4 id="control-harmonic-guard">Paced waveform with a motion guard</h4>
       <p><strong>Plain language.</strong> Reduces the displayed movement when both Polar tilt signals become quiet. It uses the same setup and frozen harmonic fit.</p>
       <p><strong>Technical calculation.</strong> Smooth the limited levels over 0.35 s. Divide the norm of their trailing 2 s peak-to-peak ranges by a quarter of its setup median (threshold floor 0.0001). Cap the multiplier at one and apply it to the displacement around the display midpoint.</p>

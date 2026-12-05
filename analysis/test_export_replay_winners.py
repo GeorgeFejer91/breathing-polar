@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 from benchmark_replay_shortlist import direct_waveforms
-from export_control_replay import COLUMNS
+from export_control_replay import COLUMNS, COUPLING_COLUMN
 from export_replay_winners import trial_rows, winner_catalog
 
 
@@ -19,6 +19,9 @@ class WinnerReplayTest(unittest.TestCase):
         previous = read("winners-harmonic")
         scores = read("control-scores")
         normal_setup = [COLUMNS.index(name) for name in ("control_stage_normal_center", "control_hold_stable")]
+        coupling = COLUMNS.index(COUPLING_COLUMN)
+        coupling_unavailable = {(t["pilot"], t["condition"], t["repeat"])
+                                for t in read("rest-gain")["trials"] if t["recent_rest"] is None}
         setup_trials = []
         for recording in read("original-replay")["recordings"]:
             keys = [(trial["condition"], trial["repeat"]) for trial in recording]
@@ -34,13 +37,15 @@ class WinnerReplayTest(unittest.TestCase):
         emitted = []
         for trial in control["trials"]:
             previous_tracks = expected[trial["condition"], trial["repeat"]]
-            for new, old, setup in zip(trial["tracks"], previous_tracks, setup_trials, strict=True):
+            for pilot, (new, old, setup) in enumerate(zip(trial["tracks"], previous_tracks, setup_trials, strict=True), 1):
                 self.assertEqual([row[0] for row in new], [row[0] for row in old])
                 values = np.asarray([row[1:] for row in new], dtype=float)
                 finite = np.isfinite(values)
                 expected_mask = np.broadcast_to(finite[:, :1], finite.shape).copy()
                 if (trial["condition"], trial["repeat"]) in setup:
                     expected_mask[:, normal_setup] = False
+                if (pilot, trial["condition"], trial["repeat"]) in coupling_unavailable:
+                    expected_mask[:, coupling] = False
                 np.testing.assert_array_equal(finite, expected_mask)
                 usable = values[np.isfinite(values[:, 0])]
                 for standard, high in pairs:

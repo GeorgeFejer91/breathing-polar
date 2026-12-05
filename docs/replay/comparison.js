@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=packet-band';
+import {createQuietReplay} from './quiet-windows.js?v=packet-coupling';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -64,8 +64,10 @@ export const CONTROL_CHANNELS = [
     color: '#27667b', shape: 'M1 1H4V5H8V1H11V11H8V7H4V11H1Z'},
   {id: 'control_hold_stable', label: 'Tilt with limited timing adjustment', method: 'control-hold-stable',
     color: '#863e21', shape: 'M1 3H4V5H8V3H11V9H8V7H4V9H1Z'},
+  {id: 'control_packet_coupling', label: 'Vibration-corrected tilt', method: 'control-packet-coupling',
+    color: '#812e75', shape: 'M1 7L4 2L8 7L11 2V5L8 10L4 5L1 10Z'},
 ];
-const CONTROL_VERSION = 'turn-stops';
+const CONTROL_VERSION = 'packet-coupling';
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REST_GAIN_PARENT = 'control_stage_normal_center';
@@ -801,6 +803,9 @@ export function createComparison(onChange) {
       else if (!chart) status = 'Select a waveform and a recording in Display settings to compare.';
       else if (series.some(trace => trace.id === REST_GAIN.id && trace.points.every(([, value]) => value === null))) {
         status = `Live rest + gain starts after recorded trial ${restGain.pilots[1].gain_setup_trial} for Pilot 1 and trial ${restGain.pilots[2].gain_setup_trial} for Pilot 2. The average requires a calibrated trace from both pilots.`;
+      }
+      else if (series.some(trace => trace.id === 'control_packet_coupling' && trace.points.every(([, value]) => value === null))) {
+        status = 'Vibration-corrected tilt starts after the recorded gain setup. The average requires a trace from both pilots.';
       }
       else if (series.some(trace => trace.id === 'control_stage_normal_center' && trace.points.every(([, value]) => value === null))) {
         status = 'The normal-breath midpoint starts after recorded trial 7 for Pilot 1 and trial 1 for Pilot 2. The average requires a trace from both pilots.';

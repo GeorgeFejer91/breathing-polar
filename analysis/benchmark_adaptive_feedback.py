@@ -115,6 +115,27 @@ def smoothed_levels(streams, timeline, parent, tracker, settings):
     )
 
 
+def marked_rest_anchors(streams, timeline, parent, gain_end):
+    marks, labels, _ = streams["markers"]
+    labels = np.asarray(labels)
+    starts, stops = (marks[labels == k] for k in ("baseline_start", "baseline_end"))
+    return {
+        window[0]: anchor_level(parent, timeline.clock, start, stop, window[-2])
+        for window, start, stop in zip(timeline.windows, starts, stops, strict=True)
+        if gain_end <= start
+    }
+
+
+def recorded_rest_blocks(streams, timeline):
+    marks, labels, _ = streams["markers"]
+    return [
+        (str(n), a, b)
+        for n, a, b, _ in rest_breaks(
+            marks, np.asarray(labels), timeline.windows, streams["stim"][0]
+        )
+    ] + [("final", *timeline.periods["post_baseline"])]
+
+
 def pilot_data(
     streams, trials, settings, *, build_levels=smoothed_levels, observe_trial=None
 ):
@@ -123,14 +144,8 @@ def pilot_data(
     parent, tracker = incremental_parent(timeline)
     fixed, gain = settings["first_rest"], settings["gain"]
     bank = build_levels(streams, timeline, parent, tracker, settings)
-    marks, labels, _ = streams["markers"]
-    labels = np.asarray(labels)
-    starts, stops = (marks[labels == k] for k in ("baseline_start", "baseline_end"))
-    recent = {}
     gain_end = timeline.windows[settings["gain_setup_trial"] - 1][-1]
-    for window, start, stop in zip(timeline.windows, starts, stops, strict=True):
-        if gain_end <= start:
-            recent[window[0]] = anchor_level(parent, clock, start, stop, window[-2])
+    recent = marked_rest_anchors(streams, timeline, parent, gain_end)
     indices = timeline.trial_indices(trials)
     paced, rests = [], []
     for trial in trials:
@@ -147,14 +162,7 @@ def pilot_data(
             observe_trial(trial, take, vernier, wave)
         paced.append((trial.repeat, vernier_scores(vernier, wave)))
 
-    periods = [
-        (str(n), a, b)
-        for n, a, b, _ in rest_breaks(
-            marks, labels, timeline.windows, streams["stim"][0]
-        )
-    ]
-    periods.append(("final", *timeline.periods["post_baseline"]))
-    for name, start, stop in periods:
+    for name, start, stop in recorded_rest_blocks(streams, timeline):
         end = start + 10
         anchor = anchor_level(parent, clock, start, end, end)
         take = interval(clock, start, stop)

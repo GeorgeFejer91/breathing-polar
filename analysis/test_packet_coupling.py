@@ -1,15 +1,93 @@
+import json
 import unittest
+from dataclasses import replace
 
 import numpy as np
 from benchmark_packet_coupling import (
     describe,
+    levels,
     previous_contiguous,
+    REPLAY_RECIPE,
+    replay_levels,
     spectral_matrices,
     trailing_matrices,
 )
+from benchmark_pilot_baselines import prepare_baselines
+from benchmark_polar_correlation import load_trials
+from export_control_replay import COUPLING_COLUMN
+from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT, read_recording
+from threadpoolctl import threadpool_limits
+from verify_rest_gain_live import incremental_parent
 
 
 class PacketCouplingTests(unittest.TestCase):
+    def test_published_trace_matches_h10_and_uses_only_arrived_packets(self):
+        replay = ROOT / "docs/replay"
+        asset = json.loads((replay / "pilot-winners-control.json").read_bytes())
+        calibration = json.loads((replay / "pilot-rest-gain.json").read_bytes())[
+            "pilots"
+        ]
+        column = 1 + asset["columns"].index(COUPLING_COLUMN)
+        slots = {
+            (row["condition"], row["repeat"]): row["tracks"] for row in asset["trials"]
+        }
+        trials = load_trials(replay, include_setup=True)
+        folders = sorted((ROOT / "data/xdf-csv").glob("*/metadata.json"))
+        with threadpool_limits(1):
+            for pilot, file in enumerate(folders, 1):
+                streams = read_recording(file.parent)
+                timeline, _ = prepare_baselines(streams)
+                settings = calibration[str(pilot)]
+                expected = replay_levels(streams, timeline, settings)
+                subset = [trial for trial in trials if trial.pilot == pilot]
+                indices = timeline.trial_indices(subset)
+                for trial in subset:
+                    rows = np.asarray(
+                        slots[trial.condition, trial.repeat][pilot - 1], dtype=float
+                    )
+                    np.testing.assert_array_equal(rows[:, 0], trial.elapsed_ms)
+                    np.testing.assert_array_equal(
+                        rows[:, column], expected[indices[trial.number]].round(6)
+                    )
+
+                reserved = next(t for t in subset if t.repeat == 5)
+                cutoff = timeline.clock[indices[reserved.number][100]]
+                keep = timeline.clock <= cutoff
+                packets = timeline.packet.searchsorted(cutoff, side="right")
+                short = replace(
+                    timeline,
+                    packet=timeline.packet[:packets],
+                    xyz=timeline.xyz[:packets],
+                    clock=timeline.clock[keep],
+                )
+                stamp, xyz, rate = streams["Accelerometer"]
+                native = packets * PACKET_SAMPLES
+                changed = dict(
+                    streams, Accelerometer=(stamp[:native], xyz[:native], rate)
+                )
+                for key in ("Respiration", "stim"):
+                    time, samples, rate = streams[key]
+                    changed[key] = time, np.full_like(samples, -1234), rate
+                full = levels(
+                    timeline,
+                    streams,
+                    incremental_parent(timeline)[0],
+                    settings,
+                    tilt_training=True,
+                    recipe=REPLAY_RECIPE,
+                )
+                prior = levels(
+                    short,
+                    changed,
+                    incremental_parent(short)[0],
+                    settings,
+                    tilt_training=True,
+                    recipe=REPLAY_RECIPE,
+                )
+                np.testing.assert_allclose(
+                    prior, full[keep], atol=1e-10, rtol=0, equal_nan=True
+                )
+
     def test_equal_axis_power_can_hide_opposite_motion_coupling(self):
         time = np.arange(36) / 100
         tone = 0.02 * np.sin(2 * np.pi * 15 * time)

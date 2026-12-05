@@ -13,11 +13,13 @@ import numpy as np
 from benchmark_adaptive_feedback import (
     BASE,
     choose,
+    marked_rest_anchors,
     read_pilots,
+    recorded_rest_blocks,
     summarize,
     uncued_pace,
 )
-from benchmark_marked_rest_offset import interval
+from benchmark_marked_rest_offset import anchor_level, interval
 from benchmark_native_correction import ridge_coefficients
 from benchmark_paired_deviations import evaluate
 from benchmark_polar_only import packet_grid
@@ -25,6 +27,7 @@ from benchmark_volitional_feedback import OUTCOMES
 from polar_repeat_setup import HZ, MAX_AGE
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT
 from threadpoolctl import threadpool_limits
+from verify_rest_gain_live import incremental_parent
 
 AXIS_PAIRS = np.triu_indices(3, k=1)
 NOISE_G = 0.001
@@ -32,6 +35,7 @@ GROUPS = ("power", "coupling", "both", "power change", "coupling change", "both 
 WINDOWS = (1, 3, 5)
 PENALTIES = (0.1, 1, 10)
 LEAD_TICKS = 3  # 0.3 s on the 10 Hz feedback clock
+REPLAY_RECIPE = ("both", 5, 0.1)
 NAMES = (
     BASE,
     *(
@@ -83,7 +87,7 @@ def describe(matrices):
     return np.column_stack((power, coupling))
 
 
-def levels(timeline, streams, parent, settings, *, tilt_training=False):
+def levels(timeline, streams, parent, settings, *, tilt_training=False, recipe=None):
     packet, clock = timeline.packet, timeline.clock
     native_time, raw, rate = streams["Accelerometer"]
     if rate != 100 or raw.shape != (len(packet) * PACKET_SAMPLES, 3):
@@ -116,7 +120,9 @@ def levels(timeline, streams, parent, settings, *, tilt_training=False):
     gain = settings["gain"]
     results = [gain * parent]
     slices = {"power": slice(0, 3), "coupling": slice(3, 6), "both": slice(0, 6)}
-    for group, count, penalty in product(GROUPS, WINDOWS, PENALTIES):
+    for group, count, penalty in (
+        (recipe,) if recipe else product(GROUPS, WINDOWS, PENALTIES)
+    ):
         kind, _, change = group.partition(" ")
         j = (WINDOWS.index(count) + len(WINDOWS) * bool(change)) * 6
         design = aligned[:, j : j + 6][:, slices[kind]]
@@ -127,6 +133,30 @@ def levels(timeline, streams, parent, settings, *, tilt_training=False):
         )
         results.append(gain * (parent + adjustment))
     return np.column_stack(results)
+
+
+def replay_levels(streams, timeline, settings):
+    """Use the earlier-selected tilt-trained recipe on the original feedback clock."""
+    parent, _ = incremental_parent(timeline)
+    _, estimate = levels(
+        timeline, streams, parent, settings, tilt_training=True, recipe=REPLAY_RECIPE
+    ).T
+    clock = timeline.clock
+    fixed, gain = settings["first_rest"], settings["gain"]
+    gain_end = timeline.windows[settings["gain_setup_trial"] - 1][-1]
+    anchors = marked_rest_anchors(streams, timeline, parent, gain_end)
+    output = np.full_like(estimate, np.nan)
+    for number, _, _, start, stop in timeline.windows:
+        if number in anchors:
+            take = interval(clock, start, stop)
+            output[take] = estimate[take] + (fixed - gain * anchors[number])
+    for _, start, stop in recorded_rest_blocks(streams, timeline):
+        if start >= gain_end and stop > start + 10:
+            end = start + 10
+            take = interval(clock, end, stop)
+            level = anchor_level(parent, clock, start, end, end)
+            output[take] = estimate[take] + (fixed - gain * level)
+    return output
 
 
 def report(data, replay, *, tilt_training=False):

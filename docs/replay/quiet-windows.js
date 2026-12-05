@@ -161,7 +161,7 @@ export function createQuietReplay(methods, belt, drawPanel) {
     loading = true;
     status.textContent = 'Loading recorded quiet windows…';
     try {
-      const response = await fetch(new URL('pilot-quiet-windows.json?v=turn-stops', import.meta.url));
+      const response = await fetch(new URL('pilot-quiet-windows.json?v=packet-coupling', import.meta.url));
       if (!response.ok) throw new Error('Quiet-window traces unavailable');
       const data = await response.json();
       scale = plotScale(data, methods);
