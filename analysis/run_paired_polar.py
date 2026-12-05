@@ -16,9 +16,9 @@ from pathlib import Path
 
 import pylsl
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
-from polar_paired_readout import PairedClock, PairedPacketReadout
-from polar_paired_rotor import PairedRotorCalibration
-from polar_voluntary_tracker import OUTLET_LABELS, OUTLET_NAME, ThreeLevelCalibration
+from polar_packet_readout import PACKET_TICK_COLUMNS
+from polar_paired_readout import PAIRED_ROLES, PairedPacketReadout, paired_packet_logs
+from polar_voluntary_tracker import OUTLET_LABELS, OUTLET_NAME
 
 OUTPUT_HZ = 50
 
@@ -47,6 +47,7 @@ class RawInput:
             )
         self.address = setup["axis_stream"]
         self.endpoint_floor = capture["last_device_endpoint_ns"]
+        self.started_s = -math.inf
         self.sequence = None
         self.inlet = pylsl.StreamInlet(sources[0], max_buflen=1, recover=False)
         try:
@@ -65,18 +66,21 @@ class RawInput:
                 "The live raw OSC receive sequence skipped or repeated a packet"
             )
         self.sequence = decoded[-1][0]
-        packets = [packet for _, packet in decoded]
+        packets = [
+            packet for _, packet in decoded if packet.received_s >= self.started_s
+        ]
         if any(packet.sensor_ns < self.endpoint_floor for packet in packets):
             raise ValueError("A device clock went behind the qualified capture")
         return packets
 
 
-def publish(readout, raw_inputs, outlet, writer, clock, duration):
+def publish(readout, raw_inputs, outlet, writer, journal, clock, duration):
     start = clock()
     while duration is None or clock() - start < duration:
         scheduled = clock()
-        for raw, support in zip(raw_inputs, (False, True), strict=True):
-            for packet in raw.packets():
+        batches = [raw.packets() for raw in raw_inputs]
+        for batch, support in zip(batches, (False, True), strict=True):
+            for packet in batch:
                 readout.observe(packet, support=support)
         inference = clock()
         reading = readout.step(inference)
@@ -86,14 +90,20 @@ def publish(readout, raw_inputs, outlet, writer, clock, duration):
         writer.writerow(
             (emitted, "polar", "" if reading is None else reading.level, "")
         )
+        for log, batch in zip(journal, batches, strict=True):
+            log.writerows(
+                (packet.received_s, packet.sensor_ns, len(packet.xyz_mg), inference)
+                for packet in batch
+            )
         if readout.clock_reset:
             raise ValueError("A paired device clock reset. Repeat clock setup.")
         time.sleep(max(0.0, scheduled + 1 / OUTPUT_HZ - clock()))
 
 
-def run(rotor, support, timing, poses, destination, duration):
+def run(rotor, support, timing, poses, destination, duration, *, start_on_enter=False):
     sidecar = destination.with_suffix(".setup.json")
-    if destination.exists() or sidecar.exists():
+    logs = paired_packet_logs(destination.parent, destination.stem)
+    if any(path.exists() for path in (destination, sidecar, *logs.values())):
         raise ValueError("Use a new paired feedback CSV filename")
     if (
         not timing.get("qualified")
@@ -104,18 +114,12 @@ def run(rotor, support, timing, poses, destination, duration):
         raise ValueError("Use a Polar-only three-mark rotor-axis setup")
     if rotor["raw_osc_source_id"] == support["raw_osc_source_id"]:
         raise ValueError("The rotor and support need separate raw streams")
-    clock = PairedClock(
-        **timing["mapping"],
-        rotor_reference_recorder_lower_s=timing["rotor_reference_recorder_lower_s"],
-        relative_skew_allowance_s=timing["max_skew_s"],
-    )
-    calibration = PairedRotorCalibration.fit(
-        ThreeLevelCalibration(**rotor["calibration"]),
-        poses["support_locked_mg"],
-        poses["rotor_locked_mg"],
-    )
-    readout = PairedPacketReadout(
-        calibration, clock, rotor["sample_rate_hz"], support["sample_rate_hz"]
+    readout = PairedPacketReadout.from_measurements(
+        rotor["calibration"],
+        poses,
+        timing,
+        rotor["sample_rate_hz"],
+        support["sample_rate_hz"],
     )
     info = pylsl.StreamInfo(
         OUTLET_NAME,
@@ -130,18 +134,24 @@ def run(rotor, support, timing, poses, destination, duration):
         channels.append_child("channel").append_child_value("label", label)
     with ExitStack() as stack:
         inputs = []
-        for setup, role in ((rotor, "rotor"), (support, "support")):
+        paired_inputs = {}
+        for role, setup in zip(PAIRED_ROLES, (rotor, support), strict=True):
             raw = RawInput(setup, timing["raw_acc"][role])
             stack.callback(raw.inlet.close_stream)
             inputs.append(raw)
+            paired_inputs[role] = {
+                key: setup[key]
+                for key in ("raw_osc_source_id", "axis_stream", "sample_rate_hz")
+            }
         metadata = {
             "calibration": rotor["calibration"],
             "windows_lsl_s": rotor["windows_lsl_s"],
             "feedback_mapping": "paired_rotor",
             "output_hz": OUTPUT_HZ,
             "locked_poses": poses,
-            "support_to_rotor": calibration.support_to_rotor.tolist(),
+            "support_to_rotor": readout.calibration.support_to_rotor.tolist(),
             "paired_clock": timing,
+            "paired_inputs": paired_inputs,
         }
         with sidecar.open("x", encoding="utf-8") as file:
             json.dump(metadata, file, indent=2, allow_nan=False)
@@ -150,9 +160,25 @@ def run(rotor, support, timing, poses, destination, duration):
         )
         writer = csv.writer(file)
         writer.writerow(("time_s", "source", "level", "clipped"))
+        journal = []
+        for path in logs.values():
+            log_file = stack.enter_context(
+                path.open("x", newline="", encoding="utf-8", buffering=1)
+            )
+            log = csv.writer(log_file)
+            log.writerow(PACKET_TICK_COLUMNS)
+            journal.append(log)
         outlet = pylsl.StreamOutlet(info)
         print(f"Paired feedback source ID: {destination.stem}", flush=True)
-        publish(readout, inputs, outlet, writer, pylsl.local_clock, duration)
+        if start_on_enter:
+            input(
+                "Start LabRecorder with both raw streams and paired feedback, then press Enter. "
+            )
+            start_s = pylsl.local_clock()
+            for raw in inputs:
+                raw.inlet.flush()
+                raw.started_s = start_s
+        publish(readout, inputs, outlet, writer, journal, pylsl.local_clock, duration)
 
 
 def main():
@@ -163,6 +189,11 @@ def main():
     cli.add_argument("locked_poses", type=Path)
     cli.add_argument("--csv", type=Path, required=True)
     cli.add_argument("--duration-s", type=float)
+    cli.add_argument(
+        "--start-on-enter",
+        action="store_true",
+        help="wait for LabRecorder before using packets",
+    )
     args = cli.parse_args()
     if args.duration_s is not None and (
         not math.isfinite(args.duration_s) or args.duration_s <= 0
@@ -181,11 +212,13 @@ def main():
             ),
             args.csv,
             args.duration_s,
+            start_on_enter=args.start_on_enter,
         )
     except KeyboardInterrupt:
         return 0
     except (
         OSError,
+        EOFError,
         ValueError,
         KeyError,
         pylsl.util.LostError,

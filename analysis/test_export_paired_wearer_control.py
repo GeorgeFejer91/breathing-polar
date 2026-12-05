@@ -1,0 +1,291 @@
+import base64
+import csv
+import json
+import unittest
+from dataclasses import asdict, replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from export_wearer_control import export_xdf
+from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE
+from polar_control_display import DISPLAY_CHANNELS
+from polar_packet_readout import PACKET_TICK_COLUMNS
+from polar_voluntary_tracker import OUTLET_LABELS
+from score_wearer_control import load_samples, score
+from test_export_wearer_control import xdf_stream
+from test_polar_packet_readout import PATH, encode
+from test_polar_paired_readout import RATE, START_S, packet, paired_readout
+from wearer_control_identity import verify_scoring_recording
+from wearer_control_markers import CHANNEL, STREAM_TYPE
+
+ROLES = ("rotor", "support")
+
+
+class PairedWearerExportTest(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        base = Path(directory.name)
+        self.xdf = base / "wearer.xdf"
+        self.setup = base / "paired.setup.json"
+        self.display = base / "meter.display.json"
+        self.samples = base / "scoring.csv"
+        self.logs = {role: base / f"paired.{role}.packets.csv" for role in ROLES}
+
+    def recording(self, *, changed_level=False, early_receipt=False, wrong_uid=False):
+        model = paired_readout()
+        clock = asdict(model.clock)
+        timing = {
+            "qualified": True,
+            "confirmation_not_before_s": START_S - 1,
+            "rotor_reference_recorder_lower_s": clock.pop(
+                "rotor_reference_recorder_lower_s"
+            ),
+            "max_skew_s": clock.pop("relative_skew_allowance_s"),
+            "mapping": clock,
+            "raw_acc": {
+                role: {
+                    "source_id": role,
+                    "stream_uid": f"{role}-capture",
+                    "sample_rate_hz": RATE,
+                    "last_device_endpoint_ns": 1,
+                }
+                for role in ROLES
+            },
+        }
+        poses = [[0, 0, 1000], [600, 0, 800], [0, 600, 800]]
+        metadata = {
+            "calibration": asdict(model.calibration.rotor),
+            "feedback_mapping": "paired_rotor",
+            "locked_poses": {"rotor_locked_mg": poses, "support_locked_mg": poses},
+            "support_to_rotor": np.eye(3).tolist(),
+            "paired_clock": timing,
+            "paired_inputs": {
+                role: {
+                    "raw_osc_source_id": role,
+                    "axis_stream": PATH,
+                    "sample_rate_hz": RATE,
+                }
+                for role in ROLES
+            },
+            "windows_lsl_s": {
+                name: [START_S - 8 + i * 2, START_S - 7 + i * 2]
+                for i, name in enumerate(("low", "middle", "high"))
+            },
+        }
+        self.setup.write_text(json.dumps(metadata), encoding="utf-8")
+        self.display.write_text(
+            json.dumps(
+                {
+                    "polar_source_id": "paired",
+                    "display_range": [-1, 2],
+                    "max_polar_age_s": 0.3,
+                }
+            ),
+            encoding="utf-8",
+        )
+        incoming, journals = ({role: [] for role in ROLES} for _ in range(2))
+        feedback = []
+        time = []
+        for i in range(71):
+            height = 0.5 if i < 18 else 1.8 if i < 44 else -0.7
+            frames = [
+                (role, packet(i, support=role == "support", level=height))
+                for role in ROLES
+                if role != "support" or not 63 <= i <= 69
+            ]
+            tick = max(p.received_s for _, p in frames) + 0.001
+            for role, frame in frames:
+                # The OSC sender stores XYZ as float32.
+                frame = replace(frame, xyz_mg=frame.xyz_mg.astype(np.float32))
+                model.observe(frame, support=role == "support")
+                incoming[role].append(frame)
+                logged_tick = (
+                    time[-1] - 0.002
+                    if early_receipt and role == "support" and i == 8
+                    else tick
+                )
+                journals[role].append(
+                    (frame.received_s, frame.sensor_ns, len(frame.xyz_mg), logged_tick)
+                )
+            reading = model.step(tick)
+            level, sample, arrival = reading if reading else (np.nan,) * 3
+            if changed_level and i == 29:
+                level += 0.1
+            feedback.append((level, sample, arrival, tick))
+            time.append(tick + 0.002)
+
+        payload = [b"XDF:"]
+        for index, role in enumerate(ROLES, 1):
+            frames = incoming[role]
+            row = [
+                (str(i), base64.b64encode(encode(p.sensor_ns, p.xyz_mg)).decode())
+                for i, p in enumerate(frames, 1)
+            ]
+            payload.append(
+                xdf_stream(
+                    index,
+                    RAW_ACC_TYPE,
+                    role,
+                    RAW_ACC_LABELS,
+                    [p.received_s for p in frames],
+                    row,
+                    strings=True,
+                    native_origin=START_S,
+                    uid="unrelated-support"
+                    if wrong_uid and role == "support"
+                    else f"{role}-capture",
+                )
+            )
+            with self.logs[role].open("w", newline="", encoding="utf-8") as file:
+                log = csv.writer(file)
+                log.writerow(PACKET_TICK_COLUMNS)
+                log.writerows(journals[role])
+
+        tick_times = np.asarray(time)
+        level = np.array(feedback)[:, 0]
+        shown = np.column_stack(
+            (
+                level,
+                np.where(np.isfinite(level), 0.0, np.nan),
+                np.where(np.isfinite(level), tick_times, np.nan),
+            )
+        )
+        payload.extend(
+            (
+                xdf_stream(
+                    3,
+                    "PolarControl",
+                    "paired",
+                    OUTLET_LABELS,
+                    time,
+                    feedback,
+                    native_origin=START_S,
+                ),
+                xdf_stream(
+                    4,
+                    "PolarDisplay",
+                    "meter",
+                    DISPLAY_CHANNELS,
+                    tick_times + 0.016,
+                    shown,
+                    native_origin=START_S,
+                ),
+            )
+        )
+        force_time = np.arange(0, 13, 0.02)
+        force = np.interp(
+            force_time,
+            [0, 0.85, 1.35, 1.85, 2.35, 3.1, 3.4, 7.7, 8.0, 13],
+            [30, 30, 25, 25, 15, 15, 7, 7, 37, 37],
+        )
+        payload.append(
+            xdf_stream(5, "Respiration", "belt", ("Force",), force_time, force[:, None])
+        )
+        commands = [
+            "block reference vernier-scale",
+            "hold low",
+            "end",
+            "hold middle",
+            "end",
+            "hold high",
+            "end",
+            "end",
+            "complete",
+        ]
+        rows = [
+            [json.dumps({"sequence": i, "command": command})]
+            for i, command in enumerate(commands, 1)
+        ]
+        payload.append(
+            xdf_stream(
+                6,
+                STREAM_TYPE,
+                "reference",
+                (CHANNEL,),
+                [0.2, 0.4, 0.8, 1.4, 1.8, 2.4, 2.8, 2.9, 3],
+                rows,
+                strings=True,
+            )
+        )
+        self.xdf.write_bytes(b"".join(payload))
+
+    def export(self):
+        return export_xdf(
+            self.xdf,
+            self.setup,
+            self.display,
+            self.samples,
+            0.005,
+            reference_marker_id="reference",
+        )
+
+    def test_exact_paired_replay_and_reference_marks_on_an_independent_clock(self):
+        self.recording()
+        report = self.export()
+        self.assertEqual(
+            report["vernier_force_anchors"], {"low": 30, "middle": 25, "high": 15}
+        )
+        self.assertEqual(report["vernier_reference_marker_id"], "reference")
+        audited = report["paired_osc_capture"]["feedback_replay"]
+        self.assertEqual(audited["verified_ticks"], 71)
+        self.assertLess(audited["verified_finite_ticks"], 71)
+        self.assertGreater(audited["verified_finite_ticks"], 50)
+        self.assertLess(audited["max_abs_level_error"], 1e-10)
+        self.assertEqual(audited["consumed_packets"], {"rotor": 71, "support": 64})
+        samples = load_samples(self.samples)
+        waveform = samples["polar"][:, 1]
+        self.assertAlmostEqual(np.nanmax(waveform), 1.8, places=5)
+        self.assertAlmostEqual(np.nanmin(waveform), -0.7, places=5)
+        block = {
+            "name": "high test",
+            "condition": "synthetic",
+            "start_s": 3.65,
+            "end_s": 7.65,
+            "events": [
+                {
+                    "kind": "hold",
+                    "label": "high",
+                    "start_s": 3.65,
+                    "end_s": 7.65,
+                    "airflow_verified": False,
+                }
+            ],
+        }
+        result = score(samples, [block], settle=0.1, max_age=0.2, min_excursion=0.1)
+        hold = result["blocks"][0]["events"][0]["outputs"]["polar"]
+        self.assertAlmostEqual(hold["level_mae"], 0.4, places=5)
+
+    def test_matching_emission_and_display_fabrication_still_fails_raw_replay(self):
+        self.recording(changed_level=True)
+        with self.assertRaisesRegex(ValueError, "Paired.*replay.*level"):
+            self.export()
+        self.assertFalse(self.samples.exists())
+
+    def test_support_packet_cannot_be_consumed_before_its_receipt(self):
+        self.recording(early_receipt=True)
+        with self.assertRaisesRegex(ValueError, "receipt after inference"):
+            self.export()
+        self.assertFalse(self.samples.exists())
+
+    def test_recorded_support_must_match_the_clock_qualified_outlet(self):
+        self.recording(wrong_uid=True)
+        with self.assertRaisesRegex(ValueError, "clock-qualified support"):
+            self.export()
+        self.assertFalse(self.samples.exists())
+
+    def test_reference_scale_must_be_marked_before_scored_blocks(self):
+        self.recording()
+        report = self.export()
+        annotations = {
+            "recording": {
+                "xdf_sha256": report["recording"]["xdf_sha256"],
+                "reference_sha256": "a" * 64,
+            },
+            "blocks": [{"start_s": 3.5}],
+        }
+        verify_scoring_recording(self.samples, annotations, report)
+        annotations["blocks"][0]["start_s"] = 2.5
+        with self.assertRaisesRegex(ValueError, "Vernier reference marks.*before"):
+            verify_scoring_recording(self.samples, annotations, report)

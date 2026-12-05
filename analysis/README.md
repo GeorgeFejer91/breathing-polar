@@ -4880,10 +4880,15 @@ continues beyond the setup marks.
    the paired output for the hardware comparison.
 
 ```powershell
-python analysis/run_paired_polar.py rotor.setup.json support.setup.json clock.json locked-poses.json --csv paired.csv
+python analysis/run_paired_polar.py rotor.setup.json support.setup.json clock.json locked-poses.json --csv paired.csv --start-on-enter
 python analysis/polar_control_display.py --source-id paired --csv paired-display.csv
 python analysis/benchmark_live_paired_motion.py
 ```
+
+For a wearer take, start LabRecorder with both raw streams and the paired
+feedback before pressing Enter in the paired tracker terminal. Keep its
+`.rotor.packets.csv` and `.support.packets.csv` files for the
+[raw replay and Vernier comparison](#audit-paired-polar-feedback-against-vernier).
 
 Convert the support's native timestamps to the rotor clock. At each 50 Hz
 tick, take the newest 30 ms window covered by both streams. Interpolate the
@@ -6870,6 +6875,45 @@ is a software timing observation.
 An XDF fixture with different clocks tested setup and synchronization,
 separate logged clipping and dropout, and a four-second plateau. The
 original paced pilots predate the live Polar and display streams.
+
+### Audit paired Polar feedback against Vernier
+
+Record a new wearer take with the paired feedback, its display, both raw
+Polar streams, Vernier force, independent airflow, and the study markers.
+Keep the two paired packet logs beside the paired setup JSON. Each log
+identifies the raw packets used at the original inference tick.
+
+If the Polar scale marks were captured in a separate take, record Vernier's
+reference marks within the wearer XDF. Open a dedicated operator logger
+`python analysis/wearer_control_markers.py record vernier-reference.csv`
+and select that source before recording. Use `block reference Vernier scale`.
+Mark `hold low`, `hold middle`, and `hold high` in order, entering `end`
+after each stable level. Close the block with `end` and finish with `quit`.
+Capture the reference marks before any scored block and use a separate
+marker source for the wearer-directed trials. The live Polar estimator uses
+its own frozen scale throughout.
+
+```powershell
+python analysis/export_wearer_control.py wearer.xdf paired.setup.json paired-display.display.json wearer-samples.csv --clock-tolerance-s 0.005 --reference-marker-id vernier-reference > wearer-export.json
+```
+
+The exporter checks the two recorded outlets against their qualified
+identities and verifies the packet logs against each original recorded
+inference time. It reruns the frozen tracker and compares every recorded
+level, absence, lower capture-time bound, and receipt time. The audit JSON
+counts replayed ticks and consumed packets and records the log hashes.
+Use it with the independently reviewed airflow and study markers in
+[the wearer-control scorer](#score-a-wearer-directed-recording). The
+audited scorer requires the explicit Vernier marks to finish before the
+evaluated blocks.
+
+A Windows software loopback reproduced **686** emitted ticks exactly
+after packaging its synthetic ACC data and feedback in an XDF. A separate
+generated XDF recovered a **0.400 setup-span** error on an imposed
+four-second hold despite exact replay of the emitted signal. It rejected
+a changed Polar level that agreed with the display log, an early packet
+assignment, and a mismatched support outlet. A wearer take is still
+needed for the prospective Vernier and voluntary-control comparison.
 
 ### Record and review wearer-control events
 

@@ -308,6 +308,10 @@ Preserve usable display headroom separately from the signal representation.
   locking = 0.976 and settled hold error = 0.0008 setup spans RMS.
   Run the paired and single-sensor readouts against the same physical
   gauge before comparing them on a new wearer with Vernier and airflow.
+- [x] [Verify both raw packet streams before scoring paired feedback](../analysis/README.md#audit-paired-polar-feedback-against-vernier).
+  Windows loopback reproduced all 686 ticks after XDF packaging. The
+  generated independent belt hold exposed 0.400 spans of level error.
+  Run the same audit and blinded airflow review on the next wearer take.
 - [x] [Use shaft inclination to estimate support motion](../analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft).
   A locked-drum setup rejected a simulated lean in its learned direction.
   With measured torso motion applied to a virtual mount at full transfer,

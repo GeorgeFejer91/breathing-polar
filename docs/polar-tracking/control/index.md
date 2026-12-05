@@ -3111,6 +3111,23 @@ needs an independent drum gauge and a wearer comparison against Vernier.
 
 **Sources.** [Live instructions and benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#show-clock-aligned-feedback-from-two-polars) · [LSL clock behavior](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
 
+### Can we verify paired Polar feedback before scoring it against Vernier?
+
+**Plain language.** Replay both raw Polar streams to verify the feedback
+sent to the display. The audit uses the packets available at each original
+feedback tick. Vernier sets its own three reference levels from marks taken
+before the test. Those levels are used only for scoring.
+
+**Technical calculation.** The Windows software loopback reproduced **686**
+feedback ticks exactly from raw data packaged in an XDF. A separate generated
+recording gave a mean absolute error of **0.400 setup spans** during a four-second hold
+even though the emitted Polar signal replayed exactly. The exporter
+rejected a changed output shared by the signal and display logs and a
+support packet assigned before receipt. A wearer recording is needed to
+measure the paired method's actual agreement with Vernier.
+
+**Sources.** [Run the paired export and audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#audit-paired-polar-feedback-against-vernier)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

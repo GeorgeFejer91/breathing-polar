@@ -1,6 +1,7 @@
 """Verify that scored feedback and blinded review came from the same recording."""
 
 import hashlib
+import math
 import re
 from contextlib import contextmanager
 
@@ -46,6 +47,19 @@ def verify_scoring_recording(samples, annotations, audit):
         raise ValueError(
             "The annotations need a valid review reference CSV fingerprint"
         )
+    marker = audit.get("vernier_reference_marker_id")
+    if marker:
+        high = audit.get("setup_windows_s", {}).get("high", ())
+        if (
+            not isinstance(high, (list, tuple))
+            or len(high) != 2
+            or not isinstance(high[1], (int, float))
+            or not math.isfinite(high[1])
+            or any(block["start_s"] <= high[1] for block in annotations["blocks"])
+        ):
+            raise ValueError(
+                "Vernier reference marks must finish before the scored blocks"
+            )
     return {
         "xdf_sha256": xdf,
         "samples_sha256": export["samples_sha256"],

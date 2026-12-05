@@ -233,6 +233,23 @@ def recorded_blocks(streams, marker_id, tolerance):
     return protocol.finished()
 
 
+def reference_mark_windows(streams, marker_id, tolerance):
+    blocks = recorded_blocks(streams, marker_id, tolerance)
+    if len(blocks) != 1 or blocks[0]["condition"] != "reference":
+        raise ValueError("Use one dedicated reference block for Vernier scaling")
+    opportunities = blocks[0]["opportunities"]
+    if [(event["kind"], event["label"]) for event in opportunities] != [
+        ("hold", "low"),
+        ("hold", "middle"),
+        ("hold", "high"),
+    ]:
+        raise ValueError("Mark Vernier reference holds in low, middle, high order")
+    return {
+        event["label"]: (event["start_mark_s"], event["end_mark_s"])
+        for event in opportunities
+    }
+
+
 def draft_review(
     xdf, marker_id, destination, tolerance, airflow_id=None, airflow_channel=None
 ):

@@ -6,9 +6,16 @@ from typing import NamedTuple
 
 import numpy as np
 from polar_packet_readout import MAX_AGE_S, SHORT_AVERAGE_S, PacketCadence
+from polar_paired_rotor import PairedRotorCalibration
+from polar_voluntary_tracker import ThreeLevelCalibration
 
 NS = 1_000_000_000
 ROTOR_DRIFT_BOUND = 0.0005
+PAIRED_ROLES = ("rotor", "support")
+
+
+def paired_packet_logs(parent, source_id):
+    return {role: parent / f"{source_id}.{role}.packets.csv" for role in PAIRED_ROLES}
 
 
 @dataclass(frozen=True)
@@ -103,6 +110,24 @@ class PairedPacketReadout:
         )
         self.count = round(SHORT_AVERAGE_S * rotor_rate)
         self.clock_reset = False
+
+    @classmethod
+    def from_measurements(
+        cls, rotor_calibration, poses, timing, rotor_rate, support_rate
+    ):
+        if not timing.get("qualified"):
+            raise ValueError("Paired feedback needs a qualified clock fit")
+        clock = PairedClock(
+            **timing["mapping"],
+            rotor_reference_recorder_lower_s=timing["rotor_reference_recorder_lower_s"],
+            relative_skew_allowance_s=timing["max_skew_s"],
+        )
+        calibration = PairedRotorCalibration.fit(
+            ThreeLevelCalibration(**rotor_calibration),
+            poses["support_locked_mg"],
+            poses["rotor_locked_mg"],
+        )
+        return cls(calibration, clock, rotor_rate, support_rate)
 
     def observe(self, packet, *, support):
         if not self.clock_reset:

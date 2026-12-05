@@ -7,12 +7,13 @@ from collections import defaultdict
 
 import numpy as np
 from polar_packet_readout import PACKET_TICK_COLUMNS, PacketReadout, packet_readouts
+from polar_paired_readout import PAIRED_ROLES, PairedPacketReadout
 from polar_voluntary_tracker import step_readouts
 
 LEVEL_TOLERANCE = 1e-10
 
 
-def read_batches(payload, decoded, inference):
+def read_batches(payload, decoded, inference, *, contiguous=False):
     identities = defaultdict(list)
     for sequence, packet in decoded:
         identity = packet.received_s, packet.sensor_ns, len(packet.xyz_mg)
@@ -46,9 +47,75 @@ def read_batches(payload, decoded, inference):
             raise ValueError(
                 "The consumed packets in the Polar log are out of order or duplicated"
             )
+        if contiguous and previous_sequence and sequence != previous_sequence + 1:
+            raise ValueError("The live Polar packet log skipped a recorded receipt")
         batches[tick].append(packet)
         previous_sequence, previous_tick = sequence, tick
     return batches
+
+
+def verify_paired_feedback(polar, decoded, logs, setup):
+    inference = polar[:, 3]
+    if not np.isfinite(inference).all() or np.any(np.diff(inference) <= 0):
+        raise ValueError("Expected finite, increasing paired inference times")
+    timing = setup["paired_clock"]
+    if inference[0] < timing["confirmation_not_before_s"]:
+        raise ValueError("Paired inference began before clock qualification finished")
+    rate = [setup["paired_inputs"][role]["sample_rate_hz"] for role in PAIRED_ROLES]
+    readout = PairedPacketReadout.from_measurements(
+        setup["calibration"], setup["locked_poses"], timing, *rate
+    )
+    if not np.allclose(
+        readout.calibration.support_to_rotor,
+        setup["support_to_rotor"],
+        atol=LEVEL_TOLERANCE,
+        rtol=0,
+    ):
+        raise ValueError("Paired replay disagrees with the frozen support rotation")
+    payloads = {role: logs[role].read_bytes() for role in PAIRED_ROLES}
+    batches = {
+        role: read_batches(payloads[role], decoded[role], inference, contiguous=True)
+        for role in PAIRED_ROLES
+    }
+    for role, journal in batches.items():
+        floor = timing["raw_acc"][role]["last_device_endpoint_ns"]
+        if any(
+            packet.sensor_ns < floor for batch in journal.values() for packet in batch
+        ):
+            raise ValueError(f"A {role} packet predates the clock-qualified capture")
+    replay = np.full((len(inference), 3), np.nan)
+    for i, tick in enumerate(inference):
+        for role in PAIRED_ROLES:
+            for packet in batches[role].get(tick, ()):
+                readout.observe(packet, support=role == "support")
+        reading = readout.step(tick)
+        if reading is not None:
+            replay[i] = reading
+    for label, recorded, actual, tolerance in (
+        ("level", polar[:, 0], replay[:, 0], LEVEL_TOLERANCE),
+        ("capture and receipt times", polar[:, 1:3], replay[:, 1:3], 0.0),
+    ):
+        equal = np.isclose(recorded, actual, atol=tolerance, rtol=0, equal_nan=True)
+        if not equal.all():
+            mismatch = int(np.argwhere(~equal)[0, 0]) + 1
+            raise ValueError(
+                f"Paired packet replay disagrees with recorded {label} at tick {mismatch}"
+            )
+    finite = np.isfinite(replay[:, 0])
+    return {
+        "verified_ticks": len(inference),
+        "verified_finite_ticks": int(finite.sum()),
+        "max_abs_level_error": float(np.max(abs(replay[finite, 0] - polar[finite, 0])))
+        if finite.any()
+        else None,
+        "consumed_packets": {
+            role: sum(len(batch) for batch in batches[role].values())
+            for role in PAIRED_ROLES
+        },
+        "packet_log_sha256": {
+            role: hashlib.sha256(payloads[role]).hexdigest() for role in PAIRED_ROLES
+        },
+    }
 
 
 def verify_packet_feedback(

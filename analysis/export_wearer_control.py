@@ -12,9 +12,10 @@ from pathlib import Path
 import numpy as np
 from check_rest_gain_recording import verify_rest_gain
 from convert_xdf_to_csv import channel_labels
-from packet_feedback_audit import verify_packet_feedback
+from packet_feedback_audit import verify_packet_feedback, verify_paired_feedback
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
+from polar_paired_readout import PAIRED_ROLES, paired_packet_logs
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
 from polar_voluntary_tracker import (
@@ -114,6 +115,8 @@ def recorded_raw_acc(streams, setup, tolerance):
         "sample_count": sum(len(packet.xyz_mg) for _, packet in decoded),
         "max_clock_fit_residual_s": residual,
     }
+    if "uid" in raw["info"]:
+        report["stream_uid"] = raw["info"]["uid"][0]
     return receipts, decoded, report
 
 
@@ -145,7 +148,8 @@ def reference_level(time, force, setup_windows, polar_clock):
         or np.any(np.diff(windows.ravel()) <= 0)
     ):
         raise ValueError("Expected three ordered, disjoint setup windows")
-    windows = correct_clock(windows, polar_clock)
+    if polar_clock is not None:
+        windows = correct_clock(windows, polar_clock)
     readings = [
         force[(time >= start) & (time <= end) & np.isfinite(force)]
         for start, end in windows
@@ -240,8 +244,12 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
-    if mode == "vibration" and np.any(np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])):
-        raise ValueError("Vibration feedback requires a current, armed rest-gain estimate")
+    if mode == "vibration" and np.any(
+        np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])
+    ):
+        raise ValueError(
+            "Vibration feedback requires a current, armed rest-gain estimate"
+        )
     if mode == "normal_midpoint":
         shift = setup.get("parameters", {}).get("normal_output_shift")
         if (
@@ -249,7 +257,9 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             or not np.isfinite(shift)
             or not np.array_equal(peer[expected, 0] + shift, peer[expected, 1])
         ):
-            raise ValueError("Normal midpoint comparison disagrees with its fixed setup offset")
+            raise ValueError(
+                "Normal midpoint comparison disagrees with its fixed setup offset"
+            )
     if mode == "hold_stable":
         shift = setup.get("parameters", {}).get("normal_output_shift")
         if (
@@ -257,7 +267,9 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             or not isinstance(shift, (int, float))
             or not np.isfinite(shift)
         ):
-            raise ValueError("Hold-stable comparison needs its fixed radius and normal midpoint offset")
+            raise ValueError(
+                "Hold-stable comparison needs its fixed radius and normal midpoint offset"
+            )
     return {
         "feedback_mapping": chosen,
         f"{mode}_corrected_available": corrected,
@@ -265,7 +277,47 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     }
 
 
-def export_xdf(xdf, setup_path, display_path, destination, tolerance):
+def paired_capture_audit(
+    streams, setup, setup_path, polar, polar_time, polar_clock, tolerance
+):
+    inference = polar[:, 3]
+    if not np.isfinite(inference).all() or np.any(
+        correct_clock(inference, polar_clock) > polar_time + tolerance
+    ):
+        raise ValueError("A paired inference time is missing or follows its emission")
+    decoded, captures = {}, {}
+    for role in PAIRED_ROLES:
+        config = setup["paired_inputs"][role]
+        qualified = setup["paired_clock"]["raw_acc"][role]
+        receipts, decoded[role], metadata = recorded_raw_acc(streams, config, tolerance)
+        if (
+            metadata["source_id"] != qualified["source_id"]
+            or not qualified.get("stream_uid")
+            or metadata.get("stream_uid") != qualified["stream_uid"]
+            or config["sample_rate_hz"] != qualified["sample_rate_hz"]
+        ):
+            raise ValueError(f"Expected the clock-qualified {role} raw stream")
+        host_receipts = np.array([packet.received_s for _, packet in decoded[role]])
+        if (
+            np.max(abs(correct_clock(host_receipts, polar_clock) - receipts))
+            > tolerance
+        ):
+            raise ValueError(
+                f"The {role} raw stream disagrees with the paired host clock"
+            )
+        captures[role] = metadata
+    logs = paired_packet_logs(
+        setup_path.parent, setup_path.name.removesuffix(".setup.json")
+    )
+    return {
+        **captures,
+        "feedback_replay": verify_paired_feedback(polar, decoded, logs, setup),
+    }
+
+
+def export_xdf(
+    xdf, setup_path, display_path, destination, tolerance, *, reference_marker_id=None
+):
     if not (np.isfinite(tolerance) and tolerance > 0):
         raise ValueError("The qualified clock tolerance must be positive and finite")
     setup = json.loads(setup_path.read_bytes())
@@ -306,6 +358,28 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     raw_id = setup.get("raw_osc_source_id")
     if raw_id is not None:
         selectors.append({"type": RAW_ACC_TYPE, "source_id": raw_id})
+    paired = setup.get("feedback_mapping") == "paired_rotor"
+    if paired:
+        inputs = setup.get("paired_inputs")
+        if (
+            not isinstance(inputs, dict)
+            or set(inputs) != set(PAIRED_ROLES)
+            or raw_id
+            or compare_id
+        ):
+            raise ValueError(
+                "Paired replay needs both raw inputs from its paired setup"
+            )
+        source_ids = [inputs[role]["raw_osc_source_id"] for role in PAIRED_ROLES]
+        if len(set(source_ids)) != 2:
+            raise ValueError("Paired replay needs distinct raw source IDs")
+        selectors.extend(
+            {"type": RAW_ACC_TYPE, "source_id": source} for source in source_ids
+        )
+    if reference_marker_id:
+        from polar_box_cues import STREAM_TYPE
+
+        selectors.append({"type": STREAM_TYPE, "source_id": reference_marker_id})
     with recording_fingerprint(xdf) as recording_hash:
         streams, _ = load_xdf(
             str(xdf),
@@ -330,8 +404,21 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
         raw_capture["linked_feedback_ticks"] = check_osc_receipts(
             polar, polar_clock, polar_time, receipts, tolerance
         )
+    paired_capture = None
+    if paired:
+        paired_capture = paired_capture_audit(
+            streams, setup, setup_path, polar, polar_time, polar_clock, tolerance
+        )
+    if reference_marker_id:
+        from wearer_control_markers import reference_mark_windows
+
+        setup_windows = reference_mark_windows(streams, reference_marker_id, tolerance)
+        reference_clock = None  # The marker stream is already on the recorder clock.
+    else:
+        setup_windows = setup["windows_lsl_s"]
+        reference_clock = polar_clock
     vernier, anchors, windows = reference_level(
-        vernier_time, force[:, 0], setup["windows_lsl_s"], polar_clock
+        vernier_time, force[:, 0], setup_windows, reference_clock
     )
     swap_age = check_display(
         polar_time, polar[:, 0], display_time, shown, display_clock, scale, tolerance
@@ -436,6 +523,10 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
         report[f"{mode}_comparison"] = comparison
     if raw_capture is not None:
         report["raw_osc_capture"] = raw_capture
+    if paired_capture is not None:
+        report["paired_osc_capture"] = paired_capture
+    if reference_marker_id:
+        report["vernier_reference_marker_id"] = reference_marker_id
     return report
 
 
@@ -444,10 +535,19 @@ def main():
     for argument in ("xdf", "setup", "display", "samples"):
         parser.add_argument(argument, type=Path)
     parser.add_argument("--clock-tolerance-s", required=True, type=float)
+    parser.add_argument(
+        "--reference-marker-id",
+        help="source ID of the dedicated Vernier reference marks",
+    )
     args = parser.parse_args()
     try:
         report = export_xdf(
-            args.xdf, args.setup, args.display, args.samples, args.clock_tolerance_s
+            args.xdf,
+            args.setup,
+            args.display,
+            args.samples,
+            args.clock_tolerance_s,
+            reference_marker_id=args.reference_marker_id,
         )
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")

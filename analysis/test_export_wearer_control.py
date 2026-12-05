@@ -51,11 +51,13 @@ def xdf_stream(
     clocks=True,
     strings=False,
     native_origin=None,
+    uid=None,
 ):
     channels = "".join(f"<channel><label>{label}</label></channel>" for label in labels)
     sample_format = "string" if strings else "double64"
     header = (
         f"<info><name>{kind}</name><type>{kind}</type><source_id>{source_id}</source_id>"
+        f"{f'<uid>{uid}</uid>' if uid else ''}"
         f"<channel_count>{len(labels)}</channel_count><nominal_srate>0</nominal_srate>"
         f"<channel_format>{sample_format}</channel_format><desc><channels>{channels}</channels></desc></info>"
     )
