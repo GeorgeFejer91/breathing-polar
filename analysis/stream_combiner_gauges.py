@@ -20,6 +20,8 @@ TRAVEL_LABELS = ("input_a_mm", "input_b_mm", "carriage_mm")
 CAPSTAN_LABELS = (*TRAVEL_LABELS, "raw_chest_mm", "raw_waist_mm")
 ANGLE_TYPE = "PolarSupportTilt"
 ANGLE_LABELS = ("support_projected_deg",)
+PIVOT_LOAD_TYPE = "PolarPivotLoad"
+PIVOT_LOAD_LABELS = ("carrier_projected_deg", "applied_force_n")
 MAX_REPLY_BYTES = 96
 AUDIT_LABELS = (
     "sequence",
@@ -168,11 +170,19 @@ def capture(
     }
 
 
+def stream_format(labels):
+    if labels == ANGLE_LABELS:
+        return "polar_support_tilt", ANGLE_TYPE, ("deg",)
+    if labels == PIVOT_LOAD_LABELS:
+        return "polar_pivot_load", PIVOT_LOAD_TYPE, ("deg", "N")
+    return "polar_linkage_gauges", TRAVEL_TYPE, ("mm",) * len(labels)
+
+
 def lsl_outlet(pylsl, source_id, budget_ms, labels=TRAVEL_LABELS):
-    angles = labels == ANGLE_LABELS
+    name, kind, units = stream_format(labels)
     stream = pylsl.StreamInfo(
-        "polar_support_tilt" if angles else "polar_linkage_gauges",
-        ANGLE_TYPE if angles else TRAVEL_TYPE,
+        name,
+        kind,
         len(labels),
         0,
         pylsl.cf_double64,
@@ -182,10 +192,10 @@ def lsl_outlet(pylsl, source_id, budget_ms, labels=TRAVEL_LABELS):
     description.append_child_value("timestamp_method", "host_request_reply_midpoint")
     description.append_child_value("max_roundtrip_ms", str(budget_ms))
     channels = description.append_child("channels")
-    for name in labels:
+    for label, unit in zip(labels, units, strict=True):
         channel = channels.append_child("channel")
-        channel.append_child_value("label", name)
-        channel.append_child_value("unit", "deg" if angles else "mm")
+        channel.append_child_value("label", label)
+        channel.append_child_value("unit", unit)
     return pylsl.StreamOutlet(stream)
 
 
@@ -205,6 +215,11 @@ def main():
         "--support-angle",
         action="store_true",
         help="Read one projected support angle in degrees",
+    )
+    gauge_mode.add_argument(
+        "--pivot-load",
+        action="store_true",
+        help="Read weighted-carrier angle and signed applied force",
     )
     cli.add_argument("--duration-s", type=float)
     args = cli.parse_args()
@@ -231,7 +246,9 @@ def main():
     labels = CAPSTAN_LABELS if args.raw_tapes else TRAVEL_LABELS
     if args.support_angle:
         labels = ANGLE_LABELS
-    stream_type = ANGLE_TYPE if args.support_angle else TRAVEL_TYPE
+    if args.pivot_load:
+        labels = PIVOT_LOAD_LABELS
+    _, stream_type, _ = stream_format(labels)
     outlet = lsl_outlet(pylsl, args.source_id, args.max_roundtrip_ms, labels)
     with (
         args.audit_csv.open("x", newline="", encoding="utf-8") as output,

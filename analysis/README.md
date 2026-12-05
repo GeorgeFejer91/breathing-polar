@@ -3613,6 +3613,37 @@ pilots. The [bench load check](../experiment/polar-linkage-bench/README.md#check
 specifies how to apply the modeled torque with the drum position measured
 independently.
 
+### Score a loaded reversal and its fixed-length control
+
+Use `analysis/check_pivot_load.py` with the same XDF, Polar setup and
+marked pair as the [support-tilt reversal scorer](#score-a-reversal-during-matched-support-tilt).
+Add the independent carrier-angle and signed-force stream and supply the
+measured perpendicular lever arm. Multiply recorded newtons by the arm
+in millimeters to obtain mN·m. Specify the target and matching tolerance
+once for the recording. The scorer checks continuous force coverage,
+the signed load against the reversal direction, the timing and size of
+the applied load and the maximum difference between paired load traces.
+The interpolation is for scoring recorded trajectories. The Polar never
+uses the load gauge in its live calculation.
+
+For each qualified pair, save the visible Polar step, control peak,
+independently measured drum step and matched difference. Report a hidden
+reversal when the input moved and the displayed step fell short of
+0.24 mm, while the control showed no false crossing. The matched
+difference remains a diagnostic. Report the first four seconds of the
+marked hold, including Polar range, drift and its change after accounting
+for both independent angles. A force or angle gap leaves the pair
+unqualified. With `--fixed-support`, a brief chassis movement invalidates
+the pair even when the final chassis angle returns to its starting value.
+
+A generated XDF with equal and opposing 0.025 mN·m loads recovered a
+0.48 mm input, a 0.18 mm displayed reversal and a −0.08 mm control
+step for one direction. Subtracting the control would give 0.26 mm.
+The scorer correctly flagged the actual displayed reversal as hidden.
+It also rejected late, mismatched and overshooting loads and missing
+force and carrier samples. The generated XDF verifies the measurement
+path. It supplies no measurements from an assembled mount.
+
 ### Measure support tilt separately from drum travel
 
 Follow the [fixed-strap tilt procedure](../experiment/polar-linkage-bench/README.md#check-support-tilt-with-fixed-strap-length).

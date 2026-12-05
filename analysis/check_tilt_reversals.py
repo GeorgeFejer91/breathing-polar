@@ -66,7 +66,7 @@ def trace_window(source, start, stop):
     return time[inside], values[inside]
 
 
-def compare_support(source, move, control):
+def max_pair_mismatch(source, move, control):
     traces = []
     for marks in (move, control):
         start = marks["change"][0]
@@ -93,7 +93,9 @@ def first_confirmed(time, levels, baseline, direction, max_gap):
     return float(time[confirmed[0] + 2]) if len(confirmed) else None
 
 
-def measure_pair(name, pair, sources, settings, step_tolerance, support_match):
+def measure_pair(
+    name, pair, sources, settings, step_tolerance, support_match, *, fixed_support=False
+):
     direction, move = pair["move"]
     _, control = pair["control"]
     row = {"name": name, "direction": direction, "outcome": "anchor_unavailable"}
@@ -112,6 +114,12 @@ def measure_pair(name, pair, sources, settings, step_tolerance, support_match):
             row[f"{role}_{channel}_coverage"] = coverage
             if full is None:
                 return {**row, "outcome": f"{channel}_unavailable"}
+            if (
+                fixed_support
+                and channel == "support"
+                and full["range"][0] > settings.quiet_angle_deg
+            ):
+                return {**row, "outcome": "support_moved"}
             if (
                 role == "control"
                 and channel == "anchor"
@@ -158,12 +166,12 @@ def measure_pair(name, pair, sources, settings, step_tolerance, support_match):
         return {**row, "outcome": "input_step_unconfirmed"}
 
     support_delta = (step(a["support"]), step(b["support"]))
-    mismatch = compare_support(sources["support"], move, control)
+    mismatch = max_pair_mismatch(sources["support"], move, control)
     row.update(support_steps_deg=support_delta, support_max_mismatch_deg=mismatch)
     if (
         mismatch is None
         or mismatch > support_match
-        or min(map(abs, support_delta)) < settings.min_tilt_deg
+        or (not fixed_support and min(map(abs, support_delta)) < settings.min_tilt_deg)
         or abs(level(a["support"][0]) - level(b["support"][0])) > support_match
         or any(
             state["range"][0] > settings.quiet_angle_deg
@@ -219,6 +227,18 @@ def measure_pair(name, pair, sources, settings, step_tolerance, support_match):
     }
 
 
+def require_pair_tolerances(step_tolerance, support_match, settings):
+    if not (
+        np.isfinite(step_tolerance)
+        and np.isfinite(support_match)
+        and 0 < step_tolerance < DETECTION_MM
+        and 0 < support_match < settings.min_tilt_deg
+    ):
+        raise ValueError(
+            "Use positive matching tolerances below the required strap and support moves"
+        )
+
+
 def score_xdf(
     xdf,
     setup,
@@ -230,15 +250,7 @@ def score_xdf(
     step_tolerance,
     support_match,
 ):
-    if not (
-        np.isfinite(step_tolerance)
-        and np.isfinite(support_match)
-        and 0 < step_tolerance < DETECTION_MM
-        and 0 < support_match < settings.min_tilt_deg
-    ):
-        raise ValueError(
-            "Use positive matching tolerances below the required strap and support moves"
-        )
+    require_pair_tolerances(step_tolerance, support_match, settings)
 
     def evaluate(blocks, setup_end, sources, settings):
         pairs = paired_windows(blocks, setup_end, settings.settle_s)

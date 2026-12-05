@@ -2544,6 +2544,27 @@ on the assembled pivot and verify small, held changes in both directions.
 
 **Sources.** [Reproduce the weighted-pivot comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-a-gravity-weighted-support-under-cord-load) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Bench load check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-cord-load-on-a-weighted-pivot)
 
+### Can the bench detect a breath adjustment that the display hides?
+
+**Plain language.** The bench recording now measures how hard the cord
+pulls while a small movement is made and while the strap stays fixed.
+In a generated recording, the strap moved **0.48 mm** and Polar showed
+only **0.18 mm**. The fixed-length control moved **0.08 mm** the other
+way. Subtracting the control gives a number above the detection threshold,
+but that is more movement than the wearer would have seen. The report
+flags the displayed movement as too small.
+
+**Technical calculation.** Compare independently recorded force, carrier
+angle, drum travel and the emitted Polar level on the same clock. Before
+scoring, check that the move and control have matching load histories
+and that the measured load opposes the motion. The scorer kept the raw
+displayed step and measured variation and drift during the first four
+seconds after the movement. Generated tests also rejected mismatched or
+late loads and missing force or angle readings. Qualification of the
+physical mount still requires a bench recording.
+
+**Sources.** [Reproduce the loaded-reversal check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-a-loaded-reversal-and-its-fixed-length-control) · [Bench recording procedure](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-cord-load-on-a-weighted-pivot)
+
 ### How do late or missing packets affect the back strap signal?
 
 **Plain language.** When we made packets arrive unevenly, the readout using

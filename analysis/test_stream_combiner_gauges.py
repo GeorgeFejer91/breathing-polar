@@ -3,7 +3,13 @@ import io
 import math
 import unittest
 
-from stream_combiner_gauges import capture, poll_frame
+from stream_combiner_gauges import (
+    PIVOT_LOAD_LABELS,
+    PIVOT_LOAD_TYPE,
+    capture,
+    poll_frame,
+    stream_format,
+)
 
 
 class Port:
@@ -132,6 +138,31 @@ class GaugeBridgeTests(unittest.TestCase):
         self.assertEqual(len(pushed), 1)
         self.assertEqual(pushed[0][:4], (1, 3, 2, -8))
         self.assertTrue(math.isnan(pushed[0][4]))
+
+    def test_pivot_load_uses_distinct_units_and_preserves_a_missing_force(self):
+        _, stream_type, units = stream_format(PIVOT_LOAD_LABELS)
+        self.assertEqual(stream_type, PIVOT_LOAD_TYPE)
+        self.assertEqual(units, ("deg", "N"))
+        port = Port([(0.001, b"50,0.12,-0.0005\n"), (0.001, b"51,0.14,NA\n")])
+        pushed = []
+        log = io.StringIO()
+        capture(
+            port,
+            lambda values, stamp: pushed.append(values),
+            log,
+            clock=port.clock,
+            sleep=port.wait,
+            hz=100,
+            budget_s=0.01,
+            duration_s=0.018,
+            first_id=50,
+            labels=PIVOT_LOAD_LABELS,
+        )
+        log.seek(0)
+        rows = list(csv.DictReader(log))
+        self.assertEqual([row["status"] for row in rows], ["accepted", "partial"])
+        self.assertEqual(pushed[0], (0.12, -0.0005))
+        self.assertTrue(math.isnan(pushed[1][1]))
 
 
 if __name__ == "__main__":

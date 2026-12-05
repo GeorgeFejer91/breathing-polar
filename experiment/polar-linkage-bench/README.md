@@ -730,3 +730,26 @@ Report the settled movement and response time for both takes and
 retain the four-second hold checks. In the model, all 444 reversals
 remained visible with 0.025 mN·m of opposing torque. Test larger loads
 to locate the assembled fixture's limit. [Weighted-pivot simulation](../../analysis/README.md#check-a-gravity-weighted-support-under-cord-load)
+
+For automatic scoring, add a `PolarPivotLoad` LSL stream with
+`carrier_projected_deg` and `applied_force_n`. The carrier angle is
+measured in the same sensing plane as `support_projected_deg`. Set force
+polarity so positive torque would raise the reported Polar angle.
+The serial bridge's `--pivot-load` mode expects a fresh reply containing
+`request_id,carrier_projected_deg,applied_force_n` within the request
+window. Use `NA` if a channel is unavailable. Record this stream in the
+same XDF as the support angle, drum and strap gauges, markers and Polar.
+
+```powershell
+uv run analysis/stream_combiner_gauges.py COM7 pivot-load-audit.csv --source-id pivot-load --pivot-load --hz 100 --max-roundtrip-ms 10
+uv run analysis/check_pivot_load.py reversal.xdf back-polar.setup.json --travel-source-id back-gauges --angle-source-id bench-angle --load-source-id pivot-load --marker-source-id tilt-markers --radius-mm 15 --ratio 1.5 --clock-tolerance-s 0.005 --quiet-input-mm 0.02 --quiet-angle-deg 0.05 --min-tilt-deg 0.5 --step-tolerance-mm 0.05 --support-match-deg 0.15 --lever-arm-mm 50 --target-mnm 0.025 --load-tolerance-mnm 0.004 --fixed-support
+```
+
+Choose the port, lever arm and tolerances from the actual hardware.
+The load tolerance applies to measured torque and to the difference
+between the two load histories. Record one target load per scored XDF.
+Use the paired `rise` or `fall` and `still` markers from the shallow
+reversal check. Keep `--fixed-support` for a stationary chassis. Remove
+it when repeating a measured tilt on both takes. Review qualified pairs,
+hidden reversals and false controls, including measurements during each
+four-second hold. [Load scoring details](../../analysis/README.md#score-a-loaded-reversal-and-its-fixed-length-control)

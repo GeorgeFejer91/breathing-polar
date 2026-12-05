@@ -18,7 +18,14 @@ from check_polar_linkage import (
     load_fixture_streams,
 )
 from export_wearer_control import recorded_stream
-from stream_combiner_gauges import ANGLE_LABELS, ANGLE_TYPE, TRAVEL_LABELS, TRAVEL_TYPE
+from stream_combiner_gauges import (
+    ANGLE_LABELS,
+    ANGLE_TYPE,
+    PIVOT_LOAD_LABELS,
+    PIVOT_LOAD_TYPE,
+    TRAVEL_LABELS,
+    TRAVEL_TYPE,
+)
 from wearer_control_markers import STREAM_TYPE, recorded_blocks
 
 
@@ -152,18 +159,28 @@ def score_block(name, holds, sources, settings):
 
 
 def score_fixture_recording(
-    xdf, setup_path, travel_id, angle_id, marker_id, tolerance, settings, evaluate
+    xdf,
+    setup_path,
+    travel_id,
+    angle_id,
+    marker_id,
+    tolerance,
+    settings,
+    evaluate,
+    *,
+    load_id=None,
 ):
     if not np.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("Use a positive finite clock tolerance")
     setup = json.loads(setup_path.read_bytes())
-    streams = load_fixture_streams(
-        xdf,
-        setup,
+    selectors = [
         {"type": TRAVEL_TYPE, "source_id": travel_id},
         {"type": ANGLE_TYPE, "source_id": angle_id},
         {"type": STREAM_TYPE, "source_id": marker_id},
-    )
+    ]
+    if load_id is not None:
+        selectors.append({"type": PIVOT_LOAD_TYPE, "source_id": load_id})
+    streams = load_fixture_streams(xdf, setup, *selectors)
     emitted, level, setup_end, calibration, metadata = fixture_emissions(
         streams, setup_path, tolerance
     )
@@ -181,6 +198,12 @@ def score_fixture_recording(
         "support": (tilt_time, tilt[:, 0]),
         "drum": (time, np.rad2deg(travel[:, 2] / settings.radius_mm)),
     }
+    if load_id is not None:
+        load_time, load, _, residual = recorded_stream(
+            streams, PIVOT_LOAD_TYPE, PIVOT_LOAD_LABELS, tolerance, load_id
+        )
+        gauges.update(carrier=(load_time, load[:, 0]), force=(load_time, load[:, 1]))
+        metadata["load_clock_fit_max_residual_s"] = residual
 
     def score(branch):
         sources = {**gauges, "polar": (emitted, angular_output(branch, calibration))}
