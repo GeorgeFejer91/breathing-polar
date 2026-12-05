@@ -1216,6 +1216,28 @@ At recorded packet delivery, the second row multiplies the usual timing correcti
 
 **Sources.** [Reproduce the packet and motion comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_latency.py) · [Polar SDK sample timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Does chest contact force preserve breath depth better?
+
+**Plain language.** A separate study stacked an accelerometer and two
+contact-force sensors at the same spot on the chest. We compared them
+against a belt around the abdomen. Across 32 reserved recordings, the
+acceleration method reached **r = 0.539**. Adding a vibration correction
+changed it to **0.540**. The better contact-force sensor reached
+**r = 0.402**. None followed both the high and low levels closely in any
+of the 17 qualifying plateau pairs.
+
+**Technical calculation.** We fixed all readouts before evaluating the
+reserved recordings. The vibration correction raised median rise/fall
+gains from 0.662/0.647 to 0.683/0.675, while the rank correlation of
+individual breath depths went from 0.440 to 0.431. The PZT force sensor
+had phase locking of 0.851 and a median absolute phase offset of 34°.
+Even choosing a timing shift afterward only took its median r to 0.554.
+The comparison used a one-axis accelerometer and an abdominal resistive
+belt. Paired H10 and Vernier recordings are still needed to validate
+the intended feedback.
+
+**Sources.** [Reproduce the depth and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-acceleration-and-contact-force-at-the-same-chest-location) · [FOSTER sensor setup and study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12328590/) · [FOSTER recordings](https://osf.io/3u6yb/)
+
 ### Can Polar tell a steady hold from a small movement?
 
 **Plain language.** We taught a detector what stillness looked like on one wearer’s first uncued break, then tested it on the other wearer’s later breaks. The best-performing two-second linear detector recognized **6 of 9** steady windows and mistook **10 of 51** small movements for stillness. Using it to soften the timing adjustment preserved paced agreement with Vernier and left **0 of 12** separate low, steady windows within the display’s steadiness threshold.

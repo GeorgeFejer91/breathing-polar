@@ -1967,6 +1967,76 @@ feedback. These data show the sensitivity of the fixed readings to the
 sensor/reference arrangement. The paired Polar/Vernier wearer-directed
 study remains necessary for validating user control.
 
+### Compare acceleration and contact force at the same chest location
+
+Use the FOSTER CSV archive from [OSF](https://osf.io/3u6yb/). The
+benchmark verifies the version-1 ZIP against its published SHA-256.
+The [source study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12328590/)
+stacked an accelerometer on the two chest contact-force sensors. It
+recorded those signals and a separate abdominal electro-resistive
+belt on the same acquisition clock. This setup compares measurement
+types without changing the chest location.
+
+```powershell
+uv run analysis/benchmark_foster_force.py <FOSTER_dataset_CSV.zip>
+```
+
+Use recordings 1–8 to fix the sign of each sensor and choose the
+acceleration correction. Reserve recordings 9–40. Normalize each
+channel on its own first 5–65 s and use that scale for all later
+measurements. The readouts average only completed 100 ms blocks
+and timestamp them at the end of the block. The contact-force
+comparators use 0.20 s exponential smoothing with the same scale.
+
+To test vibration, average completed 10 ms acceleration blocks.
+Run a causal 5–30 Hz bandpass on that 100 Hz series and compute
+energy in each completed 100 ms block. Subtract the slow estimate
+of log energy from the fast one, with time constants of 1.2 and
+0.3 s. Gate the result by acceleration level change over 0.4 s.
+Keep the correction within ±0.25 setup spans. The main level stays
+uncapped and an exactly steady measured level gets zero correction.
+Compare weights of −1, −0.5, −0.25, 0, 0.25, 0.5 and 1. Select the
+highest development correlation among weights that increase none of
+the four median plateau errors or drift measures by more than 0.02
+spans. The plain gated lead is the fixed comparison.
+
+Score signed r and phase locking from 65–275 s of spontaneous
+breathing, with no change to the recorded timestamps. Compare
+changes in depth at the abdominal belt's trough–peak–trough
+triples. Positive gain at the corresponding turns and the rank
+correlation of per-breath depths are separate measures. Use the
+same reference-only plateau selection as above for high and low
+levels. For a retrospective timing diagnostic, choose the best
+signed correlation over a single shift within ±1.5 s using the
+same overlap for each shift. Keep that diagnostic outside the
+causal readout.
+
+| Readout across 32 reserved recordings | Signed waveform r | Phase locking | Per-breath depth rank r | High-to-low gain |
+|---|---:|---:|---:|---:|
+| Acceleration alone | 0.518 | 0.825 | 0.396 | 0.683 |
+| Acceleration with gated timing | 0.539 | 0.824 | 0.440 | 0.690 |
+| Gated timing plus selected vibration term | 0.540 | 0.829 | 0.431 | 0.688 |
+| PVDF contact force | −0.085 | 0.752 | −0.221 | 0.088 |
+| PZT contact force | 0.402 | 0.851 | 0.137 | 0.726 |
+
+Development selected weight +1 for the vibration term. On the reserved
+recordings the term increased median turn-matched rise/fall gains
+from 0.662/0.647 to 0.683/0.675, while per-breath depth ranking declined.
+The best retrospective shift still gave median r = 0.550 for that
+readout and 0.554 for PZT. The latter had 0.851 phase locking with a
+median absolute phase offset of 34°. These results retain the distinction
+between phase consistency and following the belt on its recorded clock.
+
+Seventeen of the 32 recordings had qualifying high and low belt
+plateaus. The median absolute high/low errors were 1.926/1.241 setup
+spans for gated acceleration, 1.996/1.240 after adding the vibration
+term, and 1.494/1.209 for PZT contact force. No readout was within 0.10
+spans for level and drift on both plateaus of any pair. No readout
+reached unshifted r ≥ 0.90 on any reserved recording. The external
+measurements separate sensor type at a chest location and compare
+against an abdominal resistive belt. The Polar–Vernier experiment
+still needs paired recordings with independently timed holds.
+
 ### Check the Vernier force reference before scoring holds
 
 Record a benchtop XDF using the same raw Vernier `Respiration`/`Force`

@@ -254,7 +254,7 @@ Preserve usable display headroom separately from the signal representation.
 - [x] [Stress-test fixed readouts on independent human plateaus](../analysis/README.md#compare-fixed-readouts-on-independent-human-plateaus).
   Three of six held-out FOSTER records had a qualifying belt plateau pair.
   The gated acceleration estimate recovered gains of 2.01, 0.58 and 1.84
-  and reached median r = 0.080 during spontaneous breathing. The archive
+  and reached median r = 0.080 during spontaneous breathing. On 32 new held-out FOSTER recordings, the [same-site comparison](../analysis/README.md#compare-acceleration-and-contact-force-at-the-same-chest-location) gave r = 0.539 for gated acceleration, 0.540 with vibration, and 0.402 for PZT contact force. No method passed both levels and drift on any of 17 qualified plateau pairs. The archive
   used one chest acceleration axis and an abdominal belt.
 - [x] [Test fixed axis calibration across recorded postures](../analysis/README.md#transfer-a-frozen-breathing-axis-across-postures).
   Penalizing out-of-band setup motion halved simulated lean error but
