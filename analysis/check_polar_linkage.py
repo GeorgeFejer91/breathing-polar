@@ -9,7 +9,14 @@ import json
 from pathlib import Path
 
 import numpy as np
-from export_wearer_control import check_comparison, recorded_stream
+from export_wearer_control import (
+    check_comparison,
+    check_osc_receipts,
+    recorded_raw_acc,
+    recorded_stream,
+)
+from packet_feedback_audit import audit_packet_feedback
+from polar_acc_capture import RAW_ACC_TYPE
 from polar_voluntary_tracker import (
     COMPARISON_TYPE,
     OUTLET_LABELS,
@@ -22,6 +29,7 @@ from score_wearer_control import hold
 
 EDGE_S = 0.5
 HOLD_S = 4.0
+TERMINAL_AVERAGE_S = 0.06
 
 
 def level_to_mm(level, anchors):
@@ -210,11 +218,19 @@ def fixture_emissions(streams, setup_path, tolerance):
 
 def load_fixture_streams(xdf, setup, *gauge_selectors):
     selectors = [{"type": "PolarControl"}, *gauge_selectors]
-    if setup.get("packet_short_check") is not None:
+    packet_setup = setup.get("packet_short_check")
+    if packet_setup is not None:
         source_id = setup.get("comparison_source_id")
         if not isinstance(source_id, str) or not source_id:
             raise ValueError("The Polar comparison requires its recorded source ID")
         selectors.append({"type": COMPARISON_TYPE, "source_id": source_id})
+        if packet_setup.get("packet_inference_logged"):
+            raw_id = setup.get("raw_osc_source_id")
+            if not isinstance(raw_id, str) or not raw_id:
+                raise ValueError(
+                    "Exact packet replay requires its recorded OSC source ID"
+                )
+            selectors.append({"type": RAW_ACC_TYPE, "source_id": raw_id})
     streams, _ = load_xdf(
         str(xdf),
         synchronize_clocks=False,
@@ -224,7 +240,9 @@ def load_fixture_streams(xdf, setup, *gauge_selectors):
     return streams
 
 
-def fixture_packet_comparison(streams, setup, emitted, level, tolerance, score):
+def fixture_packet_comparison(
+    streams, setup, emitted, level, tolerance, score, *, setup_path
+):
     packet_setup = setup.get("packet_short_check")
     if packet_setup is None:
         return {}
@@ -238,15 +256,46 @@ def fixture_packet_comparison(streams, setup, emitted, level, tolerance, score):
     comparison = check_comparison(
         emitted, level, peer_time, peer, packet_setup, "packet_short", tolerance
     )
+    branches = {
+        name: branch
+        for name, branch in zip(SHORT_PACKET_LEVELS, peer.T, strict=True)
+        if name != comparison["feedback_mapping"]
+    }
+    if packet_setup.get("packet_inference_logged"):
+        polar_id = setup_path.name.removesuffix(".setup.json")
+        packet_name = f"{polar_id}.packets.csv"
+        if packet_setup.get("packet_log") != packet_name:
+            raise ValueError("Exact packet replay requires the matching packet log")
+        _, readings, clock, _ = recorded_stream(
+            streams, "PolarControl", OUTLET_LABELS, tolerance, polar_id
+        )
+        if np.any(correct_clock(readings[:, 3], clock) > emitted + tolerance):
+            raise ValueError("A recorded Polar inference time follows its emission")
+        receipts, decoded, capture = recorded_raw_acc(streams, setup, tolerance)
+        check_osc_receipts(readings, clock, emitted, receipts, tolerance)
+        sample_rate = setup["sample_rate_hz"]
+        replay, terminal = audit_packet_feedback(
+            readings,
+            peer,
+            decoded,
+            setup_path.with_name(packet_name),
+            ThreeLevelCalibration(**setup["calibration"]),
+            sample_rate,
+            SHORT_PACKET_LEVELS.index(comparison["feedback_mapping"]),
+            terminal_average_s=TERMINAL_AVERAGE_S,
+        )
+        comparison["exact_replay"] = {
+            **replay,
+            "raw_osc_source_id": capture["source_id"],
+            "terminal_average_samples": max(1, round(TERMINAL_AVERAGE_S * sample_rate)),
+            "terminal_finite_ticks": int(np.isfinite(terminal).sum()),
+        }
+        branches["polar_packet_mean_60ms"] = terminal
     return {
         "packet_comparison": {
             **comparison,
             "comparison_clock_fit_max_residual_s": residual,
-            "alternatives": {
-                name: score(branch)
-                for name, branch in zip(SHORT_PACKET_LEVELS, peer.T, strict=True)
-                if name != comparison["feedback_mapping"]
-            },
+            "alternatives": {name: score(branch) for name, branch in branches.items()},
         }
     }
 

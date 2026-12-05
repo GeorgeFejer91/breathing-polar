@@ -659,9 +659,9 @@ uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-
 
 Add `respyra_polar_comparison` and `respyra_polar_raw_acc` to LabRecorder
 and keep `back-polar.setup.json` and `back-polar.packets.csv` with the XDF.
-The comparison uses identical output ticks and carriage measurements for
-all four readouts. Use the same scoring command below for either recording
-mode.
+The scorer uses identical output ticks and carriage measurements for
+the four live readouts and the 60 ms average reconstructed from the
+recorded batches.
 
 ```powershell
 python analysis/plan_combiner_bench.py mark bench-back-2-to-1/plan.json back-markers.csv
@@ -677,8 +677,11 @@ with the carriage and Polar readings. A missing H10 reading leaves the
 independent gauge result available. The box report checks the actual
 four-second input and carriage holds and reports first- and last-second
 height errors. The waveforms report amplitude, phase and timing at each
-stage on the same recorded clock. For a four-readout run, the result puts
-the three alternate scores under `packet_comparison.alternatives`.
+stage on the same recorded clock. Find the live alternate scores and
+`polar_packet_mean_60ms` under `packet_comparison.alternatives`.
+For a run with exact raw packets and inference times, the
+`packet_comparison.exact_replay` audit verifies the recorded feedback
+before the 60 ms average is scored.
 [Scoring details](../../analysis/README.md#score-the-single-input-back-strap)
 
 ### Record a setup timing mark

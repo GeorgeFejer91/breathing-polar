@@ -759,7 +759,9 @@ def score_xdf(
     if capstan_ratio is not None and "capstan_ratio" not in protocol:
         result["capstans"] = capstan_diagnostics(time, travel, capstan_ratio, result)
     result.update(
-        fixture_packet_comparison(streams, setup, emitted, level, tolerance, score)
+        fixture_packet_comparison(
+            streams, setup, emitted, level, tolerance, score, setup_path=setup_path
+        )
     )
     return result
 

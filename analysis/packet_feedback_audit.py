@@ -6,7 +6,7 @@ import io
 from collections import defaultdict
 
 import numpy as np
-from polar_packet_readout import PACKET_TICK_COLUMNS, packet_readouts
+from polar_packet_readout import PACKET_TICK_COLUMNS, PacketReadout, packet_readouts
 from polar_voluntary_tracker import step_readouts
 
 LEVEL_TOLERANCE = 1e-10
@@ -54,6 +54,24 @@ def read_batches(payload, decoded, inference):
 def verify_packet_feedback(
     polar, comparison, decoded, log_path, calibration, sample_rate, selected
 ):
+    report, _ = audit_packet_feedback(
+        polar, comparison, decoded, log_path, calibration, sample_rate, selected
+    )
+    return report
+
+
+def audit_packet_feedback(
+    polar,
+    comparison,
+    decoded,
+    log_path,
+    calibration,
+    sample_rate,
+    selected,
+    *,
+    terminal_average_s=None,
+):
+    """Verify recorded outputs and optionally compute a direct terminal average."""
     inference = polar[:, 3]
     if not np.isfinite(inference).all() or np.any(np.diff(inference) <= 0):
         raise ValueError("Expected finite, increasing Polar inference times")
@@ -62,14 +80,23 @@ def verify_packet_feedback(
     readouts = packet_readouts(
         calibration, sample_rate, short_comparison=comparison.shape[1] == 4
     )
+    terminal = None
+    if terminal_average_s is not None:
+        terminal = PacketReadout(
+            calibration, sample_rate, lead=False, terminal_average_s=terminal_average_s
+        )
+    readers = readouts if terminal is None else (*readouts, terminal)
     levels = np.full(comparison.shape, np.nan)
     receipts = np.full((len(inference), 2), np.nan)
+    terminal_levels = np.full(len(inference), np.nan) if terminal is not None else None
     for i, tick in enumerate(inference):
         for packet in batches.get(tick, ()):
-            for readout in readouts:
+            for readout in readers:
                 readout.observe_packet(packet)
         levels[i] = step_readouts(readouts, tick)
         receipts[i] = readouts[selected].sample_time, readouts[selected].received
+        if terminal is not None:
+            terminal_levels[i] = terminal.step(tick)
 
     for name, agrees in (
         (
@@ -101,7 +128,7 @@ def verify_packet_feedback(
                 f"Polar packet replay disagrees with recorded {name} at tick {first}"
             )
     finite = np.isfinite(levels)
-    return {
+    report = {
         "verified_ticks": len(inference),
         "verified_finite_ticks": int(finite[:, selected].sum()),
         "consumed_packets": sum(len(batch) for batch in batches.values()),
@@ -112,3 +139,4 @@ def verify_packet_feedback(
         else None,
         "packet_log_sha256": hashlib.sha256(payload).hexdigest(),
     }
+    return report, terminal_levels

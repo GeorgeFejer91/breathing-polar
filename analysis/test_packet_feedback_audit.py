@@ -7,6 +7,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from check_polar_linkage import (
+    fixture_emissions,
+    fixture_packet_comparison,
+    load_fixture_streams,
+)
 from export_wearer_control import export_xdf
 from packet_feedback_audit import PACKET_TICK_COLUMNS, verify_packet_feedback
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE
@@ -113,7 +118,7 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     self.check_replay()
 
-    def test_wearer_export_runs_the_audit_before_writing_samples(self):
+    def write_recording(self):
         root = self.journal.parent
         xdf, samples = root / "session.xdf", root / "samples.csv"
         setup, display = root / "session.setup.json", root / "screen.display.json"
@@ -218,6 +223,10 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                 strings=True,
             )
         )
+        return xdf, setup, display, samples
+
+    def test_wearer_export_runs_the_audit_before_writing_samples(self):
+        xdf, setup, display, samples = self.write_recording()
         journal = self.journal.read_bytes()
         self.journal.write_bytes(journal.replace(b",1.39", b",1.37"))
         with self.assertRaisesRegex(ValueError, "replay disagrees"):
@@ -229,3 +238,27 @@ class PacketFeedbackAuditTests(unittest.TestCase):
             report["raw_osc_capture"]["feedback_replay"]["verified_ticks"], 5
         )
         self.assertEqual(report["linked_display_frames"], 3)
+
+    def test_bench_scores_the_60_ms_mean_from_consumed_packets_after_exact_audit(self):
+        xdf, setup_path, _, _ = self.write_recording()
+        setup = json.loads(setup_path.read_bytes())
+        streams = load_fixture_streams(xdf, setup)
+        emitted, level, _, _, _ = fixture_emissions(streams, setup_path, 0.001)
+        report = fixture_packet_comparison(
+            streams, setup, emitted, level, 0.001, np.copy, setup_path=setup_path
+        )["packet_comparison"]
+        replay = report["alternatives"]["polar_packet_mean_60ms"]
+        before, after = (
+            self.calibration.level(packet.xyz_mg[-12:].mean(axis=0, dtype=float))
+            for _, packet in self.raw[1:]
+        )
+        np.testing.assert_allclose(replay, [np.nan, before, before, after, np.nan])
+        self.assertNotEqual(replay[3], self.peers[3, 2])
+        self.assertEqual(report["exact_replay"]["verified_ticks"], len(self.ticks))
+
+        payload = self.journal.read_bytes()
+        self.journal.write_bytes(payload.replace(b",1.39", b",1.37"))
+        with self.assertRaisesRegex(ValueError, "replay disagrees"):
+            fixture_packet_comparison(
+                streams, setup, emitted, level, 0.001, np.copy, setup_path=setup_path
+            )

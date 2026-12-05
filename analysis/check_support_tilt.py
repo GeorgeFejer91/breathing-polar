@@ -226,7 +226,9 @@ def score_fixture_recording(
         "travel_clock_fit_max_residual_s": travel_error,
         "angle_clock_fit_max_residual_s": tilt_error,
         **score(level),
-        **fixture_packet_comparison(streams, setup, emitted, level, tolerance, score),
+        **fixture_packet_comparison(
+            streams, setup, emitted, level, tolerance, score, setup_path=setup_path
+        ),
     }
 
 

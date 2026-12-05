@@ -339,7 +339,9 @@ def score_xdf(xdf, setup_path, windows_path, source_id, tolerance, **scoring):
         **metadata,
         "travel_clock_fit_max_residual_s": residual,
         **score(level),
-        **fixture_packet_comparison(streams, setup, emitted, level, tolerance, score),
+        **fixture_packet_comparison(
+            streams, setup, emitted, level, tolerance, score, setup_path=setup_path
+        ),
     }
 
 

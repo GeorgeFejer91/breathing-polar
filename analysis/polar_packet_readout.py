@@ -146,7 +146,9 @@ class PolarOscInlet:
                         self.capture(packet, data)
                     except (OSError, RuntimeError) as exc:
                         with self.condition:
-                            self.error = RuntimeError(f"Polar raw capture failed: {exc}")
+                            self.error = RuntimeError(
+                                f"Polar raw capture failed: {exc}"
+                            )
                             self.condition.notify_all()
                         break
 
@@ -194,13 +196,29 @@ class PolarOscInlet:
 class PacketReadout:
     """Track a fixed level from complete packets with optional slope correction."""
 
-    def __init__(self, calibration, sample_rate, *, lead, short=False):
+    def __init__(
+        self, calibration, sample_rate, *, lead, short=False, terminal_average_s=None
+    ):
         if not np.isfinite(sample_rate) or sample_rate <= 0:
             raise ValueError("The configured ACC sample rate must be positive")
+        if terminal_average_s is not None and (
+            lead
+            or short
+            or not np.isfinite(terminal_average_s)
+            or terminal_average_s <= 0
+        ):
+            raise ValueError(
+                "A terminal packet average needs a positive window and direct mode"
+            )
         self.calibration = calibration
         self.sample_rate = sample_rate
         self.lead = lead
         self.short = short
+        self.terminal_count = (
+            max(1, round(terminal_average_s * sample_rate))
+            if terminal_average_s is not None
+            else 0
+        )
         self.short_count = max(1, round(SHORT_AVERAGE_S * sample_rate))
         self.short_block_s = self.short_count / sample_rate
         self.window = max(1, round(AVERAGE_S * sample_rate))
@@ -232,6 +250,14 @@ class PacketReadout:
             self._reset()
             return
         self.received = packet.received_s
+        if self.terminal_count:
+            tail = packet.xyz_mg[-self.terminal_count :]
+            self.average = (
+                tail.mean(axis=0, dtype=float)
+                if len(tail) == self.terminal_count
+                else None
+            )
+            return
         self.recent = np.concatenate((self.recent, packet.xyz_mg))[-self.window :]
         if len(self.recent) < self.window:
             return
@@ -285,6 +311,10 @@ class PacketReadout:
             return None
         if self.average is None:
             return None
+        if self.terminal_count:
+            if np.linalg.norm(self.average) <= 1e-8:
+                return None
+            return float(self.calibration.level(self.average))
         if self.short:
             level = self.calibration.level(self.average)
             adjustment = np.clip(

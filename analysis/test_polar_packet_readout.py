@@ -48,6 +48,17 @@ def readout(lead=True, rate=100, **options):
 
 
 class PacketReadoutTest(unittest.TestCase):
+    def test_terminal_average_stays_fixed_and_requires_the_new_packets_full_tail(self):
+        mean = readout(False, rate=200, terminal_average_s=0.06)
+        mean.observe_packet(packet(0, 100, 0.5))
+        mean.observe_packet(packet(0.18, 100.18, 1.4))
+        self.assertAlmostEqual(mean.step(100.18), 1.4)
+        self.assertAlmostEqual(mean.step(100.21), 1.4)
+        mean.observe_packet(packet(0.235, 100.235, 1.2, n=11))
+        self.assertIsNone(mean.step(100.235))
+        mean.observe_packet(packet(0.295, 100.295, -0.5, n=12))
+        self.assertAlmostEqual(mean.step(100.295), -0.5)
+
     def test_short_branch_tracks_recent_rise_then_retains_an_over_range_hold(self):
         direct, lead = (readout(mode, rate=200, short=True) for mode in (False, True))
         ramp = np.vstack(

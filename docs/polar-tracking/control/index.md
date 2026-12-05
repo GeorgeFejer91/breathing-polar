@@ -3195,6 +3195,27 @@ synchronized Polar and Vernier.
 
 **Sources.** [Reproduce the packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-height-at-the-end-of-each-completed-packet) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_endpoint.py) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
 
+### Can one bench recording compare both Polar averages?
+
+**Plain language.** A single bench recording can now compare the
+**30 ms** and **60 ms** Polar averages against the same displacement
+gauge. It uses the packets the tracker actually processed at each
+update. In a software loopback with a simulated gauge, both averages
+settled at the high and low hold levels.
+
+**Technical calculation.** Match each raw XYZ packet to its recorded
+inference tick and reproduce the four live readouts and their gaps.
+The generated recording reproduced **1,010** ticks with zero error.
+At **200 Hz**, average the last **12 samples** of each confirmed packet,
+then use the same fixed Polar tilt map and score against the gauge on
+the original output clock. Both averages had **931** usable ticks.
+At the high hold, first-second error at the 95th percentile was
+**0.024 mm** with 30 ms and **0.032 mm** with 60 ms. Last-second errors
+for both imposed holds were below **0.001 mm** with either average.
+The physical test still needs the assembled mount and measured travel.
+
+**Sources.** [Record and score the comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-the-single-input-back-strap) · [Exact packet audit code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/packet_feedback_audit.py)
+
 ### How can the bench locate the H10 sensing element?
 
 **Plain language.** The part of the H10 that measures acceleration can

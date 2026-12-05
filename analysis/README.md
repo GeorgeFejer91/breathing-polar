@@ -4571,6 +4571,27 @@ those output streams and a simulated gauge trace scored both four-second
 holds for all four readouts. Final-second error stayed below 0.005 mm
 and the 1.21-second gap in paired coverage stayed visible in the report.
 
+For the [exact packet comparison](#record-the-exact-osc-acceleration-packets-in-the-xdf),
+also record `--record-raw-osc` and retain the matching `.packets.csv`
+beside the setup JSON. The same scoring command checks that the original
+four readouts, their availability, and receipt times can be reproduced
+from the batches actually used at each inference tick. It then scores
+`polar_packet_mean_60ms` under `packet_comparison.alternatives`. Average
+XYZ over the last 60 ms from each confirmed packet, use the same frozen
+tilt map, and retain the result until another packet is processed or the
+last one becomes stale. A packet with too few samples leaves that output
+missing. Compare it with `polar_packet_short`, which is the main result
+if it drove the display. `packet_comparison.exact_replay` gives the audit
+and the 60 ms coverage, including the number of samples in its window.
+
+On a generated 200 Hz, 3:2 loopback fixture the audit reproduced all
+1,010 ticks with zero difference. Both direct averages were finite at
+931 ticks. Both matched the simulated high and low levels within
+0.001 mm in the last second of each hold. At the high hold's first
+second, the 95th-percentile absolute error was 0.024 mm with 30 ms and
+0.032 mm with 60 ms. At the low hold it was 0.039 and 0.047 mm.
+Both methods preserved the same 1.23 s gap in gauge comparison coverage.
+
 The synthetic XDF loopback reported 0.24 mm expected travel, 0.14 mm
 carriage travel and 0.12 mm Polar-equivalent travel for all six reversals.
 It separated the injected 0.10 mm mechanical loss from the 0.02 mm
