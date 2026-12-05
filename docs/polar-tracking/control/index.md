@@ -2238,6 +2238,35 @@ with known inputs. Physical guide-motion measurements are pending.
 
 **Sources.** [Set up the guide-motion test](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#test-center-guide-movement-during-a-hold) · [Read the scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_back_strap_bench.py)
 
+### Does a second strap location help track breath depth?
+
+**Plain language.** Adding a measurement from higher on the back helped
+estimate which breaths were deeper. It also made the displayed peaks
+and troughs less accurate. That matters for feedback. The display can
+follow the rhythm of a breath while showing the wrong height when the
+wearer reaches the top or bottom.
+
+| Measure | Mid-back | With upper back |
+|---|---:|---:|
+| Waveform r | 0.879 | 0.866 |
+| Depth r | 0.734 | 0.767 |
+| Phase locking | 0.949 | 0.960 |
+| Peak error | 0.419 | 0.632 |
+| Trough error | 0.435 | 0.599 |
+
+**Technical calculation.** Screen 17 marker distances and mixtures with
+the same simulated H10 drive and timing. Select the fixed 75% mid-back
+and 25% upper-back mix on eight participants. The table uses medians from
+13 other participants and 236 matched expirations, with errors in setup
+spans. Adding 25% mean flank distance instead reached waveform r = 0.889
+and improved waveform agreement for eight of 13 people. It improved
+depth agreement for seven. At 2:1 the mid-back span cleared readability
+and travel for 12 of 13, compared with 11 for either mix. The measurements
+come from optical markers and spirometry. The straight mid-back span
+remains the first physical comparison.
+
+**Sources.** [Reproduce the placement screen](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_torso_span_placement.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Marker placements](https://www.mdpi.com/1424-8220/26/18/5793)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

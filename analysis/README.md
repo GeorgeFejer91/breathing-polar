@@ -2076,6 +2076,36 @@ set 10 mm farther out. A real 0.12-setup-span width change was 0.671 mm.
 These are geometric and transport simulations with no new paired
 H10–Vernier recording. [Published comparison](../docs/polar-tracking/control/index.md#would-a-straight-span-between-two-back-anchors-work)
 
+**Torso span placement and mixtures.** Run
+`python analysis/benchmark_torso_span_placement.py --data PATH_TO_PARENT`.
+Compare eight distances between physical front and back markers and nine
+fixed positive mixtures. Use the same 2:1, 180 ms H10 transport model
+and five-packet, 90 ms timing adjustment for each route. Freeze each
+route's level and scale using the first 20 seconds of that participant's
+first trial. Spirometry supplies clock registration and evaluation. Rank
+the routes on the first eight participants using equal weights for
+waveform r, depth r, PLV, fall gain agreement, and peak and trough
+agreement. For normalized errors, score agreement as `max(0, 1 − error)`.
+Evaluate the frozen routes on 236 matched expirations in 39 trials from
+the other 13 participants. Take the median trial waveform r and correlate
+all matched breath depths within each person. Then take the median across
+people for both outcomes. The torso shape reconstruction serves as an
+optical comparison and is excluded from selection.
+
+The selection used 75% mid-back width and 25% upper-back width. The held-out
+group medians were waveform r = 0.866, depth r = 0.767, and PLV = 0.960.
+Peak and trough errors were 0.632 and 0.599 setup spans, compared with
+0.419 and 0.435 for mid-back width alone. A separate within-person
+comparison showed waveform r improved in ten of 13 participants, with
+a median improvement of 0.007. The worse peak and trough errors outweighed
+that improvement. The fixed 75% mid-back plus 25% mean flank distance
+reached waveform r = 0.889 and PLV = 0.944. It improved waveform r for
+eight participants and depth r for seven. Mid-back alone cleared setup
+readability and travel for 12 of 13 participants. Both mixtures cleared
+these checks for 11 of 13. Whole-torso optical shape reached r = 0.940
+and depth r = 0.879. The standing archive pairs optics with spirometry
+and has no dedicated hold trial or strapped H10. [Published comparison](../docs/polar-tracking/control/index.md#does-a-second-strap-location-help-track-breath-depth)
+
 **Timing from several completed back-path packets.** Run
 `python analysis/benchmark_packet_trends.py --standing PATH_TO_PARENT`.
 Compare 78 forecasts using 3–11 completed packet means. Test first- and
