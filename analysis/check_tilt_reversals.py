@@ -66,13 +66,14 @@ def trace_window(source, start, stop):
     return time[inside], values[inside]
 
 
-def max_pair_mismatch(source, move, control):
+def max_pair_mismatch(source, move, control, *, before_s=0, hold_s=None):
     traces = []
     for marks in (move, control):
         start = marks["change"][0]
-        stamps, angles = trace_window(source, start, marks["after"][1])
-        valid = np.isfinite(angles)
-        traces.append((stamps[valid] - start, angles[valid]))
+        stop = marks["after"][1] if hold_s is None else marks["after"][0] + hold_s
+        stamps, values = trace_window(source, start - before_s, stop)
+        valid = np.isfinite(values)
+        traces.append((stamps[valid] - start, values[valid]))
     (ta, a), (tb, b) = traces
     if not len(ta) or not len(tb):
         return None

@@ -2770,6 +2770,26 @@ physical mount still requires a bench recording.
 
 **Sources.** [Reproduce the loaded-reversal check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-a-loaded-reversal-and-its-fixed-length-control) · [Bench recording procedure](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-cord-load-on-a-weighted-pivot)
 
+### Did the two runs get the same sideways motion?
+
+**Plain language.** The bench scorer now uses an independent position
+encoder to check that the slide moved the same way during a small strap
+adjustment and its fixed-length control. In generated recordings it
+rejected a stationary control, a shift in the timing of the slide, and
+missing encoder samples. It also caught a false movement that appeared
+after the first second and an adjustment that faded before the hold ended.
+
+**Technical calculation.** Compare encoder positions on the original
+clock from one second before the marked change through the four-second
+hold. Require the measured slide sweep and the difference between the
+two traces to meet the configured tolerances. The Polar readout must
+reach **0.24 mm** in the correct direction for **0.20 s** by one second
+and retain that change at the end. The control must stay clear of sustained
+false movement and end within the threshold. The serial bridge and XDF
+scorer were tested with generated inputs. Physical qualification is pending.
+
+**Sources.** [Recording and scoring procedure](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#record-and-score-the-slide-encoder) · [Scoring definitions and tests](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-matched-sideways-motion-and-the-full-hold)
+
 ### How do late or missing packets affect the back strap signal?
 
 **Plain language.** When we made packets arrive unevenly, the readout using

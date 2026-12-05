@@ -4125,6 +4125,38 @@ It also rejected late, mismatched and overshooting loads and missing
 force and carrier samples. The generated XDF verifies the measurement
 path. It supplies no measurements from an assembled mount.
 
+### Score matched sideways motion and the full hold
+
+Pass the recorded `PolarBenchSlide` source and all three slide tolerances to
+`check_pivot_load.py`. With the original XDF clock fits, independently check
+the slide position from one second before each marked reversal to the end of
+its four-second hold. Reject gaps above `--slide-max-gap-s` and a hold whose
+5th–95th percentile encoder span is below `--min-slide-excursion-mm`. Compare
+observed position histories on the common time grid relative to the marked
+reversal. Reject disagreement above `--slide-match-mm` or a difference in
+hold-start timing greater than `--slide-max-gap-s`. The comparison uses the
+recorded zero and the fixed marker alignment.
+
+Keep the existing independent strap, carrier angle, drum, chassis, and load
+checks. A zero target torque checks for a stable measured preload throughout
+the pair. A pair passes the full-hold score if the Polar trace reaches 0.24 mm in
+the commanded direction for at least 0.20 s by one second, and its median
+in the last second retains at least 0.24 mm. The matched fixed-length control
+must have zero sustained 0.24 mm excursions in either direction and a final
+median change below 0.24 mm. The report includes the first confirmation time,
+the signed final levels, and the original peak and settled movement scores.
+It also counts sustained false movements that first qualify after one second.
+
+Generated XDF tests distinguish matching slides from shifted phase, changed
+position zero, mismatched motion before the reversal, missing encoder samples,
+and stationary controls. They distinguish a sustained late false step from
+a single-sample spike and identify both late and fading reversals. A local
+serial-to-LSL loopback matched the values and timestamps of 36 published
+positions to the audit CSV and recorded 12 missing readings as gaps. A
+physical measurement still requires the assembled fixture and independently
+calibrated gauges.
+[Recording and scoring commands](../experiment/polar-linkage-bench/README.md#record-and-score-the-slide-encoder)
+
 ### Measure support tilt separately from drum travel
 
 Follow the [fixed-strap tilt procedure](../experiment/polar-linkage-bench/README.md#check-support-tilt-with-fixed-strap-length).

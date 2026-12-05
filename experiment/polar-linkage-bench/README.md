@@ -873,3 +873,25 @@ at the longer offset if they can be obtained reproducibly. More damping
 helped under the modeled load with the shorter optical window and reduced
 timely responses under other motion conditions.
 [Combined-motion simulation](../../analysis/README.md#combine-sideways-motion-and-opposing-cord-pull)
+
+#### Record and score the slide encoder
+
+Record an independent position encoder on the same LabRecorder clock as the
+Polar feedback, strap travel, angles, and load. Use millimeters relative to
+one fixed slide datum for both takes. The serial bridge expects replies of
+the form `request_id,slide_mm` or `request_id,NA`. It publishes the
+`PolarBenchSlide` stream with the single channel `slide_mm`.
+
+```powershell
+uv run analysis/stream_combiner_gauges.py COM8 slide-audit.csv --source-id bench-slide --slide-encoder --hz 100 --max-roundtrip-ms 10
+uv run analysis/check_pivot_load.py reversal.xdf back-polar.setup.json --travel-source-id back-gauges --angle-source-id bench-angle --load-source-id pivot-load --marker-source-id tilt-markers --radius-mm 15 --ratio 1.5 --clock-tolerance-s 0.005 --quiet-input-mm 0.02 --quiet-angle-deg 0.05 --min-tilt-deg 0.5 --step-tolerance-mm 0.05 --support-match-deg 0.15 --lever-arm-mm 50 --target-mnm 0.050 --load-tolerance-mnm 0.004 --fixed-support --slide-source-id bench-slide --min-slide-excursion-mm 1.5 --slide-match-mm 0.15 --slide-max-gap-s 0.05
+```
+
+The example excursion is for the ±0.85 mm slide profile. Set the required
+sweep, maximum sample gap, and matching tolerance using the stage and encoder
+measurements. The report checks both trajectories around the marked change
+and throughout the four-second hold. It reports late false movements and
+small adjustments that arrive on time but fall below threshold by the end.
+For the run with steady cord preload, set `--target-mnm 0`. Keep recording
+the force so a change beyond the load tolerance can invalidate the pair.
+[Scoring and generated examples](../../analysis/README.md#score-matched-sideways-motion-and-the-full-hold)

@@ -23,6 +23,8 @@ from stream_combiner_gauges import (
     ANGLE_TYPE,
     PIVOT_LOAD_LABELS,
     PIVOT_LOAD_TYPE,
+    SLIDE_LABELS,
+    SLIDE_TYPE,
     TRAVEL_LABELS,
     TRAVEL_TYPE,
 )
@@ -169,6 +171,7 @@ def score_fixture_recording(
     evaluate,
     *,
     load_id=None,
+    slide_id=None,
 ):
     if not np.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("Use a positive finite clock tolerance")
@@ -180,6 +183,8 @@ def score_fixture_recording(
     ]
     if load_id is not None:
         selectors.append({"type": PIVOT_LOAD_TYPE, "source_id": load_id})
+    if slide_id is not None:
+        selectors.append({"type": SLIDE_TYPE, "source_id": slide_id})
     streams = load_fixture_streams(xdf, setup, *selectors)
     emitted, level, setup_end, calibration, metadata = fixture_emissions(
         streams, setup_path, tolerance
@@ -204,6 +209,12 @@ def score_fixture_recording(
         )
         gauges.update(carrier=(load_time, load[:, 0]), force=(load_time, load[:, 1]))
         metadata["load_clock_fit_max_residual_s"] = residual
+    if slide_id is not None:
+        slide_time, slide, _, residual = recorded_stream(
+            streams, SLIDE_TYPE, SLIDE_LABELS, tolerance, slide_id
+        )
+        gauges["slide"] = (slide_time, slide[:, 0])
+        metadata["slide_clock_fit_max_residual_s"] = residual
 
     def score(branch):
         sources = {**gauges, "polar": (emitted, angular_output(branch, calibration))}

@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy==2.4.2", "pyxdf==1.17.5", "scipy==1.17.0"]
 # ///
-"""Score weighted-pivot reversals and fixed-length controls with measured cord load."""
+"""Score weighted-pivot reversals under measured cord load and optional slide motion."""
 
 import argparse
 import json
@@ -10,19 +10,23 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 from check_polar_combiner import observations
-from check_polar_linkage import HOLD_S
+from check_polar_linkage import EDGE_S, HOLD_S
 from check_support_tilt import (
     fixture_arguments,
     fixture_settings,
     score_fixture_recording,
 )
 from check_tilt_reversals import (
+    DETECTION_MM,
     max_pair_mismatch,
     measure_pair,
     paired_windows,
     require_pair_tolerances,
     trace_window,
 )
+
+CONFIRM_S = 0.20
+EARLY_S = 1.0
 
 
 @dataclass(frozen=True)
@@ -35,10 +39,31 @@ class PivotLoad:
         if not (
             np.isfinite((self.lever_arm_mm, self.target_mnm, self.match_mnm)).all()
             and self.lever_arm_mm > 0
-            and 0 < self.match_mnm < self.target_mnm
+            and self.match_mnm > 0
+            and (self.target_mnm == 0 or self.match_mnm < self.target_mnm)
         ):
             raise ValueError(
-                "Provide a positive lever arm and load tolerance smaller than the target torque"
+                "Provide a positive lever arm and tolerance with a zero target or a target above tolerance"
+            )
+
+
+@dataclass(frozen=True)
+class SlideCheck:
+    source_id: str
+    min_excursion_mm: float
+    match_mm: float
+    max_gap_s: float
+
+    def __post_init__(self):
+        values = (self.min_excursion_mm, self.match_mm, self.max_gap_s)
+        if (
+            not self.source_id.strip()
+            or not np.isfinite(values).all()
+            or not 0 < self.match_mm < self.min_excursion_mm
+            or self.max_gap_s <= 0
+        ):
+            raise ValueError(
+                "Set the slide source, positive gap, and matching tolerance below the minimum excursion"
             )
 
 
@@ -63,7 +88,7 @@ def load_trace(force, marks, settings, load, direction):
     time, values = trace_window(force, change_start, stop)
     signed_load = -direction * (values - zero)
     reaches = np.isfinite(values) & (signed_load >= target)
-    onset = float(time[reaches][0]) if reaches.any() else None
+    onset = float(time[reaches][0]) if load.target_mnm > 0 and reaches.any() else None
     extreme = signed_load[np.isfinite(signed_load)]
     peak = float(np.max(extreme))
     return coverage, {
@@ -78,8 +103,10 @@ def load_trace(force, marks, settings, load, direction):
             and max(before["range"][0], settled["range"][0]) <= load.match_mnm
             and peak <= load.target_mnm + load.match_mnm
             and np.min(extreme) >= -load.match_mnm
-            and onset is not None
-            and onset <= change_end + settings.max_gap_s
+            and (
+                load.target_mnm == 0
+                or (onset is not None and onset <= change_end + settings.max_gap_s)
+            )
         ),
     }
 
@@ -106,8 +133,122 @@ def held_readout(marks, sources, settings):
     return result
 
 
+def slide_motion(encoder, move, control, slide):
+    diagnostics = {}
+    hold_offsets = []
+    for role, marks in (("move", move), ("control", control)):
+        change, after = marks["change"][0], marks["after"][0]
+        stop = after + HOLD_S
+        full_coverage, _ = observe(encoder, change - EARLY_S, stop, slide.max_gap_s)
+        hold_coverage, hold = observe(encoder, after, stop, slide.max_gap_s)
+        _, held_position = trace_window(encoder, after, stop)
+        hold_offsets.append(after - change)
+        diagnostics[role] = {
+            "coverage": full_coverage,
+            "hold_coverage": hold_coverage,
+            "hold_excursion_mm": (
+                None
+                if hold is None
+                else float(
+                    np.ptp(
+                        np.quantile(
+                            held_position[np.isfinite(held_position)], [0.05, 0.95]
+                        )
+                    )
+                )
+            ),
+        }
+    if not all(
+        row["coverage"]["usable"] and row["hold_coverage"]["usable"]
+        for row in diagnostics.values()
+    ):
+        return diagnostics, "slide_unavailable"
+    if (
+        min(row["hold_excursion_mm"] for row in diagnostics.values())
+        < slide.min_excursion_mm
+    ):
+        return diagnostics, "slide_unconfirmed"
+    mismatch = max_pair_mismatch(
+        encoder, move, control, before_s=EARLY_S, hold_s=HOLD_S
+    )
+    hold_difference = abs(hold_offsets[0] - hold_offsets[1])
+    diagnostics.update(
+        max_pair_mismatch_mm=mismatch, hold_onset_mismatch_s=hold_difference
+    )
+    if (
+        mismatch is None
+        or mismatch > slide.match_mm
+        or hold_difference > slide.max_gap_s
+    ):
+        return diagnostics, "slide_mismatch"
+    return diagnostics, None
+
+
+def first_sustained(time, steps, max_gap):
+    qualified = np.flatnonzero(np.isfinite(steps) & (steps >= DETECTION_MM))
+    if len(qualified) < 2:
+        return None
+    breaks = (
+        np.flatnonzero((np.diff(qualified) > 1) | (np.diff(time[qualified]) > max_gap))
+        + 1
+    )
+    for run in np.split(time[qualified], breaks):
+        ends = run[run >= run[0] + CONFIRM_S - 1e-8]
+        if len(ends):
+            return float(ends[0])
+    return None
+
+
+def hold_steps(source, marks, settings, mm_per_degree):
+    before_end = marks["before"][1]
+    hold_end = marks["after"][0] + HOLD_S
+    _, before = trace_window(source, before_end - EDGE_S, before_end)
+    _, final = trace_window(source, hold_end - EARLY_S, hold_end)
+    change_start = marks["change"][0]
+    time, after = trace_window(source, change_start, hold_end)
+    baseline = np.median(before[np.isfinite(before)])
+    return (
+        time - change_start,
+        (after - baseline) * mm_per_degree,
+        float((np.median(final[np.isfinite(final)]) - baseline) * mm_per_degree),
+    )
+
+
+def paired_hold_result(polar, move, control, direction, settings, mm_per_degree):
+    time, steps, final = hold_steps(polar, move, settings, mm_per_degree)
+    confirmed = first_sustained(time, direction * steps, settings.max_gap_s)
+    time, steps, control_final = hold_steps(polar, control, settings, mm_per_degree)
+    responses = [
+        first_sustained(time, sign * steps, settings.max_gap_s) for sign in (-1, 1)
+    ]
+    false_time = min((value for value in responses if value is not None), default=None)
+    timely = confirmed is not None and confirmed <= EARLY_S + 1e-8
+    retained = direction * final >= DETECTION_MM
+    false_control = false_time is not None or abs(control_final) >= DETECTION_MM
+    return {
+        "confirmation_after_command_s": confirmed,
+        "false_confirmation_after_command_s": false_time,
+        "move_final_second_mm": final,
+        "control_final_second_mm": control_final,
+        "timely": timely,
+        "retained": retained,
+        "false_control": false_control,
+        "late_false_control": false_time is not None and false_time > EARLY_S + 1e-8,
+        "passed": timely and retained and not false_control,
+    }
+
+
 def score_pair(
-    name, pair, sources, settings, load, step_tolerance, support_match, *, fixed_support
+    name,
+    pair,
+    sources,
+    settings,
+    load,
+    step_tolerance,
+    support_match,
+    *,
+    fixed_support,
+    slide=None,
 ):
     row = measure_pair(
         name,
@@ -122,6 +263,10 @@ def score_pair(
         return row
     direction, move = pair["move"]
     _, control = pair["control"]
+    if slide is not None:
+        row["slide"], failure = slide_motion(sources["slide"], move, control, slide)
+        if failure is not None:
+            return {**row, "outcome": failure}
     stamps, force = sources["force"]
     torque = stamps, force * load.lever_arm_mm
     row["load"] = {}
@@ -165,6 +310,10 @@ def score_pair(
             )
             * mm_per_degree,
         }
+    if slide is not None:
+        row["full_hold_score"] = paired_hold_result(
+            sources["polar"], move, control, direction, settings, mm_per_degree
+        )
     return {
         **row,
         "outcome": "qualified_load",
@@ -187,6 +336,7 @@ def score_xdf(
     support_match,
     *,
     fixed_support=False,
+    slide=None,
 ):
     require_pair_tolerances(step_tolerance, support_match, settings)
 
@@ -202,11 +352,12 @@ def score_xdf(
                 step_tolerance,
                 support_match,
                 fixed_support=fixed_support,
+                slide=slide,
             )
             for name, pair in pairs.items()
         ]
         qualified = [row for row in results if row["outcome"] == "qualified_load"]
-        return {
+        result = {
             "weighted_pivot_pairs": results,
             "summary": {
                 "recorded_pairs": len(results),
@@ -218,10 +369,21 @@ def score_xdf(
                 "hidden_reversals": sum(row["hidden_reversal"] for row in qualified),
             },
         }
+        if slide is not None:
+            holds = [row["full_hold_score"] for row in qualified]
+            result["summary"].update(
+                full_hold_passes=sum(hold["passed"] for hold in holds),
+                timely_reversals=sum(hold["timely"] for hold in holds),
+                retained_reversals=sum(hold["retained"] for hold in holds),
+                full_hold_false_controls=sum(hold["false_control"] for hold in holds),
+                late_false_controls=sum(hold["late_false_control"] for hold in holds),
+            )
+        return result
 
     return {
         "load_settings": asdict(load),
         "fixed_support": fixed_support,
+        **({"slide_settings": asdict(slide)} if slide is not None else {}),
         **score_fixture_recording(
             xdf,
             setup,
@@ -232,6 +394,7 @@ def score_xdf(
             settings,
             evaluate,
             load_id=load_id,
+            slide_id=slide.source_id if slide is not None else None,
         ),
     }
 
@@ -245,12 +408,29 @@ if __name__ == "__main__":
     cli.add_argument("--load-tolerance-mnm", type=float, required=True)
     cli.add_argument("--step-tolerance-mm", type=float, required=True)
     cli.add_argument("--support-match-deg", type=float, required=True)
+    cli.add_argument("--slide-source-id")
+    cli.add_argument("--min-slide-excursion-mm", type=float)
+    cli.add_argument("--slide-match-mm", type=float)
+    cli.add_argument("--slide-max-gap-s", type=float)
     cli.add_argument(
         "--fixed-support",
         action="store_true",
         help="Require the chassis angle to stay fixed",
     )
     args = cli.parse_args()
+    encoder = (
+        args.slide_source_id,
+        args.min_slide_excursion_mm,
+        args.slide_match_mm,
+        args.slide_max_gap_s,
+    )
+    if any(value is not None for value in encoder) and any(
+        value is None for value in encoder
+    ):
+        cli.error(
+            "Supply --slide-source-id, --min-slide-excursion-mm, --slide-match-mm, and --slide-max-gap-s together"
+        )
+    slide = SlideCheck(*encoder) if args.slide_source_id is not None else None
     report = score_xdf(
         args.xdf,
         args.setup,
@@ -264,5 +444,6 @@ if __name__ == "__main__":
         args.step_tolerance_mm,
         args.support_match_deg,
         fixed_support=args.fixed_support,
+        slide=slide,
     )
     print(json.dumps(report, indent=2, allow_nan=False))

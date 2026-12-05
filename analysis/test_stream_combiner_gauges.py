@@ -6,6 +6,8 @@ import unittest
 from stream_combiner_gauges import (
     PIVOT_LOAD_LABELS,
     PIVOT_LOAD_TYPE,
+    SLIDE_LABELS,
+    SLIDE_TYPE,
     capture,
     poll_frame,
     stream_format,
@@ -163,6 +165,31 @@ class GaugeBridgeTests(unittest.TestCase):
         self.assertEqual([row["status"] for row in rows], ["accepted", "partial"])
         self.assertEqual(pushed[0], (0.12, -0.0005))
         self.assertTrue(math.isnan(pushed[1][1]))
+
+    def test_slide_encoder_keeps_signed_position_and_marks_missing_reads(self):
+        _, stream_type, units = stream_format(SLIDE_LABELS)
+        self.assertEqual(stream_type, SLIDE_TYPE)
+        self.assertEqual(units, ("mm",))
+        port = Port([(0.001, b"50,-0.83\n"), (0.001, b"51,NA\n")])
+        pushed = []
+        log = io.StringIO()
+        capture(
+            port,
+            lambda values, stamp: pushed.append(values),
+            log,
+            clock=port.clock,
+            sleep=port.wait,
+            hz=100,
+            budget_s=0.01,
+            duration_s=0.018,
+            first_id=50,
+            labels=SLIDE_LABELS,
+        )
+        self.assertEqual(pushed, [(-0.83,)])
+        self.assertEqual(
+            [row["status"] for row in csv.DictReader(io.StringIO(log.getvalue()))],
+            ["accepted", "missing_gauges"],
+        )
 
 
 if __name__ == "__main__":

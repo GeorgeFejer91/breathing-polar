@@ -22,6 +22,8 @@ ANGLE_TYPE = "PolarSupportTilt"
 ANGLE_LABELS = ("support_projected_deg",)
 PIVOT_LOAD_TYPE = "PolarPivotLoad"
 PIVOT_LOAD_LABELS = ("carrier_projected_deg", "applied_force_n")
+SLIDE_TYPE = "PolarBenchSlide"
+SLIDE_LABELS = ("slide_mm",)
 CONTACT_TYPE = "PolarSetupContact"
 CONTACT_LABELS = ("contact",)
 MAX_REPLY_BYTES = 96
@@ -177,6 +179,8 @@ def stream_format(labels):
         return "polar_support_tilt", ANGLE_TYPE, ("deg",)
     if labels == PIVOT_LOAD_LABELS:
         return "polar_pivot_load", PIVOT_LOAD_TYPE, ("deg", "N")
+    if labels == SLIDE_LABELS:
+        return "polar_bench_slide", SLIDE_TYPE, ("mm",)
     if labels == CONTACT_LABELS:
         return "polar_setup_contact", CONTACT_TYPE, ("1",)
     return "polar_linkage_gauges", TRAVEL_TYPE, ("mm",) * len(labels)
@@ -212,6 +216,11 @@ def main():
     cli.add_argument("--hz", type=float, default=100)
     cli.add_argument("--max-roundtrip-ms", type=float, default=10)
     gauge_mode = cli.add_mutually_exclusive_group()
+    gauge_mode.add_argument(
+        "--slide-encoder",
+        action="store_true",
+        help="Read the bench slide position in mm",
+    )
     gauge_mode.add_argument(
         "--raw-tapes", action="store_true", help="Read two additional raw tape gauges"
     )
@@ -255,6 +264,8 @@ def main():
         labels = ANGLE_LABELS
     if args.pivot_load:
         labels = PIVOT_LOAD_LABELS
+    if args.slide_encoder:
+        labels = SLIDE_LABELS
     if args.setup_contact:
         labels = CONTACT_LABELS
     _, stream_type, _ = stream_format(labels)
