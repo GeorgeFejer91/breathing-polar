@@ -511,6 +511,24 @@ wearer recording is needed to measure voluntary control.
 
 **Sources.** [Mark and score a pair of box breaths](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-smaller-and-larger-box-breath) · [Verification fixture](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_export_wearer_control.py)
 
+### Can the live display time a paired box-breath test?
+
+**Plain language.** The live display can cue one smaller and one larger
+box breath with the same Polar setup and feedback scale. The wearer rests
+between attempts. Each instruction is timestamped when its frame swaps.
+The dot follows Polar throughout the test, and airflow shows when the
+wearer actually held their breath.
+
+**Technical calculation.** Start each of the four phases from the actual
+software swap and keep its cue visible for at least **4 seconds**. Record
+the depth request and cue timestamps in the same XDF as the fixed-scale
+display, Polar, Vernier and airflow. In a Windows software loopback,
+all **13** markers matched their display swaps and the eight phases ran
+**4.014–4.018 seconds**. The dot went blank during a generated Polar
+dropout. Physical screen timing and wearer-controlled results are pending.
+
+**Sources.** [Record a pair with on-screen cues](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#show-and-record-the-paired-box-cues-on-the-live-display) · [Display implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_control_display.py) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+
 ### Did the strap move farther on deep trials?
 
 **Plain language.** In both wearers, the Vernier belt moved farther in

@@ -209,6 +209,11 @@ Preserve usable display headroom separately from the signal representation.
   The [two meter mappings in replay](../docs/polar-tracking/control/index.md#can-the-wearer-see-movement-past-the-display-range) show a 44.7 s pin at the old upper edge.
   The development meter preserves movement beyond either edge, with the displayed dot recorded separately from the raw signal.
   The [photodiode timing check](../analysis/README.md#check-display-timing-with-a-photodiode) detected known delays in XDF and the optical patch matched the live Windows display stream on rises, a fall, and dropout. Physical screen timing and wearer-directed Polar/Vernier recordings remain pending.
+- [x] [Mark the paired box instructions on their display swaps](../analysis/README.md#show-and-record-the-paired-box-cues-on-the-live-display).
+  Windows loopback matched all 13 markers to swaps while the dot continued
+  to follow the independent Polar input. Synthetic XDF review and scoring
+  used those phase commands. Collect a paired wearer take with airflow and
+  retain the separate uncued pace block.
 - [x] [Export a shared-clock wearer-control recording](../analysis/README.md#prepare-a-wearer-control-xdf-for-scoring).
   An XDF fixture with separate clocks verified independent Vernier setup
   scaling, display-to-emission linkage, clipping, dropout, and scoring an

@@ -2,10 +2,54 @@ import itertools
 import math
 import unittest
 
+from polar_box_cues import BoxPresentation
 from polar_control_display import DisplayScale
+from wearer_control_markers import MarkerProtocol
 
 
 class PolarDisplayTest(unittest.TestCase):
+    def test_paired_box_markers_follow_actual_swaps_and_leave_holds_unverified(self):
+        box = BoxPresentation("larger-first")
+        markers = MarkerProtocol()
+
+        def display(draw, swap):
+            cue = box.frame(draw, ready=True)
+            self.assertIsNotNone(cue.marker)
+            markers.accept(swap, cue.marker)
+            box.swapped(cue, swap)
+            return cue
+
+        box.request_start()
+        self.assertIsNone(box.frame(1.0, ready=False).marker)
+        for start, depth in ((10.0, "larger"), (40.0, "smaller")):
+            box.request_start()
+            self.assertIn(depth, display(start - 0.01, start).text.lower())
+            self.assertIsNone(box.frame(start + 3.99, ready=True).marker)
+            display(start + 4.0, start + 4.02)
+            self.assertIsNone(box.frame(start + 8.0, ready=True).marker)
+            display(start + 8.02, start + 8.04)
+            display(start + 12.05, start + 12.06)
+            display(start + 16.07, start + 16.08)
+            self.assertIsNone(box.frame(start + 16.5, ready=True).marker)
+            display(start + 17.09, start + 17.10)
+        display(57.12, 57.13)
+        self.assertTrue(box.complete)
+        larger, smaller = markers.finished()
+        for trial, start, depth in (
+            (larger, 10.0, "larger"),
+            (smaller, 40.0, "smaller"),
+        ):
+            self.assertEqual(
+                trial["box_depth"],
+                {"pair_id": "box-1", "requested_depth": depth, "cue_s": start},
+            )
+            high, low = trial["opportunities"]
+            self.assertEqual((high["label"], low["label"]), ("high", "low"))
+            self.assertEqual(high["start_mark_s"], start + 4.02)
+            self.assertEqual(low["end_mark_s"], start + 16.08)
+            self.assertIsNone(low["review"])
+            self.assertGreater(trial["end_s"], low["end_mark_s"])
+
     def test_wide_drum_travel_keeps_full_display_gain_at_the_same_viewport(self):
         legacy = DisplayScale(-1, 2, 0.25, mapping="compressed")
         scale = DisplayScale(

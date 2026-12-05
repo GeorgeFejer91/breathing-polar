@@ -6847,6 +6847,41 @@ through the full cycle and until the last measured hold ends. Mark and
 independently review one high and one low hold in each block. The marker
 reaches the analysis through the XDF and stays outside the Polar tracker.
 
+#### Show and record the paired box cues on the live display
+
+```powershell
+uv run analysis/polar_control_display.py --source-id session-polar --csv session-display.csv --box-order smaller-first
+```
+
+Use `larger-first` for the other order. This mode supplies its own
+`respyra_wearer_markers` outlet. Select it in LabRecorder with source ID
+`session-display-markers` and keep its CSV alongside the display CSV
+and sidecar. Start the recording before the Polar setup and use that marker
+source ID for the live preflight and blinded review. Once the meter is
+live and the recording streams are subscribed, press **Space** to start
+the first attempt. Let the wearer rest at their own pace, then press
+**Space** for the second attempt. Wait for **Pair recorded** before closing.
+
+The requested depth appears with the inhale cue. Each phase stays visible
+for at least four seconds from its first software swap. After the cue to
+return to normal breathing, the recording leaves at least one extra
+second to observe the low hold ending.
+The phase and depth markers use the same local LSL timestamp as the
+corresponding software swap. They are instructions and approximate review
+windows. A reviewer still marks the actual hold and verifies it from
+independent airflow. The dot uses the live Polar reading on its fixed
+scale throughout. For a free-pace block, use the display and the
+[manual marker procedure](#record-and-review-wearer-control-events).
+
+In a Windows loopback, all 13 phase, block and completion markers matched
+their software swaps. All eight timed phases lasted 4.014–4.018 seconds.
+An imposed signal gap blanked the dot while the cue continued. A separate
+synthetic XDF exercised review and paired-depth scoring with the displayed
+phase markers. Physical display timing and wearer behavior remain to be
+measured.
+
+#### Read the paired depth scores
+
 The scorer's `paired_box_depth` output compares the larger-request trace
 minus the smaller-request trace at the same time from the two cues. It
 uses the native Vernier ticks of the smaller attempt and the latest

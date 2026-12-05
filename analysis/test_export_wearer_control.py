@@ -886,13 +886,12 @@ class WearerExportTest(unittest.TestCase):
                 airflow[(time >= cue + offset) & (time <= cue + offset + 4)] = 0
             markers.extend(
                 (
-                    (cue - 0.5, f"block seated {depth}"),
-                    (cue, f"box-start A {depth}"),
-                    (cue + 4, "hold high"),
-                    (cue + 8, "end"),
-                    (cue + 12, "hold low"),
-                    (cue + 16, "end"),
-                    (cue + 16.5, "end"),
+                    (cue, f"present-box A {depth}"),
+                    (cue + 4, "box-phase high"),
+                    (cue + 8, "box-phase exhale"),
+                    (cue + 12, "box-phase low"),
+                    (cue + 16, "box-phase rest"),
+                    (cue + 16.5, "box-phase end"),
                 )
             )
         markers.append((46, "complete"))

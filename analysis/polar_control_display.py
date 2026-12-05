@@ -9,9 +9,17 @@ import csv
 import json
 import math
 import sys
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
+from polar_box_cues import (
+    BOX_ORDERS,
+    CHANNEL,
+    STREAM_NAME,
+    STREAM_TYPE,
+    BoxPresentation,
+)
 from polar_voluntary_tracker import OUTLET_LABELS, OUTLET_NAME
 
 DISPLAY_STREAM = "respyra_polar_display"
@@ -172,7 +180,18 @@ def photodiode_is_bright(level):
     return level is not None and math.isfinite(level) and level >= 0.5
 
 
-def paint_meter(window, scale, frame, *, photodiode_patch=False):
+def fit_cue_text(font, text, width):
+    from PySide6.QtGui import QFontMetricsF
+
+    measured = QFontMetricsF(font).horizontalAdvance(text)
+    if measured > width:
+        font.setPixelSize(max(14, int(font.pixelSize() * width / measured)))
+    return font
+
+
+def paint_meter(
+    window, scale, frame, *, photodiode_patch=False, cue=None, hint="Esc to finish"
+):
     from PySide6.QtCore import QPointF, QRectF, Qt
     from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 
@@ -183,11 +202,14 @@ def paint_meter(window, scale, frame, *, photodiode_patch=False):
     painter.setPen(QColor("#eaf3f0"))
     heading = QFont("Segoe UI")
     heading.setPixelSize(max(20, round(h * 0.042)))
+    title = "Breathing feedback" if cue is None else cue.text
+    if cue is not None:
+        fit_cue_text(heading, title, w - 24)
     painter.setFont(heading)
     painter.drawText(
         QRectF(0, 0.04 * h, w, 0.10 * h),
         Qt.AlignmentFlag.AlignCenter,
-        "Breathing feedback",
+        title,
     )
     top, bottom = h * METER_TOP, h * METER_BOTTOM
     left, right = w * 0.20, w * 0.72
@@ -239,8 +261,10 @@ def paint_meter(window, scale, frame, *, photodiode_patch=False):
         QRectF(0, h * 0.84, w, 0.07 * h), Qt.AlignmentFlag.AlignCenter, level_text
     )
     painter.setPen(QColor("#b7c8c0"))
+    if cue is not None:
+        painter.setFont(fit_cue_text(QFont(label), hint, w - 24))
     painter.drawText(
-        QRectF(0, h * 0.92, w, 0.06 * h), Qt.AlignmentFlag.AlignCenter, "Esc to finish"
+        QRectF(0, h * 0.92, w, 0.06 * h), Qt.AlignmentFlag.AlignCenter, hint
     )
     if photodiode_patch:
         color = "#ffffff" if photodiode_is_bright(frame.level) else "#000000"
@@ -258,6 +282,9 @@ def run_display(
     duration=None,
     fullscreen=False,
     photodiode_patch=False,
+    box=None,
+    marker_outlet=None,
+    marker_writer=None,
 ):
     from pylsl.util import LostError
     from PySide6.QtCore import QSize, Qt, QTimer
@@ -270,13 +297,19 @@ def run_display(
             self.latest_level = math.nan
             self.latest_time = math.nan
             self.painted_frame = None
+            self.painted_cue = None
             self.logged_swaps = 0
+            self.box_markers = 0
+            self.box_ready = False
             self.write_failure = None
             self.frameSwapped.connect(self.log_swap)
 
         def keyPressEvent(self, event):
             if event.key() == Qt.Key.Key_Escape:
                 self.close()
+            elif box is not None and event.key() == Qt.Key.Key_Space:
+                if self.box_ready and not event.isAutoRepeat():
+                    box.request_start()
             else:
                 super().keyPressEvent(event)
 
@@ -290,12 +323,36 @@ def run_display(
             if stamps:
                 self.latest_level = samples[-1][0]
                 self.latest_time = stamps[-1]
-            frame = scale.frame(self.latest_level, self.latest_time, clock())
-            paint_meter(self, scale, frame, photodiode_patch=photodiode_patch)
+            drawn_at = clock()
+            frame = scale.frame(self.latest_level, self.latest_time, drawn_at)
+            cue, hint = None, "Esc to finish"
+            if box is not None:
+                self.box_ready = (
+                    frame.level is not None
+                    and marker_outlet.have_consumers()
+                    and outlet.have_consumers()
+                )
+                cue = box.frame(drawn_at, ready=self.box_ready)
+                if box.phase is None and box.attempt < len(box.order):
+                    hint = (
+                        "Space to begin · Esc to finish"
+                        if self.box_ready
+                        else "Waiting for feedback and LabRecorder"
+                    )
+            paint_meter(
+                self,
+                scale,
+                frame,
+                photodiode_patch=photodiode_patch,
+                cue=cue,
+                hint=hint,
+            )
             self.painted_frame = frame
+            self.painted_cue = cue
 
         def log_swap(self):
             frame, self.painted_frame = self.painted_frame, None
+            cue, self.painted_cue = self.painted_cue, None
             if frame is None:
                 return
             swapped_at = clock()
@@ -315,6 +372,14 @@ def run_display(
                     else [frame.level, int(frame.clipped), frame.emitted_at],
                     timestamp=swapped_at,
                 )
+                if cue is not None and cue.marker is not None:
+                    self.box_markers += 1
+                    payload = json.dumps(
+                        {"sequence": self.box_markers, "command": cue.marker}
+                    )
+                    marker_writer.writerow((swapped_at, payload))
+                    marker_outlet.push_sample([payload], timestamp=swapped_at)
+                    box.swapped(cue, swapped_at)
             except (OSError, RuntimeError) as error:
                 self.write_failure = error
                 QGuiApplication.exit(1)
@@ -344,6 +409,8 @@ def run_display(
         raise RuntimeError("Display recording failed") from window.write_failure
     if not window.logged_swaps:
         raise RuntimeError("The display produced no recorded buffer swaps")
+    if box is not None and not box.complete:
+        raise RuntimeError("The box pair ended before both attempts were recorded")
     return result
 
 
@@ -351,7 +418,10 @@ def main(args, scale):
     import pylsl
 
     sidecar = args.csv.with_suffix(".display.json")
-    if args.csv.exists() or sidecar.exists():
+    box = BoxPresentation(args.box_order) if args.box_order else None
+    marker_path = args.csv.with_name(f"{args.csv.stem}-markers.csv") if box else None
+    paths = (args.csv, sidecar, marker_path) if box else (args.csv, sidecar)
+    if any(path.exists() for path in paths):
         raise SystemExit(
             "Use a new display filename. Existing recordings are preserved."
         )
@@ -396,11 +466,31 @@ def main(args, scale):
             metadata["outer_margin_spans"] = scale.outer_margin_spans
         if args.photodiode_patch:
             metadata["photodiode_patch"] = True
-        with sidecar.open("x", encoding="utf-8") as file:
-            json.dump(metadata, file, indent=2)
-        with args.csv.open("x", encoding="utf-8", newline="", buffering=1) as file:
+        with ExitStack() as recordings:
+            marker_outlet, marker_writer = None, None
+            if box is not None:
+                marker_info = pylsl.StreamInfo(
+                    STREAM_NAME, STREAM_TYPE, 1, 0, pylsl.cf_string, marker_path.stem
+                )
+                marker_info.desc().append_child("channels").append_child(
+                    "channel"
+                ).append_child_value("label", CHANNEL)
+                marker_outlet = pylsl.StreamOutlet(marker_info)
+                marker_file = recordings.enter_context(
+                    marker_path.open("x", encoding="utf-8", newline="", buffering=1)
+                )
+                marker_writer = csv.writer(marker_file)
+                marker_writer.writerow(("lsl_timestamp_s", "marker"))
+                metadata.update(
+                    box_order=args.box_order, box_marker_source_id=marker_path.stem
+                )
+            file = recordings.enter_context(
+                args.csv.open("x", encoding="utf-8", newline="", buffering=1)
+            )
             writer = csv.writer(file)
             writer.writerow(("time_s", "source", "level", "clipped"))
+            with sidecar.open("x", encoding="utf-8") as file:
+                json.dump(metadata, file, indent=2)
             return run_display(
                 inlet,
                 outlet,
@@ -410,6 +500,9 @@ def main(args, scale):
                 duration=args.duration_s,
                 fullscreen=args.fullscreen,
                 photodiode_patch=args.photodiode_patch,
+                box=box,
+                marker_outlet=marker_outlet,
+                marker_writer=marker_writer,
             )
     finally:
         inlet.close_stream()
@@ -450,6 +543,11 @@ if __name__ == "__main__":
     cli.add_argument("--max-age-s", type=float, default=0.25)
     cli.add_argument("--duration-s", type=float)
     cli.add_argument("--fullscreen", action="store_true")
+    cli.add_argument(
+        "--box-order",
+        choices=BOX_ORDERS,
+        help="show and mark one pair of box breaths in this depth order",
+    )
     cli.add_argument(
         "--photodiode-patch",
         action="store_true",

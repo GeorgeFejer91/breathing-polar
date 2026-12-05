@@ -142,6 +142,13 @@ compare both attempts by elapsed cue time and by their independently
 verified high and low plateaus. [Paired box-breath scoring](../analysis/README.md#compare-a-smaller-and-larger-box-breath)
 [Pilot repeat comparison](../analysis/README.md#does-polar-follow-differences-between-two-attempts-at-the-same-cue)
 
+The [optional on-screen box cues](../analysis/README.md#show-and-record-the-paired-box-cues-on-the-live-display)
+record the requested depth and phase at the display's software swap.
+Select the counterbalanced order before the take and start each attempt
+after a comfortable rest. Use the display's marker source for review and
+retain the actual airflow-based onset and end of each hold. Use uncued
+feedback and manual markers for the separate free-pace block.
+
 In the separate development block, compare the ordinary lower-sternum
 placement with a midline position approximately 4 cm below the xiphoid
 and a reproducible lateral placement, if each can be fitted without

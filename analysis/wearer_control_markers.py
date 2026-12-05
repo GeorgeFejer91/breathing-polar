@@ -14,13 +14,11 @@ import numpy as np
 from convert_xdf_to_csv import channel_labels
 from export_wearer_control import recorded_stream
 from polar_acc_capture import RAW_ACC_TYPE
+from polar_box_cues import BOX_PHASES, CHANNEL, STREAM_NAME, STREAM_TYPE
 from polar_voluntary_tracker import COMPARISON_TYPE
 from pyxdf import load_xdf
 from wearer_control_identity import recording_fingerprint, sha256_file
 
-STREAM_NAME = "respyra_wearer_markers"
-STREAM_TYPE = "WearerMarkers"
-CHANNEL = "Marker"
 REVIEW_SCHEMA = "wearer-control-review-v1"
 COMMANDS = (
     "block <condition> <name> | cycles <condition> <name> | "
@@ -39,6 +37,65 @@ class MarkerProtocol:
         self.last_time = -np.inf
         self.sequence = 0
         self.complete = False
+        self.presented_phase = None
+
+    def start_block(self, stamp, condition, name, *, score_cycles=False):
+        if self.block is not None or not name:
+            raise ValueError(
+                "Start a new block with a condition and name after ending the current block"
+            )
+        self.block = {
+            "name": name,
+            "condition": condition,
+            "score_cycles": score_cycles,
+            "start_s": stamp,
+            "cues": [],
+            "opportunities": [],
+        }
+
+    def start_opportunity(self, stamp, kind, label):
+        if self.opportunity is not None:
+            raise ValueError("End the current opportunity before opening another")
+        self.opportunity = {
+            "kind": kind,
+            "label": label,
+            "start_mark_s": stamp,
+            "review": None,
+        }
+
+    def end_interval(self, stamp):
+        if self.opportunity is not None:
+            self.opportunity["end_mark_s"] = stamp
+            self.block["opportunities"].append(self.opportunity)
+            self.opportunity = None
+        else:
+            self.block["end_s"] = stamp
+            self.blocks.append(self.block)
+            self.block = None
+
+    def mark_box_start(self, stamp, pair, depth):
+        self.block["box_depth"] = {
+            "pair_id": pair,
+            "requested_depth": depth,
+            "cue_s": stamp,
+        }
+
+    def present_box_phase(self, stamp, phase):
+        if (
+            self.presented_phase is None
+            or phase != BOX_PHASES[BOX_PHASES.index(self.presented_phase) + 1]
+        ):
+            raise ValueError("Expected the next displayed box phase")
+        if self.opportunity is not None:
+            self.end_interval(stamp)
+        if phase == "end":
+            self.end_interval(stamp)
+            self.presented_phase = None
+            return
+        self.block["cues"].append({"time_s": stamp, "label": phase})
+        if phase in ("high", "low"):
+            self.start_opportunity(stamp, "hold", phase)
+        self.presented_phase = phase
 
     def accept(self, stamp, line):
         if self.complete or not np.isfinite(stamp) or stamp <= self.last_time:
@@ -49,20 +106,24 @@ class MarkerProtocol:
             if self.block is not None or not self.blocks:
                 raise ValueError("End all blocks before closing the session")
             self.complete = True
+        elif command == "box-phase":
+            self.present_box_phase(stamp, text)
+        elif self.presented_phase is not None:
+            raise ValueError("Finish the displayed box before entering manual markers")
+        elif command == "present-box":
+            fields = text.split()
+            if len(fields) != 2 or fields[1] not in ("smaller", "larger"):
+                raise ValueError("Supply the box pair ID and smaller or larger")
+            pair, depth = fields
+            self.start_block(stamp, "box", f"Box breath {depth}")
+            self.mark_box_start(stamp, pair, depth)
+            self.block["cues"].append({"time_s": stamp, "label": "inhale"})
+            self.presented_phase = "inhale"
         elif command in ("block", "cycles"):
             condition, _, name = text.partition(" ")
-            if self.block is not None or not name.strip():
-                raise ValueError(
-                    "Start a new block with a condition and name after ending the current block"
-                )
-            self.block = {
-                "name": name.strip(),
-                "condition": condition,
-                "score_cycles": command == "cycles",
-                "start_s": stamp,
-                "cues": [],
-                "opportunities": [],
-            }
+            self.start_block(
+                stamp, condition, name.strip(), score_cycles=command == "cycles"
+            )
         elif self.block is None:
             raise ValueError("Start a block before marking an event or ending")
         elif command == "box-start":
@@ -73,31 +134,13 @@ class MarkerProtocol:
                 raise ValueError("Mark the box start only once per block")
             if self.opportunity is not None or self.block["opportunities"]:
                 raise ValueError("Mark the box start before its opportunities")
-            self.block["box_depth"] = {
-                "pair_id": fields[0],
-                "requested_depth": fields[1],
-                "cue_s": stamp,
-            }
+            self.mark_box_start(stamp, *fields)
         elif command == "cue" and text:
             self.block["cues"].append({"time_s": stamp, "label": text})
         elif command in ("hold", "transition") and text:
-            if self.opportunity is not None:
-                raise ValueError("End the current opportunity before opening another")
-            self.opportunity = {
-                "kind": command,
-                "label": text,
-                "start_mark_s": stamp,
-                "review": None,
-            }
+            self.start_opportunity(stamp, command, text)
         elif command == "end" and not text:
-            if self.opportunity is not None:
-                self.opportunity["end_mark_s"] = stamp
-                self.block["opportunities"].append(self.opportunity)
-                self.opportunity = None
-            else:
-                self.block["end_s"] = stamp
-                self.blocks.append(self.block)
-                self.block = None
+            self.end_interval(stamp)
         else:
             raise ValueError(COMMANDS)
         self.last_time = stamp
