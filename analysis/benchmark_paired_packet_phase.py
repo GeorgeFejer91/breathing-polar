@@ -59,16 +59,17 @@ def packet_phase_replay(
     geometry,
     *,
     seed=None,
+    offsets_mg=(0, 0),
 ):
     mount, _, calibration = geometry
     motion = (rotate_in_plane(apparent, travel / ROTOR_RADIUS_MM), apparent @ mount)
     phases = rotor_phase, (rotor_phase + relative_phase) % COUNT
     events = []
     rng = np.random.default_rng(seed)
-    for role, (vector, phase, delay) in enumerate(
-        zip(motion, phases, delays, strict=True)
+    for role, (vector, phase, delay, offset) in enumerate(
+        zip(motion, phases, delays, offsets_mg, strict=True)
     ):
-        native = np.repeat(vector, round(DT * RATE), axis=0)
+        native = np.repeat(vector + offset, round(DT * RATE), axis=0)
         if seed is not None:
             native += rng.normal(0, NOISE_MG, native.shape)
         events.extend(scheduled_packets(np.rint(native), phase, delay, offset_s, role))

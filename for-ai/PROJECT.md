@@ -339,6 +339,11 @@ Preserve usable display headroom separately from the signal representation.
   Forced overlap left zero of twelve complete holds at every offset.
   The clock report measures phase early and late. Use it during the next
   two-H10 physical qualification before wearer testing.
+- [x] [Test fixed acceleration offsets in the paired setup](../analysis/README.md#check-fixed-accelerometer-offsets-in-the-paired-setup).
+  Fitting six stationary poses lowered simulated settled hold p95 error
+  from 0.216 to 0.062 mm at the imposed offsets. A 2° support shift after
+  setup restored 0.544 mm of error at a reserved locked pose. Check both
+  neutral and independent high and low holds on the locked mount and gauge.
 - [x] [Compare local leads using only co-timed Polar samples](../analysis/README.md#check-a-short-lead-from-paired-samples-that-already-arrived).
   The 40 ms lead raised reserved aligned waveform r from 0.865 to 0.872
   while phase locking fell from 0.868 to 0.812 and depth r decreased.

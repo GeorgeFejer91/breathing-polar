@@ -3074,6 +3074,26 @@ voluntary control remain open until paired wearer testing.
 
 **Sources.** [Reproduce the two-sensor alignment comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#align-two-polar-accelerometers-using-locked-poses) · [Rotation fit](https://doi.org/10.1107/S0567739476001873) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### Can sensor offsets move the Polar trace during a hold?
+
+**Plain language.** A constant error in a Polar's acceleration
+measurements can make the display move when the support tilts and the
+strap length stays fixed. In the simulation, estimating each sensor's
+offset from six stationary orientations reduced the 95th percentile
+error across high and low holds from **0.216 to 0.062 mm**.
+
+**Technical calculation.** Fit a sphere to the six stationary XYZ
+measurements from each sensor. Subtract their fitted centers before
+fitting support rotation and the rotor's three-mark scale. With imposed
+sensor offsets, maximum error on twelve separate locked poses fell from
+**0.593 to 0.016 mm**. Moving the support sensor 2° after setup raised
+that error to **0.544 mm**. Estimated waveform correlation stayed at
+**0.865** against recorded spirometry. The holds used simulated motion
+and sensor offsets. Test the assembled mount at known heights before
+using this correction in a wearer session.
+
+**Sources.** [Run the offset comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-fixed-accelerometer-offsets-in-the-paired-setup) · [Stationary IMU calibration study](https://albertopretto.altervista.org/papers/tpm_icra2014.pdf) · [Standing camera and spirometer study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/)
+
 ### How can we check that two Polars agree on time?
 
 **Plain language.** Lock the sensors together and tap the mount in the

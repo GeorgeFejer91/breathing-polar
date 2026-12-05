@@ -198,6 +198,12 @@ of the mount. Use the same Polar-only wearer setup and concurrent Vernier
 and airflow to assess wearable feedback in a separate recording.
 [Physical Polar mount check](../analysis/README.md#check-a-physical-expansion-to-tilt-mount)
 
+For a paired mount, use [the fixed-offset comparison](../analysis/README.md#check-fixed-accelerometer-offsets-in-the-paired-setup)
+to plan a bench check with the drum locked at neutral in several separate
+orientations. Also test known high and low holds on a displacement gauge.
+Repeat the separate locked check after a remount. The offset correction
+is currently a simulated candidate for that comparison.
+
 For the development comparison, the optional posture setup records four
 lean captures at the instructed middle level. Review the parallel Vernier
 and airflow traces for changes in chest level during these captures.

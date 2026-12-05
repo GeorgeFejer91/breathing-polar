@@ -4812,6 +4812,45 @@ isolation on the single-sensor fixture first. A paired bench comparison would
 need independent drum travel and a measured clock mapping between the H10s.
 Live Vernier agreement and voluntary control still require paired wearer data.
 
+### Check fixed accelerometer offsets in the paired setup
+
+```powershell
+python analysis/benchmark_paired_sensor_bias.py --optics <standing-archive> --chamber <chamber-2-zip>
+```
+
+A fixed XYZ offset is an additive sensor error that stays in the sensor's
+own axes as the mount turns. Simulate offsets of `[15, -10, 8]` mg on the
+drum and `[-9, 9, -11]` mg on the support. These are imposed values. Use
+rounded milligravity readings for the setup and the 200 Hz packets.
+Compare the three-pose rotation fit with six widely spread locked poses.
+On the same six poses, compare subtracting the mean with fitting each
+sensor's XYZ offset as the center of the stationary gravity sphere.
+Fit the signed drum scale and the support rotation after subtracting the
+chosen offsets. Preserve the same offsets throughout each replay.
+
+Evaluate twelve separate locked poses and six packet replays that each
+contain an imposed high and low four-second hold. Use the same aligned
+packet boundaries and quiet-radio traces for every calibration. The
+standing comparison uses the same 236 expirations from 39 reserved
+trials with recorded spirometry.
+
+| Setup | Maximum locked error (mm) | Settled hold error p95 (mm) | Standing waveform r | Phase locking | Depth r |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Three poses | 0.593 | 0.216 | 0.865 | 0.868 | 0.768 |
+| Six poses | 0.640 | 0.449 | 0.865 | 0.868 | 0.768 |
+| Six poses with mean offsets | 0.014 | 0.119 | 0.865 | 0.868 | 0.767 |
+| Six poses with fitted offsets | 0.016 | 0.062 | 0.865 | 0.868 | 0.767 |
+
+With doubled offsets, the three-pose fit accepted the setup and produced
+1.203 mm of false movement at a reserved locked pose. The six-pose
+rotation fit rejected that case. The fitted offset method preserved the
+hold levels in the original stress test and still showed 0.544 mm of
+locked error after an imposed 2° change in the support mount. The fitted
+and mean offsets both passed the separate locked poses, yet the fitted
+offsets better preserved high and low hold heights. Check a physical
+fixture at independently measured nonzero positions as well as neutral.
+[Stationary IMU calibration study](https://albertopretto.altervista.org/papers/tpm_icra2014.pdf) · [Standing camera and spirometer study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/) · [Published comparison](../docs/polar-tracking/control/index.md#can-sensor-offsets-move-the-polar-trace-during-a-hold)
+
 ### Qualify the relative clocks of two Polar sensors
 
 Lock the drum to the support so both H10s move together. Send each sensor's
