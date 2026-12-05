@@ -1793,6 +1793,29 @@ Selection on 20 earlier trials and six earlier quiet windows retained live rest 
 
 **Sources.** [Reproduce the movement and hold benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_vibration_motion.py) · [Respiratory tilt and other motion in chest accelerometry](https://doi.org/10.1088/1361-6579/abf01f)
 
+### Can sideways tilt distinguish a lean from a breath?
+
+**Plain language.** We learned how much sideways tilt normally goes
+with each Polar height during setup. The new estimate adjusted for
+the sideways motion that departed from that path. In simulation it
+brought a high hold back from **1.200 to 1.392** setup spans during an
+oblique lean, with a true level of 1.400. A lean along the breathing
+path produced the same sensor movement as a breath in that model.
+
+**Technical calculation.** Fit a constant, straight or five-bin
+sideways path from two normal setup breaths. Estimate the correction
+from Polar relaxation, repeated setup breaths, or both. The selected
+setting used five bins with linear extensions and relaxation data.
+On 24 reserved trials it reduced peak-height error
+from **0.367 to 0.322** spans and reduced waveform correlation from
+**0.778 to 0.774**. The highest observed correlation was **0.786**,
+with larger peak and trough errors of 0.412 and 0.441 spans. Every
+variant passed **0 of 12** low quiet windows for both height and
+steadiness. A hindsight fit of the original waveform and the sideways
+residual to each trial's Vernier reached mean r of 0.812.
+
+**Sources.** [Reproduce the sideways-tilt comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-sideways-tilt-relative-to-the-setup-breathing-path) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.

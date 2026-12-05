@@ -834,6 +834,63 @@ quantized XYZ samples throughout the packet. This establishes an
 ambiguity for those inputs. The example uses simulated accelerations
 and does not identify their source in the pilots. [Published comparison](../docs/polar-tracking/control/index.md#can-polar-separate-vibration-from-tilt-before-averaging)
 
+### Correct sideways tilt relative to the setup breathing path
+
+```powershell
+uv run analysis/benchmark_off_path_control.py
+```
+
+Use the native pilot packets and the existing Polar setup to recover
+the direct tilt height and its sideways coordinate. From the two normal
+setup breaths, estimate expected sideways tilt at each measured height.
+Compare a constant sideways position, a straight line, and a curve
+through the median coordinates of five equal-count groups. For the
+line and curve, compare flat or linear extensions beyond their end
+knots. These choices concern expected sideways tilt. The feedback
+height continues to respond beyond the setup range.
+
+At each tick, subtract only the difference between observed and
+expected sideways tilt, multiplied by one frozen coefficient. Estimate
+it from the covariance of direct height and that sideways difference.
+Use medians from 10-second early relaxation segments, differences
+between the two setup breaths at matched elapsed times, or both with
+equal weight. Add 0.03 or 0.20 of the total two-coordinate variance to
+the regression denominator. Limit the coefficient to ±3 and keep the
+direct correction's response to height between 0.25 and 1.75 when
+sideways tilt is fixed. Apply the adjustment on the original feedback
+scale and retain the established marked rest offsets and timing
+correction. The adjustment is zero on the learned trajectory and
+remaining at a fixed measured position gives a fixed adjustment.
+[Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
+
+Use the established selection rule on 20 earlier trials and score the
+24 reserved trials on their original Vernier timestamps. The rule chose
+the five-bin curve with linear extensions, using relaxation and a
+variance weight of 0.03. Report the highest reserved correlation
+separately as an exploratory comparison.
+
+| Readout | Vernier r | Phase locking | Peak / trough MAE | Low quiet windows meeting height and steadiness |
+|---|---:|---:|---:|---:|
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.367 / 0.323 | 0 of 12 |
+| Five-bin curve, selected on earlier data | 0.774 | 0.932 | 0.322 / 0.326 | 0 of 12 |
+| Straight line with linear extensions, highest reserved r | 0.786 | 0.934 | 0.412 / 0.441 | 0 of 12 |
+
+The selected curve gave r = 0.757 and 0.792 across the two wearers,
+compared with 0.771 and 0.785 for the original. It reduced median
+quiet-window width from 0.351 to 0.319 setup spans and followed two
+of 65 pace changes. Same-cue difference r fell from 0.246 to 0.229.
+With hindsight, an unrestricted two-weight linear fit of the original
+height and sideways residual to each trial's Vernier gave a best mean
+r of 0.812 across residual definitions.
+
+In a simulation, an oblique lean shifted a steady height of 0.800
+to 1.000 and a steady height of 1.400 to 1.200. The off-path correction
+with flat extensions returned 0.791 and 1.341. Linear extensions
+returned 0.808 and 1.392. When the lean followed the same path as
+breathing, the learned sideways difference could leave the false
+change in place. The simulation tests a known geometry. The pilots
+used Vernier-driven feedback with no independently verified holds.
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing
