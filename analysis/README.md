@@ -4812,6 +4812,48 @@ isolation on the single-sensor fixture first. A paired bench comparison would
 need independent drum travel and a measured clock mapping between the H10s.
 Live Vernier agreement and voluntary control still require paired wearer data.
 
+### Qualify the relative clocks of two Polar sensors
+
+Lock the drum to the support so both H10s move together. Send each sensor's
+native 100 or 200 Hz ACC OSC to a different UDP port. Run a tracker with
+`--record-raw-osc` for each port and use distinct output CSV stems to give
+the raw streams distinct source IDs. Record both raw streams and one
+`PolarSetupContact` switch in the same XDF. Save both tracker setup JSONs.
+
+Record three sets of four short, same-direction impulses. Use the
+[timed contact pattern](#identify-a-setup-timing-mark-in-raw-polar-packets)
+at approximately 0, 0.19, 0.60 and 0.86 seconds within each set. Leave at
+least four seconds from the last contact of one set to the first of the
+next. Use a longer quiet interval between the first two sets to estimate
+relative clock rate, and put the third near the end of the intended test
+duration. Keep all streams recording for more than three seconds after
+the last contact.
+
+```powershell
+python analysis/check_paired_polar_clock.py paired-timing.xdf rotor-polar.setup.json support-polar.setup.json --clock-tolerance-s 0.005 --max-skew-s 0.010
+```
+
+Choose the recorder clock tolerance and maximum acceptable relative
+residual before examining the third set. Contact timing and packet receipt
+identify the same four impulses on each device. The native sample times
+from the first eight matched impulses fit the offset and relative rate.
+The output maps a support sample to seconds from the rotor reference:
+`rotor_offset_s + rotor_seconds_per_support_second * (support_ns -
+support_reference_ns) / 1e9`. The report gives all four signed residuals
+on the third set and checks the maximum absolute residual in each split.
+Missing or duplicate matches leave the run unqualified.
+
+In a generated 200 Hz XDF with 375 ppm relative clock drift and a 45 ms
+difference in delivery lag, the largest reserved residual was 0.04 ms
+after rounding. A 30 ms clock jump before the third set left the fit
+unchanged and failed the 10 ms limit. The synthetic events shared a sample
+grid, so the small residual measures fit recovery. On hardware, the sample
+period alone is 5 ms at 200 Hz, and the two sensors can detect the rising
+edge on different samples. Use the result as an observed relative mismatch
+at the test events. Absolute transport and screen delay require their own
+measurement. Repeat across startup or reconnect when testing clock stability.
+[Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
+
 ### Check a gravity-weighted support under cord load
 
 Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.

@@ -3074,6 +3074,24 @@ voluntary control remain open until paired wearer testing.
 
 **Sources.** [Reproduce the two-sensor alignment comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#align-two-polar-accelerometers-using-locked-poses) · [Rotation fit](https://doi.org/10.1107/S0567739476001873) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### How can we check that two Polars agree on time?
+
+**Plain language.** Lock the sensors together and tap the mount in the
+same four-tap pattern three times. The first two sets show how far apart
+the clocks are and whether one clock runs faster. Use the third set to
+check the alignment. If the readings are too far apart in time, shared
+motion can show up as a change in breathing height.
+
+**Technical calculation.** Match four impulses per set in each native
+stream. Fit relative offset and rate from eight events, then score four
+later events with the same fit. In a generated 200 Hz recording with
+375 ppm relative drift and 45 ms of unequal delivery lag, the maximum
+reserved residual was below **0.1 ms** on a shared simulated sample grid.
+A **30 ms** clock jump failed the example **10 ms** limit without changing
+the fit. The bench check still needs two physical H10 recordings.
+
+**Sources.** [Run the two-sensor clock check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#qualify-the-relative-clocks-of-two-polar-sensors) · [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

@@ -113,17 +113,20 @@ def matching_trains(picked, intervals=INTERVALS_S):
             yield run
 
 
-def contact_brackets(time, contact, *, sample_uncertainty_s=0.0):
+def contact_brackets(time, contact, *, sample_uncertainty_s=0.0, repetitions=1):
     if len(time) < 2 or not np.isin(contact, (0, 1)).all() or contact[0] or contact[-1]:
         raise ValueError("Record a binary contact signal starting and ending at zero")
     edges = np.flatnonzero((contact[1:] == 1) & (contact[:-1] == 0))
     edges = np.column_stack((time[edges], time[edges + 1]))
-    if len(edges) != 4 or (
+    if len(edges) != 4 * repetitions or (
         np.max(np.diff(edges, axis=1)) > MAX_CONTACT_GAP_S
-        or np.max(abs(np.diff(edges.mean(axis=1)) - INTERVALS_S)) > INTERVAL_TOLERANCE_S
+        or np.max(
+            abs(np.diff(edges.mean(axis=1).reshape(repetitions, 4)) - INTERVALS_S)
+        )
+        > INTERVAL_TOLERANCE_S
     ):
         raise ValueError(
-            "Expected four correctly timed contact edges with tight time brackets"
+            "Expected four correctly timed contact edges per train with tight time brackets"
         )
     return edges + sample_uncertainty_s * np.array([-1, 1])
 
@@ -144,16 +147,19 @@ def contact_uncertainty(info):
     return roundtrip / 2
 
 
-def timing_anchor(picked, edges, tolerance_s):
-    timing = edges.mean(axis=1)
-    matches = [
+def contact_matched_trains(picked, edges, tolerance_s):
+    return [
         run
-        for run in matching_trains(picked, np.diff(timing))
+        for run in matching_trains(picked, np.diff(edges.mean(axis=1)))
         if all(
             lo - tolerance_s <= p.receipt_s <= hi + MAX_MATCH_DELAY_S
             for p, (lo, hi) in zip(run, edges, strict=True)
         )
     ]
+
+
+def timing_anchor(picked, edges, tolerance_s):
+    matches = contact_matched_trains(picked, edges, tolerance_s)
     report = {
         "detected_pulses": len(picked),
         "matching_trains": len(matches),
