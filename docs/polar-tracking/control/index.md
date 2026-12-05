@@ -1182,6 +1182,25 @@ We tried smoothing just the part of the pause-trained estimate that responds to 
 
 We also changed how the latest 12 raw accelerometer samples in each completed H10 packet are combined before estimating tilt. Three estimates that give outliers less weight all reduced paced correlation (0.747–0.751 versus 0.752 with an ordinary mean). The spatial median reduced typical movement in the 12 later quiet windows from 0.307 to 0.278 setup spans, but none met the 0.10-span steadiness threshold. When we injected a single 80 mg acceleration spike into every packet tail in a simulation, the spatial median reduced the largest late-hold error from 0.084 to about 0.0001 spans. It handled isolated spikes better, while the quiet-window discrepancies in the pilots persisted. [Robust packet benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_location.py)
 
+### Can more samples make each Polar packet less noisy?
+
+**Plain language.** The live readout averages the last 12 measurements in each 36-sample H10 packet. We tried fitting a line across the whole packet and reading it at the midpoint of those same 12 measurements. This uses more samples without waiting for another packet. The fit chosen on earlier data reached **r = 0.759** against Vernier, up from **0.757**. Its feedback moved more when Vernier was steady and followed two fewer changes in uncued pace.
+
+| Packet calculation | Vernier r | Phase locking | Rise / fall gain | Low, steady windows passed | Pace changes recovered |
+|---|---:|---:|---:|---:|---:|
+| Last 12, ordinary mean | 0.757 | 0.925 | 0.929 / 0.932 | 0 / 12 | 4 / 48 |
+| Last 12, robust mean | 0.754 | 0.924 | 0.934 / 0.935 | 0 / 12 | 4 / 48 |
+| Last 12, robust line | 0.754 | 0.922 | 0.933 / 0.935 | 0 / 12 | 4 / 48 |
+| All 36, ordinary line | 0.759 | 0.927 | 0.950 / 0.939 | 0 / 12 | 2 / 48 |
+| All 36, robust line | 0.756 | 0.925 | 0.961 / 0.949 | 0 / 12 | 2 / 48 |
+| Blend both robust lines | 0.755 | 0.923 | 0.937 / 0.938 | 0 / 12 | 4 / 48 |
+
+**Technical calculation.** Each fit outputs one XYZ estimate at the original packet release time. The robust fit lowers the weight of samples with large three-axis residuals. The blend compares the displacement between the median positions of the first, middle and last thirds of the packet. When the two displacements differ, it puts more weight on the last third. All methods use the same frozen Polar geometry, timing coefficients, rest marks and gain. Selection used 20 chronological development trials and the first uncued break. Scoring used 24 later paced trials and the later uncued rests, with Vernier as the primary waveform reference.
+
+On simulated linear motion with a short pulse, the blended estimate reduced the maximum packet error from **4.00 mg to 0.60 mg**. It also recovered a sustained 18 mg step that began at the last third of a packet. The full robust fit had a **0.49 mg** pulse error and a **3.49 mg** error on that same step. In the recordings, the blend retained four of 48 pace changes and followed 20 of 51 small movements in the right direction, compared with 21 of 51 for the existing readout. The stronger rise and fall gains of the full robust fit came with similar peak and trough errors and no quiet-window passes. These results favor keeping the existing live readout for the wearer-directed test.
+
+**Sources.** [Reproduce the packet fits and injected signals](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_motion_fit.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.

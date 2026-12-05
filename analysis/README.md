@@ -2636,6 +2636,13 @@ attainable percentile spread over every pointwise mixture of direct tilt
 and timing-adjusted feedback.
 [Cross-wearer results](../docs/polar-tracking/control/index.md#can-polar-tell-a-steady-hold-from-a-small-movement)
 
+Run `uv run analysis/benchmark_packet_motion_fit.py` to compare ordinary
+and robust linear fits within completed Polar packets. Each estimates
+XYZ at the midpoint of the latest 12 samples and uses the original
+packet release and fixed rest + gain tracker. The report also measures
+errors on known linear motion, transient pulses, and sustained steps.
+[Packet-fit results](../docs/polar-tracking/control/index.md#can-more-samples-make-each-polar-packet-less-noisy)
+
 ### Can gain and rest position recover measured peak and trough heights?
 
 Run `uv run analysis/benchmark_feedback_gain_curve.py` for fixed, uncapped
