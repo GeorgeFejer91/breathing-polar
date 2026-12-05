@@ -19,6 +19,7 @@ from export_control_replay import (
     COLUMNS,
     COUPLING_COLUMN,
     MOTION_COLUMNS,
+    PACKET_MEAN_COLUMNS,
     TRIAL_METRICS,
     control_values,
     hold_stable_readout,
@@ -51,6 +52,23 @@ def expected_normal_center(pause, windows, clock):
 
 
 class ControlReplayTest(unittest.TestCase):
+    def test_packet_means_have_traces_and_scores_on_the_reserved_vernier_clock(self):
+        replay = ROOT / "docs/replay"
+        scores = json.loads((replay / "pilot-control-scores.json").read_bytes())
+        waves = json.loads((replay / "pilot-winners-control.json").read_bytes())
+        quiet = json.loads((replay / "pilot-quiet-windows.json").read_bytes())
+        slots = {(row["condition"], row["repeat"]): row["tracks"] for row in waves["trials"]}
+        for ms, expected in ((30, .500), (60, .537)):
+            name = f"control_packet_mean_{ms}ms"
+            column = waves["columns"].index(name)
+            self.assertEqual(quiet["columns"][column], name)
+            self.assertAlmostEqual(scores["scores"][name]["r"], expected, places=3)
+            for measured in scores["trial_scores"]["trials"]:
+                tracks = slots[measured["condition"], measured["repeat"]]
+                trace = [row[column + 1] for row in tracks[measured["pilot"] - 1]]
+                self.assertGreater(sum(value is not None for value in trace), 300)
+                self.assertTrue(np.isfinite(measured["scores"][name]).all())
+
     def test_normal_center_requires_completed_normal_color_trial_and_complete_capture(self):
         windows = [(1, "deep", 1, 0, 40), (2, "normal_no_feedback", 1, 45, 85),
                    (3, "normal", 1, 90, 130)]
@@ -338,10 +356,14 @@ class ControlReplayTest(unittest.TestCase):
         self.assertEqual(changes["thresholds"], {"small": .05, "large": .20})
         self.assertEqual(changes["opportunities"], {"small": 55, "large": 93})
         self.assertEqual(list(changes["methods"]), list(COLUMNS))
+        rest_anchored = (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS)
         self.assertTrue(all(results[size]["covered"] == count for method, results in changes["methods"].items()
-                            if method != COUPLING_COLUMN for size, count in changes["opportunities"].items()))
-        self.assertEqual({size: row["covered"] for size, row in changes["methods"][COUPLING_COLUMN].items()},
-                         {"small": 51, "large": 80})
+                            if method not in rest_anchored for size, count in changes["opportunities"].items()))
+        for name in rest_anchored:
+            self.assertEqual(
+                {size: row["covered"] for size, row in changes["methods"][name].items()},
+                {"small": 51, "large": 80},
+            )
         matched_changes = changes["methods"]["control_projection_matched"]
         self.assertEqual((matched_changes["small"]["correct"], matched_changes["large"]["correct"]), (23, 72))
         # Independently reproduced by benchmark_curved_setup on the same marked rest intervals.

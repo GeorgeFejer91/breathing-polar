@@ -6723,6 +6723,17 @@ to compare native-rate tilt history with Vernier, or
 to see the timing correction based on movements learned during setup.
 Both have rows in the paced and between-attempt score tables.
 
+Select [both packet averages](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=control_packet_mean_30ms&readout=control_packet_mean_60ms&pilot=1&condition=normal&repeat=5#waveform-comparison)
+to see the 30 and 60 ms traces and Vernier on the archived pilot clock.
+Both use the same Polar gain and marked rest offsets as their
+[packet benchmark](#measure-height-at-the-end-of-each-completed-packet).
+The replay leaves these readouts blank until that setup and marked rest
+are available.
+In the 24 reserved trials the two mean correlations were 0.500 and
+0.537. Over all 18 four-second low, quiet Vernier windows, zero and one
+Polar windows met the steadiness criterion. Both traces are selectable
+in the quiet-window plot as well.
+
 The display uses one fixed vertical range across all matched trials with
 guides at 0 and 1. The traces can pass beyond those levels. The
 replay’s participant gain and paced target are omitted in this view.

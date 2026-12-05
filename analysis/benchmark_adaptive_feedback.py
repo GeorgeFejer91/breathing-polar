@@ -145,6 +145,26 @@ def recorded_rest_blocks(streams, timeline):
     ] + [("final", *timeline.periods["post_baseline"])]
 
 
+def replay_with_marked_rest(streams, timeline, parent, estimate, settings):
+    """Apply the Polar gain and resting-height offsets used for archived scoring."""
+    clock = timeline.clock
+    fixed, gain = settings["first_rest"], settings["gain"]
+    gain_end = timeline.windows[settings["gain_setup_trial"] - 1][-1]
+    anchors = marked_rest_anchors(streams, timeline, parent, gain_end)
+    output = np.full_like(estimate, np.nan)
+    for number, _, _, start, stop in timeline.windows:
+        if number in anchors:
+            take = interval(clock, start, stop)
+            output[take] = estimate[take] + (fixed - gain * anchors[number])
+    for _, start, stop in recorded_rest_blocks(streams, timeline):
+        if start >= gain_end and stop > start + 10:
+            end = start + 10
+            take = interval(clock, end, stop)
+            level = anchor_level(parent, clock, start, end, end)
+            output[take] = estimate[take] + (fixed - gain * level)
+    return output
+
+
 def pilot_data(
     streams,
     trials,

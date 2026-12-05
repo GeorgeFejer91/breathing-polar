@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=packet-coupling';
+import {createQuietReplay} from './quiet-windows.js?v=packet-means';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -66,8 +66,13 @@ export const CONTROL_CHANNELS = [
     color: '#863e21', shape: 'M1 3H4V5H8V3H11V9H8V7H4V9H1Z'},
   {id: 'control_packet_coupling', label: 'Vibration-corrected tilt', method: 'control-packet-coupling',
     color: '#812e75', shape: 'M1 7L4 2L8 7L11 2V5L8 10L4 5L1 10Z'},
+  {id: 'control_packet_mean_30ms', label: 'Polar packet mean · 30 ms', method: 'control-packet-mean-30ms',
+    color: '#17675b', shape: WINNER_STYLES[1][1]},
+  {id: 'control_packet_mean_60ms', label: 'Polar packet mean · 60 ms', method: 'control-packet-mean-60ms',
+    color: '#a44128', shape: WINNER_STYLES[5][1]},
 ];
-const CONTROL_VERSION = 'packet-coupling';
+const CONTROL_VERSION = 'packet-means';
+const PACKET_MEANS = ['control_packet_mean_30ms', 'control_packet_mean_60ms'];
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REST_GAIN_PARENT = 'control_stage_normal_center';
@@ -654,10 +659,11 @@ export function createComparison(onChange) {
     showOtherSummary();
     loadSelectedWinners();
   }
-  function loadControl(readout = null) {
-    if (CONTROL_READOUTS.some(channel => channel.id === readout)) {
+  function loadControl(readouts = []) {
+    const selected = new Set(readouts);
+    if (CONTROL_READOUTS.some(channel => selected.has(channel.id))) {
       for (const {channel, box} of fields) {
-        if (channel.source === 'control') box.checked = channel.id === readout;
+        if (channel.source === 'control') box.checked = selected.has(channel.id);
       }
     }
     fields.find(({channel}) => channel.id === 'vernier_calibrated').box.checked = true;
@@ -803,6 +809,9 @@ export function createComparison(onChange) {
       else if (!chart) status = 'Select a waveform and a recording in Display settings to compare.';
       else if (series.some(trace => trace.id === REST_GAIN.id && trace.points.every(([, value]) => value === null))) {
         status = `Live rest + gain starts after recorded trial ${restGain.pilots[1].gain_setup_trial} for Pilot 1 and trial ${restGain.pilots[2].gain_setup_trial} for Pilot 2. The average requires a calibrated trace from both pilots.`;
+      }
+      else if (series.some(trace => PACKET_MEANS.includes(trace.id) && trace.points.every(([, value]) => value === null))) {
+        status = 'Packet averages need completed Polar setup, a marked rest, and fresh packets.';
       }
       else if (series.some(trace => trace.id === 'control_packet_coupling' && trace.points.every(([, value]) => value === null))) {
         status = 'Vibration-corrected tilt starts after the recorded gain setup. The average requires a trace from both pilots.';

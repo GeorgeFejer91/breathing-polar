@@ -3193,7 +3193,7 @@ airflow fell from **0.877** to **0.870**. The pilots used Vernier-driven
 feedback. The physical comparison will test both averages with
 synchronized Polar and Vernier.
 
-**Sources.** [Reproduce the packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-height-at-the-end-of-each-completed-packet) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_endpoint.py) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+**Sources.** [Plot both averages with Vernier](../../?plot=control&readout=control_packet_mean_30ms&readout=control_packet_mean_60ms&pilot=1&condition=normal&repeat=5#waveform-comparison) · [Reproduce the packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-height-at-the-end-of-each-completed-packet) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_endpoint.py) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
 
 ### Can one bench recording compare both Polar averages?
 

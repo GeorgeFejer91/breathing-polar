@@ -1,4 +1,4 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=packet-coupling';
+import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=packet-means';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -367,14 +367,14 @@ function restoreView(useReplayDefaults = false) {
   comparison.select('none');
 }
 
-function setControlView(enabled, readout = null) {
+function setControlView(enabled, readouts = []) {
   controlView.checked = enabled;
   gainControl.disabled = enabled || dataset !== published || !comparison.ready;
   for (const id of ['other-waveform-options', 'participant-display', 'participant-comparison-notes', 'default-view-note']) {
     get(id).hidden = enabled;
   }
   for (const id of ['control-waveforms', 'control-comparison-note']) get(id).hidden = !enabled;
-  if (enabled) comparison.loadControl(readout);
+  if (enabled) comparison.loadControl(readouts);
 }
 
 controlView.addEventListener('change', () => { setControlView(controlView.checked); render(); });
@@ -526,7 +526,7 @@ async function loadPublished() {
     }
     showDataset(published ?? demo, status);
     if (published && plot === 'control') {
-      setControlView(true, params.get('readout'));
+      setControlView(true, params.getAll('readout'));
       const pilot = params.get('pilot');
       if (pilot === '1' || pilot === '2') {
         recordChecks.forEach((box, index) => { box.checked = index === Number(pilot) - 1; });

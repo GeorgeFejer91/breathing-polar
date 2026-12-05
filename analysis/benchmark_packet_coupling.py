@@ -14,13 +14,12 @@ import numpy as np
 from benchmark_adaptive_feedback import (
     BASE,
     choose,
-    marked_rest_anchors,
     read_pilots,
-    recorded_rest_blocks,
+    replay_with_marked_rest,
     summarize,
     uncued_pace,
 )
-from benchmark_marked_rest_offset import anchor_level, interval
+from benchmark_marked_rest_offset import interval
 from benchmark_paired_deviations import evaluate
 from benchmark_polar_only import packet_grid
 from benchmark_volitional_feedback import OUTCOMES
@@ -118,22 +117,7 @@ def replay_levels(streams, timeline, settings):
     _, estimate = levels(
         timeline, streams, parent, settings, tilt_training=True, recipe=REPLAY_RECIPE
     ).T
-    clock = timeline.clock
-    fixed, gain = settings["first_rest"], settings["gain"]
-    gain_end = timeline.windows[settings["gain_setup_trial"] - 1][-1]
-    anchors = marked_rest_anchors(streams, timeline, parent, gain_end)
-    output = np.full_like(estimate, np.nan)
-    for number, _, _, start, stop in timeline.windows:
-        if number in anchors:
-            take = interval(clock, start, stop)
-            output[take] = estimate[take] + (fixed - gain * anchors[number])
-    for _, start, stop in recorded_rest_blocks(streams, timeline):
-        if start >= gain_end and stop > start + 10:
-            end = start + 10
-            take = interval(clock, end, stop)
-            level = anchor_level(parent, clock, start, end, end)
-            output[take] = estimate[take] + (fixed - gain * level)
-    return output
+    return replay_with_marked_rest(streams, timeline, parent, estimate, settings)
 
 
 def report(data, replay, *, tilt_training=False):

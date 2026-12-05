@@ -1,6 +1,9 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy==2.4.2", "scipy==1.17.0", "scikit-learn==1.8.0", "matplotlib==3.10.8"]
+# dependencies = [
+#     "matplotlib==3.10.8", "numpy==2.4.2", "pandas==3.0.1", "pyxdf==1.17.4",
+#     "scikit-learn==1.8.0", "scipy==1.17.0",
+# ]
 # ///
 """Export the fixed-center Polar traces for Vernier control comparison."""
 
@@ -50,11 +53,12 @@ MOTION_COLUMNS = {
     "control_local_motion": "localized motion 1/0.03",
 }
 COUPLING_COLUMN = "control_packet_coupling"
+PACKET_MEAN_COLUMNS = ("control_packet_mean_30ms", "control_packet_mean_60ms")
 COLUMNS = (
     *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
     "control_stage_range", "control_stage_cue", "control_stage_pause", "control_stage_normal_center",
-    "control_hold_stable", COUPLING_COLUMN,
+    "control_hold_stable", COUPLING_COLUMN, *PACKET_MEAN_COLUMNS,
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -232,12 +236,12 @@ def rest_change_scores(windows):
             "methods": methods}
 
 
-def quiet_rest_windows(folder, original, scored, pilot, streams, t, belt, coupling):
+def quiet_rest_windows(folder, original, scored, pilot, streams, t, belt, packet_readouts):
     final = t.periods["post_baseline"]
     continuous = np.column_stack((control_values(
         t.packet, t.xyz, {30: t.range_setup}, t.windows, t.clock, folder,
         streams["Accelerometer"], rest_end=final[1],
-    ), coupling))
+    ), packet_readouts))
     for trial, ix in scored:
         if not np.allclose(continuous[ix], original[ix], rtol=0, atol=1e-10, equal_nan=True):
             raise ValueError(f"Continuous rest scoring changed original trial {trial.number}")
@@ -303,6 +307,7 @@ def quiet_plot_asset(windows, scores):
 
 def build(data, replay):
     from benchmark_packet_coupling import replay_levels
+    from benchmark_packet_endpoint import replay_packet_means
 
     observed = load_trials(replay, include_setup=True)
     setup = json.loads((replay / "pilot-rest-gain.json").read_bytes())["pilots"]
@@ -335,9 +340,11 @@ def build(data, replay):
         timeline, reference = prepare_baselines(streams)
         np.testing.assert_array_equal(timeline.clock[:len(clock)], clock)
         coupling = replay_levels(streams, timeline, setup[str(pilot)])
-        values = np.column_stack((control_values(*inputs), coupling[:len(clock)]))
+        means = replay_packet_means(streams, timeline, setup[str(pilot)])
+        packet_readouts = np.column_stack((coupling, means))
+        values = np.column_stack((control_values(*inputs), packet_readouts[:len(clock)]))
         groups, plotted, changes = quiet_rest_windows(
-            folder, values, scored, pilot, streams, timeline, reference, coupling,
+            folder, values, scored, pilot, streams, timeline, reference, packet_readouts,
         )
         quiet_windows.append(groups)
         quiet_plots.extend(plotted)

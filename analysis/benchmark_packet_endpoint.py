@@ -12,7 +12,14 @@ import json
 from pathlib import Path
 
 import numpy as np
-from benchmark_adaptive_feedback import BASE, read_pilots, summarize, uncued_pace
+from benchmark_adaptive_feedback import (
+    BASE,
+    incremental_parent,
+    read_pilots,
+    replay_with_marked_rest,
+    summarize,
+    uncued_pace,
+)
 from benchmark_circumference_linkage import score_breaths
 from benchmark_guard_rotor_prediction import ANCHORS, score_steps
 from benchmark_linkage_packets import depth_trials
@@ -164,16 +171,29 @@ def tape_scores(time, travel, drive, anchors, references):
     return scores
 
 
+def pilot_terminal_bank(streams, timeline, parent, tracker, settings):
+    calibration, rate, sensor, receipts, packets = native_packets(
+        streams, timeline, tracker
+    )
+    estimates = terminal_trace(
+        calibration, rate, sensor, receipts, packets, timeline.clock
+    )
+    return {
+        name: np.where(np.isfinite(parent), settings["gain"] * wave, np.nan)
+        for name, wave in estimates.items()
+    }
+
+
+def replay_packet_means(streams, timeline, settings):
+    parent, tracker = incremental_parent(timeline)
+    bank = pilot_terminal_bank(streams, timeline, parent, tracker, settings)
+    means = np.column_stack((bank["mean 30 ms"], bank["mean 60 ms"]))
+    return replay_with_marked_rest(streams, timeline, parent, means, settings)
+
+
 def pilot_scores(data, replay):
     def build(streams, timeline, parent, tracker, settings):
-        calibration, rate, sensor, receipts, packets = native_packets(
-            streams, timeline, tracker
-        )
-        estimates = terminal_trace(
-            calibration, rate, sensor, receipts, packets, timeline.clock
-        )
-        chosen = np.column_stack(list(estimates.values()))
-        chosen[~np.isfinite(parent)] = np.nan
+        chosen = pilot_terminal_bank(streams, timeline, parent, tracker, settings)
         vibration = vibration_levels(
             timeline,
             streams,
@@ -182,7 +202,7 @@ def pilot_scores(data, replay):
             tilt_training=True,
             recipe=REPLAY_RECIPE,
         )
-        return np.column_stack((vibration, settings["gain"] * chosen))
+        return np.column_stack((vibration, *chosen.values()))
 
     names = (BASE, VIBRATION, *NAMES)
     people = read_pilots(data, replay, build, chronological=True)
