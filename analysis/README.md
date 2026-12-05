@@ -2460,6 +2460,52 @@ The selected quadratic's final-second error was 0.163 mm. Faster
 output and both local fits were evaluated with a simulated packet
 clock. This comparison still needs physical timing and wearer data.
 
+### Replay native pilot packets at 10 and 50 output updates per second
+
+```powershell
+uv run analysis/benchmark_pilot_packet_updates.py
+uv run analysis/benchmark_pilot_packet_updates.py --aligned
+```
+
+Keep the recorded 100 Hz H10 acceleration, 36-sample packets and
+reconstructed packet end times. Use a nominal 360 ms device-clock
+step because the archive does not contain the native PMD endpoint
+clock. Replay the four live packet readouts using the same fixed
+Polar setup projection and gain as the archive's normal-midpoint
+comparison. The archived setup used paced instructions before
+tracking. The packet readouts receive only Polar measurements
+during tracking. The analysis applies the existing marked-rest
+offset before each scored interval.
+
+The local forecasts fit a line over 60, 90, 180 or 360 ms, or a
+quadratic over 180 or 360 ms, using samples from the most recent
+complete packet. Predict at the output tick and constrain the
+added correction to ±0.25 setup spans around its final 30 ms
+average. Also add 25% or 50% of the live short prediction's correction
+to the existing 10 Hz vibration-corrected trace. Each score uses the
+last available output on the shared
+10 Hz comparison clock and the same calibrated Vernier reference.
+The default sets each output grid half a tick away from the scoring
+grid. The aligned run starts both output grids on the scoring grid.
+A phase sensitivity check matters because the two clocks can select
+different packets on otherwise identical trials.
+
+Score 20 chronologically earlier trials for selection and retain all
+24 repeats 5–6 for evaluation. Report paired differences across the
+two attempts at each cue, plus quiet-window motion, level error and
+pace changes from the later uncued rests. The 120 ms average with
+prediction gave r = 0.562 and 0.566 at 10 and 50 Hz, or 0.567 and
+0.566 when aligned. Vibration-corrected tilt retained r = 0.7777 and
+reached r ≥ 0.90 in 3/24. Adding one quarter of the 50 Hz short
+prediction's adjustment gave r = 0.7727 and 3/48 uncued pace changes,
+compared with 5/48 for vibration-corrected tilt. Neither passed a
+quiet-window motion check.
+
+This is a replay of ordinary
+chest-mounted H10 data with a modeled output clock. It does not record
+new wearer-directed feedback or label the archived quiet intervals as
+breath holds.
+
 ### Compare relative outward chest movement with strip extension
 
 ```powershell

@@ -67,6 +67,13 @@ def packet_outputs(
         travel, anchors, rate, count, phase, noise_mg=noise_mg
     )
     ticks = np.arange(0, len(travel) * NS // SOURCE_HZ, NS // update_hz)
+    receipts = stamps / NS
+    clock = ticks / NS
+    return clock, replay_packets(calibration, rate, stamps + NS, receipts, packets, clock)
+
+
+def replay_packets(calibration, rate, sensor_ns, receipts, packets, ticks):
+    """Run the live readouts with separate device, receipt and inference clocks."""
     readers = [
         PacketReadout(calibration, rate, lead=lead, short=short)
         for short in (False, True)
@@ -75,16 +82,16 @@ def packet_outputs(
     levels = np.full((len(ticks), len(READOUTS)), np.nan)
     index = 0
     for row, tick in enumerate(ticks):
-        while index < len(stamps) and stamps[index] <= tick:
-            packet = Packet(NS + int(stamps[index]), stamps[index] / NS, packets[index])
+        while index < len(receipts) and receipts[index] <= tick:
+            packet = Packet(int(sensor_ns[index]), receipts[index], packets[index])
             for reader in readers:
                 reader.observe_packet(packet)
             index += 1
-        emitted = [reader.step(tick / NS) for reader in readers]
+        emitted = [reader.step(tick) for reader in readers]
         # All four traces use the same confirmed packet availability and freshness.
         if all(value is not None for value in emitted):
             levels[row] = emitted
-    return ticks / NS, levels
+    return levels
 
 
 def compare(time, travel, drive, anchors, references):

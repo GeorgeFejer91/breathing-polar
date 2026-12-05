@@ -1653,6 +1653,48 @@ buffer. Timing from the physical H10 to the screen still needs measuring.
 
 **Sources.** [Reproduce the two-rate comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-local-packet-forecasts-at-two-output-rates) · [Run the live tracker at 50 Hz](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-shorter-packet-readouts-in-a-live-recording) · [Original normal, deep and panting recordings](https://doi.org/10.13026/25q9-y416)
 
+### Do more output updates help the recorded H10?
+
+**Plain language.** We replayed the two original chest-mounted H10
+recordings and compared both update rates against the measured Vernier
+belt. Increasing the output rate from 10 to 50 Hz made little
+difference. The earlier vibration-corrected tracker still followed the
+belt more closely. It remains the stronger comparison for the original
+chest placement.
+
+| Readout | 10 Hz r | 50 Hz r |
+|---|---:|---:|
+| 120 ms average with prediction | 0.562 | 0.566 |
+| Short prediction | 0.413 | 0.418 |
+| Line fitted to the full packet | 0.531 | 0.534 |
+| Vibration-corrected tilt | 0.7777 | — |
+| Vibration-corrected tilt plus one quarter of the short prediction adjustment | 0.772 | 0.773 |
+
+**Technical calculation.** Keep the recorded 100 Hz acceleration and
+36-sample packets. Use their reconstructed end times as the earliest
+release and replay the four live packet readouts plus six local fits
+with a fixed Polar-only setup. Also add a quarter or a half of the short
+prediction's adjustment to the original 10 Hz vibration-corrected
+trace. Compare against Vernier on the common
+evaluation clock with zero retrospective shift. Keep the 24 trials in
+repeats 5 and 6 reserved. Aligning the output clock to the scoring clock
+gave 0.567 and 0.566 for the 120 ms prediction, so the small difference
+between rates changed sign.
+
+At 50 Hz the 120 ms prediction had phase locking of 0.897 and rise and
+fall gains of 0.686 and 0.629. Two of 12 later quiet intervals met the
+motion threshold, with a median height error of 0.509 setup spans across
+the 12. Vibration-corrected tilt gave phase locking of 0.933 and rise and
+fall gains of 0.991 and 1.006. It reached 0.90 in 3 of 24 trials, and
+none of the 12 quiet windows met the motion threshold. Adding the
+short prediction's adjustment still passed 0 of 12 and reduced the
+number of matched uncued pace changes from 5 to 3 out of 48 at the
+50 Hz setting. The wearers saw Vernier-driven feedback.
+These archived windows alone cannot establish that the wearer could
+hold a chosen level with Polar feedback.
+
+**Sources.** [Replay the native H10 packets against Vernier](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-native-pilot-packets-at-10-and-50-output-updates-per-second) · [See the vibration-corrected trace alongside Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can one setup leave enough room for both shallow and deep breaths?
 
 **Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.

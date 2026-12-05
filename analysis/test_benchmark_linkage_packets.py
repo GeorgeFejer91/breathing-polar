@@ -1,10 +1,32 @@
 import unittest
 
 import numpy as np
-from benchmark_linkage_packets import packet_outputs
+from benchmark_linkage_packets import packet_outputs, replay_packets, simulated_packets
 
 
 class LinkagePacketsTest(unittest.TestCase):
+    def test_receipt_delays_use_the_last_complete_packet_at_either_output_rate(self):
+        anchors = (-2, 0, 2)
+        calibration, sensor_ns, packets = simulated_packets(
+            np.repeat([-3.0, 3.0, 5.0], 36), anchors, 100, 36, 0
+        )
+        arrivals = np.array([0.38, 0.79, 1.15])
+        altered = packets.copy()
+        altered[-1] = packets[0]
+        for hz in (10, 50):
+            ticks = np.arange(2 * hz) / hz
+            actual = replay_packets(
+                calibration, 100, sensor_ns, arrivals, packets, ticks
+            )
+            changed = replay_packets(
+                calibration, 100, sensor_ns, arrivals, altered, ticks
+            )
+            self.assertTrue(np.isnan(actual[ticks < 0.79]).all())
+            np.testing.assert_array_equal(actual[ticks < 1.15], changed[ticks < 1.15])
+            self.assertGreater(actual[round(1.5 * hz), 2], 1)
+            self.assertLess(changed[round(1.5 * hz), 2], 0)
+            self.assertTrue(np.isnan(actual[-1]).all())
+
     def test_short_trend_help_requires_consistent_motion_and_clears_on_hold(self):
         rise = np.linspace(-3, 5, 400)
         travel = np.r_[rise, np.full(400, 5.0)]
