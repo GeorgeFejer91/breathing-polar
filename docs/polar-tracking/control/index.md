@@ -1440,6 +1440,48 @@ The live tracker can record Vibration-corrected tilt alongside the original tilt
 
 **Sources.** [Reproduce the cross-axis vibration benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_coupling.py) · [Research on respiratory effects in chest vibration](https://pubmed.ncbi.nlm.nih.gov/41051471/)
 
+### Can vibration adjust timing while preserving held height?
+
+**Plain language.** We tested a version where vibration changes how far
+ahead the tracker projects a tilt it has already seen moving. When the
+measured tilt stays still, the extra correction is zero. In simulation
+this preserved four-second high and low levels beyond the setup range,
+including a small rise of 0.12 setup spans. On 24 reserved pilot trials,
+the new version had less lag-like error than the current methods. It
+followed 22 of 51 small uncued changes, compared with 19 for the original
+vibration correction. Both passed zero of 12 quiet low windows for
+steadiness and correct height.
+
+| Readout | Vernier r | Equivalent lag |
+|---|---:|---:|
+| Rest + gain | 0.757 | 0.246 s |
+| Additive vibration correction | 0.778 | 0.233 s |
+| Fixed lead on measured velocity | 0.756 | 0.196 s |
+| Vibration controls lead | 0.756 | 0.192 s |
+
+For the additive vibration correction, an average offset within each
+trial accounted for about 68% of squared level error. The lag-like part
+accounted for about 3%. With vibration controlling lead, phase locking
+was 0.928 and rise and fall gains were both about 0.95. It followed one
+of 48 uncued pace changes, compared with five for the additive correction.
+The recorded quiet windows came from natural rest, and the pilot wearers
+saw Vernier feedback.
+
+**Technical calculation.** Divide the change in latest packet tilt by the
+time between completed packets. Fit a constant lead and a lead that can
+vary with the existing 5–30 Hz vibration features. During the two completed
+normal setup breaths, ridge regression fits the measured Polar change
+0.3 s ahead as the product of observed velocity and the lead. Freeze the
+fit and bound the lead to 0–0.45 s. Limit the added change to ±0.25 setup
+spans, leaving the underlying level uncapped. For offline scoring, split
+the error against Vernier into mean offset, error proportional to the
+measured belt level, error proportional to its smoothed slope after
+removing the level component, and the remainder. The equivalent lag is the
+coefficient of that slope component with the sign reversed. Physical
+sensor-to-screen delay requires independent timing measurements.
+
+**Sources.** [Reproduce the lead and error decomposition](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_vibration_lead_only.py) · [Independent measurements of chest vibrations during breath holds](https://pubmed.ncbi.nlm.nih.gov/39095411/) · [Plot the vibration-corrected comparison](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
+
 ### Do narrower vibration bands improve the Polar waveform?
 
 **Plain language.** Using only 13–21 Hz brought the Polar’s peaks and troughs closer to Vernier’s on the paced trials. The full 5–30 Hz band still tracked the overall waveform more closely. Measuring which axis leads or lags another gave very little extra correlation. None of the tested versions kept the signal steady in the 12 later low, quiet windows.

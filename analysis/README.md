@@ -693,6 +693,37 @@ The simulated comparison supplies ideal tilt and tests one geometric
 source of error. The recorded quiet windows provide the independent
 check on this source under actual sensor wear.
 
+### Let vibration adjust the lead on measured tilt movement
+
+Run `uv run analysis/benchmark_vibration_lead_only.py`. Read the latest
+packet's tilt and the preceding packet's tilt to estimate signed velocity
+on the reconstructed receipt clock. A gap above 0.75 s clears that velocity.
+Fit a constant lead against the change in Polar tilt 0.3 s ahead during
+the two normal setup breaths. Fit a second lead with the same six vibration
+features as the additive 5–30 Hz correction. Multiply the feature design by
+observed tilt velocity before ridge fitting. Freeze the fit, constrain the
+lead to 0–0.45 s, and cap the adjustment at ±0.25 setup spans. An unchanged
+measured tilt leaves the added term at zero. The known-level simulation
+preserved the high and low levels and the 0.12-span rise during varying
+vibration after the entry motion ended.
+
+In each reserved trial, split squared level error into mutually orthogonal
+parts. Remove the mean error and project the remainder onto the centered
+Vernier waveform. Take its derivative using a nine-tick quadratic polynomial,
+discard four edge ticks on either side, and remove the derivative's mean
+and its projection on the waveform. The negative slope coefficient has units
+of seconds and describes the size of the first-order lag component. Subtract
+that component to obtain the residual waveform error. The sum of the four
+mean-square errors matches the total for every trial. This reference-based
+partition is an offline diagnostic only.
+
+For the released vibration correction, the mean of the per-trial squared
+errors was 0.1997 setup spans squared. Offset contributed 0.1351 and lag-like error
+0.0054. With vibration controlling the lead, the equivalent lag fell from
+0.233 to 0.192 s and waveform r fell from 0.778 to 0.756. This comparison
+keeps the existing rest offsets, held-out Vernier timestamps and 12 later
+quiet low windows. [Published comparison](../docs/polar-tracking/control/index.md#can-vibration-adjust-timing-while-preserving-held-height)
+
 ### Use within-packet movement to weight the vibration correction
 
 `uv run analysis/benchmark_vibration_motion.py` compares the existing
