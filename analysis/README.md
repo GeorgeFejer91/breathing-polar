@@ -5121,6 +5121,53 @@ streams by 45 ms after about 65 seconds. Measure phase over the intended
 session length on the two physical sensors.
 [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Check a short lead from paired samples that already arrived
+
+```powershell
+python analysis/benchmark_paired_local_trend.py --optics <standing-archive> --chamber <chamber-2-zip>
+```
+
+Keep the live 30 ms paired estimate as the base. Divide the most recent
+90 ms of continuous, co-timed samples into three 30 ms windows and
+compute one measured level per window. If both changes have the same
+sign, subtract 0.008 setup spans from the smaller change magnitude,
+floor the remaining magnitude at zero and divide by 30 ms. Apply a
+fixed lead of 40, 80 or 120 ms using that slope. Also test 80 ms with
+a margin of 0.002 setup spans. The lead repeats the measured level when
+either earlier window is missing or the slope is zero. It stays fixed
+between paired observations and inherits the measured trace's dropouts.
+The fixed setup map still extrapolates beyond its high and low marks.
+
+Keep the straight 3:2 path, shared orientation and quiet chamber traces
+the same for every method. Compare aligned packet boundaries and 90 ms
+separation. Rank the methods on eight development participants using
+the existing six-metric summary across both packet offsets. It selected
+the measured trace. Score on common samples from 39 reserved standing
+trials and 236 expirations from 13 participants with recorded spirometry.
+
+| Method | Aligned waveform r | Aligned phase locking | Aligned depth r | Aligned fall gain | Staggered waveform r | Staggered phase locking |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Measured | 0.865 | 0.868 | 0.767 | 0.896 | 0.842 | 0.752 |
+| 40 ms lead | 0.872 | 0.812 | 0.752 | 0.896 | 0.849 | 0.727 |
+| 80 ms lead | 0.872 | 0.744 | 0.728 | 0.896 | 0.852 | 0.615 |
+| 120 ms lead | 0.864 | 0.690 | 0.726 | 0.896 | 0.837 | 0.486 |
+| 80 ms lead, lower margin | 0.865 | 0.744 | 0.724 | 0.886 | 0.842 | 0.467 |
+
+With aligned packets, the 40 ms lead increased median trough error from
+0.484 to 0.503 setup spans. The 80 ms lead with the lower margin raised
+it to 0.535. All methods use independent initial scaling of spirometry
+and simulated travel for the level and gain comparisons.
+
+All methods kept all twelve simulated four-second holds in each quiet
+motion scenario, including when a 10° shared tip occurred during the
+upper hold. The worst level error during the settled portion was about
+0.079 mm for the measured trace and the original margin. The lower
+margin increased it to 0.093 mm. For an imposed 0.48 mm reversal over
+half a second, all methods first detected 0.24 mm after a median of
+430 ms from the command onset. This includes the ramp, measurement and
+packet timing. Use the measured trace for the next physical comparison.
+[Standing camera and spirometer study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/) · [Published comparison](../docs/polar-tracking/control/index.md#does-a-short-lead-from-paired-samples-improve-feedback)
+
 ### Compare back strap paths with paired Polar timing
 
 ```powershell

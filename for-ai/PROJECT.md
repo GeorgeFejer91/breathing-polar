@@ -339,6 +339,11 @@ Preserve usable display headroom separately from the signal representation.
   Forced overlap left zero of twelve complete holds at every offset.
   The clock report measures phase early and late. Use it during the next
   two-H10 physical qualification before wearer testing.
+- [x] [Compare local leads using only co-timed Polar samples](../analysis/README.md#check-a-short-lead-from-paired-samples-that-already-arrived).
+  The 40 ms lead raised reserved aligned waveform r from 0.865 to 0.872
+  while phase locking fell from 0.868 to 0.812 and depth r decreased.
+  No lead shortened the median response to imposed 0.48 mm reversals.
+  Use the measured trace for the physical comparison.
 - [x] [Check both clock-qualified Polar inputs before a wearer take](../analysis/README.md#check-both-polar-inputs-before-a-paired-wearer-take).
   The Windows rehearsal found all eight outlets, observed 5.9 seconds of
   uninterrupted simulated display feedback, and rejected repeated blanks

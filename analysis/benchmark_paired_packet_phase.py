@@ -49,7 +49,7 @@ def scheduled_packets(rows, phase, delay, offset_s, role):
             )
 
 
-def packet_phase_readout(
+def packet_phase_replay(
     travel,
     apparent,
     rotor_phase,
@@ -78,18 +78,24 @@ def packet_phase_readout(
         calibration, PairedClock(*REFERENCE_NS[:2], 0, 1, 0), RATE, RATE
     )
     time = np.arange(round(len(travel) * DT * DISPLAY_HZ)) / DISPLAY_HZ
-    levels, ages = np.full((2, len(time)), np.nan)
     cursor = 0
-    for index, tick in enumerate(time):
+    for tick in time:
         while cursor < len(events) and events[cursor][0] <= tick:
             _, role, packet = events[cursor]
             cursor += 1
             readout.observe(packet, support=role == 1)
+        yield tick, readout
+
+
+def packet_phase_readout(*args, **kwargs):
+    time, levels, ages = [], [], []
+    for tick, readout in packet_phase_replay(*args, **kwargs):
         reading = readout.step(tick)
-        if reading is not None:
-            levels[index] = reading.level
-            ages[index] = tick - reading.sample_time_s
-    return time, level_to_mm(levels, SETUP_TRAVEL), ages
+        time.append(tick)
+        levels.append(reading.level if reading is not None else np.nan)
+        ages.append(tick - reading.sample_time_s if reading is not None else np.nan)
+    levels = np.asarray(levels)
+    return np.asarray(time), level_to_mm(levels, SETUP_TRAVEL), np.asarray(ages)
 
 
 def summarize_holds(traces, geometry):

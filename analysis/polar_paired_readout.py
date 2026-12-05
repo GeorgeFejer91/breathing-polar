@@ -264,13 +264,13 @@ class PairedPacketReadout:
         )
         return tuple(np.where(np.isfinite(errors), errors, np.inf))
 
-    def _shared_window(self, rotor, inference_s):
+    def _shared_window(self, rotor, inference_s, *, lookbehind=0):
         support = self.support.samples(inference_s)
         if rotor is None or support is None:
             return None
         rt, rv, rr = rotor
         st, sv, sr = support
-        end = np.searchsorted(rt, st[-1], side="right")
+        end = np.searchsorted(rt, st[-1], side="right") - lookbehind
         if end < self.count:
             return None
         window = slice(end - self.count, end)

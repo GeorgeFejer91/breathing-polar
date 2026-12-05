@@ -3221,6 +3221,28 @@ the calibrated device clocks, including how it changes over the capture.
 
 **Sources.** [Run the packet-boundary comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-aligned-and-staggered-polar-packet-boundaries) · [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
 
+### Does a short lead from paired samples improve feedback?
+
+**Plain language.** We tested whether the tracker could show a breath
+change sooner by checking whether the latest three measured heights
+were all moving in the same direction. It raised waveform correlation
+with recorded spirometry from **0.865 to 0.872** in the aligned-packet
+simulation. Phase locking fell from **0.868 to 0.812** with the
+40 ms lead. It detected the small adjustment after an imposed hold at
+the same median time as the measured trace.
+
+**Technical calculation.** Compare three consecutive 30 ms windows
+containing only co-timed samples from arrived packets. Advance by the
+smaller agreeing slope after applying a noise margin. When the signal
+is steady, the lead is zero. Every method kept all twelve simulated
+four-second holds even during a sudden shared tip. Lowering the margin
+increased the worst settled hold error from **0.079 to 0.093 mm** across
+the two motion scenarios. The development score favored the measured
+trace. The waveform comparison used 236 recorded expirations and a
+simulated Polar tracker. Wearer control still needs a Vernier recording.
+
+**Sources.** [Run the paired lead comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-a-short-lead-from-paired-samples-that-already-arrived) · [Standing camera and spirometer study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/)
+
 ### Does a middle guide help the paired back strap?
 
 **Plain language.** A strap that crosses the back in a straight line
