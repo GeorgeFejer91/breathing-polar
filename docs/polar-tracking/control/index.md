@@ -2685,6 +2685,28 @@ on the assembled pivot and verify small, held changes in both directions.
 
 **Sources.** [Reproduce the weighted-pivot comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-a-gravity-weighted-support-under-cord-load) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Bench load check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-cord-load-on-a-weighted-pivot)
 
+### Does sideways motion make a held level move?
+
+**Plain language.** We used recorded sideways movement from 13 people
+standing to test the simulated Polar back strap. With a rigid mount,
+adding that movement made the display show a false step in **14 of 444**
+fixed-length controls, up from **2 of 444**. The lightly damped pivot
+showed **zero** false steps within one second and picked up
+**441 of 444** commanded adjustments in the simulation. It passed
+**445 of 446** four-second holds. This favors testing the lightly damped
+pivot on the physical mount.
+
+**Technical calculation.** Estimate lateral acceleration from the optical
+strap-anchor midpoint and replay it along with the recorded torso roll.
+Hold the strap length fixed for the controls and move it by **0.48 mm** for
+the matched reversals. Detect a step of at least **0.24 mm** using completed
+200 Hz Polar packets with simulated uneven delivery. Across 39 recorded
+standing trials, waveform agreement against spirometry stayed near
+**r = 0.842** with phase locking **0.872**. The Polar signal, hold and
+reversal movements were simulated. Changes in cord load were excluded.
+
+**Sources.** [Reproduce the translation comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-measured-sideways-motion-through-the-weighted-pivot) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Moving-base bench check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-sideways-translation-with-fixed-strap-length)
+
 ### Can the bench detect a breath adjustment that the display hides?
 
 **Plain language.** The bench recording now measures how hard the cord

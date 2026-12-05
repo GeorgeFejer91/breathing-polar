@@ -782,3 +782,26 @@ reversal check. Keep `--fixed-support` for a stationary chassis. Remove
 it when repeating a measured tilt on both takes. Review qualified pairs,
 hidden reversals and false controls, including measurements during each
 four-second hold. [Load scoring details](../../analysis/README.md#score-a-loaded-reversal-and-its-fixed-length-control)
+
+### Check sideways translation with fixed strap length
+
+Place the whole assembled fixture on a horizontal slide that moves sideways
+across the front-to-back axle. Drive the slide at 0.8 Hz with a sinusoidal
+position profile. Start with about ±0.85 mm of travel from center, equivalent
+to a peak acceleration of 0.0022 g, near the 95th percentile of the shorter
+optical derivative estimate. Use ±5.8 mm for a separate 0.015 g stress test.
+Measure the slide position with an external encoder and calculate the actual
+translation amplitude and acceleration. Measure chassis and carrier angles
+independently to check for unintended rotation of the slide.
+
+Repeat the paired four-second holds and 0.48 mm reversals in both directions
+at low, middle, and high strap positions. Start the adjustment and its
+fixed-length control at the same measured slide phase. Record the encoder,
+strap and drum gauges, angles, markers, and original Polar emission times on
+the acquisition clock. Compare the raw Polar levels against the strap gauge.
+Review false steps during the first second, the minimum retained step, and
+the mean position error and 5th–95th percentile movement across each hold.
+For the comparison with the simulation, a step must exceed or equal 0.24 mm
+for at least 0.20 s and count as early only when confirmed within one second.
+Inspect the rigid and free carrier configurations with the same slide profile.
+[Translation replay](../../analysis/README.md#replay-measured-sideways-motion-through-the-weighted-pivot)

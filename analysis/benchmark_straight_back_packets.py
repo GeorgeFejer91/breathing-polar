@@ -183,6 +183,7 @@ def standing_scores(
     build_waves=standing_waves,
     modes=STANDING_MODES,
     setup_transfer=SUPPORT_TRANSFER,
+    motion_columns=None,
 ):
     records = {}
     for wearer, track in people.items():
@@ -204,7 +205,8 @@ def standing_scores(
             track["trials"]
         ):
             phase = index % 3 * (PACKET_SAMPLES // 3)
-            waves = build_waves(time, displacement, angles[:, axis], anchors, phase)
+            support = angles[:, axis if motion_columns is None else motion_columns]
+            waves = build_waves(time, displacement, support, anchors, phase)
             if trial := paired_trial(
                 (time, waves, sync),
                 reference,

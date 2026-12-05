@@ -67,7 +67,7 @@ def read_tracks(data, axes, *, axles=AXLES, route="straight"):
     return time, waves[route], raw[route], angle, sync
 
 
-def load_wearer(folder, *, axles=AXLES, route="straight"):
+def load_wearer(folder, *, axles=AXLES, route="straight", track_reader=read_tracks):
     cameras = trial_files(folder / "Full Marker Set", ".npy")
     references = trial_files(folder / "Spirometer Files", ".txt")
     if "test1" not in cameras or "test1" not in references:
@@ -82,7 +82,7 @@ def load_wearer(folder, *, axles=AXLES, route="straight"):
     axes = setup_axes(
         {name: points[setup_frames] for name, points in first["xyz"].items()}
     )
-    time, length, raw, angle, _ = read_tracks(first, axes, axles=axles, route=route)
+    time, length, raw, angle, _ = track_reader(first, axes, axles=axles, route=route)
     initial = time < SETUP_S
     anchor = calibration(length[initial])
     reference = np.loadtxt(references["test1"], skiprows=1)
@@ -93,11 +93,12 @@ def load_wearer(folder, *, axles=AXLES, route="straight"):
         return None
     center = float(np.nanmedian(raw[initial]))
     neutral = np.nanmedian(angle[initial], axis=0)
+    neutral[len(axles) :] = 0
     setup_input = raw[initial] - center
     setup_angle = angle[initial] - neutral
     trials = []
     for name in sorted((cameras.keys() & references.keys()) - {"test1"}):
-        time, _, raw, angle, sync = read_tracks(
+        time, _, raw, angle, sync = track_reader(
             load(name), axes, axles=axles, route=route
         )
         event = sync_event(sync)
@@ -259,13 +260,16 @@ def report(root):
     )
 
 
-def cohorts(root, *, axles=AXLES, route="straight"):
+def cohorts(root, *, axles=AXLES, route="straight", track_reader=read_tracks):
     folders = sorted(
         (p for p in root.glob("Spiro*") if p.is_dir() and p.name[5:].isdigit()),
         key=lambda p: int(p.name[5:]),
     )
     people = [
-        (folder.name, load_wearer(folder, axles=axles, route=route))
+        (
+            folder.name,
+            load_wearer(folder, axles=axles, route=route, track_reader=track_reader),
+        )
         for folder in folders
     ]
     ready = [(name, track) for name, track in people if track and track["trials"]]

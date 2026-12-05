@@ -3993,6 +3993,49 @@ pilots. The [bench load check](../experiment/polar-linkage-bench/README.md#check
 specifies how to apply the modeled torque with the drum position measured
 independently.
 
+### Replay measured sideways motion through the weighted pivot
+
+Run `python analysis/benchmark_weighted_translation.py --optics <standing-archive>`.
+Keep the front-to-back axle selected in the earlier eight-person development
+screen. Estimate the translation of the midpoint between the two strap anchors
+on a 50 Hz grid. Differentiate its three coordinates twice with a centered
+cubic Savitzky–Golay filter, then project onto the sideways direction of the
+measured back frame. Use 25 samples and repeat with 41. The two estimates have
+95th-percentile absolute sideways accelerations of 0.00217 g and 0.00121 g.
+The smoothing is offline because it reconstructs the motion imposed on the
+simulation. The simulated readout still uses only completed Polar packets.
+[Standing movement and spirometry](https://doi.org/10.17866/rd.salford.32587968.v3)
+
+Apply the estimated acceleration to apparent gravity at both the pivot and
+the H10. The simulation treats the sensor and pivot as close together and
+neglects the sensor's acceleration around the pivot. Use the same positions,
+timestamps, and eligible intervals for roll-only and translation cases. Test
+the same 0.48 mm reversal and the fixed-length control in each motion block.
+A hold passes when the mean absolute position error and the 5th–95th
+percentile movement are each at most 0.10 setup spans. Translation was
+estimated from ordinary standing recordings. The archived participants did
+not perform the imposed holds or reversals. The model omits changing cord load.
+
+| Support and motion | Four-second holds | Reversals within 1 s | False steps within 1 s | Waveform r |
+| --- | ---: | ---: | ---: | ---: |
+| Rigid, roll only | 401 / 446 | 400 / 444 | 2 / 444 | 0.842 |
+| Rigid, with translation | 398 / 446 | 400 / 444 | 14 / 444 | 0.842 |
+| Light pivot, roll only | 446 / 446 | 444 / 444 | 0 / 444 | 0.842 |
+| Light pivot, with translation | 445 / 446 | 441 / 444 | 0 / 444 | 0.842 |
+| Light pivot, longer smoothing | 446 / 446 | 444 / 444 | 0 / 444 | 0.842 |
+| Medium pivot, with translation | 444 / 446 | 436 / 444 | 0 / 444 | 0.842 |
+| Strong pivot, with translation | 445 / 446 | 426 / 444 | 0 / 444 | 0.842 |
+
+Compare 39 later recordings and 235 matched expirations from 13 reserved
+participants against spirometry. With the lightly damped pivot and shorter
+derivative window, depth r was 0.719, fall gain was 0.817, phase locking was
+0.872, and peak and trough mean absolute errors were 0.408 and 0.490 setup
+spans. The translation changed waveform r by less than 0.001. The 14 early
+false steps with rigid support still matter because the wearer could see a
+movement during a fixed-level hold. Qualify the light damping on a real
+fixture with an independent translation measurement before any wearer claim.
+[Moving-base bench check](../experiment/polar-linkage-bench/README.md#check-sideways-translation-with-fixed-strap-length)
+
 ### Score a loaded reversal and its fixed-length control
 
 Use `analysis/check_pivot_load.py` with the same XDF, Polar setup and

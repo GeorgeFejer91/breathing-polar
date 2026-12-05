@@ -120,12 +120,21 @@ def expose_angle(displacement, apparent_support, phase, schedule):
     return ticks, DRIVE.distance(ROTOR_RADIUS_MM * result)
 
 
-def observe(displacement, support, rate, phase, schedule, _transition=None):
+def observe(
+    displacement,
+    support,
+    rate,
+    phase,
+    schedule,
+    _transition=None,
+    *,
+    support_model=support_modes,
+):
     if rate != RATE:
         raise ValueError(f"Expected a {RATE} Hz recording model")
     readings = [
         expose_angle(displacement, angle, phase, schedule)
-        for angle in support_modes(support).T
+        for angle in support_model(support).T
     ]
     return readings[0][0], np.column_stack([values for _, values in readings])
 
@@ -141,15 +150,16 @@ def standing_waves(time, displacement, support, _anchors, phase):
     return waves
 
 
-def fixed_holds(people, axis):
-    rows = {name: [] for name in MODES}
+def fixed_holds(people, axis, *, support_model=support_modes, names=MODES):
+    rows = {name: [] for name in names}
     warmup = round(1 / DT)
     for track in people.values():
         for i, block in enumerate(hold_blocks(track)):
-            tilt = np.r_[np.repeat(block[0, axis], warmup), block[:, axis]]
-            motor = support_modes(tilt)
+            support = block[:, axis]
+            tilt = np.concatenate((np.repeat(support[:1], warmup, axis=0), support))
+            motor = support_model(tilt)
             for position in (-4.0, 4.0):
-                for name, angle in zip(MODES, motor.T, strict=True):
+                for name, angle in zip(names, motor.T, strict=True):
                     time, out = expose_angle(
                         np.full(len(tilt), position), angle, i % 3 * 12, "jitter"
                     )
