@@ -6,6 +6,8 @@ pitch_radius_mm = 15;
 cord_diameter_mm = 1;
 bearing_pocket_mm = 16.15;
 probe_z_offset_mm = 0;
+support_deg = 0;
+ballast_y_mm = -95;
 
 $fn = 96;
 overlap = 0.02;
@@ -28,7 +30,9 @@ front_groove_z = 13;
 drum_z = backer_thickness + rear_clearance;
 carrier_z = drum_z + drum_width + carrier_gap;
 rotation_degrees = -travel_mm * 180 / (PI * pitch_radius_mm);
-wide = part == "wide_drum" || part == "wide_assembly" ||
+weighted = part == "weighted_yoke" || part == "weighted_bridge" || part == "weighted_assembly" ||
+           part == "weighted_cord_clearance" || part == "weighted_parts_clearance" || part == "weighted_report";
+wide = weighted || part == "wide_drum" || part == "wide_assembly" ||
        part == "wide_routing" || part == "wide_clearance" || part == "wide_report";
 neutral_wrap = wide ? wide_anchor_angle : 90 - asin(anchor_x / root_radius);
 
@@ -130,19 +134,19 @@ module moving_parts(wide_anchors = false) {
     }
 }
 
-module cord(wrap, z, radius) {
+module cord(wrap, z, radius, lead_mm = 65) {
     rotate_extrude(angle = wrap, $fn = 120)
         translate([pitch_radius_mm, z]) circle(r = radius, $fn = 12);
     translate([pitch_radius_mm, 0.02, z]) rotate([90, 0, 0])
-        cylinder(r = radius, h = 65, $fn = 12);
+        cylinder(r = radius, h = lead_mm, $fn = 12);
 }
 
-module wide_cords(radius, z_offset = 0) {
+module wide_cords(radius, z_offset = 0, lead_mm = 65) {
     color("royalblue") cord(wide_anchor_angle + rotation_degrees,
-                            drum_z + rear_groove_z + z_offset, radius);
+                            drum_z + rear_groove_z + z_offset, radius, lead_mm);
     color("firebrick") mirror([1, 0, 0])
         cord(wide_anchor_angle - rotation_degrees,
-             drum_z + front_groove_z + z_offset, radius);
+             drum_z + front_groove_z + z_offset, radius, lead_mm);
 }
 
 module axle() {
@@ -174,6 +178,128 @@ module wide_clearance() {
     translate([1000, 0, 0]) cube(1);
 }
 
+pivot_gap = 7;
+pivot_hub_height = 14;
+pivot_bridge_gap = 16;
+pivot_bridge_thickness = 6;
+pivot_fastener_x = 24;
+ballast_slot = [-132, -34];
+guide_y = -58;
+guide_depth = 12;
+guide_back = guide_y - guide_depth / 2;
+guide_lead_mm = -guide_back;
+yoke_z = backer_thickness + pivot_gap;
+bridge_z = yoke_z + pivot_hub_height + pivot_bridge_gap;
+rotor_offset_z = bridge_z + pivot_bridge_thickness + rear_clearance - drum_z;
+
+assert(!weighted || abs(support_deg) <= 12, "Use the checked support swing of +/-12 degrees.");
+assert(!weighted || (ballast_y_mm >= ballast_slot[0] && ballast_y_mm <= ballast_slot[1]),
+       "Keep the ballast screw within the yoke slot.");
+assert(!weighted || abs(pitch_radius_mm - 15) < overlap,
+       "The weighted bridge is checked with the 15 mm winding radius.");
+
+module weighted_yoke() {
+    difference() {
+        union() {
+            cylinder(d = 25, h = pivot_hub_height);
+            for (x = [-pivot_fastener_x, pivot_fastener_x]) {
+                hull() {
+                    cylinder(d = 17, h = 8);
+                    translate([x, 0, 0]) cylinder(d = 12, h = 8);
+                }
+                translate([x, 0, 0]) cylinder(d = 12, h = pivot_hub_height);
+            }
+            hull() {
+                cylinder(d = 22, h = 8);
+                translate([0, ballast_slot[0], 0]) cylinder(d = 18, h = 8);
+            }
+        }
+        bore(9, pivot_hub_height);
+        bore(bearing_pocket_mm, bearing_width);
+        translate([0, 0, pivot_hub_height - bearing_width])
+            bore(bearing_pocket_mm, bearing_width);
+        for (x = [-pivot_fastener_x, pivot_fastener_x])
+            translate([x, 0, 0]) bore(4.4, pivot_hub_height);
+        hull()
+            for (y = ballast_slot) translate([0, y, 0]) bore(4.5, 8);
+    }
+}
+
+function guide_z(groove) = pivot_bridge_thickness + rear_clearance + groove;
+
+module weighted_guide(x, z) {
+    difference() {
+        translate([x - 5, guide_back, 0]) cube([10, guide_depth, z + 5]);
+        translate([x, guide_back - overlap, z]) rotate([-90, 0, 0])
+            cylinder(d = 2.4, h = guide_depth + 2 * overlap);
+        translate([x, guide_back - overlap, z]) rotate([-90, 0, 0])
+            cylinder(d = 5.3, h = 5 + overlap);
+    }
+}
+
+module weighted_bridge() {
+    difference() {
+        union() {
+            translate([-pivot_fastener_x - 6, -8, 0]) cube([60, 16, pivot_bridge_thickness]);
+            for (x = [-pivot_fastener_x, pivot_fastener_x])
+                translate([x - 5, guide_back, 0]) cube([10, -guide_back, pivot_bridge_thickness]);
+            translate([-pivot_fastener_x, guide_back, 0])
+                cube([2 * pivot_fastener_x, guide_depth, pivot_bridge_thickness]);
+            weighted_guide(pitch_radius_mm, guide_z(rear_groove_z));
+            weighted_guide(-pitch_radius_mm, guide_z(front_groove_z));
+        }
+        bore(5.4, pivot_bridge_thickness);
+        for (x = [-pivot_fastener_x, pivot_fastener_x])
+            translate([x, 0, 0]) bore(4.4, pivot_bridge_thickness);
+    }
+}
+
+module weighted_support() {
+    color("mediumseagreen") translate([0, 0, yoke_z]) weighted_yoke();
+    color("seagreen") translate([0, 0, bridge_z]) weighted_bridge();
+    color("silver") for (x = [-pivot_fastener_x, pivot_fastener_x])
+        translate([x, 0, yoke_z + pivot_hub_height]) cylinder(d = 7, h = pivot_bridge_gap);
+    color("gray") translate([0, ballast_y_mm, yoke_z + 8]) cylinder(d = 24, h = 12);
+}
+
+module weighted_rotor() {
+    translate([0, 0, rotor_offset_z]) {
+        moving_parts(true);
+        rotate([0, 0, rotation_degrees])
+            for (x = [-carrier_bolt_x, carrier_bolt_x])
+                translate([x, 0, drum_z - 5]) cylinder(d = 7, h = 5);
+    }
+}
+
+module weighted_cables(radius, z_offset = 0) {
+    translate([0, 0, rotor_offset_z]) wide_cords(radius, z_offset, guide_lead_mm);
+}
+
+module weighted_assembly() {
+    color("slategray") backplate();
+    translate([0, 0, -4]) cylinder(d = 5, h = yoke_z + pivot_hub_height + 12);
+    rotate([0, 0, support_deg]) {
+        weighted_support();
+        weighted_rotor();
+        weighted_cables(cord_diameter_mm / 2);
+        color("silver") translate([0, 0, bridge_z - 4])
+            cylinder(d = 5, h = rotor_offset_z + carrier_z + 9 - bridge_z + 4);
+    }
+}
+
+module weighted_clearance(check_cord) {
+    if (check_cord) {
+        intersection() {
+            weighted_cables(cord_diameter_mm * 0.45, probe_z_offset_mm);
+            union() { weighted_support(); weighted_rotor(); }
+        }
+    } else {
+        intersection() { weighted_support(); weighted_rotor(); }
+        intersection() { backplate(); rotate([0, 0, support_deg]) weighted_support(); }
+    }
+    translate([1000, 0, 0]) cube(1);
+}
+
 if (part == "backplate") backplate();
 else if (part == "drum") drum();
 else if (part == "carrier") carrier();
@@ -187,6 +313,20 @@ else if (part == "wide_routing") {
     wide_cords(cord_diameter_mm / 2);
 }
 else if (part == "wide_clearance") wide_clearance();
+else if (part == "weighted_yoke") weighted_yoke();
+else if (part == "weighted_bridge") weighted_bridge();
+else if (part == "weighted_assembly") weighted_assembly();
+else if (part == "weighted_cord_clearance") weighted_clearance(true);
+else if (part == "weighted_parts_clearance") weighted_clearance(false);
+else if (part == "weighted_report")
+    echo(support_deg = support_deg,
+         rotor_world_deg = support_deg + rotation_degrees,
+         rear_guide_z_mm = bridge_z + guide_z(rear_groove_z),
+         front_guide_z_mm = bridge_z + guide_z(front_groove_z),
+         yoke_hub_height_mm = pivot_hub_height,
+         pivot_inner_spacer_mm = pivot_hub_height - 2 * bearing_width,
+         axle_fastener_gap_mm = bridge_z - 4 - (yoke_z + pivot_hub_height + 8),
+         ballast_y_mm = ballast_y_mm);
 else if (part == "wide_report")
     echo(travel_mm = travel_mm,
          rear_wrap_degrees = wide_anchor_angle + rotation_degrees,

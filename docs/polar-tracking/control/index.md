@@ -2733,6 +2733,22 @@ both offsets at light damping.
 
 **Sources.** [Reproduce the combined-motion comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#combine-sideways-motion-and-opposing-cord-pull) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Moving-base bench check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-sideways-translation-with-fixed-strap-length)
 
+### How can the weighted pivot be tested with a real H10?
+
+**Plain language.** Two printable parts attach a weighted support to the
+existing bench fixture. The H10 still turns when the cord moves, and the
+support can swing independently when the fixture tilts. The weight slides
+along a slot so the same assembly can be compared at different balance
+points. The brackets keep both cord guides on the moving support.
+
+**Technical calculation.** The CAD uses two sets of bearings on separate,
+coaxial 5 mm shafts. At the 15 mm winding radius, the geometry was checked
+through ±20 mm of cord travel and ±12° of support swing. A deliberately
+offset cord made contact in the clearance check. The printed fit, damping,
+and readout during a physical four-second hold still require measurement.
+
+**Sources.** [Assembly and printable parts](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#assemble-the-adjustable-weighted-pivot) · [Combined-motion benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#combine-sideways-motion-and-opposing-cord-pull)
+
 ### Can the bench detect a breath adjustment that the display hides?
 
 **Plain language.** The bench recording now measures how hard the cord

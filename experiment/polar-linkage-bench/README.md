@@ -737,6 +737,60 @@ as well. The simulation passed the half-stroke threshold with either
 amplitude retention at 0.05 mm.
 [Combined replay results](../../docs/polar-tracking/control/index.md#will-a-small-breath-adjustment-survive-support-motion)
 
+### Assemble the adjustable weighted pivot
+
+Use the [weighted yoke](weighted-yoke.stl) and the [weighted bridge](weighted-bridge.stl)
+with the existing [backplate](backplate.stl), [wide drum](wide-drum.stl), and
+[Polar carrier](carrier.stl). The new rear bearing pair lets the yoke and bridge
+swing together. The existing drum bearings let the H10 rotate on a separate
+shaft on the same axis. The bridge holds both cord housings, so the exposed
+cords pull the drum relative to the hanging support.
+
+![CAD view showing the fixed backplate, slotted green yoke with ballast, moving cord-guide bridge, and separate drum and Polar carrier. The fixture lies flat for the drawing.](weighted-pivot-assembly.png)
+
+1. Mount the backplate upright with both shafts horizontal and at least 150 mm
+   of clear space below them. Seat two additional 625 bearings in the 14 mm
+   yoke hub. Separate their inner races with a 4 mm spacer and install a 7 mm
+   inner-race spacer between the backplate and yoke. Select a 5 mm axle with a
+   smooth bearing surface. Allow at most 8 mm of axle hardware ahead of the
+   yoke and check that the outer races stay seated without drag. [Bearing dimensions](https://www.skf.com/dk/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings/productid-625)
+2. Fasten the bridge to the yoke with two 16 mm M4 standoffs. Install a separate
+   smooth 5 mm drum axle through the bridge from the rear and limit its head
+   protrusion to 4 mm. The specified hardware envelopes leave 4 mm between the
+   rear axle stack and the drum axle head. Leave 12 mm between the bridge and
+   the rear drum face. Fit the wide drum, rotor bearings, and Polar using the
+   existing carrier and spacer procedure.
+3. Seat the drive cord housing in the right guide and the return housing in the
+   left guide. The ports are 15 mm to either side of the axis at their matching
+   groove depths. Each has a 5.3 mm housing pocket 5 mm deep and a 2.4 mm passage
+   for the cord. Keep the upstream housing loops free to flex and measure the
+   cord travel at the moving guide. Gauge readings from the stationary stage can
+   include changes in housing compression or position.
+4. Secure the same ballast at two positions along the M4 slot. The CAD shows
+   a nominal ballast envelope 24 mm wide and 12 mm thick. Record the full moving
+   mass and center-of-mass offset. Rotate the fixed base so the arm is horizontal
+   while close to its neutral position. With the drum at neutral and the cords
+   slack, support the arm on a force gauge at a measured distance from the axis.
+   The measured force times that distance gives the gravity torque. Divide it
+   by the moving assembly’s measured weight force to find the offset. Record
+   how close the assembled offsets come to 25 and 50 mm. The slot gives the
+   ballast screw 98 mm of travel. To shift the assembly’s center of mass by
+   25 mm using the slot alone, the ballast and its moving fastener need to be
+   at least about 26% of the moving mass.
+5. Test the same stages with the yoke free and then secured to the fixed base.
+   Use separate chassis, yoke, and drum angle readings. Check physical clearance,
+   preload, breakaway torque, and damping before recording the paired reversal
+   and four-second hold tests below.
+
+The OpenSCAD check rebuilds both meshes, checks the independent rotation and
+guide planes, and checks for interference in sampled configurations through
+±20 mm of cord travel and ±12° of support swing. The fixture awaits printing,
+assembly, and measured fit and friction checks.
+
+```powershell
+python check_weighted_pivot.py --openscad 'C:\Program Files\OpenSCAD\openscad.com'
+```
+
 ### Check cord load on a weighted pivot
 
 Use this check if the back-strap fixture's drum carrier has its own
