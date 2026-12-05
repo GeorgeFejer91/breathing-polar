@@ -87,7 +87,7 @@ def describe(matrices):
     return np.column_stack((power, coupling))
 
 
-def levels(timeline, streams, parent, settings, *, tilt_training=False, recipe=None):
+def packet_descriptors(timeline, streams):
     packet, clock = timeline.packet, timeline.clock
     native_time, raw, rate = streams["Accelerometer"]
     if rate != 100 or raw.shape != (len(packet) * PACKET_SAMPLES, 3):
@@ -100,7 +100,12 @@ def levels(timeline, streams, parent, settings, *, tilt_training=False, recipe=N
     previous = previous_contiguous(packet, 2)
     shifts = [values - values[previous] for values in latest]
     descriptors = np.column_stack((*latest, *shifts))
-    aligned, fresh, _ = packet_grid(packet, descriptors, clock, max_age=MAX_AGE)
+    return packet_grid(packet, descriptors, clock, max_age=MAX_AGE)[:2]
+
+
+def levels(timeline, streams, parent, settings, *, tilt_training=False, recipe=None):
+    aligned, fresh = packet_descriptors(timeline, streams)
+    clock = timeline.clock
     start = timeline.windows[settings["gain_setup_trial"] - 1][-2]
     setup = interval(clock, start, start + 20)
     if (

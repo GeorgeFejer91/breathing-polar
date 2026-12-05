@@ -4,16 +4,18 @@ from dataclasses import replace
 
 import numpy as np
 from benchmark_packet_coupling import (
+    REPLAY_RECIPE,
     describe,
     levels,
     previous_contiguous,
-    REPLAY_RECIPE,
     replay_levels,
     spectral_matrices,
     trailing_matrices,
 )
 from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import load_trials
+from benchmark_vibration_motion import build as guarded_motion
+from benchmark_vibration_motion import simulation as motion_simulation
 from export_control_replay import COUPLING_COLUMN
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT, read_recording
 from threadpoolctl import threadpool_limits
@@ -68,10 +70,12 @@ class PacketCouplingTests(unittest.TestCase):
                 for key in ("Respiration", "stim"):
                     time, samples, rate = streams[key]
                     changed[key] = time, np.full_like(samples, -1234), rate
+                parent, tracker = incremental_parent(timeline)
+                short_parent, short_tracker = incremental_parent(short)
                 full = levels(
                     timeline,
                     streams,
-                    incremental_parent(timeline)[0],
+                    parent,
                     settings,
                     tilt_training=True,
                     recipe=REPLAY_RECIPE,
@@ -79,7 +83,7 @@ class PacketCouplingTests(unittest.TestCase):
                 prior = levels(
                     short,
                     changed,
-                    incremental_parent(short)[0],
+                    short_parent,
                     settings,
                     tilt_training=True,
                     recipe=REPLAY_RECIPE,
@@ -87,6 +91,29 @@ class PacketCouplingTests(unittest.TestCase):
                 np.testing.assert_allclose(
                     prior, full[keep], atol=1e-10, rtol=0, equal_nan=True
                 )
+                guarded = guarded_motion(streams, timeline, parent, tracker, settings)
+                guarded_prior = guarded_motion(
+                    changed, short, short_parent, short_tracker, settings
+                )
+                np.testing.assert_allclose(
+                    guarded_prior, guarded[keep], atol=1e-10, rtol=0, equal_nan=True
+                )
+
+    def test_motion_bounded_timing_returns_to_measured_hold_height(self):
+        wave = motion_simulation()[
+            "native + packet step, half weight at 0.03, all timing"
+        ]
+        for hold, target in (
+            ("low", -1.4),
+            ("small rise", -1.28),
+            ("middle", 0.6),
+            ("high", 2.2),
+        ):
+            self.assertAlmostEqual(wave[hold]["settled"], target)
+            self.assertAlmostEqual(
+                wave[hold]["entry"] + wave[hold]["signed_change_4s"], target
+            )
+            self.assertEqual(wave[hold]["last_second_p95_minus_p05"], 0)
 
     def test_equal_axis_power_can_hide_opposite_motion_coupling(self):
         time = np.arange(36) / 100

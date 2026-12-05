@@ -1302,6 +1302,25 @@ The replay calls the tilt-trained readout **Vibration-corrected tilt**. Its quie
 
 **Sources.** [Reproduce the cross-axis vibration benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_coupling.py) · [Research on respiratory effects in chest vibration](https://pubmed.ncbi.nlm.nih.gov/41051471/)
 
+### Can measured movement keep the vibration correction out of holds?
+
+**Plain language.** We asked the Polar to use less timing correction when its own tilt stayed still. This let the signal settle exactly at the measured tilt during simulated high and low holds, including a small rise to a new held level. Two of the 12 later low, quiet Vernier windows became steady. Both stayed more than 0.10 setup spans from the belt on average. The vibration correction by itself followed the paced Vernier waveform more closely.
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Steady low windows | Median quiet width | Uncued pace changes |
+|---|---:|---:|---:|---:|---:|---:|
+| Current live rest + gain | 0.757 | 0.925 | 0.929 / 0.932 | 0 of 12 | 0.378 | 4 of 48 |
+| Latest packet tilt | 0.568 | 0.912 | 0.617 / 0.595 | 2 of 12 | 0.349 | 1 of 48 |
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.991 / 1.006 | 0 of 12 | 0.351 | 5 of 48 |
+| Attenuate vibration using within-packet motion, 0.01 spans | 0.761 | 0.927 | 0.951 / 0.945 | 0 of 12 | 0.355 | 4 of 48 |
+| Refit vibration using within-packet motion, 0.01 spans | 0.760 | 0.923 | 0.958 / 0.950 | 0 of 12 | 0.385 | 4 of 48 |
+| Attenuate all timing using both motion checks, 0.03 spans | 0.620 | 0.915 | 0.612 / 0.622 | 2 of 12 | 0.311 | 2 of 48 |
+
+**Technical calculation.** Split each arrived 36-sample H10 packet into three 120 ms blocks. Project the median XYZ of each block onto the fixed setup tilt axis. When both tilt steps have the same direction, take twice the smaller step magnitude as the measured motion. One version also requires agreement with the direction between the latest two packet tilts and takes the smaller of the two motion magnitudes. Use motion divided by motion plus 0.01, 0.03, or 0.06 setup spans as the correction weight. Apply it only to the vibration term, or to the whole difference between the corrected estimate and the latest packet tilt. A third arm fits the six vibration features with this weight included, using the next 0.3 seconds of measured tilt within the two completed setup breaths. Tracking uses only arrived Polar data.
+
+Selection on 20 earlier trials and six earlier quiet windows retained live rest + gain. The table shows comparisons on 24 reserved trials and 12 later four-second windows. A steady window has a 5th-to-95th percentile width of at most 0.10 setup spans. No setting passed both that check and mean absolute height error of at most 0.10 spans in any of the later quiet windows. With the strongest quiet-window setting, peak/trough error was 0.294/0.423 spans. It tracked the direction of 26 of 51 small uncued changes, versus 19 with ungated vibration. In the simulated holds, the latest measured tilt was stable by construction and the timing terms deliberately varied. The all-timing rule reached each commanded hold height within 0.3 simulated seconds and had zero variation in the final second. The archive has no deliberate holds performed while viewing Polar feedback.
+
+**Sources.** [Reproduce the movement and hold benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_vibration_motion.py) · [Respiratory tilt and other motion in chest accelerometry](https://doi.org/10.1088/1361-6579/abf01f)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.

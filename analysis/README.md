@@ -590,6 +590,33 @@ Polar rest anchors and frozen gain, starts after the original setup,
 and keeps unclipped heights on the shared trial clock. It also scores
 all 18 recorded quiet intervals for the display’s window viewer.
 
+### Use within-packet movement to weight the vibration correction
+
+`uv run analysis/benchmark_vibration_motion.py` compares the existing
+live and vibration-corrected readouts with the latest packet tilt, 12
+attenuation settings and six refits. It holds the wearer’s setup, anchors
+and gain fixed and changes only the timing terms. Each arrival supplies
+three median XYZ estimates of the packet’s first, middle and last 120 ms.
+Use twice the smaller signed tilt step only when both steps agree in
+direction. Also test requiring agreement with the change between released
+packet tilts. Weight a correction by `motion / (motion + half_weight)`.
+Refits apply the weight during the regression and at tracking time, with
+the input features and training target taken from the frozen vibration
+recipe. The corrected estimate and raw motion are aligned on the original
+10 Hz inference clock.
+
+Selection using earlier trials and quiet windows retained live rest + gain.
+On the 24 reserved trials, restricting only vibration reached at most
+r = 0.761 and zero of 12 steady low windows. Restricting all timing at the
+0.03-span setting with both movement checks gave r = 0.620, two steady
+windows and zero within 0.10 spans mean absolute height error. Its
+simulated low, high, intermediate and small-rise holds settled to the
+commanded tilt, with zero variation in the final second under imposed
+timing error. The two recordings provide a check against actual Vernier
+motion and stillness during uncued rest. Testing wearer-directed holds
+and depth changes requires new recordings with Polar feedback.
+[Reserved comparison](../docs/polar-tracking/control/index.md#can-measured-movement-keep-the-vibration-correction-out-of-holds)
+
 ### Beat-linked motion as a timing correction
 
 Run `uv run analysis/benchmark_volitional_beats.py`. The available Polar
