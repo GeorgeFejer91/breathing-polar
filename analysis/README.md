@@ -1163,6 +1163,18 @@ overlays the fixed-scale estimates with Vernier on both final baselines.
   on the original Alsagri et al. release to compare mid-chest PZT and upper-chest
   RIP with the lower Vernier belt in 104 people. Results use the published
   row alignment and recorded signs. [Original archive](https://doi.org/10.5281/zenodo.22101287)
+- Run `uv run analysis/benchmark_reference_belt_fusion.py "Dataset updated.zip"`
+  to test uncapped fixed combinations of those same upper- and mid-chest
+  signals. Within each recruitment cohort, reserve two of every three people
+  in numeric participant order. Select the relative weight and optional
+  causal delays of up to one second on the other 34. On the 70 reserved
+  people, the 25/75 mix without delays gave natural r = 0.717 and PLV = 0.909.
+  The selected delayed mix gave paced r = 0.546 and PLV = 0.812. No tested
+  combination passed both steadiness and height in any of the 56 quiet low
+  windows. There were zero eligible high windows. JSON output includes
+  peak/trough error, signed rise/fall gain, and separate steadiness and height
+  counts. Physical tape travel and rotor angle are absent from this archive.
+  [Two-belt results and calculation](../docs/polar-tracking/control/index.md#does-combining-two-chest-belts-improve-agreement-with-vernier)
 - Run `uv run analysis/benchmark_uncued_breaths.py` to compare independently
   detected peaks and troughs with depth measured at Vernier turn times in
   both final baselines. `uv run analysis/plot_axis_comparison.py --breath-depth`

@@ -791,6 +791,55 @@ provides a paired H10 acceleration waveform with which to test this
 tracker during user-controlled holds.
 [BreathePulse measurements, section 4.3](https://lab.plopes.org/published/2024-IMWUT-BreathPulse.pdf#page=9) · [Gong et al. study](https://doi.org/10.1145/3463517) · [Gong et al. data](https://github.com/jamesdeep/VitalSign)
 
+### Does combining two chest belts improve agreement with Vernier?
+
+**Plain language.** Combining the two chest measurements helped, but the
+best mix still reached a median signed correlation of 0.717 in natural
+breathing and 0.546 in paced breathing across 70 held-out people. Those two
+results used different timing settings. The paced version also had lower
+phase locking than the simple mix. None of the tested versions stayed
+both steady and at the right level in the 56 four-second quiet low
+intervals. The recordings supplied no eligible high intervals or
+instructed holds.
+
+| Input to the comparison | Natural r | Paced r |
+|---|---:|---:|
+| Upper belt alone | 0.596 | 0.393 |
+| Mid belt alone | 0.672 | 0.416 |
+| 25% upper + 75% mid | 0.717 | 0.465 |
+| Selected mix, no delays | 0.660 | 0.442 |
+| Selected mix, fixed delays | 0.600 | 0.546 |
+
+The 25/75 mix without delays reached r ≥ 0.90 in 7 of 70 natural trials.
+It reproduced 61% of Vernier's rise and 59% of its fall at the median.
+The selected delayed mix reached r ≥ 0.90 in 2 of 70 paced trials and
+reproduced 30% of the rise and 27% of the fall. Even selecting the best
+tested mix and delays separately after seeing each reserved Vernier trace
+gave median r of 0.828 natural and 0.755 paced. This was an external belt
+comparison. Translating either weight into a linkage ratio would require
+paired measurements of actual tape travel, rotor output and Vernier force
+on the intended mount.
+
+**Technical calculation.** Scale each sensor independently with its own
+5th and 95th percentiles from the first 30 s of natural breathing. Freeze
+those scales and combine the upper and mid sensors with nonnegative weights
+summing to one. The output has no clipping or moving baseline. Use the same
+60 s windows and published 10 Hz row timing as the cross-belt comparison.
+On 34 development participants, choose weights in five-percentage-point
+steps and independent delays of 0–1.0 s in 0.1 s steps. Maximize the average
+of the natural and paced median signed correlations with Vernier. The
+selected no-delay weights were 70% upper and 30% mid. The selected delayed
+weights were 25% upper and 75% mid, with delays of 0.9 and 0.2 s. A reserved
+participant's Vernier signal is used only for scoring the fixed recipes.
+Compute gain between Vernier turn times and phase locking in the 0.04–0.45 Hz
+respiration band. Select nonoverlapping four-second windows where the Vernier
+5th-to-95th percentile span is at most 0.10 setup spans and its median
+level is ≤0.25 or ≥0.75. Success requires output excursion and mean absolute
+error against Vernier to each be at most 0.10 setup spans. The recordings
+contain chest belts with different sensing mechanisms and placements.
+
+**Sources.** [Study and placement](https://doi.org/10.1038/s41597-026-08572-7) · [Original recordings](https://doi.org/10.5281/zenodo.22101287) · [Reproduce the two-belt comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_reference_belt_fusion.py)
+
 ## What can the cue predict on its own?
 
 **Plain language.** Even a trace made entirely from the pacing cue scored

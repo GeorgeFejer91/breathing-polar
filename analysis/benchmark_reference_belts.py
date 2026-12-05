@@ -197,7 +197,7 @@ def summarize(results):
     return out
 
 
-def run(path):
+def read_archive(path):
     from openpyxl import load_workbook
 
     with path.open("rb") as source:
@@ -222,9 +222,15 @@ def run(path):
                     raise ValueError(
                         f"Expected a single raw data worksheet in {p.name}"
                     )
-                records[p.stem] = participant(read_blocks(wb.active.values))
+                records[p.stem] = read_blocks(wb.active.values)
             finally:
                 wb.close()
+    return digest, records
+
+
+def run(path):
+    digest, blocks = read_archive(path)
+    records = {name: participant(stages) for name, stages in blocks.items()}
     summary = {
         phase: {
             name: summarize([r[phase][name] for r in records.values()])
