@@ -112,6 +112,25 @@ view and vary `travel_mm` from −20 to +20.
 python check_wide_fixture.py --openscad 'C:\Program Files\OpenSCAD\openscad.com'
 ```
 
+### Calibrate the wide drum at an inclined shaft
+
+With the fixture steady, mark drum positions at −4, 0, and +4 mm around
+neutral. Hold each mark while the tracker samples Polar acceleration.
+The optional rotor-axis setup estimates the drum’s rotation plane from
+those readings. Keep recording the independent drum and strap gauges for
+scoring. Test signed travel through the outer range and repeat the small
+0.48 mm adjustment during both the high and low four-second holds.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --short-packet-comparison --rotor-axis-setup --feedback-mapping polar_packet_short --output-hz 50 --record-raw-osc --csv rotor-polar.csv
+```
+
+Preserve the setup JSON with the recording. It stores the fitted angular
+basis and the `rotor_axis` calibration choice. For a side-by-side bench
+comparison, repeat the same marked setup and measured moves with the
+standard three-level command, omitting `--rotor-axis-setup`.
+[Inclined-shaft simulation](../../analysis/README.md#calibrate-the-drum-around-its-measured-shaft)
+
 ## Test the combined expansion strips
 
 Use two independently positioned stages in place of the two chest

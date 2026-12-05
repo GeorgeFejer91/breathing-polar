@@ -2749,6 +2749,27 @@ and readout during a physical four-second hold still require measurement.
 
 **Sources.** [Assembly and printable parts](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#assemble-the-adjustable-weighted-pivot) · [Combined-motion benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#combine-sideways-motion-and-opposing-cord-pull)
 
+### Can Polar preserve breath height when the drum shaft tips?
+
+**Plain language.** The default three-mark setup can underestimate a large
+drum movement when the shaft is inclined. The new option uses the same three
+Polar readings to learn the plane the drum turns in. At a fixed **45°**
+inclination, simulated hold error fell from **2.13 to 0.12 mm** near the
+ends of the drum’s 40 mm travel. When the shaft inclination varied by **±12°**,
+the error fell from **5.89 to 0.14 mm**. The smaller of the two measured
+adjustments in that test was **0.46 mm** for a **0.48 mm** command.
+
+**Technical calculation.** Fit a plane to the low, middle, and high gravity
+directions at **−4, 0, and +4 mm**. Use the signed two-axis angle in that
+plane for both anchors and live samples. Run matched generated **200 Hz**
+packets with **2 mg** noise through the 50 Hz last-30-ms readout. The hold
+errors are 95th percentiles over the final three seconds of the **±20 mm**
+holds, summarized by the median across 12 trials. The results describe
+simulated drum movement. Physical measurement and wearer validation remain
+pending.
+
+**Sources.** [Simulation and calibration](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#calibrate-the-drum-around-its-measured-shaft) · [Bench recording command](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-the-wide-drum-at-an-inclined-shaft)
+
 ### Can the bench detect a breath adjustment that the display hides?
 
 **Plain language.** The bench recording now measures how hard the cord

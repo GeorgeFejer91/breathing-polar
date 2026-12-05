@@ -4956,6 +4956,60 @@ check the original ticks and require the selected output and dropout
 masks to match before scoring alternative readouts. A synthetic XDF
 check retained all four 50 Hz readouts and the links to the displayed one.
 
+### Calibrate the drum around its measured shaft
+
+For a fixed-axis drum, run the usual three-level packet setup with
+`--rotor-axis-setup`. Mark low, middle, and high drum positions while the
+fixture is steady. The only recorded input to setup and tracking is Polar
+acceleration. The independent strap and drum gauges are inputs to bench
+scoring. [Bench setup command](../experiment/polar-linkage-bench/README.md#calibrate-the-wide-drum-at-an-inclined-shaft)
+
+Use the median direction of gravity from each mark. The three directions
+define a plane perpendicular to the shaft. Project the middle gravity
+direction into that plane and use its orthogonal direction for signed
+rotation. The tracker takes `atan2` of each received vector in this basis
+and applies the same two anchor slopes beyond setup. The setup rejects a
+gravity arc whose middle-to-chord distance is below 0.005 of gravity or
+whose projection perpendicular to the shaft is below 0.20 of gravity.
+Those checks qualify the setup geometry. The projection preserves an angle
+as the component along the shaft varies. Motion that changes the projected
+angle still changes the readout.
+[Accelerometer inclination geometry](https://www.analog.com/en/resources/app-notes/an-1057.html)
+
+Run `python analysis/benchmark_rotor_axis_setup.py`. Set the three marks
+at −4, 0, and +4 mm on the 15 mm radius. Simulate ±20 mm plateaus with
+four-second holds and 0.48 mm reversals. All displacements refer to the
+drum cord. Rotate the virtual sensor frame
+and add 2 mg of Gaussian noise per axis before rounding to 1 mg. Pass the
+same generated 200 Hz samples to both calibrations in 36-sample packets,
+with uneven delivery and a 50 Hz readout using the last 30 ms of each
+completed packet. Summaries are medians over 12 deterministic trials per
+condition. The endpoint hold 95th-percentile error uses the final three
+seconds of both full-travel holds.
+
+| Shaft inclination | Endpoint hold error, default / fitted axis | Smaller retained reversal, default / fitted axis |
+| --- | ---: | ---: |
+| Horizontal | 0.049 / 0.048 mm | 0.475 / 0.475 mm |
+| 15° fixed | 0.213 / 0.052 mm | 0.466 / 0.475 mm |
+| 30° fixed | 0.900 / 0.079 mm | 0.432 / 0.475 mm |
+| 45° fixed | 2.135 / 0.115 mm | 0.345 / 0.472 mm |
+| 60° fixed | 3.679 / 0.165 mm | 0.222 / 0.471 mm |
+| 30° ± 12° | 2.970 / 0.090 mm | 2.597 / 0.494 mm |
+| 45° ± 12° | 5.888 / 0.143 mm | 4.236 / 0.460 mm |
+
+At 45° ± 12°, the median movement range within a held endpoint went from
+7.177 to 0.172 mm. The larger apparent reversal from the default calibration
+in the varying-inclination condition included movement caused by changing
+inclination. These are modeled fixture displacements. The hardware test still
+needs to measure play, friction, linear acceleration, and movement of the
+support in the measuring plane.
+
+A local OSC-to-LSL loopback drove the fitted setup with quantized XYZ at
+45° ± 12°. The live last-30-ms readout held at +20.027 and −20.019 mm at
+the two endpoints, and the two 0.48 mm movements settled at 0.477 and
+0.468 mm. Each settled range was below 0.034 mm. The readout blanked
+during a packet gap and recovered at the commanded neutral position.
+
 ### Record the exact OSC acceleration packets in the XDF
 
 When using OSC input, add `--record-raw-osc` to the live tracker

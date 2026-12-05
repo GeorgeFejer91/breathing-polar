@@ -22,6 +22,8 @@ from polar_vibration import VIBRATION_HZ
 OUTPUT_HZ = 10
 MAX_INPUT_AGE_S = 0.75
 ANGLE_SEPARATION = 0.002
+MIN_ROTOR_SAGITTA = 0.005
+MIN_ROTOR_GRAVITY_FRACTION = 0.20
 OUTLET_NAME = "respyra_polar_control"
 OUTLET_LABELS = ("polar_level", "sample_time_s", "receipt_time_s", "inference_time_s")
 COMPARISON_NAME = "respyra_polar_comparison"
@@ -72,6 +74,26 @@ def anchor_rows(samples):
     return rows
 
 
+def rotor_basis(low, middle, high):
+    chord = high - low
+    length = np.linalg.norm(chord)
+    if length <= 1e-8:
+        raise ValueError("Rotor setup needs an identifiable low-to-high arc")
+    normal = np.cross(chord / length, middle - low)
+    sagitta = np.linalg.norm(normal)
+    if sagitta < MIN_ROTOR_SAGITTA:
+        raise ValueError(
+            "The rotor setup arc is too shallow. Increase the marked travel."
+        )
+    shaft = normal / sagitta
+    radial = middle - (middle @ shaft) * shaft
+    if np.linalg.norm(radial) < MIN_ROTOR_GRAVITY_FRACTION:
+        raise ValueError("Too little gravity is visible across the rotor shaft")
+    center = direction(radial)
+    tangent = direction(np.cross(shaft, center))
+    return center, tangent if tangent @ chord > 0 else -tangent
+
+
 @dataclass(frozen=True)
 class ThreeLevelCalibration:
     """Fixed signed angular plane and two positive slopes through 0, 0.5 and 1."""
@@ -82,13 +104,17 @@ class ThreeLevelCalibration:
     high_angle: float
 
     @classmethod
-    def fit(cls, low, middle, high, *, projection=None):
+    def fit(cls, low, middle, high, *, projection=None, rotor_axis=False):
         captures = [anchor_rows(samples) for samples in (low, middle, high)]
         low_point, center, high_point = [
             direction(np.median(samples, axis=0)) for samples in captures
         ]
         delta = high_point - low_point
-        if projection is None:
+        if rotor_axis:
+            if projection is not None:
+                raise ValueError("Choose one angular calibration geometry")
+            center, tangent = rotor_basis(low_point, center, high_point)
+        elif projection is None:
             tangent = direction(delta - (delta @ center) * center)
         else:
             proposed = np.asarray(projection, dtype=float)
@@ -567,12 +593,18 @@ def main(args):
                 inlet, pylsl.local_clock, MAGNITUDE_CAPTURE_S, contiguous=True
             )
         for label in ("low", "middle", "high"):
-            input(f"At the comfortable {label} chest level, press Enter to sample.")
+            prompt = (
+                f"At the marked {label} drum position, press Enter to sample."
+                if args.rotor_axis_setup
+                else f"At the comfortable {label} chest level, press Enter to sample."
+            )
+            input(prompt)
             readings, windows[label] = capture_anchor(
                 inlet,
                 pylsl.local_clock,
                 args.anchor_s,
-                contiguous=mode in ("magnitude", *PACKET_MODES),
+                contiguous=args.rotor_axis_setup
+                or mode in ("magnitude", *PACKET_MODES),
             )
             levels.append(readings)
         comparison = summary = None
@@ -636,7 +668,9 @@ def main(args):
                 ),
             )
         elif mode in PACKET_MODES:
-            calibration = ThreeLevelCalibration.fit(*levels)
+            calibration = ThreeLevelCalibration.fit(
+                *levels, rotor_axis=args.rotor_axis_setup
+            )
             paired_readouts = packet_mode.packet_readouts(
                 calibration, sample_rate, short_comparison=mode == "packet_short"
             )
@@ -666,7 +700,10 @@ def main(args):
                     short_advance_s=paired_readouts[-1].short_block_s / 2,
                 )
         else:
-            readout = CausalReadout(ThreeLevelCalibration.fit(*levels), sample_rate)
+            calibration = ThreeLevelCalibration.fit(
+                *levels, rotor_axis=args.rotor_axis_setup
+            )
+            readout = CausalReadout(calibration, sample_rate)
         if mode is not None:
             chosen = (
                 default_mapping
@@ -698,6 +735,8 @@ def main(args):
         }
         if raw_osc_id is not None:
             setup["raw_osc_source_id"] = raw_osc_id
+        if args.rotor_axis_setup:
+            setup["calibration_geometry"] = "rotor_axis"
         if summary is not None:
             setup[f"{mode}_check"] = summary
             setup["comparison_source_id"] = comparison_id
@@ -772,6 +811,11 @@ def arguments(argv=None):
     )
     cli.add_argument("--csv", required=True, type=Path, help="new Polar emission CSV")
     cli.add_argument("--anchor-s", type=float, default=1.5)
+    cli.add_argument(
+        "--rotor-axis-setup",
+        action="store_true",
+        help="fit the drum's rotation plane from the three Polar-only marks",
+    )
     cli.add_argument(
         "--min-anchor-gap-deg",
         type=float,
@@ -891,13 +935,19 @@ def arguments(argv=None):
     elif args.comparison_mode in TWO_BREATH_MODES:
         cli.error("Two-breath comparisons require --osc-acc-address and --osc-acc-rate")
     elif args.comparison_mode == "packet_short":
-        cli.error("--short-packet-comparison requires --osc-acc-address and --osc-acc-rate")
+        cli.error(
+            "--short-packet-comparison requires --osc-acc-address and --osc-acc-rate"
+        )
     elif args.osc_acc_rate is not None or args.osc_port is not None:
         cli.error("--osc-acc-rate and --osc-port require --osc-acc-address")
     if args.record_raw_osc and args.osc_acc_address is None:
         cli.error("--record-raw-osc requires --osc-acc-address")
     if args.output_hz != OUTPUT_HZ and args.comparison_mode not in PACKET_MODES:
         cli.error("--output-hz 50 requires a three-level OSC packet setup")
+    if args.rotor_axis_setup and args.comparison_mode not in (None, *PACKET_MODES):
+        cli.error(
+            "--rotor-axis-setup requires the plain three-level or OSC packet setup"
+        )
     requested = args.feedback_mapping
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())
     if requested != "setup-choice" and requested not in allowed:
