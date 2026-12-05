@@ -134,12 +134,16 @@ def travel_budget(setup_motion, trials, reduction):
     }
 
 
-def rotor_readout(travel, center, packet_samples, smoothing_s):
-    end = np.arange(packet_samples - 1, len(travel), packet_samples)
-    angle = (travel[end] - center) / ROTOR_RADIUS_MM
+def rotor_samples(travel, center):
+    angle = (travel - center) / ROTOR_RADIUS_MM
     y = np.rint(1000 * np.sin(angle))
     x = np.rint(1000 * np.cos(angle))
-    decoded = ROTOR_RADIUS_MM * np.unwrap(np.arctan2(y, x))
+    return ROTOR_RADIUS_MM * np.unwrap(np.arctan2(y, x))
+
+
+def rotor_readout(travel, center, packet_samples, smoothing_s):
+    end = np.arange(packet_samples - 1, len(travel), packet_samples)
+    decoded = rotor_samples(travel[end], center)
     if smoothing_s and len(decoded):
         alpha = -np.expm1(-packet_samples / (100 * smoothing_s))
         decoded = decoded[0] + lfilter([alpha], [1, alpha - 1], decoded - decoded[0])

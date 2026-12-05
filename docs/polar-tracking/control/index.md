@@ -1499,6 +1499,41 @@ deliberate four-second holds.
 
 **Sources.** [Reproduce the transfer and amplitude scoring](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-the-chest-and-waist-drive-to-a-separate-respiratory-archive) · [PhysioNet expiratory occlusion archive](https://doi.org/10.13026/d767-e709)
 
+### Where does the difference between rise and fall gain come from?
+
+**Plain language.** On the same 164 breathing cycles, the airflow-derived
+volume fell about half as far as it rose. The separate aeration signal
+returned almost to its starting level. Scoring the modeled H10 linkage
+against aeration gave **78% of the rise and 76% of the fall**. Both
+movements were too small, but the large difference between rise and
+fall gains depended on the reference.
+
+| Simulated H10 readout | Airflow volume r | Aeration r | Aeration rise / fall gain |
+|---|---:|---:|---:|
+| 100 ms packets, latest sample | 0.910 | 0.927 | 0.783 / 0.759 |
+| 100 ms packets, lead only on consistent movement | 0.909 | 0.929 | 0.783 / 0.741 |
+| 360 ms packets, latest sample | 0.862 | 0.835 | 0.761 / 0.749 |
+| 360 ms packets, linear lead | 0.885 | 0.899 | 0.769 / 0.769 |
+
+**Technical calculation.** In 29 recordings with both references, pair
+complete airflow and aeration cycles whose intervals overlap by at least
+65% of their union. The median fall-to-rise ratio was 0.503 for
+flow-derived volume and 1.000 for aeration. The table scores each
+reference on its own complete cycles on the published alignment. An
+additional check shifts aeration by ±0.25 s. This measures a disagreement
+between the references and leaves its cause open.
+
+Use the same simulated 40 mm linkage and setup for the timing comparison.
+The lead predicts a half-packet ahead from samples inside the latest
+complete packet. To test amplitude separately, fit a single positive gain
+from aeration in seven development recordings. On 22 reserved
+recordings, the gain of 1.632 changed the typical aeration rise and fall
+gains from 0.787/0.787 to 1.284/1.285. This gain overshot on transfer.
+The archive provides tape and reference recordings for simulation. The
+real-time H10 target is still evaluated against Vernier in new wearer trials.
+
+**Sources.** [Reproduce the timing and amplitude comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-linkage-amplitude-from-reference-disagreement) · [PhysioNet expiratory occlusion archive](https://doi.org/10.13026/d767-e709)
+
 ### Can one setup leave enough room for both shallow and deep breaths?
 
 **Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.

@@ -2235,6 +2235,58 @@ correlation result does not establish accurate gains or physical
 H10 performance. The source has no Vernier recordings or
 wearer-directed holds.
 
+### Separate linkage amplitude from reference disagreement
+
+Run `uv run analysis/benchmark_circumference_timing.py <archive-directory>`
+on the same SHA-256-verified release. Retain the 25% chest and 75% waist
+weighting, modeled 40 mm travel, 0.10 mm play and setup-only gear choice.
+Decode the rounded acceleration at native 100 Hz. Compare the latest
+sample and two causal half-packet predictions at 100 and 360 ms delivery.
+The linear prediction fits the latest 12 samples, or all ten in a
+100 ms packet. The consistent-movement prediction uses the lesser of
+two same-direction shifts between medians in the last three blocks.
+Use three samples per block at 100 ms and five at 360 ms. Both
+predictions use complete packets and have zero correction on a
+constant measured level. Use the same setup scale as the matching
+latest-sample readout.
+
+Keep the original airflow-defined cycles. Use a separate setup scale
+and independently find aeration troughs at least 1 s apart, with
+prominence of 0.10 of the aeration setup span. Score full cycles in
+seconds 20–55 on the published alignment and with fixed ±0.25 s
+reference offsets. Among 29 recordings usable throughout those
+comparisons, 164 airflow and aeration cycles overlapped by at least
+65% of their interval union. A fall-to-rise ratio of 0.8–1.2 occurred
+in 3 of 164 for airflow and 159 of 164 for aeration. Their medians
+were 0.503 and 1.000 respectively. The comparison does not locate
+the source of the disagreement.
+
+On the 29 matched recordings at the published alignment, the 100 ms
+latest-sample readout reached r = 0.927 against aeration, with
+rise/fall gains 0.783/0.759 and phase locking 0.991. The same
+readout gave r = 0.910 and gains 0.693/1.228 against airflow.
+At 360 ms, linear prediction raised aeration r from 0.835 to 0.899
+and airflow r from 0.862 to 0.885. Aeration phase locking fell
+from 0.982 to 0.925. At 100 ms linear prediction changed aeration
+r from 0.927 to 0.930 and phase locking from 0.991 to 0.971.
+
+On simulated holds with 0.01 setup spans of independent sample noise,
+the largest final-second 95th-percentile error at 360 ms was 0.019
+spans for the latest sample and 0.034 for linear prediction. The
+simulation includes a small move between two high holds and a fall
+below the setup range. The timing result leaves hold fidelity to be
+tested on the physical linkage.
+
+The constant-gain diagnostic estimates one multiplier from the median
+of the 100 ms readout's aeration rise and fall gains in the seven
+matched wearers whose subject numbers are divisible by three. Apply
+it to the remaining 22 wearers without changing their setup units.
+The fitted 1.632 multiplier raised their aeration gains from
+0.787/0.787 to 1.284/1.285, and raised their airflow fall gain from
+1.227 to 2.003. Both this gain check and the timing predictions are
+exploratory. The gain result motivates validating against the intended
+Vernier waveform, using the airflow signal separately for hold labels.
+
 ### Keep one neutral through the full chest-and-waist travel
 
 ```powershell

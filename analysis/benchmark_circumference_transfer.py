@@ -126,7 +126,7 @@ def prepare_flow(raw):
     return (time, signal, reserved, scale), None
 
 
-def independent_aeration(raw, published, time):
+def independent_aeration(raw, published, time, *, start_s=SETUP_END):
     if published.shape[1] == 7:
         return None  # The release includes one processed file without EIT channels.
     if published.shape[1] != 10:
@@ -136,7 +136,7 @@ def independent_aeration(raw, published, time):
     )
     if offset is None:
         return None
-    baseline = time >= SETUP_END
+    baseline = time >= start_s
     stamp, level = published[:, 7:9].T
     keep = (stamp > 0) & (stamp + offset < TEST_END + 1) & np.isfinite(level)
     aligned_stamps, value = stamp[keep] + offset, level[keep]
@@ -166,6 +166,25 @@ def aeration_scores(signal, aeration):
     }
 
 
+def modeled_linkage(time, tape):
+    """Choose one gear from the early motion and keep it through all later readings."""
+    early = (time >= SETUP_START) & (time < SETUP_END)
+    active = time >= SETUP_START
+    centered = tape - np.median(tape[early])
+    drive = setup_drive(centered[early], (2, 3, 4), 20, -2.5)
+    if drive is None:
+        return None, None, None
+    limits = motion_limits(centered[early], [centered[active]])
+    geometry = {"reduction": drive.near_reduction, **range_result(drive, limits)}
+    if not (geometry["full_range"] and geometry["visible_setup"]):
+        return drive, geometry, None
+    return (
+        drive,
+        geometry,
+        transmitted_travel(drive.position(centered[active]), 0.10, relaxation=0),
+    )
+
+
 def compare_motion(experiment, aeration):
     time, tapes, breaths, reference_scale = experiment
     early = (time >= SETUP_START) & (time < SETUP_END)
@@ -183,26 +202,19 @@ def compare_motion(experiment, aeration):
             else {}
         )
         waveforms[str(weight)] = {**scores, **aeration_scores(motion[late], aeration)}
-    combined = tapes @ [CHEST_WEIGHT, 1 - CHEST_WEIGHT]
-    combined -= np.median(combined[early])
-    drive = setup_drive(combined[early], (2, 3, 4), 20, -2.5)
-    rotor = None
-    if drive:
-        limits = motion_limits(combined[early], [combined[early | late]])
-        rotor = {"reduction": drive.near_reduction, **range_result(drive, limits)}
-        if rotor["full_range"] and rotor["visible_setup"]:
-            stroke = drive.position(combined[early | late])
-            # Start the virtual device at the first nominal setup tick.
-            travel = transmitted_travel(stroke, 0.10, relaxation=0)
-            trace = drive.distance(rotor_readout(travel, 0, 10, 0))
-            prediction = np.full(len(time), np.nan)
-            prediction[early | late] = trace
-            span = robust_span(prediction[early & np.isfinite(prediction)])
-            rotor.update(aeration_scores(prediction[late], aeration))
-            if span > 1e-10 and reference_scale is not None:
-                rotor["scores"] = score_breaths(
-                    time, prediction, breaths, span, reference_scale
-                )
+    drive, rotor, travel = modeled_linkage(
+        time, tapes @ [CHEST_WEIGHT, 1 - CHEST_WEIGHT]
+    )
+    if travel is not None:
+        trace = drive.distance(rotor_readout(travel, 0, 10, 0))
+        prediction = np.full(len(time), np.nan)
+        prediction[early | late] = trace
+        span = robust_span(prediction[early & np.isfinite(prediction)])
+        rotor.update(aeration_scores(prediction[late], aeration))
+        if span > 1e-10 and reference_scale is not None:
+            rotor["scores"] = score_breaths(
+                time, prediction, breaths, span, reference_scale
+            )
     return {"tape": waveforms, "rotor_40_mm": rotor}
 
 
@@ -299,7 +311,7 @@ def summarize(rows):
     return output
 
 
-def audit(directory):
+def source_recordings(directory):
     manifest = dict(
         (name, digest)
         for digest, name in (
@@ -307,7 +319,6 @@ def audit(directory):
             for line in (directory / "SHA256SUMS.txt").read_text().splitlines()
         )
     )
-    results = []
     for subject in COHORT:
         raw = verified_csv(
             directory, manifest, f"PQ_rawData/Subject{subject}.csv", list(range(6))
@@ -318,6 +329,12 @@ def audit(directory):
             f"Processed_Dataset/ProcessedData_Subject{subject:02d}.csv",
             None,
         )
+        yield subject, raw, published
+
+
+def audit(directory):
+    results = []
+    for subject, raw, published in source_recordings(directory):
         experiment, failure = prepare_flow(raw)
         row = {"subject": subject, "flow_exclusion": failure}
         if experiment:
