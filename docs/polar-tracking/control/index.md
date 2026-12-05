@@ -1222,6 +1222,25 @@ With known pulse shapes and levels in a simulation, causal subtraction reduced p
 
 **Sources.** [Reproduce the beat subtraction and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_cardiac_subtraction.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can tracking position and speed recover uncued changes?
+
+**Plain language.** We tested a filter that estimates how high the Polar signal is and how fast it is moving each time a fresh packet arrives. One setting followed **9 of 48** changes in uncued pace and **31 of 51** small rises or falls. The live readout followed 4 and 21. That setting reached **r = 0.592** on paced trials, below the live readout’s **0.757**. This points to a trade-off between tracking small uncued changes and matching the full paced waveform. [Kalman filtering paper](https://doi.org/10.1115/1.3662552)
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Low, steady windows passed | Small movements matched | Pace changes recovered |
+|---|---:|---:|---:|---:|---:|---:|
+| Current live readout | 0.757 | 0.925 | 0.929 / 0.932 | 0 / 12 | 21 / 51 | 4 / 48 |
+| Half packet estimate, selected on earlier data | 0.718 | 0.923 | 0.780 / 0.773 | 1 / 12 | 26 / 51 | 1 / 48 |
+| Quarter packet estimate, highest correlation among blends | 0.748 | 0.928 | 0.874 / 0.875 | 0 / 12 | 19 / 51 | 3 / 48 |
+| Half packet estimate, tied for most pace changes among blends | 0.720 | 0.917 | 0.804 / 0.796 | 1 / 12 | 25 / 51 | 6 / 48 |
+| Packet estimate, best at changes in pace | 0.592 | 0.903 | 0.677 / 0.654 | 2 / 12 | 31 / 51 | 9 / 48 |
+| Packet estimate, tied for most quiet windows passed | 0.598 | 0.934 | 0.687 / 0.694 | 4 / 12 | 24 / 51 | 1 / 48 |
+
+**Technical calculation.** A constant-velocity Kalman filter updates once per received packet using its measured static Polar level. It allows velocity to change and can advance the estimate partway toward the current display time. Some settings downweight packets whose native samples vary more than expected from a straight path during the last 120 ms. The variance scale is fixed from the wearer’s initial Polar rest. We compared 40 packet settings and blends with 25% or 50% weight on each. All used the same Polar setup and settled height scale as the live readout. The selection used 20 earlier paced trials and the first uncued break, with 24 later paced trials and the later uncued rests for scoring. The best-on-later rows describe the observed trade-offs.
+
+On simulated clean high and low plateaus, the packet setting that best tracked recorded pace settled to within 0.027 setup spans of the commanded levels in the last second of each four-second hold. The setting with the most quiet-window passes still differed by up to 0.415 spans in the same simulation. In the recordings, its typical height error during the low quiet windows was 0.555 spans, compared with 0.460 for the live readout. With a constant measured position the filter preserves that position, including beyond the setup range. After a sudden stop it can take time to settle, especially when it expects gradual changes.
+
+**Sources.** [Reproduce packet state tracking and the hold test](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_kalman.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.

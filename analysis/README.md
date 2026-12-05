@@ -2651,6 +2651,13 @@ acceleration- and ECG-triggered controls. The simulation includes beats
 whose confirmation arrives after the affected packet is released.
 [Heartbeat subtraction results](../docs/polar-tracking/control/index.md#does-removing-heartbeat-motion-help-the-breathing-estimate)
 
+Run `uv run analysis/benchmark_packet_kalman.py` to compare packet-timed
+position and velocity estimates with the live readout. The benchmark
+uses the native packet clock, optionally weights by within-packet noise,
+and reports held levels, direction of small movements, and changes in
+uncued pace alongside waveform and depth agreement.
+[Packet state results](../docs/polar-tracking/control/index.md#can-tracking-position-and-speed-recover-uncued-changes)
+
 ### Can gain and rest position recover measured peak and trough heights?
 
 Run `uv run analysis/benchmark_feedback_gain_curve.py` for fixed, uncapped
