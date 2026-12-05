@@ -3221,7 +3221,7 @@ All paths kept feedback through both simulated four-second holds. New
 wearer recordings with Vernier are needed to measure actual breath holds
 and voluntary changes in depth and pace under Polar feedback.
 
-**Sources.** [Run the paired strap-path comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-back-strap-paths-with-paired-polar-timing) · [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+**Sources.** [Run the paired strap-path comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-back-strap-paths-with-paired-polar-timing) · [Standing camera and spirometer study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/)
 
 ### Can a weighted pivot stay level while the wearer moves?
 

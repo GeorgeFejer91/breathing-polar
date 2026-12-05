@@ -5164,7 +5164,7 @@ figures describe imposed motion with modeled play and one ordering of the
 quiet radio traces. The raised guide's small gain in waveform correlation
 came with lower normalized fall gain and more false movement during the
 holds. Use the straight span as the first physical comparison.
-[Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes) · [Earlier back-path comparison](../docs/polar-tracking/control/index.md#would-a-straight-span-between-two-back-anchors-work) · [Published comparison](../docs/polar-tracking/control/index.md#does-a-middle-guide-help-the-paired-back-strap)
+[Standing camera and spirometer study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/) · [Dataset version 3 file manifest](https://api.figshare.com/v2/articles/32587968/versions/3) · [Earlier back-path comparison](../docs/polar-tracking/control/index.md#would-a-straight-span-between-two-back-anchors-work) · [Published comparison](../docs/polar-tracking/control/index.md#does-a-middle-guide-help-the-paired-back-strap)
 
 ### Check a gravity-weighted support under cord load
 
