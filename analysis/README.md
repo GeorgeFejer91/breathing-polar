@@ -2643,6 +2643,14 @@ packet release and fixed rest + gain tracker. The report also measures
 errors on known linear motion, transient pulses, and sustained steps.
 [Packet-fit results](../docs/polar-tracking/control/index.md#can-more-samples-make-each-polar-packet-less-noisy)
 
+Run `uv run analysis/benchmark_cardiac_subtraction.py` to test subtraction
+of a frozen beat-linked XYZ template before the original 12-sample packet
+average. Compare causal acceleration-only detection with and without
+per-packet amplitude fitting, native low-pass filtering, and offline
+acceleration- and ECG-triggered controls. The simulation includes beats
+whose confirmation arrives after the affected packet is released.
+[Heartbeat subtraction results](../docs/polar-tracking/control/index.md#does-removing-heartbeat-motion-help-the-breathing-estimate)
+
 ### Can gain and rest position recover measured peak and trough heights?
 
 Run `uv run analysis/benchmark_feedback_gain_curve.py` for fixed, uncapped

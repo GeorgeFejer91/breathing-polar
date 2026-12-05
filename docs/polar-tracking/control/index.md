@@ -1201,6 +1201,27 @@ On simulated linear motion with a short pulse, the blended estimate reduced the 
 
 **Sources.** [Reproduce the packet fits and injected signals](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_motion_fit.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Does removing heartbeat motion help the breathing estimate?
+
+**Plain language.** The H10 can pick up small chest vibrations from the heartbeat. We learned their typical shape from an early rest and subtracted it before estimating breathing. The best acceleration-only subtraction reached **r = 0.758** against Vernier, compared with **0.757** for the current live readout. It passed **0 of 12** low, steady windows and followed **4 of 48** changes in uncued pace, the same counts as the live readout. [Chest accelerometry study](https://pubmed.ncbi.nlm.nih.gov/33018571/)
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Low, steady windows passed | Pace changes recovered |
+|---|---:|---:|---:|---:|---:|
+| Current live readout | 0.757 | 0.925 | 0.929 / 0.932 | 0 / 12 | 4 / 48 |
+| Subtract confirmed acceleration beats | 0.757 | 0.926 | 0.929 / 0.930 | 0 / 12 | 4 / 48 |
+| Filter the native samples at 1.2 Hz | 0.752 | 0.932 | 0.915 / 0.907 | 0 / 12 | 3 / 48 |
+| Fit subtraction strength within each packet | 0.758 | 0.926 | 0.929 / 0.931 | 0 / 12 | 4 / 48 |
+| Subtract acceleration beats retrospectively | 0.757 | 0.926 | 0.931 / 0.927 | 0 / 12 | 4 / 48 |
+| Subtract beats using offline ECG | 0.757 | 0.925 | 0.930 / 0.933 | 0 / 12 | 4 / 48 |
+
+**Technical calculation.** Each wearer supplied a fixed three-axis acceleration template from 90 seconds of the initial marked rest. A candidate beat becomes available 140 ms after its peak, rounded to the release of the packet containing the confirmation sample. Once a beat is available, subtraction can change the samples in that packet and later packets. The optional strength fit uses only available samples in the packet and estimates the beat amplitude after removing a quadratic trajectory from the fit. All rows reuse the original Polar setup, rest marks, timing and scale. The table scores 24 reserved paced trials and the later uncued rests against Vernier.
+
+On the unused tail of the initial rest, the packet-fitted version reduced the RMS of the beat-locked acceleration template from **0.543 to 0.447 mg** and **0.649 to 0.504 mg** in the two pilots. Those checks used the ECG marks only for alignment during scoring. Retrospective subtraction using acceleration events reduced those values to 0.443 and 0.347 mg, with little change in the Vernier scores. The offline ECG-timed subtraction used a separate template and one offset per wearer. Its timing precision and suppression varied across the two recordings.
+
+With known pulse shapes and levels in a simulation, causal subtraction reduced packet error from **0.975 to 0.885 mg RMS**. It left the largest plateau error at 1.970 mg because some pulses were confirmed after the affected packet was released. Retrospective removal recovered the clean simulation exactly. In the recordings, native low-pass filtering reduced typical movement during steady windows from 0.378 to 0.350 setup spans and increased phase locking. Its lower waveform and pace scores favor keeping the current live readout for wearer validation.
+
+**Sources.** [Reproduce the beat subtraction and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_cardiac_subtraction.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.
