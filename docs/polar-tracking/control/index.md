@@ -1480,3 +1480,22 @@ Vernier belt, the emitted Polar estimate and the participant’s display.
 In a software test, Polar retained the full separation (gain 1.00), while
 clipping at the screen edges reduced the displayed gain to 0.714.
 [Score a wearer-directed recording](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-a-wearer-directed-recording)
+
+### Does strong waveform agreement transfer when the breathing pattern changes?
+
+**Plain language.** Smoothing the single inertial channel from a public breathing archive gave correlations above 0.90 in several recordings with one repeated pattern. The same calculation fell to 0.326 and 0.416 in recordings that switched between breathing patterns. High correlation alone also missed held height. In one WitMotion recording, the correlation was 0.945 and nine low windows were steady, yet every steady window was at the wrong level. In one iNode recording, the calculation reached 0.909 and held the right level in four of six high windows.
+
+| Recorded task and device | Strain-gauge r | Phase locking | High windows steady and close | Low windows steady and close |
+|---|---:|---:|---:|---:|
+| Ordinary breathing · iNode | 0.200 | 0.734 | — | — |
+| Ordinary breathing · WitMotion | 0.953 | 0.948 | — | — |
+| Inhale and stop · iNode | 0.909 | 0.642 | 4 of 6 | — |
+| Exhale and stop · WitMotion | 0.945 | 0.544 | — | 0 of 13 |
+| Mixed patterns · iNode | 0.326 | 0.373 | 0 of 2 | 0 of 4 |
+| Mixed patterns · WitMotion | 0.416 | 0.383 | 0 of 1 | 2 of 8 |
+
+**Technical calculation.** Read the original elapsed times, take the latest available sample on a 10 Hz grid and freeze each channel’s scale at its own first 20 seconds’ 5th and 95th percentiles. Use increasing scalar values as recorded and a causal 0.20 s exponential smoother. No strain data set the inertial sign, offset, scale or smoother. Score on the stored time axes. Phase locking uses trough–peak–trough cycles and their shared timestamps. Select nonoverlapping four-second windows after setup with a strain 5th-to-95th percentile width of at most 0.10 setup spans. Classify them as high at a strain median of at least 0.65 or low at a median of at most 0.35. Require both inertial width and mean absolute error from the strain trace to be at most 0.10 spans. A dash means no window qualified at that height.
+
+Within the mixed files, the ordinary segment after setup reached r = 0.637 for iNode and 0.675 for WitMotion. The later varied segment reached 0.318 and 0.424. Even an offline clock shift of up to half a second in either direction raised the whole mixed-file values only to 0.352 and 0.429. The same fixed calculation in two additional iNode wearers reached 0.462 and −0.218. The archive uses a strain gauge and different inertial devices. It does not record airflow, Polar H10 acceleration, or control while viewing Polar feedback.
+
+**Sources.** [Original archive](https://doi.org/10.34808/ray2-4g53) · [Recording protocol](https://www.nature.com/articles/s41597-025-04625-5) · [Reproduce the fixed-scale comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_parallel_waveforms.py)

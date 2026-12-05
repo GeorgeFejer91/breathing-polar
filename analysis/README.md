@@ -1082,6 +1082,31 @@ overlays the fixed-scale estimates with Vernier on both final baselines.
   retention after exhalation and inhalation, respectively.
   [Original recordings](https://doi.org/10.34808/ray2-4g53) · [Study](https://www.nature.com/articles/s41597-025-04625-5)
 
+### Compare whole waveforms and holds in the parallel breathing archive
+
+Run `uv run analysis/benchmark_parallel_waveforms.py Breath_dataset_and_apps.zip`
+on the [original download](https://doi.org/10.34808/ray2-4g53). This
+comparison uses 14 paired scalar inertial and strain recordings and the
+same independent 20-second setup scales as the labeled-hold analysis.
+Compare the latest available sample and causal exponential smoothing
+at 0.20 and 0.50 seconds. Freeze polarity as recorded and use the original
+elapsed clocks. Measure signed r, independent respiratory cycle phase,
+peak and trough error, and joint steadiness and height accuracy at high
+and low strain levels. Select four-second windows using only the strain
+trace. This permits testing actual steady sub-windows later in a hold,
+including windows outside the first four seconds of a phase label.
+
+The 0.20-second smoother reached r = 0.909 on the iNode inhale-and-stop
+recording, with four of six high windows both steady and within 0.10
+spans mean absolute error. On WitMotion exhale-and-stop it reached
+r = 0.945, with nine of 13 low windows steady and none within the height
+tolerance. The mixed recordings reached r = 0.326 and 0.416. The separate
+offline half-second clock sweep reached 0.352 and 0.429. Two further
+iNode wearers reached r = 0.462 and −0.218. This comparison checks the
+transfer of fixed scalar processing across tasks. Testing H10 XYZ and
+airflow-confirmed holds requires other recordings.
+[Waveform and hold results](../docs/polar-tracking/control/index.md#does-strong-waveform-agreement-transfer-when-the-breathing-pattern-changes)
+
 ### Run the two-breath setup as live Polar feedback
 
 Configure Polar Stream Mini to send raw H10 acceleration notifications to
