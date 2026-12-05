@@ -159,6 +159,11 @@ first-second overshoot and last-second height variation against the
 independent gauge. The direct readout was steadier during small simulated
 holds. [Prediction comparison](../../analysis/README.md#limit-prediction-when-the-rotor-measurements-disagree)
 
+Keep the exact raw packets and inference times from that run to compare
+the 30 ms and 60 ms averages against the same gauge on the same ticks.
+Both use the same fixed setup scale.
+[Terminal packet comparison](../../analysis/README.md#measure-height-at-the-end-of-each-completed-packet)
+
 The chip's position may differ from the center of the housing. To estimate
 the effective offset, use an independent encoder to match sweeps at the
 same drum angle and angular speed magnitude with opposite angular

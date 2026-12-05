@@ -94,7 +94,8 @@ def correct_packets(packets, offset_mm, rate, *, fit_motion=False):
     return packets - predicted
 
 
-def replay_motion(source, kinematics, anchors, phase, *, offset_error=(0.0, 0.0)):
+def rotor_packets(source, kinematics, anchors, phase):
+    """Produce paired raw packets and common delivery times for each rotor position."""
     native_t = np.arange(round(len(source) * RATE / SOURCE_HZ)) / RATE
     native = np.stack([np.interp(native_t, source, field) for field in kinematics])
     noise = np.random.default_rng(42 + phase).normal(0, 2, (len(native_t), 3))
@@ -104,14 +105,23 @@ def replay_motion(source, kinematics, anchors, phase, *, offset_error=(0.0, 0.0)
     ends = np.arange(phase + ROWS - 1, len(native_t), ROWS)
     stamps = ends * NS // RATE
     _, receipts = delivery_clock(stamps, "jitter", None)
-    ticks = np.arange(0, len(source) * NS // SOURCE_HZ, NS // UPDATE_HZ) / NS
     packet_rows = ends[:, None] + np.arange(1 - ROWS, 1)
+    packets = {
+        location: np.rint(modeled_acceleration(*native, offset) + noise)[packet_rows]
+        for location, offset in OFFSETS.items()
+    }
+    return calibrated, stamps + NS, receipts, packets
+
+
+def replay_motion(source, kinematics, anchors, phase, *, offset_error=(0.0, 0.0)):
+    calibrated, stamps, receipts, raw = rotor_packets(
+        source, kinematics, anchors, phase
+    )
+    ticks = np.arange(0, len(source) * NS // SOURCE_HZ, NS // UPDATE_HZ) / NS
     estimates = {}
-    for location, offset in OFFSETS.items():
-        xyz = np.rint(modeled_acceleration(*native, offset) + noise)
-        packets = xyz[packet_rows]
+    for location, packets in raw.items():
         variants = {location: packets}
-        assumed_offset = np.asarray(offset) + offset_error
+        assumed_offset = np.asarray(OFFSETS[location]) + offset_error
         if assumed_offset.any():
             variants[f"{location}, corrected"] = correct_packets(
                 packets, assumed_offset, RATE
@@ -121,7 +131,7 @@ def replay_motion(source, kinematics, anchors, phase, *, offset_error=(0.0, 0.0)
             )
         for name, rows in variants.items():
             estimated = replay_packets(
-                calibrated, RATE, stamps + NS, receipts, rows, ticks, modes=READOUTS
+                calibrated, RATE, stamps, receipts, rows, ticks, modes=READOUTS
             )
             estimates[name] = level_to_mm(estimated, anchors)
     return ticks, estimates

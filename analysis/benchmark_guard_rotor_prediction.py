@@ -100,6 +100,9 @@ def score_steps(time, moved, control, on_axle):
         rows.append(
             {
                 "within_second": bool(len(consecutive)),
+                "confirmation_s": float(time[fast][consecutive[0] + 2] - start)
+                if len(consecutive)
+                else None,
                 "settled_step_mm": float(np.median(expected[tail])),
                 "overshoot_mm": float(max(0, np.max(expected[fast]) - STEP_MM)),
                 "opposite_movement_mm": float(max(0, -np.min(expected[fast]))),

@@ -3172,6 +3172,29 @@ wearer session with Polar-driven feedback.
 
 **Sources.** [Reproduce the prediction comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#limit-prediction-when-the-rotor-measurements-disagree) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_guard_rotor_prediction.py) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
 
+### How much of the latest Polar packet should we average?
+
+**Plain language.** Averaging the last **60 ms** of Polar acceleration
+improved correlation with Vernier from **0.500** to **0.537** across 24
+reserved pilot trials. In the simulated mount, a fast **0.48 mm**
+adjustment overshot by **0.081 mm** with the 60 ms average and **0.147 mm**
+with the 30 ms average. Both took a median **0.50 s** to confirm the
+adjustment, including the time required to check that it persisted.
+
+**Technical calculation.** Average the latest 10, 20, 30 or 60 ms of
+XYZ within each received Polar packet, then apply the same fixed setup
+tilt map at **10 Hz**. Also test 30 and 60 ms with more weight on newer
+samples or with a line evaluated at the last sample. The 60 ms average
+raised pilot phase locking from **0.843** to **0.885** and passed the
+steadiness criterion in **1 of 12** low Vernier windows. In a separate
+test driven by recorded chest and waist movement, the virtual H10 was
+20 mm above the axle. Median deep-breath correlation with integrated
+airflow fell from **0.877** to **0.870**. The pilots used Vernier-driven
+feedback. The physical comparison will test both averages with
+synchronized Polar and Vernier.
+
+**Sources.** [Reproduce the packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-height-at-the-end-of-each-completed-packet) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_endpoint.py) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+
 ### How can the bench locate the H10 sensing element?
 
 **Plain language.** The part of the H10 that measures acceleration can

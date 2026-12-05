@@ -6145,6 +6145,63 @@ readouts require synchronized H10, Vernier and wearer-driven feedback
 recordings to assess waveform agreement and actual control.
 [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
 
+### Measure height at the end of each completed packet
+
+```powershell
+python analysis/benchmark_packet_endpoint.py --tapes <circumference-flow-root>
+```
+
+Compare direct XYZ averaging over the last 10, 20, 30 and 60 ms of each
+complete packet. Test 30 and 60 ms windows again with linearly rising
+weights `1, 2, …, n` from oldest to newest, or a straight line fit to
+each axis evaluated at the last sample. The line can overshoot a sudden
+step because some coefficients are negative. All estimates return the
+measured XYZ for constant input and use the same fixed signed tilt map.
+Keep the existing cadence checks and excess-delay guard. Hold the last
+confirmed estimate at each 10 Hz output tick until a new packet arrives
+or the current one becomes stale.
+[Endpoint fit coefficients](https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.savgol_coeffs.html)
+
+The pilot replay uses the original 100 Hz, 36-sample H10 packets with
+reconstructed receipt times. Reuse the fixed Polar-only setup and score
+24 reserved trials on their original Vernier timestamps. Count the low
+Vernier windows with Polar percentile spread at most 0.10 setup spans.
+This checks steadiness. Absolute height error and direction of small
+changes are measured separately. The participants saw Vernier feedback.
+
+| Readout | Pilot r | Pilot PLV | Pilot steady windows | Worst fast overshoot 20 mm above axle (mm) | Virtual deep r against airflow |
+|---|---:|---:|---:|---:|---:|
+| 10 ms mean | 0.484 | 0.820 | 0/12 | 0.188 | 0.882 |
+| 20 ms mean | 0.491 | 0.834 | 0/12 | 0.158 | 0.880 |
+| 30 ms mean | 0.500 | 0.843 | 0/12 | 0.147 | 0.877 |
+| 60 ms mean | 0.537 | 0.885 | 1/12 | 0.081 | 0.870 |
+| 30 ms rising weights | 0.497 | 0.841 | 0/12 | 0.148 | 0.880 |
+| 60 ms rising weights | 0.523 | 0.867 | 1/12 | 0.110 | 0.875 |
+| 30 ms endpoint line | 0.481 | 0.819 | 0/12 | 0.204 | 0.884 |
+| 60 ms endpoint line | 0.476 | 0.811 | 0/12 | 0.254 | 0.883 |
+
+The 30 and 60 ms means both followed 33/51 small uncued Vernier changes
+in the correct direction. Their respective rise and fall gains at the
+Vernier turns were 0.604/0.569 and 0.626/0.583. Upper and lower mean
+absolute errors at the same turns fell from 0.306/0.439 to 0.296/0.426
+setup spans. The existing vibration correction still gave higher pilot
+r = 0.778 and PLV = 0.933, with 0/12 steady windows.
+
+For the [matched hold tests](#limit-prediction-when-the-rotor-measurements-disagree),
+use the previous 200 Hz model, four rotor positions, three packet phases,
+and two reversal speeds. Each readout confirmed all 48 simulated
+0.48 mm reversals and zero matching still controls. Above the axle,
+the 30 and 60 ms means both confirmed the fast adjustments in a median
+0.50 s, including the three consecutive updates required for confirmation.
+The range in the last hold second was 0.054 and 0.051 mm, with minimum
+settled changes of 0.454 and 0.468 mm. The 30 ms endpoint line reduced
+confirmation to 0.45 s and increased overshoot to 0.204 mm. The final
+column shows the median of 19 held-out deep records and the same three
+phase alignments with recorded tapes driving the virtual mount. Retain
+both plain averages for the physical comparison and compare the
+recorded Polar feedback with synchronized Vernier in prospective wearers.
+[Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+
 ### Estimate the H10 offset from a drum gauge
 
 Run the [bench recording procedure](../experiment/polar-linkage-bench/README.md#check-the-h10-position-relative-to-the-axle)
