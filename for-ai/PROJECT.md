@@ -327,6 +327,12 @@ Preserve usable display headroom separately from the signal representation.
   trace reached r = 0.842 versus 0.807 for the pair. In the separately
   imposed tipping holds, the pair reduced same-time drum error from
   3.487 to 0.061 mm. Use the comparison on the next wearer take.
+- [x] [Compare forecasting the support with waiting for measured samples](../analysis/README.md#test-predictions-for-a-late-support-packet).
+  An unchecked linear forecast reached r = 0.811 with uneven delivery
+  and produced 2.493 mm worst error during an imposed sudden tip.
+  Checking recent motion reduced that error to 0.267 mm. The measured
+  pair stayed within 0.086 mm. Use the measured pair for the physical
+  hold comparison with a displacement gauge.
 - [x] [Use shaft inclination to estimate support motion](../analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft).
   A locked-drum setup rejected a simulated lean in its learned direction.
   With measured torso motion applied to a virtual mount at full transfer,

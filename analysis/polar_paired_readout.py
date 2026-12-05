@@ -14,6 +14,7 @@ ROTOR_DRIFT_BOUND = 0.0005
 PAIRED_ROLES = ("rotor", "support")
 PAIRED_WINDOW_MS = (5, 15, 30, 60, 120)
 ROTOR_COMPARISON_SOURCES = ("rotor_at_shared_time", "rotor_latest")
+SUPPORT_TREND_S = 0.06
 
 
 def paired_packet_logs(parent, source_id):
@@ -65,6 +66,21 @@ class SharedWindow(NamedTuple):
     support_mg: np.ndarray
     sample_time_s: float
     receipt_time_s: float
+
+
+class SupportPredictions(NamedTuple):
+    lag_s: float
+    held: Reading | None
+    linear: Reading | None
+    held_error: float
+    linear_error: float
+
+
+def project_line(time, values, target):
+    center = time.mean()
+    elapsed = time - center
+    velocity = elapsed @ values / (elapsed @ elapsed)
+    return values.mean(axis=0) + (target - center)[:, None] * velocity
 
 
 class _History:
@@ -177,6 +193,76 @@ class PairedPacketReadout:
         paired = self._reading(common)
         at_shared = self._rotor_level(common.rotor_mg) if paired is not None else np.nan
         return paired, (at_shared, self._latest_rotor(rotor, inference_s))
+
+    def support_predictions(self, inference_s, *, max_lag_s):
+        """Test advancing only the support estimate to the newest received rotor window."""
+        if self.clock_reset:
+            return None
+        rotor = self.rotor.samples(inference_s)
+        support = self.support.samples(inference_s)
+        if rotor is None or support is None:
+            return None
+        rt, rv, rr = rotor
+        st, sv, sr = support
+        gap = rt[-1] - st[-1]
+        r_time = rt[-self.count :]
+        count = round(SUPPORT_TREND_S / self.support.period_s)
+        if (
+            not 0 < gap <= max_lag_s
+            or len(r_time) < self.count
+            or len(st) < count
+            or r_time[0] < st[0]
+            or st[-1] < 0
+            or np.any(np.diff(r_time) > 1.5 * self.rotor.period_s)
+        ):
+            return None
+        first = np.searchsorted(st, r_time[0], side="right") - 1
+        if np.any(
+            np.diff(st[min(first, len(st) - count) :]) > 1.5 * self.support.period_s
+        ):
+            return None
+        support_time = self.clock.capture_lower_s(st[-1])
+        rotor_time = self.clock.capture_lower_s(rt[-1])
+        if not (
+            inference_s - MAX_AGE_S <= support_time <= sr[-1]
+            and inference_s - MAX_AGE_S <= rotor_time <= rr[-1]
+        ):
+            return None
+
+        used = np.array([np.interp(r_time, st, axis) for axis in sv.T]).T
+        future = r_time > st[-1]
+        end_count = max(1, round(0.01 / self.support.period_s))
+        latest = sv[-end_count:].mean(axis=0)
+        raw_mean = rv[-self.count :].mean(axis=0)
+        receipt = float(max(rr[-1], sr[-1]))
+        used[future] = latest
+        held = self._reading(
+            SharedWindow(raw_mean, used.mean(axis=0), rotor_time, receipt)
+        )
+        used[future] = project_line(st[-count:], sv[-count:], r_time[future])
+        linear = self._reading(
+            SharedWindow(raw_mean, used.mean(axis=0), rotor_time, receipt)
+        )
+        held_error, linear_error = self._support_prediction_errors(
+            st, sv, count, end_count
+        )
+        return SupportPredictions(float(gap), held, linear, held_error, linear_error)
+
+    def _support_prediction_errors(self, stamps, support, count, end_count):
+        """Test the latest support window against predictions made 60 ms earlier."""
+        split = len(stamps) - count
+        first = split - count
+        if first < 0 or np.any(np.diff(stamps[first:]) > 1.5 * self.support.period_s):
+            return np.inf, np.inf
+        measured = support[-end_count:].mean(axis=0) @ self.calibration.support_to_rotor
+        held = support[split - end_count : split].mean(axis=0)
+        projected = project_line(
+            stamps[first:split], support[first:split], stamps[-end_count:]
+        ).mean(axis=0)
+        errors = abs(
+            self.calibration.levels(np.tile(measured, (2, 1)), [held, projected]) - 0.5
+        )
+        return tuple(np.where(np.isfinite(errors), errors, np.inf))
 
     def _shared_window(self, rotor, inference_s):
         support = self.support.samples(inference_s)

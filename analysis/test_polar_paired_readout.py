@@ -40,6 +40,39 @@ def packet(index, *, support=False, delivery_s=None, tilt_rate=0.11, level=1.8):
 
 
 class PairedPacketReadoutTest(unittest.TestCase):
+    def test_support_prediction_uses_arrived_samples_and_can_preserve_a_rotor_step(
+        self,
+    ):
+        state = paired_readout()
+        for i in range(8):
+            end = 0.10 * (i + 1) - 0.005
+            previous = np.arange(19, -1, -1) / RATE
+            for support in (False, True):
+                phase, scale, epoch = (
+                    (PHASE, RATIO, SUPPORT_NS) if support else (0, 1, ROTOR_NS)
+                )
+                capture = phase + scale * (end - previous)
+                level_angle = 0 if support else 0.2 * ((-0.7 if i == 7 else 1.8) - 0.5)
+                angle = 0.43 * capture + level_angle
+                xyz = 1000 * np.column_stack(
+                    (np.sin(angle), np.zeros_like(angle), np.cos(angle))
+                )
+                seen = START_S + capture[-1] + (0.070 if support else 0.030)
+                state.observe(
+                    Packet(epoch + round(end * 1e9), seen, xyz), support=support
+                )
+                if not support:
+                    rotor_seen = seen
+        arrived = state.support_predictions(rotor_seen, max_lag_s=0.1)
+        self.assertAlmostEqual(state.step(rotor_seen).level, 1.8, places=5)
+        self.assertIsNotNone(arrived)
+        self.assertAlmostEqual(arrived.linear.level, -0.7, places=3)
+        self.assertGreater(abs(arrived.held.level + 0.7), 0.1)
+        self.assertLess(arrived.linear_error, 0.01)
+        self.assertLessEqual(arrived.linear.receipt_time_s, rotor_seen)
+        self.assertIsNone(state.support_predictions(rotor_seen, max_lag_s=0.05))
+        self.assertIsNone(state.support_predictions(rotor_seen + 0.9, max_lag_s=0.1))
+
     def test_shared_window_can_trade_smoothing_for_a_faster_measured_change(self):
         baseline = paired_readout()
         fast = PairedPacketReadout(

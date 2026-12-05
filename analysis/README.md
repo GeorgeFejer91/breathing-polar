@@ -5035,6 +5035,50 @@ adjustment in the drum-only readouts. Use the same-trial export to compare
 these effects on a wearer with Vernier and independent airflow.
 [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
 
+### Test predictions for a late support packet
+
+```powershell
+python analysis/benchmark_paired_support_prediction.py --optics <standing-archive>
+```
+
+The paired readout normally waits for a 30 ms window covered by both
+devices. To test a shorter wait, take the newest received rotor window
+and estimate the support only for the part of that window whose support
+samples have yet to arrive. Compare holding the last 10 ms mean with a
+linear fit to the last 60 ms of support data. Test maximum gaps of 50
+and 100 ms. A checked version picks the forecast with smaller error on
+the latest available support samples using data from 60 ms earlier.
+It advances the readout when that error is within 0.05 setup spans.
+An additional check requires the advanced height to be within 0.05
+spans of the measured pair. Each version falls back to the co-timed
+readout when its forecast is unavailable. The rotor measurement and
+three-mark scale are the same in all cases.
+
+The bench includes imposed ±20 mm holds while the support tips. For a
+stress case, tip the rotor and support together by 10° over 80 ms at
+three points in the high hold. Cross those times with three packet phases.
+Take the largest held-height error across all nine replays. The matched
+readout's maximum error was **0.086 mm**. The unchecked 100 ms linear
+forecast reached **2.493 mm**. The recent-error check reduced it to
+**0.267 mm**. The additional height check gave the same maximum in
+this test. During a separate interruption of the support stream,
+all paired variants blanked when the retained measurements expired.
+
+On 39 reserved standing trials from 13 participants with simulated
+uneven delivery, the 100 ms linear option moved waveform agreement
+from **r = 0.804 to 0.811** against recorded spirometry. The depth
+correlation went from 0.716 to 0.704. The recent-error check reached
+r = 0.810 and phase locking of 0.828. Adding the height check increased
+phase locking to 0.859 and gave r = 0.804. The matched readout's phase
+locking was 0.797. With regular delivery, checked prediction and
+matching both reached r = 0.874. Use the measured-pair readout for
+the physical hold comparison and score it against Vernier on a new
+wearer take. [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+
+Synchronous acquisition is also used in published differential
+accelerometer hardware for respiratory measurements.
+[Differential accelerometer study](https://www.mdpi.com/1424-8220/22/24/9953)
+
 ### Check a gravity-weighted support under cord load
 
 Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.

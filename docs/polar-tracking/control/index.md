@@ -3166,6 +3166,24 @@ needed to measure these effects against Vernier.
 
 **Sources.** [Run the same-trial comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-the-paired-readout-with-the-same-drum-polar-alone) · [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
 
+### Can estimating a late support reading help?
+
+**Plain language.** Estimating the support’s motion can let the display use
+a newer drum measurement. During a simulated sudden tip, a straight-line
+estimate made a steady hold appear to move by up to **2.493 mm**.
+Checking the estimate against recent measurements reduced that error to
+**0.267 mm**. Waiting for measured samples from both sensors kept it to
+**0.086 mm**.
+
+**Technical calculation.** Test forecasts up to 100 ms ahead during
+uneven delivery. On 39 reserved standing trials with simulated Polar
+packets, linear prediction changed correlation with recorded spirometry
+from **r = 0.804 to 0.811**, while depth correlation fell from **0.716 to
+0.704**. A check on the change in displayed height improved phase
+locking to **0.859** and gave waveform **r = 0.804**.
+
+**Sources.** [Run the prediction comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-predictions-for-a-late-support-packet) · [Differential accelerometer study](https://www.mdpi.com/1424-8220/22/24/9953)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

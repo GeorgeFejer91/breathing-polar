@@ -76,8 +76,9 @@ def trend_velocity(trail):
     )
 
 
-def observe(travel, apparent, phase, arrival, geometry, *, differential=0, seed=None):
-    mount, _, calibration = geometry
+def motion_packets(
+    travel, apparent, phase, arrival, mount, *, differential=0, seed=None
+):
     angle = travel / ROTOR_RADIUS_MM
     tilt = np.arctan2(apparent[:, 1], apparent[:, 0])
     disturbance = np.array([0, differential, 0])
@@ -98,7 +99,14 @@ def observe(travel, apparent, phase, arrival, geometry, *, differential=0, seed=
             native += rng.normal(0, NOISE_MG, native.shape)
         events.extend(packet_events(np.rint(native), start, arrival, mode))
     events.sort(key=lambda event: event[0])
+    return events
 
+
+def observe(travel, apparent, phase, arrival, geometry, *, differential=0, seed=None):
+    mount, _, calibration = geometry
+    events = motion_packets(
+        travel, apparent, phase, arrival, mount, differential=differential, seed=seed
+    )
     clock = PairedClock(*REFERENCE_NS[:2], 0, 1, 0)
     paired = [
         PairedPacketReadout(calibration, clock, RATE, RATE, window_s=ms / 1000)
@@ -141,12 +149,17 @@ def observe(travel, apparent, phase, arrival, geometry, *, differential=0, seed=
     return time, level_to_mm(levels, SETUP_TRAVEL)
 
 
-def standing_waves(time, width, body, _anchors, phase, *, axis, geometry):
+def standing_motion(width, body, axis):
     up, left, front = body.T
     bearing = np.deg2rad(AXLES[axis])
     c, s = np.cos(bearing), np.sin(bearing)
     apparent = 1000 * np.column_stack((up, c * left - s * front, c * front + s * left))
     travel = modeled_travel(width, np.zeros(len(width)), tilt_transfer=0)
+    return travel, apparent
+
+
+def standing_waves(time, width, body, _anchors, phase, *, axis, geometry):
+    travel, apparent = standing_motion(width, body, axis)
     waves = {"optical width": width}
     for arrival in STANDING_ARRIVAL:
         ticks, levels = observe(travel, apparent, phase, arrival, geometry)
