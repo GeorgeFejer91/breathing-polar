@@ -2314,6 +2314,31 @@ locking was 0.946 at 3:2 and 0.949 at 2:1. The 3:2 bench program expects
 
 **Sources.** [Reproduce the drive comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_drive.py) · [Run the bench test](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#run-the-single-input-back-strap-check) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### Can support tilt move the display during a hold?
+
+**Plain language.** The H10 can turn when the strap moves the drum or
+when the drum's support tips. Both can change the displayed breathing
+height. Using the same recorded standing motions, a front-to-back
+axle produced less false movement during a simulated hold than a
+left-to-right axle.
+
+| Axle | Full tilt transfer | One-quarter transfer |
+|---|---:|---:|
+| Front to back | 402 / 446 | 446 / 446 |
+| Left to right | 182 / 446 | 441 / 446 |
+
+**Technical calculation.** Select the axle on eight people and replay
+223 four-second torso-motion blocks from 13 other people at two fixed
+strap heights. Each check requires height error and signal range to
+stay within 0.10 setup spans. With actual changing strap length and
+front-to-back support tilt, waveform r against spirometry was 0.873
+at full transfer and 0.879 at one-quarter transfer. The fixed-support
+model gave 0.880. The tilt levels are simulations driven by optical
+torso motion. The fixture still needs an independent angle and
+held-height measurement.
+
+**Sources.** [Reproduce the support comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_support.py) · [Check support tilt on the bench](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-support-tilt-with-fixed-strap-length) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

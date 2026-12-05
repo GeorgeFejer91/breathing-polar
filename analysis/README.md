@@ -2133,6 +2133,37 @@ were 0.946 and 0.949. The 3:2 peak and trough errors were 0.420 and
 supports `--ratio 1.5` and expects 0.32 mm of drum travel from the
 0.48 mm input. [Published comparison](../docs/polar-tracking/control/index.md#can-a-32-drive-preserve-smaller-changes-with-room-for-deep-breaths)
 
+**Straight back support orientation.** Run
+`python analysis/benchmark_straight_back_support.py --data PATH_TO_PARENT`.
+Use the shoulder and lower-back marker pairs to estimate a local torso
+frame. Treat each wearer's first 20 seconds of standing orientation as
+upright. Project that fixed vertical into the plane perpendicular to the
+drum axle, subtract its setup angle and add the resulting angle to the
+3:2 rotor. Screen eight horizontal axle bearings on eight participants
+using the across-wearer median of the 90th percentile of four-second
+absolute angle errors. The test selects a front-to-back axle.
+
+On the other 13 participants, replay 223 non-overlapping four-second
+standing motion blocks before the sync breath at each of two imposed
+fixed strap lengths. Each level keeps the width fixed at 4 mm from
+neutral, above or below. Require mean absolute height error and the
+middle-90% signal range both to stay within 0.10 setup spans. At full
+coupling, the front-to-back axle passed 402 of 446 replays and a
+left-to-right axle passed 182. At one quarter of the modeled support
+angle, the counts were 446 and 441. At full coupling, the front-to-back
+axle passed every replay for ten people and failed every replay for one.
+The left-to-right axle passed every replay for two people. The participant
+counts come from running the same hold scorer on each wearer individually.
+
+Replay the actual changing marker width on 237 matched expirations.
+Against spirometry, waveform r, depth r, and PLV were 0.873, 0.721,
+and 0.959 with full front-to-back coupling. At one-quarter coupling
+they were 0.879, 0.730, and 0.949. The fixed-support control reached
+0.880, 0.733, and 0.946. The mirrored front-to-back mounting reached
+waveform r = 0.882 while increasing the peak and trough errors.
+Measure tilt transfer and hold bias on the assembled support.
+[Published comparison](../docs/polar-tracking/control/index.md#can-support-tilt-move-the-display-during-a-hold)
+
 **Torso span placement and mixtures.** Run
 `python analysis/benchmark_torso_span_placement.py --data PATH_TO_PARENT`.
 Compare eight distances between physical front and back markers and nine

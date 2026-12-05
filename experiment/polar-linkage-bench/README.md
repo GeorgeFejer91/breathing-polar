@@ -557,3 +557,21 @@ checks that anchor separation stayed steady through each guide stroke and
 return, then reports the false movement and any remaining offset at the
 carriage and in the Polar waveform. Run both geometries with the same
 ratio to compare how much each one moves during the same guide stroke.
+
+### Check support tilt with fixed strap length
+
+On the bench, hold the anchor separation and drum travel fixed. Apply
+known angles to the support about its front-to-back axis and then its
+left-to-right axis. Keep the Polar setup fixed. Record the support angle
+with an independent angle gauge and compare the Polar height before the
+rotation, during a four-second dwell, and after returning to neutral.
+Repeat at high and low strap positions. Measure drum travel relative to
+the support so that a rigid rotation of the entire assembly does not
+count as strap movement.
+
+At 3:2 with a 15 mm rotor, one degree transferred directly into the
+sensed angle is about 0.39 mm of apparent strap motion. The standing
+simulation favored a front-to-back axle and passed all fixed-height
+replays when that support angle reached the rotor at one quarter
+strength. The bench should measure that transfer independently from
+play or drift. [Orientation comparison](../../analysis/README.md#straight-back-support-orientation)
