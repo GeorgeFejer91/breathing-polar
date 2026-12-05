@@ -2990,7 +2990,49 @@ these checks for 11 of 13. Whole-torso optical shape reached r = 0.940
 and depth r = 0.879. The standing archive pairs optics with spirometry
 and has no dedicated hold trial or strapped H10. [Published comparison](../docs/polar-tracking/control/index.md#does-a-second-strap-location-help-track-breath-depth)
 
-**Timing from several completed back-path packets.** Run
+#### Compare chest width and depth with fixed geometric weights
+
+Run
+`python analysis/benchmark_torso_span_placement.py --data PATH_TO_PARENT --cross-section`.
+Use the mid-back span `L4_3–L7_3` as the width proxy and the distance
+`L1_3–L9_4` as the front-to-back depth proxy. Take their paired medians
+over the first 20 seconds to set the nominal dimensions. Approximate a
+cross-section by an ellipse and use its area or Ramanujan perimeter.
+Compare each nonlinear geometry with fixed lever weights proportional
+to its two derivatives at setup. For area, the width weight is the
+nominal depth divided by the sum of the two nominal dimensions. The
+other weight is its complement. Normalize all drives to the same
+equivalent travel for equal small expansions near setup. The subject's
+setup uses optical distances. Spirometry supplies clock registration and
+evaluation. [Standing chest motion and spirometry study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/)
+
+Use the same 2:1, 180 ms rotor replay and the same 90 ms bounded timing
+adjustment as the span placement screen. Score on common coverage for
+236 expirations from 39 trials across 13 held-out participants. The exact
+ellipse and whole-torso shape are optical comparisons. Select among
+simple lever drives and single spans using the earlier eight participants.
+
+| Modeled drive or optical comparison | Waveform r | Depth r | PLV | Peak / trough MAE | Setup and travel |
+|---|---:|---:|---:|---:|---:|
+| Mid-back width | 0.879 | 0.734 | 0.949 | 0.419 / 0.435 | 12 / 13 |
+| Chest depth | 0.785 | 0.390 | 0.570 | 0.513 / 0.366 | 13 / 13 |
+| Equal width and depth | 0.855 | 0.705 | 0.921 | 0.543 / 0.455 | 13 / 13 |
+| Area lever | 0.855 | 0.704 | 0.928 | 0.550 / 0.453 | 13 / 13 |
+| Perimeter lever, selected | 0.855 | 0.702 | 0.921 | 0.530 / 0.455 | 13 / 13 |
+| Nonlinear ellipse area | 0.856 | 0.706 | 0.928 | 0.549 / 0.453 | 13 / 13 |
+| Nonlinear ellipse perimeter | 0.855 | 0.703 | 0.921 | 0.531 / 0.456 | 13 / 13 |
+| Full optical torso shape | 0.940 | 0.879 | 0.983 | 0.351 / 0.412 | — |
+
+The selected lever performed better in waveform r for seven of 13 people
+and in depth r for four. It increased peak error by 0.111 setup spans at
+the group median. A constant width and depth settle to a constant output
+in the model. These standing recordings contain no deliberate holds,
+Polar accelerometry or Vernier reference. Keep mid-back width as the
+first physical comparison.
+
+#### Timing from several completed back-path packets
+
+Run
 `python analysis/benchmark_packet_trends.py --standing PATH_TO_PARENT`.
 Compare 78 forecasts using 3–11 completed packet means. Test first- and
 second-degree fits, median pairwise slopes, and linear filters fitted to

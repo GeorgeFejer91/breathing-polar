@@ -2811,6 +2811,29 @@ remains the first physical comparison.
 
 **Sources.** [Reproduce the placement screen](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_torso_span_placement.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Marker placements](https://www.mdpi.com/1424-8220/26/18/5793)
 
+### Does combining chest width and depth improve the modeled Polar signal?
+
+**Plain language.** A strap that measures width and front-to-back depth
+could capture more of the chest's expansion. We tested fixed weights
+based on those two distances at setup. Adding depth improved the score
+in the first group. In the 13 held-out participants, the selected mix
+had lower waveform and breath-depth correlation and larger errors at
+the peaks and troughs than back width alone.
+
+**Technical calculation.** Approximate the chest section by an ellipse.
+Set the lever weights to the rate at which area or perimeter changes
+with each distance at setup. Score simulated **2:1** Polar rotor
+readouts on the same **236 expirations**, with spirometry as the
+reference. The perimeter-based mix gave r = **0.855** for waveform and
+**0.702** for depth. Back width alone gave **0.879** and **0.734**.
+Peak and trough errors rose from **0.419 / 0.435** to **0.530 / 0.455**
+setup spans. The mix cleared the modeled setup and travel checks in
+**13 of 13**, and back width in **12 of 13**. The signals come from
+optical motion with a simulated rotor. Wearer-directed holds remain to
+be tested with Polar and Vernier.
+
+**Sources.** [Reproduce the geometry and rotor comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-chest-width-and-depth-with-fixed-geometric-weights) · [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_torso_span_placement.py) · [Original standing study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/)
+
 ### Can a depth camera preserve the height of a breath hold?
 
 **Plain language.** We compared a chest-depth camera with a belt in

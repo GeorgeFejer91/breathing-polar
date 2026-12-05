@@ -1,10 +1,36 @@
 import unittest
 
 import numpy as np
-from benchmark_torso_span_placement import MARKERS, SPANS, estimate, mix, spans
+from benchmark_torso_span_placement import (
+    MARKERS,
+    SPANS,
+    estimate,
+    mix,
+    section_tracks,
+    spans,
+)
 
 
 class TorsoSpanPlacementTests(unittest.TestCase):
+    def test_section_lever_weights_follow_each_span_and_hold_beyond_setup(self):
+        width = np.array([300, 310, 300, 291, np.nan, 300.0])
+        depth = np.array([200, 200, 210, 191, 200, 0.0])
+        tracks = section_tracks(width, depth, (300, 200))
+        np.testing.assert_array_equal(tracks["area_lever"][:4], [0, 4, 6, -9])
+        self.assertGreater(tracks["perimeter_lever"][1], tracks["perimeter_lever"][2])
+        for values in tracks.values():
+            self.assertTrue(np.isnan(values[4:]).all())
+            self.assertGreater(values[1], 0)
+            self.assertGreater(values[2], 0)
+            self.assertLess(values[3], 0)
+
+        drive = np.repeat(tracks["area_lever"][[0, 2, 3]], 200)
+        signal = estimate({"area_lever": drive}, {"area_lever": (0, 4)})["area_lever"]
+        for end, expected in ((200, 0), (400, 6), (600, -9)):
+            hold = signal[end - 50 : end]
+            self.assertLess(np.ptp(hold), 1e-8)
+            self.assertAlmostEqual(np.median(hold), expected, delta=0.25)
+
     def test_four_sided_loop_uses_same_side_flanks(self):
         xyz = {marker: np.zeros((1, 3)) for marker in MARKERS}
         xyz.update(

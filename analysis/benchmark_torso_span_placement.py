@@ -63,6 +63,15 @@ MIXTURES = {
 }
 PLACEMENTS = (*SPANS, *MIXTURES)
 OUTPUTS = (*PLACEMENTS, "shape")
+SECTION_AXES = ("middle_back", "center_depth")
+SECTION_COMPARATORS = (*SECTION_AXES, "back_and_center_depth")
+SECTION_LEVERS = ("area_lever", "perimeter_lever")
+SECTION_PLACEMENTS = (
+    *SECTION_COMPARATORS,
+    *SECTION_LEVERS,
+    "ellipse_area",
+    "ellipse_perimeter",
+)
 MARKERS = set().union(*SPANS.values())
 GEAR = 0.5
 DEVELOPMENT_WEARERS = 8
@@ -82,6 +91,38 @@ def mix(lengths):
             weight * tracks[source] for source, weight in weights.items()
         )
     return tracks
+
+
+def section_tracks(width, depth, nominal):
+    """Normalize travel so equal changes at setup have unit gain."""
+    width_0, depth_0 = nominal
+    valid = (width > 0) & (depth > 0) & np.isfinite(width) & np.isfinite(depth)
+    width, depth = np.where(valid, width, np.nan), np.where(valid, depth, np.nan)
+    dw, dd = width - width_0, depth - depth_0
+    area_lever = (depth_0 * dw + width_0 * dd) / (width_0 + depth_0)
+    # Ramanujan's ellipse perimeter, without the common pi/2 factor for diameters.
+    root = np.sqrt((3 * width + depth) * (width + 3 * depth))
+    root_0 = np.sqrt((3 * width_0 + depth_0) * (width_0 + 3 * depth_0))
+    weight_w = 3 - (3 * width_0 + 5 * depth_0) / root_0
+    weight_d = 3 - (5 * width_0 + 3 * depth_0) / root_0
+    perimeter_gain = weight_w + weight_d
+    return {
+        "area_lever": area_lever,
+        "perimeter_lever": (weight_w * dw + weight_d * dd) / perimeter_gain,
+        "ellipse_area": area_lever + dw * dd / (width_0 + depth_0),
+        "ellipse_perimeter": (3 * (dw + dd) - (root - root_0)) / perimeter_gain,
+    }
+
+
+def section_comparison(tracks, nominal):
+    width, depth = (tracks[name] for name in SECTION_AXES)
+    common = np.isfinite(width) & np.isfinite(depth) & (width > 0) & (depth > 0)
+    return {
+        **{
+            name: np.where(common, tracks[name], np.nan) for name in SECTION_COMPARATORS
+        },
+        **section_tracks(width, depth, nominal),
+    }
 
 
 def read_tracks(data, axes):
@@ -110,7 +151,7 @@ def estimate(tracks, anchors):
     return estimates
 
 
-def participant(folder):
+def participant(folder, *, cross_section=False):
     cameras = trial_files(folder / "Full Marker Set", ".npy")
     references = trial_files(folder / "Spirometer Files", ".txt")
     if "test1" not in cameras or "test1" not in references:
@@ -123,6 +164,16 @@ def participant(folder):
     axes = setup_axes(setup["xyz"])
     time, tracks, shape, _ = read_tracks(setup, axes)
     early = time < SETUP_S
+    nominal = None
+    placements = PLACEMENTS
+    if cross_section:
+        paired = np.column_stack([tracks[name][early] for name in SECTION_AXES])
+        keep = np.isfinite(paired).all(axis=1) & (paired > 0).all(axis=1)
+        if not keep.any():
+            return None
+        nominal = np.median(paired[keep], axis=0)
+        tracks = section_comparison(tracks, nominal)
+        placements = SECTION_PLACEMENTS
     anchors = {name: calibration(values[early]) for name, values in tracks.items()}
     if any(anchor is None for anchor in anchors.values()):
         return None
@@ -130,7 +181,7 @@ def participant(folder):
         name: calibration(values[early])
         for name, values in estimate(tracks, anchors).items()
     }
-    for name in PLACEMENTS:
+    for name in placements:
         if scales[name] is None:
             return None
     reference = np.loadtxt(references["test1"], skiprows=1)
@@ -152,11 +203,13 @@ def participant(folder):
     trials = {}
     for name in sorted((cameras.keys() & references.keys()) - {"test1"}):
         time, tracks, shape, sync = read_tracks(load(name), axes)
+        if nominal is not None:
+            tracks = section_comparison(tracks, nominal)
         trial = paired_trial(
             (time, {**estimate(tracks, anchors), "shape": shape}, sync),
             np.loadtxt(references[name], skiprows=1),
             match_waveforms=True,
-            step_signals=PLACEMENTS,
+            step_signals=placements,
             phase_calibration=scales,
         )
         for key, (center, _) in anchors.items():
@@ -207,8 +260,9 @@ def paired_correlation_change(by_person, baseline, metric):
     }
 
 
-def cohort(people):
-    geometry = summarize(people, required=OUTPUTS, outputs=OUTPUTS, oriented_sites=())
+def cohort(people, *, placements=PLACEMENTS):
+    outputs = (*placements, "shape")
+    geometry = summarize(people, required=outputs, outputs=outputs, oriented_sites=())
     baseline = geometry["middle_back"]["per_person"]
     rows = {}
     for name, row in geometry.items():
@@ -216,7 +270,7 @@ def cohort(people):
             "waveform_r": row["median_trial_waveform_r"]["median"],
             "depth_r": row["depth_r"]["median"],
             "expirations": row["covered_expirations"],
-            **summarize_transport(people, name, outputs=OUTPUTS),
+            **summarize_transport(people, name, outputs=outputs),
         }
         if all(
             result[key] is not None
@@ -230,7 +284,7 @@ def cohort(people):
             )
         ):
             result["control_score"] = control_score(result)
-        if name in PLACEMENTS:
+        if name in placements:
             result["fits_and_readable"] = sum(
                 record["setup_drum"][name] >= MIN_SETUP_TRAVEL_MM
                 and record["travel"][name] <= HALF_RANGE_MM
@@ -248,12 +302,15 @@ def cohort(people):
     return rows
 
 
-def report(data):
+def report(data, *, cross_section=False):
     folders = sorted(
         (p for p in data.glob("Spiro*") if p.is_dir() and p.name[5:].isdigit()),
         key=lambda p: int(p.name[5:]),
     )
-    people = [(folder.name, participant(folder)) for folder in folders]
+    people = [
+        (folder.name, participant(folder, cross_section=cross_section))
+        for folder in folders
+    ]
     eligible = [
         (name, record) for name, record in people if record and record["trials"]
     ]
@@ -261,9 +318,11 @@ def report(data):
     held_out = dict(eligible[DEVELOPMENT_WEARERS:])
     if not held_out:
         raise ValueError("Need development and held-out participants")
-    training = cohort(development)
+    placements = SECTION_PLACEMENTS if cross_section else PLACEMENTS
+    rankable = (*SECTION_COMPARATORS, *SECTION_LEVERS) if cross_section else PLACEMENTS
+    training = cohort(development, placements=placements)
     selected = max(
-        (name for name in PLACEMENTS if "control_score" in training[name]),
+        (name for name in rankable if "control_score" in training[name]),
         key=lambda name: training[name]["control_score"],
     )
     return clean(
@@ -274,7 +333,7 @@ def report(data):
             "held_out_people": len(held_out),
             "held_out_trials": sum(len(p["trials"]) for p in held_out.values()),
             "development": training,
-            "held_out": cohort(held_out),
+            "held_out": cohort(held_out, placements=placements),
         }
     )
 
@@ -282,6 +341,17 @@ def report(data):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument(
+        "--cross-section",
+        action="store_true",
+        help="compare fixed geometric lever weights and ellipse proxies",
+    )
     args = parser.parse_args()
     with threadpool_limits(limits=1):
-        print(json.dumps(report(args.data), indent=2, allow_nan=False))
+        print(
+            json.dumps(
+                report(args.data, cross_section=args.cross_section),
+                indent=2,
+                allow_nan=False,
+            )
+        )
