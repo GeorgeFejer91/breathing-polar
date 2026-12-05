@@ -3047,6 +3047,23 @@ readout loss and qualified all four recorded input and carriage holds.
 At 1:1, the same simulated 0.10 mm mechanical loss left 0.38 mm at the
 carriage. Both results come from generated XDFs.
 
+For the [center-guide hold check](../experiment/polar-linkage-bench/README.md#test-center-guide-movement-during-a-hold),
+generate the plan with `--guide-holds`. This adds ten six-second
+plateaus and four perturbations of ±2 mm at two fixed anchor separations.
+The scorer requires continuous `input_a_mm` coverage through each
+perturbation, including the transitions between marked plateaus. It rejects
+anchor motion above the quiet tolerance in carriage-equivalent units.
+`input_b_mm` confirms the signed guide stroke and return. With the anchor
+variation accounted for, the report gives the false carriage and H10
+steps, hold ranges, and remaining offsets after return. It keeps an upstream
+measurement when H10 coverage is missing.
+
+A generated XDF recovered 0.24 mm of injected false carriage movement and
+0.20 mm of H10-equivalent movement for each 2 mm stroke, with the expected
+signs and no remaining offset. A second generated XDF rejected a 0.50 mm
+anchor slip that occurred between plateaus and recovered before scoring.
+The other three guide checks remained usable in that replay.
+
 ### Score the combined-strip bench
 
 Follow the [two-input pulley layout](../experiment/polar-linkage-bench/README.md#test-the-combined-expansion-strips).

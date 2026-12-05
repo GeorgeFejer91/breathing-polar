@@ -2218,6 +2218,26 @@ mount and its hold behavior still need physical testing.
 
 **Sources.** [Reproduce the geometry and packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_back_path_geometry.py) · [Original standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Marker placements](https://doi.org/10.3390/s26185793)
 
+### Can a moving strap guide make a held breath look like movement?
+
+**Plain language.** The bench test fixes the two outer anchors at a high
+position and then a low one. At each position, it nudges the middle guide
+inward and outward. Separate gauges measure the guide and the drum.
+If the guide moves the drum while the anchors stay still, that movement
+could show up as a change in breathing depth on the feedback display.
+
+**Technical calculation.** The test commands four 2 mm guide strokes and
+verifies anchor stability throughout, including between the steady
+positions. A generated recording with known errors recovered **0.24 mm**
+of false drum movement and **0.20 mm** in the Polar-equivalent trace for
+each stroke. It also checked whether either signal stayed offset after
+the guide returned. When a separate generated recording included a
+**0.50 mm** anchor slip during one transition, the scorer rejected that
+stroke and kept the other three. These values test the scoring method
+with known inputs. Physical guide-motion measurements are pending.
+
+**Sources.** [Set up the guide-motion test](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#test-center-guide-movement-during-a-hold) · [Read the scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_back_strap_bench.py)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

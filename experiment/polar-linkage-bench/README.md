@@ -530,3 +530,29 @@ independent gauge result available. The box report checks the actual
 four-second input and carriage holds and reports first- and last-second
 height errors. The waveforms report amplitude, phase and timing at each
 stage on the same recorded clock. [Scoring details](../../analysis/README.md#score-the-single-input-back-strap)
+
+### Test center-guide movement during a hold
+
+Append the guide test to the same back strap program. Use the ratio installed
+on the bench.
+
+```powershell
+python analysis/plan_combiner_bench.py plan bench-back-guide-2-to-1 --back-strap --guide-holds --ratio 2
+```
+
+In the final block, stage A sets the separation of the two outer anchors.
+Stage B moves only the center guide, 2 mm inward and 2 mm outward with a
+return to its initial position after each stroke. The program does this at
+both the high and low strap positions. Put the A gauge on the moving
+anchor before any guide contact, the B gauge on the guide, and the carriage
+gauge on the drum drive. For the straight-span comparison, move the same
+stage B clear of the straight span. Check guide clearance through both
+strokes before running the program.
+
+Use the marker, window compiler, and scoring commands above with the new
+plan directory and that run's measured setup positions and source IDs.
+Report all three gauge readings through the existing bridge. The scorer
+checks that anchor separation stayed steady through each guide stroke and
+return, then reports the false movement and any remaining offset at the
+carriage and in the Polar waveform. Run both geometries with the same
+ratio to compare how much each one moves during the same guide stroke.

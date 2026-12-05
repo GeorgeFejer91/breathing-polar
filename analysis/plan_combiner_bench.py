@@ -23,6 +23,7 @@ OUTER_MM = 4
 APPROACH_MM = 0.75
 REVERSAL_TAPE_MM = 0.5
 BACK_REVERSAL_TAPE_MM = 0.48
+GUIDE_TRAVEL_MM = 2
 
 
 class BenchPlan:
@@ -108,6 +109,29 @@ def append_back_reversals(plan, ratio):
             )
 
 
+def append_guide_holds(plan, ratio):
+    checks = []
+    for level, center in (("low", -OUTER_MM), ("high", OUTER_MM)):
+        condition = f"{level} hold with guide motion"
+        anchor = ratio * center
+        plan.plateau(condition, anchor, 0)
+        for offset in (-GUIDE_TRAVEL_MM, GUIDE_TRAVEL_MM):
+            before = plan.plateaus - 1
+            plan.plateau(condition, anchor, offset)
+            plan.plateau(condition, anchor, 0)
+            checks.append(
+                {
+                    "condition": condition,
+                    "target_guide_step_mm": offset,
+                    "before": before,
+                    "during": before + 1,
+                    "after": before + 2,
+                }
+            )
+    plan.advance(RAMP_S, 0, 0)
+    return checks
+
+
 def append_redistributions(plan):
     for level, center in (("middle", 0), ("high", OUTER_MM), ("low", -OUTER_MM)):
         a, b = center - 3, center + 3
@@ -164,7 +188,9 @@ def append_box(plan, *, back_ratio=None, cycles=4):
     plan.window("waveforms", "four-second box", start)["holds"] = holds
 
 
-def build_plan(ratio, *, back_strap=False):
+def build_plan(ratio, *, back_strap=False, guide_holds=False):
+    if guide_holds and not back_strap:
+        raise ValueError("Guide holds require a single back strap")
     if ratio not in (2, 3, 4) and not (back_strap and ratio == 1):
         raise ValueError("Choose 2:1, 3:1 or 4:1, or 1:1 for a single back strap")
     plan = BenchPlan()
@@ -185,13 +211,15 @@ def build_plan(ratio, *, back_strap=False):
     }
     if back_strap:
         protocol["mechanism"] = "back_strap"
+    if guide_holds:
+        protocol["guide_holds"] = append_guide_holds(plan, ratio)
     return plan.frames, protocol
 
 
-def write_plan(destination, ratio, *, back_strap=False):
+def write_plan(destination, ratio, *, back_strap=False, guide_holds=False):
     if destination.exists():
         raise FileExistsError("Choose a new bench plan directory")
-    frames, plan = build_plan(ratio, back_strap=back_strap)
+    frames, plan = build_plan(ratio, back_strap=back_strap, guide_holds=guide_holds)
     with TemporaryDirectory(dir=destination.parent) as temp:
         staged = Path(temp) / "bench"
         staged.mkdir()
@@ -296,6 +324,8 @@ def windows_from_xdf(xdf, plan, marker_id, setup_mm, tolerance, min_excursion):
     }
     if plan.get("mechanism") == "back_strap":
         protocol.update(mechanism="back_strap", reduction=plan["reduction"])
+        if "guide_holds" in plan:
+            protocol["guide_holds"] = plan["guide_holds"]
     return protocol
 
 
@@ -309,6 +339,11 @@ if __name__ == "__main__":
         "--back-strap",
         action="store_true",
         help="Generate the single-input back strap program",
+    )
+    generate.add_argument(
+        "--guide-holds",
+        action="store_true",
+        help="Add guide motion during fixed high and low strap positions",
     )
     mark = commands.add_parser("mark")
     mark.add_argument("plan", type=Path)
@@ -325,7 +360,14 @@ if __name__ == "__main__":
     if args.action == "plan":
         if args.ratio == 1 and not args.back_strap:
             generate.error("--ratio 1 requires --back-strap")
-        write_plan(args.destination, args.ratio, back_strap=args.back_strap)
+        if args.guide_holds and not args.back_strap:
+            generate.error("--guide-holds requires --back-strap")
+        write_plan(
+            args.destination,
+            args.ratio,
+            back_strap=args.back_strap,
+            guide_holds=args.guide_holds,
+        )
     elif args.action == "mark":
         plan = json.loads(args.plan.read_bytes())
         planned_windows(plan)

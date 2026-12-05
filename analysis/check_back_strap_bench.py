@@ -23,14 +23,26 @@ from stream_combiner_gauges import TRAVEL_LABELS, TRAVEL_TYPE
 
 
 def measured_window(
-    condition, start, stop, time, input_mm, carriage, emitted, polar, max_gap
+    condition,
+    start,
+    stop,
+    time,
+    input_mm,
+    carriage,
+    emitted,
+    polar,
+    max_gap,
+    guide=None,
 ):
     row = {"condition": condition, "start_s": start, "end_s": stop}
-    for name, clock, values in (
+    channels = [
         ("input", time, input_mm),
         ("carriage", time, carriage),
         ("polar", emitted, polar),
-    ):
+    ]
+    if guide is not None:
+        channels.append(("guide", time, guide))
+    for name, clock, values in channels:
         coverage, result = observations(clock, values[:, None], start, stop, max_gap)
         row[f"{name}_coverage"] = coverage
         if result is not None:
@@ -110,6 +122,69 @@ def measure_reversal(plateaus, check, ratio, repeat_mm, quiet_mm):
     return result
 
 
+def measure_guide_hold(plateaus, check, measure, ratio, quiet_mm, repeat_mm):
+    indices = [check[key] for key in ("before", "during", "after")]
+    target = float(check["target_guide_step_mm"])
+    condition = check["condition"]
+    if (
+        any(type(index) is not int for index in indices)
+        or not 0 <= indices[0] < indices[1] < indices[2] < len(plateaus)
+        or indices[2] - indices[0] != 2
+        or not np.isfinite(target)
+        or target == 0
+    ):
+        raise ValueError("Invalid guide hold specification")
+    before, during, after = rows = [plateaus[i] for i in indices]
+    if any(row["condition"] != condition for row in rows):
+        raise ValueError("Guide hold indices must belong to their labelled test")
+
+    input_span = measure(condition, before["start_s"], after["end_s"])
+    result = {
+        "condition": condition,
+        "target_guide_step_mm": target,
+        "anchor_coverage": input_span["input_coverage"],
+        "outcome": "anchor_unavailable",
+    }
+    if "input_range_mm" not in input_span or not all("input_mm" in row for row in rows):
+        return result
+    anchor_range = input_span["input_range_mm"] / ratio
+    result["anchor_range_carriage_mm"] = anchor_range
+    if anchor_range > quiet_mm:
+        return {**result, "outcome": "anchor_moved"}
+    if not all("guide_mm" in row for row in rows):
+        return {**result, "outcome": "guide_unavailable"}
+    guide_step = during["guide_mm"] - before["guide_mm"]
+    guide_return = after["guide_mm"] - before["guide_mm"]
+    result.update(guide_step_mm=guide_step, guide_return_mm=guide_return)
+    if (
+        np.sign(target) * guide_step <= repeat_mm
+        or abs(guide_step - target) > quiet_mm + repeat_mm
+        or abs(guide_return) > quiet_mm
+        or any(row["guide_range_mm"] > quiet_mm for row in rows)
+    ):
+        return {**result, "outcome": "guide_motion_unconfirmed"}
+
+    anchor_step = (during["input_mm"] - before["input_mm"]) / ratio
+    anchor_return = (after["input_mm"] - before["input_mm"]) / ratio
+    for channel in ("carriage", "polar"):
+        key = f"{channel}_mm"
+        if all(key in row for row in rows):
+            result[f"{channel}_false_step_mm"] = during[key] - before[key] - anchor_step
+            result[f"{channel}_return_error_mm"] = (
+                after[key] - before[key] - anchor_return
+            )
+            result[f"{channel}_hold_range_mm"] = during[f"{channel}_range_mm"]
+    if "carriage_false_step_mm" not in result:
+        return {**result, "outcome": "carriage_unavailable"}
+    if "polar_false_step_mm" not in result:
+        return {**result, "outcome": "polar_unavailable"}
+    result["readout_step_error_mm"] = (
+        result["polar_false_step_mm"] - result["carriage_false_step_mm"]
+    )
+    result["outcome"] = "measured"
+    return result
+
+
 def score_back_strap(
     time,
     input_mm,
@@ -123,6 +198,7 @@ def score_back_strap(
     max_gap,
     repeat_mm,
     quiet_mm,
+    guide=None,
 ):
     ratio = protocol.get("reduction")
     anchors = np.asarray(protocol["setup_mm"], dtype=float)
@@ -148,7 +224,16 @@ def score_back_strap(
 
     def measure(condition, start, stop):
         return measured_window(
-            condition, start, stop, time, input_mm, carriage, emitted, polar, max_gap
+            condition,
+            start,
+            stop,
+            time,
+            input_mm,
+            carriage,
+            emitted,
+            polar,
+            max_gap,
+            guide,
         )
 
     plateaus = [
@@ -184,7 +269,7 @@ def score_back_strap(
     readings = np.column_stack(
         (input_mm, np.full_like(input_mm, np.nan), carriage, expected)
     )
-    return {
+    report = {
         "mechanism": "back_strap",
         "reduction": ratio,
         "setup_mm": anchors.tolist(),
@@ -207,6 +292,12 @@ def score_back_strap(
             max_gap,
         ),
     }
+    if "guide_holds" in protocol:
+        report["guide_holds"] = [
+            measure_guide_hold(plateaus, check, measure, ratio, quiet_mm, repeat_mm)
+            for check in protocol["guide_holds"]
+        ]
+    return report
 
 
 def score_xdf(xdf, setup_path, windows_path, source_id, tolerance, **scoring):
@@ -241,6 +332,7 @@ def score_xdf(xdf, setup_path, windows_path, source_id, tolerance, **scoring):
             level,
             protocol,
             setup_end,
+            guide=readings[:, 1] if "guide_holds" in protocol else None,
             **scoring,
         ),
     }

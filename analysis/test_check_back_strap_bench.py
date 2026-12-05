@@ -95,9 +95,36 @@ class BackStrapBenchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_plan(1)
 
-    def assert_full_xdf_scoring(self, ratio):
-        frames, plan = build_plan(ratio, back_strap=True)
-        planned_time, planned_input, _ = np.asarray(frames).T
+    def test_guide_holds_separate_linkage_motion_from_polar_readout_in_xdf(self):
+        report = self.assert_full_xdf_scoring(2, guide_holds=True)
+        checks = report["guide_holds"]
+        self.assertEqual(len(checks), 4)
+        for check in checks:
+            with self.subTest(condition=check["condition"]):
+                direction = np.sign(check["target_guide_step_mm"])
+                self.assertEqual(check["outcome"], "measured")
+                self.assertAlmostEqual(check["anchor_range_carriage_mm"], 0)
+                self.assertAlmostEqual(check["guide_step_mm"], direction * 2)
+                self.assertAlmostEqual(
+                    check["carriage_false_step_mm"], direction * 0.24
+                )
+                self.assertAlmostEqual(check["polar_false_step_mm"], direction * 0.20)
+                self.assertAlmostEqual(
+                    check["readout_step_error_mm"], -direction * 0.04
+                )
+                self.assertAlmostEqual(check["polar_return_error_mm"], 0)
+
+    def test_anchor_motion_between_guide_plateaus_invalidates_that_perturbation(self):
+        report = self.assert_full_xdf_scoring(2, guide_holds=True, anchor_slip=True)
+        first, *others = report["guide_holds"]
+        self.assertEqual(first["outcome"], "anchor_moved")
+        self.assertAlmostEqual(first["anchor_range_carriage_mm"], 0.25)
+        self.assertNotIn("polar_false_step_mm", first)
+        self.assertTrue(all(check["outcome"] == "measured" for check in others))
+
+    def assert_full_xdf_scoring(self, ratio, *, guide_holds=False, anchor_slip=False):
+        frames, plan = build_plan(ratio, back_strap=True, guide_holds=guide_holds)
+        planned_time, planned_input, planned_guide = np.asarray(frames).T
         start = 32
         events = []
         for w in plan["windows"]:
@@ -118,9 +145,21 @@ class BackStrapBenchTests(unittest.TestCase):
         times = np.arange(start - 1, marker_t[-1] + 1, 0.02)
         raw_input = np.interp(times - start, planned_time, planned_input)
         carriage = transmitted_travel(raw_input / ratio, 0.10, relaxation=0)
-        gauge = np.column_stack((raw_input, np.full(len(times), np.nan), carriage))
+        guide = np.interp(times - start, planned_time, planned_guide)
+        if anchor_slip:
+            plateaus = [w for w in plan["windows"] if w["kind"] == "plateaus"]
+            before = plateaus[plan["guide_holds"][0]["before"]]
+            ramp = times - start - before["nominal_end_s"]
+            raw_input[(ramp > 0.25) & (ramp < 0.75)] += 0.5
+        gauge = np.column_stack(
+            (
+                raw_input,
+                guide if guide_holds else np.full(len(times), np.nan),
+                carriage + 0.12 * guide,
+            )
+        )
         readings = np.zeros((len(times), len(OUTLET_LABELS)))
-        readings[:, 0] = 0.5 + carriage / 7
+        readings[:, 0] = 0.5 + carriage / 7 + 0.10 * guide / 6
         calibration = ThreeLevelCalibration.fit(anchor(-0.2), anchor(0), anchor(0.2))
         with TemporaryDirectory() as work:
             root = Path(work)
@@ -154,7 +193,7 @@ class BackStrapBenchTests(unittest.TestCase):
                 + xdf_stream(3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, times, gauge)
             )
             destination = root / "run"
-            write_plan(destination, ratio, back_strap=True)
+            write_plan(destination, ratio, back_strap=True, guide_holds=guide_holds)
             compiled = windows_from_xdf(
                 archive,
                 json.loads((destination / "plan.json").read_bytes()),
@@ -189,3 +228,4 @@ class BackStrapBenchTests(unittest.TestCase):
             self.assertAlmostEqual(abs(step["carriage_step_mm"]), expected_travel)
             self.assertAlmostEqual(step["mechanical_loss_mm"], 0.10)
             self.assertAlmostEqual(step["readout_loss_mm"], expected_travel / 7)
+        return report
