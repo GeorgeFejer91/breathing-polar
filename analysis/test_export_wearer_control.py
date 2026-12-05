@@ -706,7 +706,7 @@ class WearerExportTest(unittest.TestCase):
             )
 
     def add_review_streams(
-        self, *, incomplete=False, sequence_gap=False, flow_gap=None
+        self, *, incomplete=False, sequence_gap=False, flow_gap=None, box=False
     ):
         times = [6.5, 6.7, 7.8, 12.1, 12.2, 15, 21, 21.1]
         commands = [
@@ -719,6 +719,8 @@ class WearerExportTest(unittest.TestCase):
             "end",
             "complete",
         ]
+        if box:
+            commands[1] = "box-start pair-a smaller"
         if incomplete:
             times, commands = times[:-1], commands[:-1]
         sequence = [
@@ -754,7 +756,7 @@ class WearerExportTest(unittest.TestCase):
 
     def test_blinded_xdf_review_feeds_observed_events_into_the_scorer(self):
         self.make_recording()
-        self.add_review_streams()
+        self.add_review_streams(box=True)
         export_audit = self.export()
         root = self.xdf.with_name("review")
         draft_review(self.xdf, "session-markers", root, 0.005, "session-airflow", "L/s")
@@ -785,6 +787,11 @@ class WearerExportTest(unittest.TestCase):
         finalize(root, events, max_airflow_gap_s=0.11)
         annotations = json.loads(events.read_bytes())
         blocks = annotations["blocks"]
+        box = blocks[0]["box_depth"]
+        self.assertEqual(
+            (box["pair_id"], box["requested_depth"]), ("pair-a", "smaller")
+        )
+        self.assertAlmostEqual(box["cue_s"], 6.7)
         self.assertEqual(
             annotations["recording"]["xdf_sha256"],
             export_audit["recording"]["xdf_sha256"],
@@ -826,6 +833,7 @@ class WearerExportTest(unittest.TestCase):
         ]
         matched = subprocess.run(command, check=True, capture_output=True, text=True)
         report = json.loads(matched.stdout)
+        self.assertEqual(report["paired_box_depth"][0]["status"], "attempt_missing")
         self.assertEqual(
             report["recording"]["xdf_sha256"], annotations["recording"]["xdf_sha256"]
         )
@@ -840,7 +848,7 @@ class WearerExportTest(unittest.TestCase):
         # A second recorder session has indistinguishable scoring samples and times.
         # Its independent airflow disagrees outside the hold used in the review.
         self.make_recording()
-        self.add_review_streams(flow_gap=(0.5, 0.7))
+        self.add_review_streams(flow_gap=(0.5, 0.7), box=True)
         other_samples = self.samples.with_name("other-samples.csv")
         other = export_xdf(self.xdf, self.setup, self.display, other_samples, 0.005)
         self.assertEqual(self.samples.read_bytes(), other_samples.read_bytes())
@@ -860,6 +868,120 @@ class WearerExportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "review reference CSV"):
             finalize(root, changed_events, max_airflow_gap_s=0.11)
         self.assertFalse(changed_events.exists())
+
+    def test_box_pair_recovers_extra_belt_depth_and_visible_loss_from_one_xdf(self):
+        time = np.arange(1001) / 20
+        level = np.interp(time, [0, 2, 3, 4, 5, 6, 8], [0, 0, 0.5, 0.5, 1, 1, 0.5])
+        airflow = np.full_like(level, 0.15)
+        markers = []
+        cues = (9, 29)
+        for cue, depth, low, high in zip(
+            cues, ("larger", "smaller"), (-0.4, 0.2), (1.6, 0.8), strict=True
+        ):
+            box = (time >= cue) & (time <= cue + 16)
+            level[box] = np.interp(
+                time[box] - cue, [0, 4, 8, 12, 16], [low, high, high, low, low]
+            )
+            for offset in (4, 12):
+                airflow[(time >= cue + offset) & (time <= cue + offset + 4)] = 0
+            markers.extend(
+                (
+                    (cue - 0.5, f"block seated {depth}"),
+                    (cue, f"box-start A {depth}"),
+                    (cue + 4, "hold high"),
+                    (cue + 8, "end"),
+                    (cue + 12, "hold low"),
+                    (cue + 16, "end"),
+                    (cue + 16.5, "end"),
+                )
+            )
+        markers.append((46, "complete"))
+        marker_times, commands = zip(*markers, strict=True)
+        marker_rows = [
+            [json.dumps({"sequence": i, "command": cmd})]
+            for i, cmd in enumerate(commands, 1)
+        ]
+        self.display.write_text(
+            json.dumps(
+                {
+                    "polar_source_id": "session-polar",
+                    "display_range": [-0.1, 1.1],
+                    "max_polar_age_s": 0.25,
+                }
+            ),
+            encoding="utf-8",
+        )
+        shown = np.clip(level, -0.1, 1.1)
+        emitted = time + 0.003
+        self.xdf.write_bytes(
+            b"XDF:"
+            + xdf_chunk(1, b"<info><version>1.0</version></info>")
+            + xdf_stream(
+                1, "Respiration", "belt", ("Force",), time, (15 - 2 * level)[:, None]
+            )
+            + xdf_stream(
+                2,
+                "PolarControl",
+                "session-polar",
+                OUTLET_LABELS,
+                emitted,
+                np.column_stack((level, np.zeros((len(time), 3)))),
+            )
+            + xdf_stream(
+                3,
+                "PolarDisplay",
+                "session-display",
+                DISPLAY_CHANNELS,
+                emitted + 0.014,
+                np.column_stack((shown, shown != level, native_clock(emitted, 3))),
+            )
+            + xdf_stream(
+                4,
+                STREAM_TYPE,
+                "markers",
+                (CHANNEL,),
+                marker_times,
+                marker_rows,
+                strings=True,
+            )
+            + xdf_stream(5, "Flow", "flow", ("L/s",), time, airflow[:, None])
+        )
+        audit = self.export()
+        self.assertEqual(audit["linked_display_frames"], len(time))
+        folder = self.xdf.with_name("review")
+        draft_review(self.xdf, "markers", folder, 0.005, "flow", "L/s")
+        review_path = folder / "review.json"
+        review = json.loads(review_path.read_bytes())
+        for block, cue in zip(review["review_blocks"], cues, strict=True):
+            for item, offset in zip(block["opportunities"], (4, 12), strict=True):
+                item["review"] = {
+                    "status": "accepted",
+                    "start_s": cue + offset,
+                    "end_s": cue + offset + 4,
+                    "airflow_verified": True,
+                }
+        review_path.write_text(json.dumps(review), encoding="utf-8")
+        events = folder / "events.json"
+        finalize(folder, events, max_airflow_gap_s=0.051)
+        annotations = json.loads(events.read_bytes())
+        self.assertEqual(
+            annotations["recording"]["xdf_sha256"], audit["recording"]["xdf_sha256"]
+        )
+        report = score(
+            load_samples(self.samples),
+            annotations["blocks"],
+            settle=0.25,
+            max_age=0.25,
+            min_excursion=0.1,
+        )
+        (pair,) = report["paired_box_depth"]
+        self.assertEqual(pair["status"], "scored")
+        self.assertTrue(pair["reference_complete"])
+        self.assertEqual(pair["comparison_ticks"], 320)
+        self.assertGreater(pair["matched_waveforms"]["display"]["signed_r"], 0.94)
+        self.assertAlmostEqual(pair["held_depth"]["vernier"]["extra_excursion"], 1.4)
+        self.assertAlmostEqual(pair["held_depth"]["polar"]["signed_gain"], 1.0)
+        self.assertAlmostEqual(pair["held_depth"]["display"]["signed_gain"], 3 / 7)
 
     def test_blind_review_rejects_a_gap_anywhere_in_a_verified_hold(self):
         for flow_gap in ((8, 8.5), (9.5, 10.1), (11.4, 12)):
@@ -945,3 +1067,17 @@ class WearerExportTest(unittest.TestCase):
         markers.accept(14, "end")
         markers.accept(15, "complete")
         self.assertEqual(markers.finished()[0]["opportunities"][0]["end_mark_s"], 13)
+
+    def test_operator_marks_a_box_start_once_before_the_attempt(self):
+        markers = MarkerProtocol()
+        markers.accept(10, "block seated Box A")
+        with self.assertRaisesRegex(ValueError, "smaller or larger"):
+            markers.accept(11, "box-start pair-a middle")
+        markers.accept(12, "box-start pair-a larger")
+        with self.assertRaisesRegex(ValueError, "once"):
+            markers.accept(13, "box-start pair-a larger")
+        markers.accept(28.1, "end")
+        markers.accept(29, "block seated Box B")
+        markers.accept(30, "hold high")
+        with self.assertRaisesRegex(ValueError, "before"):
+            markers.accept(31, "box-start pair-a smaller")

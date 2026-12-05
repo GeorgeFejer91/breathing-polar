@@ -132,6 +132,10 @@ which attempt reached higher, and the level retained across each
 airflow-verified four-second hold. Report requests the wearer did not
 achieve separately from attempts where the belt changed and the display
 missed it. Keep this paced comparison alongside the free-pace block.
+For the four-second-per-phase sequence, mark the first cue with the same
+pair ID and the requested depth in each block. This lets the analysis
+compare both attempts by elapsed cue time and by their independently
+verified high and low plateaus. [Paired box-breath scoring](../analysis/README.md#compare-a-smaller-and-larger-box-breath)
 [Pilot repeat comparison](../analysis/README.md#does-polar-follow-differences-between-two-attempts-at-the-same-cue)
 
 In the separate development block, compare the ordinary lower-sternum

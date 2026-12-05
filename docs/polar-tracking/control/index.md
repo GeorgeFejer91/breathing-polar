@@ -465,6 +465,26 @@ Pause-trained Polar recognized **8 of 21** depth changes from its own turns and 
 
 **Sources.** [Paired landmarks, thresholds and matching sensitivity](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_breaths.py)
 
+### Did the display show the extra depth in a larger box breath?
+
+**Plain language.** Two box breaths can follow the same timing and still
+have different depths. The new scoring compares what changed between a
+smaller and larger attempt on Vernier, in the Polar output, and on the
+feedback display. In a synthetic recording the displayed difference had
+**r = 0.945** against Vernier. The display kept only **43%** of the added
+depth because the dot hit its limits. The emitted Polar level kept the
+full difference.
+
+**Technical calculation.** Match the two attempts by time since their
+start cues. Compare the difference waveforms on the Vernier clock and
+calculate how much the independently reviewed high and low four-second
+holds changed on the belt and each output. The synthetic recording used
+separate clocks for all five streams and linked **1,001** display frames
+to their emissions. The test verifies the scoring path. A new paired
+wearer recording is needed to measure voluntary control.
+
+**Sources.** [Mark and score a pair of box breaths](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-smaller-and-larger-box-breath) · [Verification fixture](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_export_wearer_control.py)
+
 ### Did the strap move farther on deep trials?
 
 **Plain language.** In both wearers, the Vernier belt moved farther in

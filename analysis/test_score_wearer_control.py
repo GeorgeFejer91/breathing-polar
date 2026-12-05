@@ -1,4 +1,5 @@
 import csv
+import copy
 import json
 import subprocess
 import sys
@@ -15,7 +16,111 @@ def stream(time, signal, clipped=None):
     return np.column_stack((time, signal, flags))
 
 
+def paired_box_samples():
+    time = np.arange(410) / 10
+    blocks, reference = [], np.full(len(time), 0.5)
+    for cue, request, low, high in (
+        (2, "larger", -0.3, 1.4),
+        (23, "smaller", 0.15, 0.85),
+    ):
+        cycle = (time >= cue) & (time <= cue + 16)
+        reference[cycle] = np.interp(
+            time[cycle] - cue, [0, 4, 8, 12, 16], [low, high, high, low, low]
+        )
+        blocks.append(
+            {
+                "name": f"Box {request}",
+                "condition": "seated-first-fit",
+                "start_s": cue - 1,
+                "end_s": cue + 17,
+                "box_depth": {"pair_id": "A", "requested_depth": request, "cue_s": cue},
+                "events": [
+                    {
+                        "kind": "hold",
+                        "label": label,
+                        "start_s": cue + offset,
+                        "end_s": cue + offset + 4,
+                        "airflow_verified": True,
+                    }
+                    for label, offset in (("high", 4), ("low", 12))
+                ],
+            }
+        )
+    display = np.clip(reference, 0, 1)
+    samples = {
+        "vernier": stream(time, reference),
+        "polar": stream(time, reference),
+        "display": stream(time, display, reference != display),
+    }
+    return samples, blocks
+
+
 class WearerControlTest(unittest.TestCase):
+    def test_paired_box_depth_compares_the_counterbalanced_attempts_at_the_cue(self):
+        samples, blocks = paired_box_samples()
+        result = score(samples, blocks, settle=0.25, max_age=0.2, min_excursion=0.1)
+        (pair,) = result["paired_box_depth"]
+        self.assertEqual(pair["pair_id"], "A")
+        self.assertEqual(pair["first_requested_depth"], "larger")
+        self.assertEqual(pair["status"], "scored")
+        self.assertEqual(pair["matched_waveforms"]["polar"]["matched_samples"], 160)
+        self.assertAlmostEqual(pair["matched_waveforms"]["polar"]["signed_r"], 1)
+        self.assertAlmostEqual(pair["held_depth"]["vernier"]["extra_excursion"], 1)
+        self.assertAlmostEqual(pair["held_depth"]["vernier"]["high_change"], 0.55)
+        self.assertAlmostEqual(pair["held_depth"]["vernier"]["low_change"], -0.45)
+        self.assertAlmostEqual(pair["held_depth"]["polar"]["signed_gain"], 1)
+        self.assertAlmostEqual(pair["held_depth"]["display"]["signed_gain"], 0.3)
+        self.assertAlmostEqual(
+            pair["held_depth"]["display"]["high_signed_gain"], 0.15 / 0.55
+        )
+        self.assertAlmostEqual(
+            pair["held_depth"]["display"]["low_signed_gain"], 0.15 / 0.45
+        )
+
+    def test_paired_box_reports_missing_attempts_reference_and_output(self):
+        samples, blocks = paired_box_samples()
+
+        def result(blocks):
+            return score(samples, blocks, settle=0.25, max_age=0.2, min_excursion=0.1)[
+                "paired_box_depth"
+            ][0]
+
+        self.assertEqual(result(blocks[:1])["status"], "attempt_missing")
+        mismatch = copy.deepcopy(blocks)
+        mismatch[1]["condition"] = "seated-refit"
+        self.assertEqual(result(mismatch)["status"], "condition_changed")
+        mismatch[1]["condition"] = blocks[0]["condition"]
+        mismatch[1]["end_s"] = 38.1
+        mismatch[1]["events"] = []
+        self.assertEqual(result(mismatch)["status"], "incomplete_box_window")
+
+        reversed_requests = copy.deepcopy(blocks)
+        for block, request in zip(
+            reversed_requests, ("smaller", "larger"), strict=True
+        ):
+            block["box_depth"]["requested_depth"] = request
+        reverse = result(reversed_requests)["held_depth"]
+        self.assertEqual(reverse["vernier"]["status"], "larger_request_reversed")
+        self.assertIsNone(reverse["display"]["signed_gain"])
+
+        unverified = copy.deepcopy(blocks)
+        unverified[0]["events"][0]["airflow_verified"] = False
+        no_reference = result(unverified)["held_depth"]
+        self.assertEqual(
+            no_reference["vernier"]["status"], "reference_holds_unavailable"
+        )
+        self.assertEqual(no_reference["polar"]["status"], "reference_holds_unavailable")
+        self.assertIsNone(no_reference["polar"]["signed_gain"])
+
+        samples["display"][72, 1] = np.nan
+        missing_display = result(blocks)
+        self.assertEqual(
+            missing_display["held_depth"]["display"]["status"],
+            "output_holds_unavailable",
+        )
+        self.assertIsNone(missing_display["held_depth"]["display"]["signed_gain"])
+        self.assertLess(missing_display["matched_waveforms"]["display"]["coverage"], 1)
+
     def test_scoring_uses_actual_emissions_and_drops_stale_or_blank_levels(self):
         samples = stream([0.11, 0.21, 0.3, 0.5], [0.2, 0.6, np.nan, 0.9])
         time = np.array([0.0, 0.10, 0.20, 0.29, 0.31, 0.45, 0.5, 0.7])

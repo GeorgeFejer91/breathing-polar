@@ -8,6 +8,7 @@ import argparse
 import csv
 import json
 import re
+from collections import defaultdict
 from functools import partial
 from itertools import combinations, pairwise
 from pathlib import Path
@@ -26,6 +27,7 @@ REFERENCE_GAP_S = 0.25
 FLOAT_TOLERANCE = 1e-9
 ARRIVAL_FRACTION = 0.25
 SIGNED_HOLD_S = 4.0
+BOX_SEQUENCE_S = 16.0
 
 
 def load_samples(path):
@@ -450,6 +452,163 @@ def signed_plateau_contrast(
     return {"holds": holds, "sources": sources}
 
 
+def box_hold_sources(result, cue):
+    contrast = result["signed_plateau_contrast"]
+    holds = sorted(
+        (row for row in contrast["holds"] if row["status"] == "eligible"),
+        key=lambda row: row["start_s"],
+    )
+    if [row["state"] for row in holds] != ["high", "low"] or not all(
+        cue - FLOAT_TOLERANCE <= row["start_s"] < cue + BOX_SEQUENCE_S for row in holds
+    ):
+        return {}
+    return contrast["sources"]
+
+
+def reference_depth_status(smaller, larger, extra, min_excursion):
+    if extra is None:
+        return "reference_holds_unavailable"
+    if min(smaller, larger) < 0:
+        return "reference_hold_order_reversed"
+    if extra <= -min_excursion:
+        return "larger_request_reversed"
+    if extra < min_excursion:
+        return "reference_depth_difference_below_minimum"
+    return "reference_depth_increased"
+
+
+def paired_held_depth(smaller, larger, sources, min_excursion):
+    held = {}
+    for source in ("vernier", *sources):
+        first, second = smaller.get(source, {}), larger.get(source, {})
+        first_depth, second_depth = (
+            first.get("high_minus_low"),
+            second.get("high_minus_low"),
+        )
+        complete = first_depth is not None and second_depth is not None
+        row = held[source] = {
+            f"{name}_change": second["states"][name]["median_level"]
+            - first["states"][name]["median_level"]
+            if complete
+            else None
+            for name in ("high", "low")
+        }
+        extra = row["extra_excursion"] = (
+            second_depth - first_depth if complete else None
+        )
+        if source == "vernier":
+            row["status"] = reference_depth_status(
+                first_depth, second_depth, extra, min_excursion
+            )
+            continue
+        ref = held["vernier"]
+        row["status"] = ref["status"]
+        eligible = complete and ref["status"] == "reference_depth_increased"
+        gain = extra / ref["extra_excursion"] if eligible else None
+        row["signed_gain"] = gain
+        for name in ("high", "low"):
+            key = f"{name}_change"
+            row[f"{name}_signed_gain"] = (
+                row[key] / ref[key]
+                if eligible and abs(ref[key]) >= min_excursion
+                else None
+            )
+        if ref["status"] != "reference_depth_increased":
+            continue
+        if not complete:
+            row["status"] = "output_holds_unavailable"
+        elif gain < 0:
+            row["status"] = "reversed"
+        elif gain < ARRIVAL_FRACTION - FLOAT_TOLERANCE:
+            row["status"] = "missed"
+        else:
+            row["status"] = "same_direction"
+    return held
+
+
+def score_box_pair(attempts, samples, max_age, min_excursion):
+    ordered = sorted(attempts, key=lambda a: a[0]["box_depth"]["cue_s"])
+    blocks, results = zip(*ordered, strict=True)
+    depth = [block["box_depth"] for block in blocks]
+    requests = [item["requested_depth"] for item in depth]
+    pair = {
+        "pair_id": depth[0]["pair_id"],
+        "first_requested_depth": requests[0],
+        "attempts": [
+            {"block": block["name"], **label}
+            for block, label in zip(blocks, depth, strict=True)
+        ],
+    }
+    if len(set(requests)) != len(requests):
+        return dict(pair, status="duplicate_requested_depth")
+    if len(requests) != 2:
+        return dict(pair, status="attempt_missing")
+    if blocks[0]["condition"] != blocks[1]["condition"]:
+        return dict(pair, status="condition_changed")
+    if blocks[0]["end_s"] > blocks[1]["start_s"] + FLOAT_TOLERANCE:
+        return dict(pair, status="overlapping_attempts")
+    if any("unscored_reason" in result for result in results) or (
+        results[0].get("rest_gain_calibration_revision")
+        != results[1].get("rest_gain_calibration_revision")
+    ):
+        return dict(pair, status="calibration_changed")
+    cues = [item["cue_s"] for item in depth]
+    if any(
+        cue + BOX_SEQUENCE_S > block["end_s"] + FLOAT_TOLERANCE
+        for cue, block in zip(cues, blocks, strict=True)
+    ):
+        return dict(pair, status="incomplete_box_window")
+
+    small, large = (requests.index(label) for label in ("smaller", "larger"))
+    time = samples["vernier"][:, 0]
+    clocks = [
+        time[
+            (time >= cue - FLOAT_TOLERANCE)
+            & (time < cue + BOX_SEQUENCE_S - FLOAT_TOLERANCE)
+        ]
+        for cue in cues
+    ]
+    at_smaller = clocks[small]
+    at_larger = at_smaller + (cues[large] - cues[small]) + FLOAT_TOLERANCE
+    reference = samples["vernier"]
+    reference_delta = observed_at(reference, at_larger, REFERENCE_GAP_S) - observed_at(
+        reference, at_smaller, REFERENCE_GAP_S
+    )
+    matched = {}
+    for source in results[small]["waveforms"]:
+        signal = samples[source]
+        delta = observed_at(signal, at_larger, max_age) - observed_at(
+            signal, at_smaller, max_age
+        )
+        matched[source] = waveform(reference_delta, delta)
+        matched[source]["continuous_output"] = all(
+            continuous_output(
+                signal, cue, cue + BOX_SEQUENCE_S, max_age, include_end=False
+            )
+            for cue in cues
+        )
+
+    smaller = box_hold_sources(results[small], cues[small])
+    larger = box_hold_sources(results[large], cues[large])
+    reference_complete_pair = all(
+        reference_complete(
+            ticks,
+            observed_at(reference, ticks, REFERENCE_GAP_S),
+            cue,
+            cue + BOX_SEQUENCE_S,
+        )
+        for ticks, cue in zip(clocks, cues, strict=True)
+    )
+    return dict(
+        pair,
+        status="scored",
+        reference_complete=reference_complete_pair,
+        comparison_ticks=len(at_smaller),
+        matched_waveforms=matched,
+        held_depth=paired_held_depth(smaller, larger, matched, min_excursion),
+    )
+
+
 def score(samples, blocks, *, settle, max_age, min_excursion):
     if (
         not np.isfinite([settle, max_age, min_excursion]).all()
@@ -623,12 +782,35 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 result["events"], source, min_excursion
             )
         results.append(result)
-    return {
+    grouped = defaultdict(list)
+    for block, result in zip(blocks, results, strict=True):
+        if "box_depth" not in block:
+            continue
+        label = block["box_depth"]
+        cue = label["cue_s"]
+        if (
+            not isinstance(label["pair_id"], str)
+            or not label["pair_id"].strip()
+            or label["requested_depth"] not in ("smaller", "larger")
+            or not np.isfinite(cue)
+            or not block["start_s"] <= cue < block["end_s"]
+        ):
+            raise ValueError(
+                "A box attempt needs a pair ID, a depth request and a cue within its block"
+            )
+        grouped[label["pair_id"]].append((block, result))
+    report = {
         "settle_s": settle,
         "max_age_s": max_age,
         "min_excursion": min_excursion,
         "blocks": results,
     }
+    if grouped:
+        report["paired_box_depth"] = [
+            score_box_pair(attempts, samples, max_age, min_excursion)
+            for attempts in grouped.values()
+        ]
+    return report
 
 
 if __name__ == "__main__":

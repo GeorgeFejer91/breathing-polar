@@ -5409,6 +5409,42 @@ A belt plateau with unverified airflow can still be scored descriptively.
 Pass `events.json` and the separate `samples.csv` for the same recording
 to the [wearer-control scorer](#score-a-wearer-directed-recording).
 
+#### Compare a smaller and larger box breath
+
+Record one box sequence per block using four seconds each for inhale,
+high hold, exhale, and low hold. Keep the hardware fit, posture, Polar
+setup, and feedback scale fixed for both attempts. Use the same condition
+label and pair ID. Counterbalance which depth is requested first. At the
+first phase cue enter `box-start pair-a smaller` or
+`box-start pair-a larger` in the operator terminal. Keep the block open
+through the full cycle and until the last measured hold ends. Mark and
+independently review one high and one low hold in each block. The marker
+reaches the analysis through the XDF and stays outside the Polar tracker.
+
+The scorer's `paired_box_depth` output compares the larger-request trace
+minus the smaller-request trace at the same time from the two cues. It
+uses the native Vernier ticks of the smaller attempt and the latest
+allowed sample from each source at the corresponding time in the larger
+attempt. It retains output dropouts, reports coverage, and applies no
+lag search or phase adjustment. The difference trace reports signed
+correlation and level error separately for emitted Polar and the dot.
+
+The paired hold result uses the independently verified high and low
+four-second holds. It reports how much higher and lower each output went
+and how much extra height range it captured compared with Vernier. A
+gain of 1 matches the Vernier change. If the belt recorded too little
+extra movement, or the reviewed holds are missing, the gain is unavailable
+and the report gives the reason. The same applies to missing output during
+a hold and to comparisons across different logged calibration revisions.
+
+A synthetic XDF with five clocks tested this path from operator marks
+through blinded review and export. The displayed difference waveform had
+signed r = 0.945 against the Vernier difference, while clipping retained
+0.60 of the 1.40 extra setup spans. It retained 37.5% of the higher peak
+and 50% of the lower trough movement. The emitted level retained the full
+measured difference. Run the synthetic check with the existing dependencies
+installed using `python -m unittest discover -s analysis -p "test_export_wearer_control.py"`.
+
 ### Bio-responsiveness view in the replay
 
 The [replay’s bio-responsiveness view](https://georgefejer91.github.io/breathing-polar/?plot=control#screen-box)

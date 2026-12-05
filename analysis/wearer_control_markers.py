@@ -22,7 +22,11 @@ STREAM_NAME = "respyra_wearer_markers"
 STREAM_TYPE = "WearerMarkers"
 CHANNEL = "Marker"
 REVIEW_SCHEMA = "wearer-control-review-v1"
-COMMANDS = "block <condition> <name> | cycles <condition> <name> | cue <label> | hold <label> | transition <label> | end | quit"
+COMMANDS = (
+    "block <condition> <name> | cycles <condition> <name> | "
+    "box-start <pair-id> <smaller|larger> | cue <label> | hold <label> | "
+    "transition <label> | end | quit"
+)
 
 
 class MarkerProtocol:
@@ -61,6 +65,19 @@ class MarkerProtocol:
             }
         elif self.block is None:
             raise ValueError("Start a block before marking an event or ending")
+        elif command == "box-start":
+            fields = text.split()
+            if len(fields) != 2 or fields[1] not in ("smaller", "larger"):
+                raise ValueError("Supply the box pair ID and smaller or larger")
+            if "box_depth" in self.block:
+                raise ValueError("Mark the box start only once per block")
+            if self.opportunity is not None or self.block["opportunities"]:
+                raise ValueError("Mark the box start before its opportunities")
+            self.block["box_depth"] = {
+                "pair_id": fields[0],
+                "requested_depth": fields[1],
+                "cue_s": stamp,
+            }
         elif command == "cue" and text:
             self.block["cues"].append({"time_s": stamp, "label": text})
         elif command in ("hold", "transition") and text:
@@ -271,6 +288,8 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
             key: block[key]
             for key in ("name", "condition", "start_s", "end_s", "score_cycles")
         }
+        if "box_depth" in block:
+            scored["box_depth"] = block["box_depth"]
         scored["events"] = []
         scored["rejected_opportunities"] = []
         for opportunity in block["opportunities"]:
