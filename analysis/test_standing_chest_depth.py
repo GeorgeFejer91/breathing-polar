@@ -8,16 +8,45 @@ from benchmark_standing_chest_depth import (
     DT,
     SITES,
     _Reader,
+    back_frame,
     camera_waves,
     paired_trial,
     sample,
     setup_axes,
+    sagittal_pitch,
     summarize,
     sync_event,
 )
 
 
 class StandingChestDepthTest(unittest.TestCase):
+    def test_back_frame_retains_level_changes_and_ignores_rigid_rotations(self):
+        from scipy.spatial.transform import Rotation
+
+        tilt = np.repeat([-0.8, 1.7, 0.1, 0.22], 40)
+        chest = np.column_stack(
+            (np.zeros_like(tilt), -np.ones_like(tilt), np.tan(np.radians(tilt)))
+        )
+        rotation = Rotation.from_euler(
+            "xyz",
+            np.column_stack((np.linspace(-5, 6, len(tilt)), 2 * tilt, 3 * tilt)),
+            degrees=True,
+        )
+        translation = np.column_stack((tilt, tilt**2, np.linspace(0, 3, len(tilt))))
+        marks = {
+            "L4_1": [1, 2, 0],
+            "L7_1": [-1, 2, 0],
+            "L4_7": [1, -2, 0],
+            "L7_7": [-1, -2, 0],
+        }
+        xyz = {key: rotation.apply(point) + translation for key, point in marks.items()}
+        corrected = sagittal_pitch(rotation.apply(chest), *back_frame(xyz))
+        np.testing.assert_allclose(corrected, tilt, atol=1e-12)
+        xyz["L4_1"][17] = np.nan
+        _, front = back_frame(xyz)
+        self.assertTrue(np.isnan(front[17]).all())
+        self.assertTrue(np.isfinite(front[18]).all())
+
     def test_inert_reader_decodes_original_data_representation(self):
         # The source release uses numpy.core globals and protocol 3. NumPy 2
         # writes the equivalent numpy._core name; recreate the original spelling.

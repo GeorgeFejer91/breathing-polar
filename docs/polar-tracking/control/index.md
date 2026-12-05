@@ -2064,6 +2064,41 @@ The audit shows the strain channel can stay nearly flat during visible movement.
 
 **Sources.** [Handley et al., recording protocol and marker locations](https://doi.org/10.3390/s26185793) · [Versioned marker and spirometer recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Reproduce the standing chest-depth comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_standing_chest_depth.py)
 
+### Does removing torso rotation help chest tilt track breath depth?
+
+**Plain language.** We used four back markers to measure how the torso
+turned in the standing recordings. Subtracting either half or all of that
+rotation from the lower-breastbone angle gave poorer overall agreement with
+spirometry. A measurement that captured the shape of the whole chest
+followed both the breathing waveform and how deep each breath was much more
+closely.
+
+| Measure | Wave r | Depth r |
+|---|---:|---:|
+| Fixed chest tilt | 0.575 | 0.325 |
+| Half correction | 0.527 | 0.175 |
+| Full correction | 0.461 | 0.017 |
+| Chest shape | 0.941 | 0.895 |
+
+**Technical calculation.** Compare 321 expirations across 62 later trials
+in 21 people. Align the optical and spirometry clocks with the same sync
+breath for every method, and use matched waveform samples and breaths.
+Report median participant correlations.
+Freeze each tilt sign from the first trial's optical chest thickness. For
+the corrected angle, measure the local breastbone segment against the
+instantaneous up and forward axes from back markers near the shoulders and
+pelvis. In the 57 trials where two alignment checks agreed within half a
+second, removing half the rotation improved median depth r from 0.332 to
+0.380. Its median waveform r still fell from 0.575 to 0.527.
+
+The geometry preserved a simulated shallow change and four-second held
+angles during imposed rigid torso rotations. The measured back can also
+move during breathing. The archive contains ordinary standing breathing
+recorded with cameras and spirometry. Deliberate Polar feedback holds
+still need paired H10, Vernier and airflow recordings.
+
+**Sources.** [Original camera and spirometer recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Study and marker placements](https://doi.org/10.3390/s26185793) · [Reproduce the back-frame comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_standing_chest_depth.py)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

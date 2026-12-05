@@ -27,6 +27,10 @@ DT = 0.02
 SHIFTS = (-0.25, 0.0, 0.25)
 SITES = {"central": ("L9_3", "L9_4"), "right": ("L11_3", "L11_4")}
 OUTPUTS = (*SITES, "thickness", "shape")
+BACK_MARKERS = ("L4_1", "L7_1", "L4_7", "L7_7")
+RELATIVE_SITES = tuple(
+    f"{site}_{mode}" for site in SITES for mode in ("half", "relative")
+)
 
 
 class _Type:
@@ -121,7 +125,7 @@ class _Reader(pickle._Unpickler):
     dispatch[pickle.BUILD[0]] = load_build
 
 
-def read_camera(path):
+def read_camera(path, *, relative_to_back=False):
     with path.open("rb") as f:
         if np.lib.format.read_magic(f) != (1, 0):
             raise ValueError("Unknown NPY header")
@@ -134,6 +138,8 @@ def read_camera(path):
         "L13_4",
         "L1_3",
     }
+    if relative_to_back:
+        names.update(BACK_MARKERS)
     out = {"xyz": {m: data["xyz"][m].values(float) for m in names}}
     for key in ("time_merged", "time_front", "time_back", "volume_tet", "volumes_1Hz"):
         out[key] = data[key].values()
@@ -166,6 +172,29 @@ def setup_axes(xyz):
     return up, ap
 
 
+def back_frame(xyz):
+    """Use shoulder and pelvic marker pairs to measure the current torso frame."""
+    left_top, right_top, left_low, right_low = (xyz[k] for k in BACK_MARKERS)
+    up = (left_top + right_top) / 2 - (left_low + right_low) / 2
+    left = ((left_top - right_top) + (left_low - right_low)) / 2
+
+    def normalize(vectors):
+        length = np.linalg.norm(vectors, axis=-1, keepdims=True)
+        present = np.isfinite(length) & (length > 1e-8)
+        return np.divide(
+            vectors, length, out=np.full_like(vectors, np.nan), where=present
+        )
+
+    up = normalize(up)
+    return up, normalize(np.cross(left, up))
+
+
+def sagittal_pitch(delta, up, anterior):
+    return np.degrees(
+        np.arctan2(np.sum(delta * anterior, axis=-1), -np.sum(delta * up, axis=-1))
+    )
+
+
 def correlation(x, y):
     x, y = np.asarray(x), np.asarray(y)
     valid = np.isfinite(x) & np.isfinite(y)
@@ -193,7 +222,7 @@ def sample(stamps, values, grid):
     return output
 
 
-def camera_waves(data, axes):
+def camera_waves(data, axes, *, relative_to_back=False):
     xyz = data["xyz"]
     up, ap = axes
     merged = relative_seconds(data["time_merged"])
@@ -201,12 +230,23 @@ def camera_waves(data, axes):
     grid = np.arange(0, elapsed[-1] + 1e-5, DT)
     front = supported(grid, relative_seconds(data["time_front"]) - merged[0])
     both = front & supported(grid, relative_seconds(data["time_back"]) - merged[0])
+    back = back_frame(xyz) if relative_to_back else None
     waves = {}
     for site, (upper, lower) in SITES.items():
         delta = xyz[lower] - xyz[upper]
         pitch = np.degrees(np.arctan2(delta @ ap, -(delta @ up)))
         waves[site] = sample(elapsed, pitch, grid)
-    waves["thickness"] = sample(elapsed, (xyz["L9_4"] - xyz["L1_3"]) @ ap, grid)
+        if back is not None:
+            relative = sagittal_pitch(delta, *back)
+            difference = (relative - pitch + 180) % 360 - 180
+            waves[f"{site}_relative"] = sample(elapsed, relative, grid)
+            waves[f"{site}_half"] = sample(elapsed, pitch + difference / 2, grid)
+    thickness = xyz["L9_4"] - xyz["L1_3"]
+    waves["thickness"] = sample(elapsed, thickness @ ap, grid)
+    if back is not None:
+        waves["thickness_relative"] = sample(
+            elapsed, np.sum(thickness * back[1], axis=-1), grid
+        )
     waves["shape"] = sample(elapsed, data["volume_tet"], grid)
     for name, wave in waves.items():
         valid = np.isfinite(wave) & (front if name in SITES else both)
@@ -248,7 +288,7 @@ def sync_event(volume):
     return start, peak, float(ratio)
 
 
-def paired_trial(camera, spiro):
+def paired_trial(camera, spiro, *, match_waveforms=False):
     grid, waves, sync_volume = camera
     t, volume = spiro[:, 0] / 1000, spiro[:, 1]
     t = t - t[0]
@@ -290,6 +330,11 @@ def paired_trial(camera, spiro):
     }
     for dt in SHIFTS:
         aligned = {key: sample(grid, w, t + lag + dt) for key, w in waves.items()}
+        wave_samples = (
+            common & np.all(np.isfinite(list(aligned.values())), axis=0)
+            if match_waveforms
+            else common
+        )
         breaths = []
         for a, b in intervals:
             row = {"liters": float(volume[a] - volume[b])}
@@ -300,7 +345,8 @@ def paired_trial(camera, spiro):
             breaths.append(row)
         result["shifts"][dt] = {
             "wave_r": {
-                k: correlation(w[common], volume[common]) for k, w in aligned.items()
+                k: correlation(w[wave_samples], volume[wave_samples])
+                for k, w in aligned.items()
             },
             "breaths": breaths,
         }
@@ -333,11 +379,19 @@ def finite_stats(values):
     }
 
 
-def summarize(people, shift=0.0, selection=None, required=()):
+def summarize(
+    people,
+    shift=0.0,
+    selection=None,
+    required=(),
+    *,
+    outputs=OUTPUTS,
+    oriented_sites=SITES,
+):
     methods = {}
     alternatives = {
-        **{k: (k, False) for k in OUTPUTS},
-        **{f"{k}_setup_sign": (k, True) for k in SITES},
+        **{k: (k, False) for k in outputs},
+        **{f"{k}_setup_sign": (k, True) for k in oriented_sites},
     }
     for method, (key, oriented) in alternatives.items():
         by_person = {}
@@ -408,7 +462,7 @@ def trial_files(folder, suffix):
     }
 
 
-def register_subject(folder):
+def register_subject(folder, *, relative_to_back=False):
     cameras = trial_files(folder / "Full Marker Set", ".npy")
     references = trial_files(folder / "Spirometer Files", ".txt")
     missing = [
@@ -422,17 +476,23 @@ def register_subject(folder):
             "missing": missing,
             "setup_available": False,
         }
-    setup = read_camera(cameras["test1"])
+    setup = read_camera(cameras["test1"], relative_to_back=relative_to_back)
     axes = setup_axes(setup["xyz"])
-    _, waves, _ = camera_waves(setup, axes)
+    _, waves, _ = camera_waves(setup, axes, relative_to_back=relative_to_back)
+    oriented_sites = (*SITES, *RELATIVE_SITES) if relative_to_back else SITES
     signs = {
-        k: float(np.sign(correlation(waves[k], waves["thickness"]))) for k in SITES
+        k: float(np.sign(correlation(waves[k], waves["thickness"])))
+        for k in oriented_sites
     }
     trials = {}
     for key in sorted((cameras.keys() & references.keys()) - {"test1"}):
-        data = read_camera(cameras[key])
+        data = read_camera(cameras[key], relative_to_back=relative_to_back)
         reference = np.loadtxt(references[key], skiprows=1)
-        trial = paired_trial(camera_waves(data, axes), reference)
+        trial = paired_trial(
+            camera_waves(data, axes, relative_to_back=relative_to_back),
+            reference,
+            match_waveforms=relative_to_back,
+        )
         if trial is None:
             missing.append({"trial": key, "missing": "identifiable sync maneuver"})
         else:
@@ -456,17 +516,49 @@ def clean(value):
     return value.item() if isinstance(value, np.generic) else value
 
 
-def report(data):
+def back_frame_report(people, trials):
+    outputs = (*OUTPUTS, *RELATIVE_SITES, "thickness_relative")
+    sites = (*SITES, *RELATIVE_SITES)
+
+    def concordant(trial):
+        return abs(trial["sync_lag_s"] - trial["xcorr_lag_s"]) <= 0.5
+
+    return clean(
+        {
+            "source": DATASET,
+            "participants": len(people),
+            "paired_later_trials": len(trials),
+            "concordant_later_trials": sum(map(concordant, trials)),
+            "earlier_setup_signs": {k: v["setup_sign"] for k, v in people.items()},
+            "matched": summarize(
+                people, outputs=outputs, required=outputs, oriented_sites=sites
+            ),
+            "matched_concordant": summarize(
+                people,
+                outputs=outputs,
+                required=outputs,
+                oriented_sites=sites,
+                selection=concordant,
+            ),
+        }
+    )
+
+
+def report(data, *, relative_to_back=False):
     folders = sorted(
         (p for p in data.glob("Spiro*") if p.is_dir() and p.name[5:].isdigit()),
         key=lambda p: int(p.name[5:]),
     )
     if not folders:
         raise ValueError(f"No extracted SpiroN participant folders under {data}")
-    people = {p.name: register_subject(p) for p in folders}
+    people = {
+        p.name: register_subject(p, relative_to_back=relative_to_back) for p in folders
+    }
     trials = [t for p in people.values() for t in p["trials"].values()]
     if not trials:
         raise ValueError("No paired later trials with a sync maneuver")
+    if relative_to_back:
+        return back_frame_report(people, trials)
     lag_error = [abs(t["sync_lag_s"] - t["xcorr_lag_s"]) for t in trials]
 
     def concordant(t):
@@ -542,4 +634,16 @@ if __name__ == "__main__":
         required=True,
         help="Parent of the extracted SpiroN participant folders",
     )
-    print(json.dumps(report(cli.parse_args().data), indent=2, allow_nan=False))
+    cli.add_argument(
+        "--back-frame",
+        action="store_true",
+        help="Compare tilt with torso orientation removed",
+    )
+    args = cli.parse_args()
+    print(
+        json.dumps(
+            report(args.data, relative_to_back=args.back_frame),
+            indent=2,
+            allow_nan=False,
+        )
+    )

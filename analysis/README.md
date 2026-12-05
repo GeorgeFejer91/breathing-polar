@@ -1987,6 +1987,31 @@ did little at the original pilot placement.
 
 **Standing breath depth.** Extract each participant archive into its own `SpiroN` folder, preserving the `Full Marker Set` and `Spirometer Files` subfolders. Run `uv run analysis/benchmark_standing_chest_depth.py --data PATH_TO_PARENT`. This compares changes in local skin angle and full chest shape on the same spirometer-defined expirations after a marker-only orientation setup. The output includes coverage, within-person correlations and sensitivity to offline clock alignment. [Versioned source recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Results and scoring](https://georgefejer91.github.io/breathing-polar/polar-tracking/control/#how-much-breath-depth-does-local-chest-tilt-capture-in-standing-people)
 
+**Standing breath depth with measured torso rotation removed.** Add
+`--back-frame` to the standing comparison. At each optical sample, define
+the vertical axis from the midpoint of the two lower back landmarks to
+the midpoint of two marks behind the clavicles. Cross the mean anatomical
+left vector from these two pairs with that axis to obtain anterior. Score
+the local chest angle in this moving frame and halfway from the fixed
+setup angle to the moving-frame angle, along the shortest angular change.
+Repeat for the central and right chest segments. Also project the optical
+front-to-back thickness onto the moving anterior axis. All tilt signs are
+set using optical thickness in the first recording. Subsequent reference
+data enter only alignment and scoring. The rigid-body simulation keeps the
+prescribed pitch through rotations on all three axes and translation.
+
+Use the common sample masks and 321 complete expirations across 62 later
+trials from 21 people. The central tilt's median waveform r was 0.575 with
+the fixed frame, 0.527 halfway to the moving frame and 0.461 with the full
+correction. Median correlation with expiratory depth was 0.325, 0.175 and
+0.017 in the same order. Centering depth within trials gave 0.330, 0.362
+and 0.309. Whole-chest shape gave waveform r = 0.941 and depth r = 0.895.
+The 57 trials where both clock estimates agreed within 0.5 s gave depth
+r = 0.332, 0.380 and 0.233 for the three angles. These comparisons use
+spirometry in standing people. Their moving optical frame is a diagnostic
+for testing the effect of posture compensation on local tilt.
+[Published comparison](../docs/polar-tracking/control/index.md#does-removing-torso-rotation-help-chest-tilt-track-breath-depth)
+
 **Irregular breathing and holds.** Run
 `uv run analysis/benchmark_optical_packet_lead.py "Breath Hold.zip" "Irregular Breathing.zip"`.
 We modeled gravity from four optical markers at each of two midline regions
