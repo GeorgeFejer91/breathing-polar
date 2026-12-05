@@ -1,10 +1,40 @@
 import unittest
 
 import numpy as np
-from benchmark_tilt_hysteresis import play_readout
+from benchmark_tilt_hysteresis import inverse_play_readout, play_readout
 
 
 class PlayReadoutTests(unittest.TestCase):
+    def test_inverse_recovers_nested_reversals_and_sustained_levels(self):
+        true = np.array(
+            [
+                -0.5,
+                0.2,
+                1.6,
+                *([1.6] * 40),
+                1.56,
+                1.58,
+                0.4,
+                -0.3,
+                *([-0.3] * 40),
+                -0.26,
+                np.nan,
+                1.7,
+                1.8,
+            ]
+        )
+        for width, direct in ((0.05, 0.75), (0.20, 0.5), (0.10, 1.0)):
+            measured = play_readout(true, width, direct)
+            np.testing.assert_allclose(
+                inverse_play_readout(measured, width, direct),
+                true,
+                atol=1e-14,
+            )
+            np.testing.assert_array_equal(
+                inverse_play_readout(measured[:25], width, direct),
+                inverse_play_readout(measured, width, direct)[:25],
+            )
+
     def test_positive_direct_gain_translation_and_causal_reset(self):
         x = np.array([-0.7, 0.07, 0.06, -0.15, 2.2, 1.08, np.nan, -2.0, -1.98])
         for width, direct in ((0.05, 0.5), (0.20, 0.25)):

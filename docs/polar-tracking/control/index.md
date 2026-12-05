@@ -1878,6 +1878,29 @@ four delays and each trial's Vernier reached mean r of **0.829**.
 
 **Sources.** [Curved sideways setup](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_curved_setup.py) · [Timing shared between breaths](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_timing_repeatability.py) · [Reversal suppression and simulated holds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_tilt_hysteresis.py)
 
+### Can reversing the effect of strap play restore small breaths?
+
+**Plain language.** A strap or mount that gives slightly when movement
+changes direction can make small chest movements look smaller. We tested
+a correction that boosts those movements while keeping the displayed
+height fixed when the input is steady. It recovered a known loss in
+simulation. In the pilots it also amplified quiet movement, and no
+four-second quiet window met both the height and steadiness limits.
+
+**Technical calculation.** Model the measurement as a mix of direct
+height and remembered height within a fixed movement range. Invert that
+mix using the current Polar level and the last remembered level. With a
+radius of **0.10 setup spans** and **75% direct** transmission, the
+inverse gave Vernier correlation of **0.780** on vibration-corrected
+tilt and **0.588** on the 120 ms mean across 24 reserved trials. The
+corresponding uncorrected values were **0.778** and **0.568**. The first
+correction increased median quiet movement from **0.351** to **0.368**
+spans. Neither correction recovered additional changes in uncued pace.
+On a direct simulated linkage, the correction raised mean absolute
+error from **0.013** to **0.031** spans with the imposed noise.
+
+**Sources.** [Reproduce the pilot and simulation comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-whether-correcting-strap-play-restores-small-adjustments) · [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_inverse_play.py) · [Play operators and inversion](https://dml.cz/handle/10338.dmlcz/151937)
+
 ### Can a rotating mount preserve held levels across recline angles?
 
 **Plain language.** A strip that lengthens as the chest expands could turn the Polar so it keeps reporting that position throughout a hold. We simulated the mount using previously recorded chest motion. With the axle tilted 30° away from the across-chest direction, five of eight wearers passed setup at every modeled recline angle. The same geometry followed the rise into a hold and the release with median correlation around 0.97. During irregular breathing, faster delivery helped, but a direct reading of the same strip’s length still reached only 0.683 against the recorded strain belt.

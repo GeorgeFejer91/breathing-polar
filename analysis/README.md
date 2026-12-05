@@ -6920,6 +6920,52 @@ tests whether motion outside the wearer's setup range identifies high
 absolute error during the reserved trials and inter-block breaks.
 [Event timing and error detection](../docs/polar-tracking/control/index.md#can-a-live-detector-confirm-a-turn)
 
+### Test whether correcting strap play restores small adjustments
+
+```powershell
+python analysis/benchmark_inverse_play.py
+```
+
+Model partial transmission as `y = a*x + (1-a)*play(x,r)`, where `x` is
+true height, `y` is measured height and `r` is the radius of motion the
+linkage can absorb. Track the remembered level `q` within `a*r` of `y`
+and calculate `x_hat = y + (1/a - 1)*(y - q)`. Each update uses the latest
+confirmed level. It holds its output while the input is steady, with
+instantaneous gain from `1` to `1/a`. The correction is at most
+`(1-a)*r` in either direction and the output can pass the setup marks.
+Start the memory at the first new height after a gap. Unknown movement
+during the gap can leave an error within the correction range.
+[Play operators and hysteresis inversion](https://dml.cz/handle/10338.dmlcz/151937)
+
+For each Polar-only source, screen `r` of 0.05, 0.10 and 0.20 setup spans
+and direct fractions `a` of 0.50, 0.75 and 0.90. Use the 20 earlier trials
+and first uncued breaks for selection. Limit losses in correlation, phase,
+rise/fall gain and turn height before ranking on quiet height. Both
+sources selected `r = 0.10` and `a = 0.75`. Runtime uses fixed constants
+and no Vernier measurements. Evaluate the 24 reserved trials on their
+original clock. The quiet test requires both height MAE and the 5th–95th
+percentile interval to be at most 0.10 spans in a later low window.
+
+| Readout | Vernier r | PLV | Rise / fall gain | Peak / trough MAE | Joint quiet passes | Uncued pace changes |
+|---|---:|---:|---:|---:|---:|---:|
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.991 / 1.006 | 0.367 / 0.323 | 0/12 | 5/48 |
+| Same tilt with inverse | 0.780 | 0.929 | 1.016 / 1.038 | 0.374 / 0.319 | 0/12 | 5/48 |
+| 120 ms packet mean | 0.568 | 0.912 | 0.617 / 0.595 | 0.294 / 0.425 | 0/12 | 1/48 |
+| Same mean with inverse | 0.588 | 0.908 | 0.658 / 0.633 | 0.299 / 0.413 | 0/12 | 1/48 |
+
+The largest reserved correlations in this screen were 0.785 and 0.601.
+The selected corrections widened median quiet movement from 0.351 to
+0.368 spans for vibration-corrected tilt and 0.349 to 0.395 for the
+120 ms mean. The pilot feedback came from Vernier during acquisition.
+
+In a synthetic linkage that transmits half of each small reversal, the
+matching inverse fully restored both 0.06-span steps and held the commanded
+levels at 1.60 and −0.30. Adding 0.02-span sinusoidal noise widened the
+held output from 0.040 to 0.080 spans. With the same noise and a direct
+linkage, the inverse raised whole-record MAE from 0.013 to 0.031 spans.
+Measure reversal gain and quiet noise with independent displacement
+gauges before fitting an inverse to the physical linkage.
+
 ### Can the latest packet support a quiet hold or 0.90 correlation?
 
 Run `uv run analysis/benchmark_packet_band.py` to fit the highest attainable

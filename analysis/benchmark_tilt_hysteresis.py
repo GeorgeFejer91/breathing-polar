@@ -45,6 +45,15 @@ def play_readout(values, width, direct):
     return out
 
 
+def inverse_play_readout(measured, width, direct):
+    """Invert direct × height + (1 − direct) × play(height) on each available run."""
+    measured = np.asarray(measured, dtype=float)
+    # In measurement units the remembered level is still a play operator,
+    # with a radius scaled by the direct fraction of the forward response.
+    reversed_step = play_readout(measured, direct * width, direct)
+    return measured + (measured - reversed_step) / direct
+
+
 def waves_for(parent):
     return {
         PARENT: parent,
