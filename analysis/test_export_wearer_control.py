@@ -1,5 +1,7 @@
 import csv
 import json
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from struct import pack
@@ -720,7 +722,7 @@ class WearerExportTest(unittest.TestCase):
     def test_blinded_xdf_review_feeds_observed_events_into_the_scorer(self):
         self.make_recording()
         self.add_review_streams()
-        self.export()
+        export_audit = self.export()
         root = self.xdf.with_name("review")
         draft_review(self.xdf, "session-markers", root, 0.005, "session-airflow", "L/s")
         with (root / "reference.csv").open(newline="", encoding="utf-8") as file:
@@ -748,7 +750,13 @@ class WearerExportTest(unittest.TestCase):
             finalize(root, events)
         self.assertFalse(events.exists())
         finalize(root, events, max_airflow_gap_s=0.11)
-        blocks = json.loads(events.read_bytes())["blocks"]
+        annotations = json.loads(events.read_bytes())
+        blocks = annotations["blocks"]
+        self.assertEqual(
+            annotations["recording"]["xdf_sha256"],
+            export_audit["recording"]["xdf_sha256"],
+        )
+        self.assertEqual(blocks[0]["rejected_opportunities"][0]["label"], "return")
         self.assertEqual(len(blocks[0]["events"]), 1)
         self.assertEqual(blocks[0]["events"][0]["start_s"], 8)
         coverage = blocks[0]["events"][0]["airflow_coverage"]
@@ -766,6 +774,59 @@ class WearerExportTest(unittest.TestCase):
         self.assertTrue(tested_hold["airflow_verified"])
         self.assertEqual(tested_hold["airflow_coverage"], coverage)
         self.assertAlmostEqual(tested_hold["outputs"]["display"]["level_mae"], 0.2)
+
+        audit_path = root / "export-audit.json"
+        audit_path.write_text(json.dumps(export_audit), encoding="utf-8")
+        command = [
+            sys.executable,
+            str(Path(__file__).with_name("score_wearer_control.py")),
+            str(self.samples),
+            str(events),
+            "--export-audit",
+            str(audit_path),
+            "--settle-s",
+            "0.25",
+            "--max-age-s",
+            "0.2",
+            "--min-excursion",
+            "0.1",
+        ]
+        matched = subprocess.run(command, check=True, capture_output=True, text=True)
+        report = json.loads(matched.stdout)
+        self.assertEqual(
+            report["recording"]["xdf_sha256"], annotations["recording"]["xdf_sha256"]
+        )
+        self.assertEqual(
+            report["blocks"][0]["rejected_opportunities"][0]["kind"], "transition"
+        )
+        first = report["blocks"][0]["events"][0]["four_second_windows"]["first_second"]
+        self.assertAlmostEqual(
+            first["outputs"]["display"]["absolute_error_p95"], 0.2,
+        )
+
+        # A second recorder session has indistinguishable scoring samples and times.
+        # Its independent airflow disagrees outside the hold used in the review.
+        self.make_recording()
+        self.add_review_streams(flow_gap=(0.5, 0.7))
+        other_samples = self.samples.with_name("other-samples.csv")
+        other = export_xdf(self.xdf, self.setup, self.display, other_samples, 0.005)
+        self.assertEqual(self.samples.read_bytes(), other_samples.read_bytes())
+        audit_path.write_text(json.dumps(other), encoding="utf-8")
+        wrong_xdf = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(wrong_xdf.returncode, 0)
+        self.assertIn("different XDF recordings", wrong_xdf.stderr)
+        audit_path.write_text(json.dumps(export_audit), encoding="utf-8")
+        with self.samples.open("ab") as file:
+            file.write(b"\n")
+        changed_csv = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(changed_csv.returncode, 0)
+        self.assertIn("samples CSV", changed_csv.stderr)
+        with (root / "reference.csv").open("ab") as file:
+            file.write(b"\n")
+        changed_events = root / "changed-events.json"
+        with self.assertRaisesRegex(ValueError, "review reference CSV"):
+            finalize(root, changed_events, max_airflow_gap_s=0.11)
+        self.assertFalse(changed_events.exists())
 
     def test_blind_review_rejects_a_gap_anywhere_in_a_verified_hold(self):
         for flow_gap in ((8, 8.5), (9.5, 10.1), (11.4, 12)):

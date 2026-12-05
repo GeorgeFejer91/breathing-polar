@@ -1926,6 +1926,37 @@ Polar H10 or Vernier recordings.
 
 **Sources.** [Reproduce the aeration comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-quiet-airflow-with-held-aeration) · [Review airflow coverage](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-and-review-wearer-control-events) · [PhysioNet aeration and airflow archive](https://doi.org/10.13026/e4dt-f689)
 
+### Does the feedback reach a held level and stay there?
+
+**Plain language.** A trace can reach the right height by the end of a
+hold and still lag or overshoot at the start. The scorer now measures
+both seconds separately. It scores what the tracker emitted and where
+the feedback dot appeared. In a Windows software loopback with
+synthetic 200 Hz Polar packets, the display's errors were larger in the
+first second of both holds and below 0.001 setup spans by the fourth.
+
+| Simulated held level | First second | Fourth second |
+|---|---:|---:|
+| High | 0.062 | &lt;0.001 |
+| Low | 0.099 | &lt;0.001 |
+
+**Technical calculation.** The table shows the 95th percentile of
+absolute display error against simulated Vernier, in setup spans.
+Use the first and fourth seconds of the reviewed hold on the original
+clock. An unavailable frame between two belt measurements still makes
+that second incomplete. The report keeps the sample coverage and
+display clipping count alongside the error. The test linked 1,181
+buffer swaps to Polar emissions. A generated XDF combined those
+software records with synthetic belt, airflow and operator markers.
+
+The scoring audit checks that the waveform export and blinded review
+came from the same XDF. In a separate test it detected two recordings
+with identical scored waveform samples and different airflow data.
+The next evidence needed is from a wearer using the live feedback
+with concurrently recorded Vernier and airflow.
+
+**Sources.** [Record and score a wearer-directed session](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-a-wearer-directed-recording) · [Review and synchronization checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_export_wearer_control.py)
+
 ### Does strong waveform agreement transfer when the breathing pattern changes?
 
 **Plain language.** Smoothing the single inertial channel from a public breathing archive gave correlations above 0.90 in several recordings with one repeated pattern. The same calculation fell to 0.326 and 0.416 in recordings that switched between breathing patterns. High correlation alone also missed held height. In one WitMotion recording, the correlation was 0.945 and nine low windows were steady, yet every steady window was at the wrong level. In one iNode recording, the calculation reached 0.909 and held the right level in four of six high windows.

@@ -1366,7 +1366,7 @@ Freeze the output age, the minimum meaningful belt movement and settling
 time before collecting confirmation data.
 
 ```powershell
-uv run analysis/score_wearer_control.py samples.csv events.json --settle-s 0.8 --max-age-s 0.25 --min-excursion 0.10
+uv run analysis/score_wearer_control.py session-samples.csv events.json --export-audit session-export.json --settle-s 0.8 --max-age-s 0.25 --min-excursion 0.10
 ```
 
 `samples.csv` has the header `time_s,source,level,clipped`. Each row is
@@ -1426,6 +1426,22 @@ larger measured moves produced larger output in each direction.
 Holds report error against the belt, signed drift, variability and
 coverage after the chosen settling time. Treat a hold as physiologically
 confirmed only when the independent airflow review verified it.
+
+For any reviewed hold lasting at least four seconds,
+`four_second_windows` scores the first and fourth seconds independently
+of the settling-time setting. It reports the 95th percentile of
+absolute height error against Vernier for the emitted signal and the
+display. Each error requires continuous coverage across that second.
+Blank display frames between two Vernier samples still break
+coverage. The error stays undefined in that case, and the report keeps
+paired sample coverage and the number of clipped frames. The upper
+boundary of each one-second interval belongs to the following interval.
+
+The `--export-audit` option compares the original XDF fingerprints
+from the waveform export and blinded review, and checks the samples
+CSV against the saved export. Reports retain the Polar and display
+source IDs. Manually annotated development files can still use the
+scorer without the audit.
 
 The per-block `signed_plateau_contrast` compares how far apart the user
 held the display after inhaling and after exhaling. Mark hold events
@@ -3578,7 +3594,7 @@ sidecars next to the XDF under their original names. The filenames identify
 the recorded sources for this session.
 
 ```powershell
-uv run analysis/export_wearer_control.py session.xdf session-polar.setup.json session-display.display.json session-samples.csv --clock-tolerance-s 0.005
+uv run analysis/export_wearer_control.py session.xdf session-polar.setup.json session-display.display.json session-samples.csv --clock-tolerance-s 0.005 > session-export.json
 ```
 
 In the example, 5 ms is an illustrative clock tolerance. Use the
@@ -3593,8 +3609,9 @@ recorded Polar values throughout. [LSL clock synchronization](https://labstreami
 The export preserves the display's explicitly missing frames and clipping
 flags. Each visible frame must identify one recorded Polar emission and
 agree with the dot position under the session's declared mapping. Keep the
-printed audit with the private session files. It reports the reference
-anchors, timing fit residuals, linked frame count, and longest recorded
+audit JSON with the private session files. It records the fingerprints
+of the XDF and samples CSV, the output source IDs, reference anchors,
+timing fit residuals, linked frame count, and longest recorded
 emission-to-swap interval. Set all annotation times on the same corrected
 recorder clock and pass the CSV and annotations to the
 [wearer-control scorer](#score-a-wearer-directed-recording). Keep airflow
@@ -3666,8 +3683,11 @@ uv run analysis/wearer_control_markers.py finalize session-review events.json --
 ```
 
 Unresolved opportunities, incomplete marker streams, and insufficient
-airflow coverage are reported explicitly. A belt plateau with unverified
-airflow can still be scored descriptively.
+airflow coverage are reported explicitly. The finalized annotations
+retain rejected opportunities without treating them as observed moves
+or holds. They also carry the XDF and blinded reference CSV fingerprints.
+Finalizing checks that the reviewed CSV agrees with the blinded export.
+A belt plateau with unverified airflow can still be scored descriptively.
 
 Pass `events.json` and the separate `samples.csv` for the same recording
 to the [wearer-control scorer](#score-a-wearer-directed-recording).

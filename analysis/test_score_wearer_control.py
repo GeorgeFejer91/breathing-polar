@@ -327,3 +327,48 @@ class WearerControlTest(unittest.TestCase):
         self.assertLess(event["outputs"]["polar"]["coverage"], 0.25)
         self.assertNotIn("signed_drift", event["outputs"]["polar"])
         self.assertEqual(event["outputs"]["display"]["coverage"], 0)
+
+    def test_four_second_hold_reports_entry_and_retention_on_the_original_clock(self):
+        time = np.arange(71) / 10
+        reference = np.where((time >= 1) & (time < 5), 1.2, 0)
+        polar = np.where((time >= 1) & (time < 2), 0.8, reference)
+        displayed = np.clip(polar, -1, 1)
+        display = stream(time, displayed, displayed != polar)
+        # A dropped frame and recovery both fall between Vernier observations.
+        display = np.concatenate((display, stream([4.02, 4.06], [np.nan, 1], [0, 1])))
+        display = display[np.argsort(display[:, 0])]
+        samples = {
+            "vernier": stream(time, reference),
+            "polar": stream(time, polar),
+            "display": display,
+        }
+        block = {
+            "name": "box",
+            "condition": "synthetic",
+            "start_s": 0,
+            "end_s": 7,
+            "events": [
+                {
+                    "kind": "hold",
+                    "label": "high",
+                    "start_s": 1,
+                    "end_s": 5,
+                    "airflow_verified": True,
+                }
+            ],
+        }
+        event = score(samples, [block], settle=0.8, max_age=0.25, min_excursion=0.1)[
+            "blocks"
+        ][0]["events"][0]
+        first = event["four_second_windows"]["first_second"]
+        last = event["four_second_windows"]["last_second"]
+        self.assertEqual((first["start_s"], first["end_s"]), (1, 2))
+        self.assertEqual((last["start_s"], last["end_s"]), (4, 5))
+        self.assertAlmostEqual(first["outputs"]["polar"]["absolute_error_p95"], 0.4)
+        self.assertAlmostEqual(last["outputs"]["polar"]["absolute_error_p95"], 0)
+        self.assertTrue(last["reference_complete"])
+        self.assertEqual(last["reference_samples"], 10)
+        self.assertEqual(last["outputs"]["display"]["coverage"], 1)
+        self.assertFalse(last["outputs"]["display"]["complete"])
+        self.assertIsNone(last["outputs"]["display"]["absolute_error_p95"])
+        self.assertEqual(last["outputs"]["display"]["logged_clipped_frames"], 11)

@@ -200,6 +200,10 @@ falls, large and small movements, and both recorded and displayed levels.
 At each confirmed hold, report absolute level error, drift and false
 movement after settling, then measure response delay on release. Count
 missed or reversed movements and unavailable output in the control results.
+For holds lasting at least four seconds, compare the first and fourth
+seconds separately against Vernier with the original emission and display
+times. Require continuous coverage when computing each window's 95th
+percentile absolute height error.
 Compare each wearer’s outcomes across posture and refit conditions.
 Use airflow for claims about whether a physiological hold occurred.
 Freeze the largest allowable gap from the qualified airflow acquisition
@@ -217,7 +221,9 @@ other disagreements alongside the scores.
 Record before the first setup mark. Export the independently scaled
 Vernier, emitted Polar and actual display observations from one LabRecorder
 XDF on the qualified shared clock. Score one recording with the documented
-samples and events format. Use transition marks for hold release and
+samples and events format. Use the export audit to verify that the
+blinded review and feedback samples came from the same XDF. Preserve
+rejected opportunities in the report. Use transition marks for hold release and
 separate cyclic windows for changes in pace.
 [Operator markers and independent reference review](../analysis/README.md#record-and-review-wearer-control-events)
 [Synchronized XDF export](../analysis/README.md#prepare-a-wearer-control-xdf-for-scoring)

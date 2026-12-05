@@ -15,6 +15,7 @@ from convert_xdf_to_csv import channel_labels
 from export_wearer_control import recorded_stream
 from polar_voluntary_tracker import COMPARISON_TYPE
 from pyxdf import load_xdf
+from wearer_control_identity import recording_fingerprint, sha256_file
 
 STREAM_NAME = "respyra_wearer_markers"
 STREAM_TYPE = "WearerMarkers"
@@ -179,12 +180,13 @@ def draft_review(
     selectors = [{"type": STREAM_TYPE, "source_id": marker_id}, {"type": "Respiration"}]
     if airflow_id:
         selectors.append({"source_id": airflow_id})
-    streams, _ = load_xdf(
-        str(xdf),
-        synchronize_clocks=False,
-        dejitter_timestamps=False,
-        select_streams=selectors,
-    )
+    with recording_fingerprint(xdf) as recording_hash:
+        streams, _ = load_xdf(
+            str(xdf),
+            synchronize_clocks=False,
+            dejitter_timestamps=False,
+            select_streams=selectors,
+        )
     blocks = recorded_blocks(streams, marker_id, tolerance)
     belt_time, force, _, _ = recorded_stream(
         streams, "Respiration", ("Force",), tolerance
@@ -231,10 +233,8 @@ def draft_review(
             else None,
             "review_blocks": blocks,
         }
-        (staged / "review.json").write_text(
-            json.dumps(draft, indent=2) + "\n", encoding="utf-8"
-        )
-        with (staged / "reference.csv").open("w", encoding="utf-8", newline="") as file:
+        reference_path = staged / "reference.csv"
+        with reference_path.open("w", encoding="utf-8", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(("time_s", "source", "value"))
             for name, time, values in references:
@@ -242,6 +242,13 @@ def draft_review(
                     (t, name, value if np.isfinite(value) else "")
                     for t, value in zip(time, values, strict=True)
                 )
+        draft["recording"] = {
+            "xdf_sha256": recording_hash,
+            "reference_sha256": sha256_file(reference_path),
+        }
+        (staged / "review.json").write_text(
+            json.dumps(draft, indent=2) + "\n", encoding="utf-8"
+        )
         staged.rename(destination)
 
 
@@ -263,6 +270,7 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
             for key in ("name", "condition", "start_s", "end_s", "score_cycles")
         }
         scored["events"] = []
+        scored["rejected_opportunities"] = []
         for opportunity in block["opportunities"]:
             review = opportunity["review"]
             if review is None or review.get("status") not in ("accepted", "rejected"):
@@ -270,6 +278,12 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
                     f"{opportunity['label']}: make an explicit review decision"
                 )
             if review["status"] == "rejected":
+                scored["rejected_opportunities"].append(
+                    {
+                        key: opportunity[key]
+                        for key in ("kind", "label", "start_mark_s", "end_mark_s")
+                    }
+                )
                 continue
             start, end = review["start_s"], review["end_s"]
             if not (
@@ -323,12 +337,21 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
                 raise ValueError(f"Unknown opportunity kind {event['kind']!r}")
             scored["events"].append(event)
         output.append(scored)
-    return {"blocks": output}
+    result = {"blocks": output}
+    if "recording" in draft:
+        result["recording"] = draft["recording"]
+    return result
 
 
 def finalize(directory, destination, *, max_airflow_gap_s=None):
     draft = json.loads((directory / "review.json").read_bytes())
-    with (directory / "reference.csv").open(encoding="utf-8", newline="") as file:
+    reference = directory / "reference.csv"
+    if (
+        "recording" in draft
+        and sha256_file(reference) != draft["recording"]["reference_sha256"]
+    ):
+        raise ValueError("The review reference CSV differs from the blinded export")
+    with reference.open(encoding="utf-8", newline="") as file:
         stamps = np.array(
             [
                 float(row["time_s"])

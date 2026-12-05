@@ -23,6 +23,7 @@ from polar_voluntary_tracker import (
 )
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
+from wearer_control_identity import recording_fingerprint, sha256_file
 
 ANCHORS = ("low", "middle", "high")
 
@@ -244,12 +245,13 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
     ]
     if compare_id is not None:
         selectors.append({"type": COMPARISON_TYPE, "source_id": compare_id})
-    streams, _ = load_xdf(
-        str(xdf),
-        synchronize_clocks=False,
-        dejitter_timestamps=False,
-        select_streams=selectors,
-    )
+    with recording_fingerprint(xdf) as recording_hash:
+        streams, _ = load_xdf(
+            str(xdf),
+            synchronize_clocks=False,
+            dejitter_timestamps=False,
+            select_streams=selectors,
+        )
     vernier_time, force, _, vernier_error = recorded_stream(
         streams, "Respiration", ("Force",), tolerance
     )
@@ -324,6 +326,12 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
                 clipped = int(shown[index, 1]) if valid and source == "display" else ""
                 writer.writerow((stamp, source, level if valid else "", clipped))
     report = {
+        "recording": {
+            "xdf_sha256": recording_hash,
+            "samples_sha256": sha256_file(destination),
+            "polar_source_id": polar_id,
+            "display_source_id": display_id,
+        },
         "samples": {source: len(timestamps) for source, timestamps, _ in records},
         "linked_display_frames": len(swap_age),
         "max_polar_emission_to_swap_s": float(max(swap_age)) if len(swap_age) else None,

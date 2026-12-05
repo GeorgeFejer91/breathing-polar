@@ -16,6 +16,7 @@ import numpy as np
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import COMPARISON_MODES
 from scipy.signal import find_peaks
+from wearer_control_identity import verify_scoring_recording
 
 SOURCES = ("vernier", "polar", "display")
 COMPARISON_SOURCES = tuple(
@@ -261,11 +262,11 @@ def depth_order(events, source, min_excursion):
     return summary
 
 
-def continuous_output(raw, start, end, max_age):
+def continuous_output(raw, start, end, max_age, *, include_end=True):
     """Include blank emissions and stale gaps even between two Vernier ticks."""
     stamp = raw[:, 0]
     first = np.searchsorted(stamp, start, side="right") - 1
-    stop = np.searchsorted(stamp, end, side="right")
+    stop = np.searchsorted(stamp, end, side="right" if include_end else "left")
     if first < 0:
         return False
     selected = raw[first:stop]
@@ -273,6 +274,62 @@ def continuous_output(raw, start, end, max_age):
         np.isfinite(selected[:, 1]).all()
         and np.all(np.diff(np.r_[selected[:, 0], end]) <= max_age + FLOAT_TOLERANCE)
     )
+
+
+def reference_complete(time, reference, start, end):
+    return bool(
+        len(time) >= 3
+        and np.isfinite(reference).all()
+        and np.max(np.diff(np.r_[start, time, end]))
+        <= REFERENCE_GAP_S + FLOAT_TOLERANCE
+    )
+
+
+def hold_seconds(start, time, reference, output, samples, max_age):
+    """Score the first and fourth seconds without including the following movement."""
+    windows = {}
+    for label, offset in (("first_second", 0), ("last_second", SIGNED_HOLD_S - 1)):
+        begin, end = start + offset, start + offset + 1
+        lo, hi = np.searchsorted(time, (begin, end))
+        take = slice(lo, hi)
+        ref = reference[take]
+        valid = np.isfinite(ref)
+        reference_samples = int(valid.sum())
+        complete_reference = reference_complete(time[take], ref, begin, end)
+        outputs = {}
+        for name, estimate in output.items():
+            values = estimate[take]
+            matched = int(np.sum(np.isfinite(values) & valid))
+            complete = (
+                complete_reference
+                and matched == reference_samples
+                and continuous_output(
+                    samples[name], begin, end, max_age, include_end=False
+                )
+            )
+            reading = {
+                "matched_samples": matched,
+                "coverage": matched / reference_samples if reference_samples else None,
+                "complete": complete,
+                "absolute_error_p95": float(np.quantile(abs(values - ref), 0.95))
+                if complete
+                else None,
+            }
+            if name == "display":
+                raw = samples[name]
+                first, stop = np.searchsorted(raw[:, 0], (begin, end))
+                reading["logged_clipped_frames"] = int(
+                    np.count_nonzero(raw[first:stop, 2])
+                )
+            outputs[name] = reading
+        windows[label] = {
+            "start_s": begin,
+            "end_s": end,
+            "reference_samples": reference_samples,
+            "reference_complete": complete_reference,
+            "outputs": outputs,
+        }
+    return windows
 
 
 def plateau_reading(values, complete):
@@ -317,12 +374,7 @@ def signed_plateau_contrast(
         row.update(window_start_s=start, window_end_s=end)
         selected = (time >= start - FLOAT_TOLERANCE) & (time <= end + FLOAT_TOLERANCE)
         clock, ref = time[selected], reference[selected]
-        complete = bool(
-            len(clock) >= 3
-            and np.isfinite(ref).all()
-            and np.max(np.diff(np.r_[start, clock, end]))
-            <= REFERENCE_GAP_S + FLOAT_TOLERANCE
-        )
+        complete = reference_complete(clock, ref, start, end)
         row["status"] = "eligible"
         row["reference_ticks"] = len(clock)
         row["vernier"] = plateau_reading(ref, complete)
@@ -475,6 +527,8 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             "waveforms": {},
             "events": [],
         }
+        if "rejected_opportunities" in block:
+            result["rejected_opportunities"] = block["rejected_opportunities"]
         if mode in REST_GAIN_MODES:
             # Keep a recalibration jump, or a gap while the operator marks rest,
             # from being counted as movement chosen by the wearer.
@@ -522,6 +576,10 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 detail["airflow_verified"] = event["airflow_verified"]
                 if "airflow_coverage" in event:
                     detail["airflow_coverage"] = event["airflow_coverage"]
+                if event_bounds[1] - event_bounds[0] >= SIGNED_HOLD_S - FLOAT_TOLERANCE:
+                    detail["four_second_windows"] = hold_seconds(
+                        event_bounds[0], time, reference, output, samples, max_age
+                    )
                 selected &= time >= event_bounds[0] + settle
                 summarize = hold
             elif kind == "transition":
@@ -580,8 +638,19 @@ if __name__ == "__main__":
     cli.add_argument("--settle-s", type=float, required=True)
     cli.add_argument("--max-age-s", type=float, required=True)
     cli.add_argument("--min-excursion", type=float, required=True)
+    cli.add_argument(
+        "--export-audit", type=Path, help="verify the review and samples share an XDF"
+    )
     args = cli.parse_args()
     annotations = json.loads(args.annotations.read_bytes())
+    recording = None
+    if args.export_audit is not None:
+        try:
+            recording = verify_scoring_recording(
+                args.samples, annotations, json.loads(args.export_audit.read_bytes())
+            )
+        except (OSError, ValueError) as error:
+            cli.exit(1, f"{error}\n")
     report = score(
         load_samples(args.samples),
         annotations["blocks"],
@@ -589,4 +658,6 @@ if __name__ == "__main__":
         max_age=args.max_age_s,
         min_excursion=args.min_excursion,
     )
+    if recording is not None:
+        report["recording"] = recording
     print(json.dumps(report, indent=2, allow_nan=False))
