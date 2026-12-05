@@ -1642,6 +1642,28 @@ the quiet windows provide separate checks from a wearer-directed hold.
 
 **Sources.** [Reproduce the individual-sample comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#estimate-gravity-before-averaging-the-packet-samples) · [Accelerometer tilt and motion](https://www.nxp.com/docs/en/application-note/AN3461.pdf) · [Replay the published Polar signal](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
 
+### How much can timing alone improve Polar agreement?
+
+**Plain language.** We asked how closely the strongest recorded Polar
+readout could follow Vernier if we were allowed to choose which earlier
+measurement to show, while keeping its original height. Even with the
+entire Vernier recording available to make those choices, using heights
+seen in the preceding second could reach at most **mean r = 0.878**.
+The best fixed delay learned from the other wearer was zero for both
+pilots.
+
+**Technical calculation.** On the same interior ticks of the 24 reserved
+trials, recorded timing gave r = 0.789. Allowing both past and future
+Polar values within one second raised an ordered timing fit to
+**r = 0.844**. With the requirement for time to stay in order removed,
+the optimistic bound was 0.959. These two fits use Vernier after
+recording. The ordered fit used the measured heights directly. Even the
+more permissive range could plausibly match height and steadiness in at
+most **3 of 12** low, quiet windows. Those windows were uncued rests.
+Voluntary holds still need a wearer-directed recording.
+
+**Sources.** [Reproduce the timing and height limits](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-how-much-timing-can-repair-with-fixed-polar-heights) · [See the measured quiet windows in Data Replay](../../?plot=control&quiet=control_packet_coupling&quietZoom=1#quiet-window-replay)
+
 ### Can measured movement keep the vibration correction out of holds?
 
 **Plain language.** We asked the Polar to use less timing correction when its own tilt stayed still. This let the signal settle exactly at the measured tilt during simulated high and low holds, including a small rise to a new held level. Two of the 12 later low, quiet Vernier windows became steady. Both stayed more than 0.10 setup spans from the belt on average. The vibration correction by itself followed the paced Vernier waveform more closely.

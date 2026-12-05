@@ -1053,6 +1053,62 @@ recorded trials show that the small gains in phase locking or level
 error trade off against shape or amplitude. This remains a benchmark
 option pending evidence from independently paced and held movements.
 
+### Test how much timing can repair with fixed Polar heights
+
+```powershell
+uv run analysis/benchmark_retime_levels.py
+```
+
+Reconstruct vibration-corrected tilt on the original 10 Hz output
+clock with its existing Polar setup and rest heights. Use the same
+interior ticks, trimming a second off both ends of each scoring
+window. This leaves an equal comparison for every timing allowance.
+For a causal comparison, select a single delay from 0 to 0.5 s
+using only the other wearer's earlier trials. Maximize signed
+correlation among delays that increase their level RMSE by at most
+0.01 setup spans. Both donors select zero delay.
+
+For hindsight, allow each tick to reuse a Polar height within 0.2,
+0.5 or 1 s of its own time. Compare using past heights only or heights
+on both sides of that tick. An ordered fit minimizes absolute-scale
+squared error to Vernier with the source index advancing by zero, one,
+or two ticks per display step. It can hold or skip a sample while
+keeping time in order. It retains the original measured heights.
+A more permissive check allows any height between the lowest and
+highest eligible measurements at each tick. The interval projection
+gives the greatest correlation with that freedom and no continuity
+requirement. Both checks use the complete measured Vernier reference
+and apply to this input waveform and these timing allowances.
+
+| Timing allowance | Mean r from ordered height matching | Maximum mean r in the unrestricted range | Minimum fixed-scale MAE in the range |
+|---|---:|---:|---:|
+| Recorded timing | 0.789 | 0.789 | 0.348 |
+| Past 0.2 s | 0.793 | 0.822 | 0.320 |
+| Past 0.5 s | 0.785 | 0.853 | 0.286 |
+| Past 1 s | 0.760 | 0.878 | 0.245 |
+| Within ±0.2 s | 0.810 | 0.861 | 0.295 |
+| Within ±0.5 s | 0.825 | 0.917 | 0.236 |
+| Within ±1 s | 0.844 | 0.959 | 0.166 |
+
+With ±1 s, the ordered path reached r ≥ 0.90 in 10 of 24 trials,
+with phase locking of 0.956 and mean upper/lower errors of
+0.313/0.280 setup spans. The relaxed range permitted r ≥ 0.90 on
+22 trials. With past heights only for one second, 12 trials could
+individually reach r ≥ 0.90 in the relaxed range. The mean remained
+below 0.90.
+
+On the 12 later low, quiet windows, the closest ordered fit from the
+past second passed both the mean height error and steadiness criteria
+in one window. The bidirectional one-second fit passed zero. Test the
+minimum possible mean level error and the smallest possible 5th–95th
+percentile range individually with arbitrary selection inside the
+bidirectional range. At most three windows could meet both thresholds.
+With a pointwise height tolerance of 0.10 spans and a 5th–95th range
+of at most 0.10 spans, only two were feasible. The median level error
+fell from 0.470 to 0.295 spans with the best ordered fit in either
+direction. These archived quiet periods establish a limit on retiming
+this readout before testing actual wearer-directed holds.
+
 ### Use acceleration magnitude to correct directional interference
 
 Run `uv run analysis/benchmark_volitional_gravity.py`. When motion is

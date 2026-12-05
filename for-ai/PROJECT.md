@@ -216,8 +216,8 @@ Preserve usable display headroom separately from the signal representation.
 - [x] Screen [a learned timing correction that preserves held levels](../analysis/README.md#can-a-learned-timing-correction-retain-a-held-level).
   Cross-wearer transfer reached at most r = 0.559. An offline shift
   selected separately with each reserved trial's Vernier gave fixed
-  direct tilt r = 0.756. The timing audit favors gathering new evidence
-  about level, placement, and posture over applying a constant delay.
+  direct tilt r = 0.756. The [later fixed-height retiming check](../analysis/README.md#test-how-much-timing-can-repair-with-fixed-polar-heights) bounded mean r at 0.878 using any height from the past second.
+  Even with past and future heights, at most 3/12 quiet windows could meet the separate height and steadiness bounds. Prioritize physical measurements of level, placement, and posture.
 - [x] [Audit the reference on open human hold recordings](../analysis/README.md#does-the-reference-preserve-a-held-level).
   The Auricle BIOPAC belt retained a median 33% of the early change
   after four seconds across 21 annotated bouts. It does not qualify as
