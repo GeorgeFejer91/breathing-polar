@@ -6,13 +6,14 @@ from typing import NamedTuple
 
 import numpy as np
 from polar_packet_readout import MAX_AGE_S, SHORT_AVERAGE_S, PacketCadence
-from polar_paired_rotor import PairedRotorCalibration
+from polar_paired_rotor import MIN_IN_PLANE_MG, PairedRotorCalibration
 from polar_voluntary_tracker import ThreeLevelCalibration
 
 NS = 1_000_000_000
 ROTOR_DRIFT_BOUND = 0.0005
 PAIRED_ROLES = ("rotor", "support")
 PAIRED_WINDOW_MS = (5, 15, 30, 60, 120)
+ROTOR_COMPARISON_SOURCES = ("rotor_at_shared_time", "rotor_latest")
 
 
 def paired_packet_logs(parent, source_id):
@@ -55,6 +56,13 @@ class PairedClock:
 
 class Reading(NamedTuple):
     level: float
+    sample_time_s: float
+    receipt_time_s: float
+
+
+class SharedWindow(NamedTuple):
+    rotor_mg: np.ndarray
+    support_mg: np.ndarray
     sample_time_s: float
     receipt_time_s: float
 
@@ -156,7 +164,21 @@ class PairedPacketReadout:
         """Average a common trailing window with no input received after this tick."""
         if self.clock_reset:
             return None
+        return self._reading(
+            self._shared_window(self.rotor.samples(inference_s), inference_s)
+        )
+
+    def with_rotor_comparisons(self, inference_s):
+        """Replay the same tick with the shared and newest rotor-only windows."""
+        if self.clock_reset:
+            return None, (np.nan, np.nan)
         rotor = self.rotor.samples(inference_s)
+        common = self._shared_window(rotor, inference_s)
+        paired = self._reading(common)
+        at_shared = self._rotor_level(common.rotor_mg) if paired is not None else np.nan
+        return paired, (at_shared, self._latest_rotor(rotor, inference_s))
+
+    def _shared_window(self, rotor, inference_s):
         support = self.support.samples(inference_s)
         if rotor is None or support is None:
             return None
@@ -183,11 +205,40 @@ class PairedPacketReadout:
         matched = np.array(
             [np.interp(r_time, s_time, axis) for axis in sv[first : last + 1].T]
         )
-        level = float(
-            self.calibration.levels(rv[window].mean(axis=0), matched.mean(axis=1))
+        return SharedWindow(
+            rv[window].mean(axis=0), matched.mean(axis=1), float(sample), float(receipt)
         )
+
+    def _reading(self, window):
+        if window is None:
+            return None
+        level = float(self.calibration.levels(window.rotor_mg, window.support_mg))
         return (
-            Reading(level, float(sample), float(receipt))
+            Reading(level, window.sample_time_s, window.receipt_time_s)
             if np.isfinite(level)
             else None
+        )
+
+    def _latest_rotor(self, rotor, inference_s):
+        if rotor is None:
+            return np.nan
+        time, xyz, receipts = rotor
+        tail = time[-self.count :]
+        if (
+            len(tail) < self.count
+            or tail[-1] < 0
+            or np.any(np.diff(tail) > 1.5 * self.rotor.period_s)
+        ):
+            return np.nan
+        captured = self.clock.capture_lower_s(tail[-1])
+        if not inference_s - MAX_AGE_S <= captured <= receipts[-1]:
+            return np.nan
+        return self._rotor_level(xyz[-self.count :].mean(axis=0))
+
+    def _rotor_level(self, xyz):
+        rotor = self.calibration.rotor
+        return (
+            rotor.level(xyz)
+            if np.hypot(xyz @ rotor.center, xyz @ rotor.tangent) >= MIN_IN_PLANE_MG
+            else np.nan
         )

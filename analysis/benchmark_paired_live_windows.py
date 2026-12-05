@@ -30,13 +30,19 @@ from benchmark_straight_back_packets import (
 from benchmark_straight_back_support import AXLES, DRIVE, cohorts, select_axis
 from check_polar_linkage import level_to_mm
 from polar_packet_readout import Packet, PacketReadout
-from polar_paired_readout import NS, PAIRED_WINDOW_MS, PairedClock, PairedPacketReadout
+from polar_paired_readout import (
+    NS,
+    PAIRED_WINDOW_MS,
+    ROTOR_COMPARISON_SOURCES,
+    PairedClock,
+    PairedPacketReadout,
+)
 from threadpoolctl import threadpool_limits
 
 LEADS_MS = (60, 120)
 WINDOW_MODES = tuple(f"pair {ms} ms" for ms in PAIRED_WINDOW_MS)
 LEAD_MODES = tuple(f"pair 30 ms with {ms} ms lead" for ms in LEADS_MS)
-MODES = ("single quarter tilt", *WINDOW_MODES, *LEAD_MODES)
+MODES = ("single quarter tilt", *WINDOW_MODES, *LEAD_MODES, *ROTOR_COMPARISON_SOURCES)
 STANDING_MODES = (
     "optical width",
     *(f"{arrival} {name}" for arrival in STANDING_ARRIVAL for name in MODES),
@@ -98,6 +104,7 @@ def observe(travel, apparent, phase, arrival, geometry, *, differential=0, seed=
         PairedPacketReadout(calibration, clock, RATE, RATE, window_s=ms / 1000)
         for ms in PAIRED_WINDOW_MS
     ]
+    standard = paired[PAIRED_WINDOW_MS.index(30)]
     same = PacketReadout(calibration.rotor, RATE, lead=False, terminal_average_s=0.03)
     time = np.arange(round(len(travel) * DT * DISPLAY_HZ)) / DISPLAY_HZ
     levels = np.full((len(time), len(MODES)), np.nan)
@@ -113,11 +120,16 @@ def observe(travel, apparent, phase, arrival, geometry, *, differential=0, seed=
                     readout.observe(packet, support=mode == 1)
             cursor += 1
         levels[i, 0] = same.step(tick)
-        observations = [readout.step(tick) for readout in paired]
+        reference, levels[i, -len(ROTOR_COMPARISON_SOURCES) :] = (
+            standard.with_rotor_comparisons(tick)
+        )
+        observations = [
+            reference if readout is standard else readout.step(tick)
+            for readout in paired
+        ]
         levels[i, 1 : 1 + len(observations)] = [
             reading.level if reading is not None else np.nan for reading in observations
         ]
-        reference = observations[PAIRED_WINDOW_MS.index(30)]
         if reference is None:
             recent.clear()
             continue

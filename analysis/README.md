@@ -4974,6 +4974,67 @@ replayed all 688 feedback ticks exactly, including missing output during
 support loss. Compare 30 ms and 60 ms on the same hardware with an
 independent displacement gauge, then score against Vernier in a wearer take.
 
+### Compare the paired readout with the same drum Polar alone
+
+The [paired wearer export](#audit-paired-polar-feedback-against-vernier)
+reconstructs two drum-only traces during the packet audit. Both use the
+same rotor calibration, window duration and original emission ticks:
+
+| Exported source | Samples used |
+| --- | --- |
+| `rotor_at_shared_time` | Exact rotor samples used for each visible paired value |
+| `rotor_latest` | Newest fresh, contiguous rotor window available at the same tick |
+
+The first comparison isolates the angle correction. The second includes
+the timing and availability a single drum sensor would have under the
+same rigid mounting. The `polar` and `display` traces contain the recorded
+pair and its displayed values. The drum-only traces are reconstructed
+for evaluation.
+
+The [wearer scorer](#score-a-wearer-directed-recording) reports each trace's
+own coverage and scores the three readouts on common Vernier ticks in
+`common_rotor_waveforms`. Set `score_cycles` with a `cycles` block for phase
+and depth scoring. `cycle_depth` uses each complete Vernier
+trough–peak–trough cycle covered by all three values. A gain of 1 matches
+the size of the Vernier change, 0.5 reproduces half of it, and negative
+gain indicates movement in the opposite direction. Rise and fall gains
+are reported separately. The valid cycle count shows how much evidence
+survived dropout. Four-second holds and paired box depths remain
+available for each trace on the same recorded scale.
+
+```powershell
+python analysis/benchmark_live_paired_motion.py
+```
+
+In the 52-second imposed-motion scenario, the pair recovered a median
+rise gain of **0.873** versus **0.407** for the same rotor samples alone.
+Fall gains were **0.830** and **0.859**, respectively. The two readouts
+reached signed waveform correlations of **0.990** and **0.805**.
+The newest drum-only estimate reached **0.807**. The ground truth was
+imposed drum motion. A separate generated waveform reproduced half of
+each breath's depth while retaining **r = 1.00**. The depth score
+reported 0.50 gain and excluded a cycle with missing output.
+
+Run `python analysis/benchmark_paired_live_windows.py --optics <standing-archive>`
+for the recorded-motion comparison. The table uses 39 reserved standing
+trials from 13 participants with simulated 200 Hz Polar packets, uneven
+delivery and a 30 ms window. The standing reference is recorded
+spirometry. The hold column comes from the separate imposed-motion
+simulation with shared tipping and 2 mg of sensor noise.
+
+| Readout | Standing waveform r | Phase locking | Depth r | Simulated hold error (mm, p95) |
+| --- | ---: | ---: | ---: | ---: |
+| Pair | 0.807 | 0.797 | 0.716 | 0.061 |
+| Drum alone, same sample times | 0.812 | 0.806 | 0.705 | 3.487 |
+| Drum alone, newest samples | 0.842 | 0.872 | 0.719 | 3.487 |
+
+With regular delivery, waveform r was 0.874 for the pair and 0.873
+for the newest drum-only estimate. The simulated tipping comparison
+recovered a 0.475 mm adjustment with the pair and reversed the smallest
+adjustment in the drum-only readouts. Use the same-trial export to compare
+these effects on a wearer with Vernier and independent airflow.
+[Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+
 ### Check a gravity-weighted support under cord load
 
 Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.

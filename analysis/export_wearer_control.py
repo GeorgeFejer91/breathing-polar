@@ -15,7 +15,11 @@ from convert_xdf_to_csv import channel_labels
 from packet_feedback_audit import verify_packet_feedback, verify_paired_feedback
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
-from polar_paired_readout import PAIRED_ROLES, paired_packet_logs
+from polar_paired_readout import (
+    PAIRED_ROLES,
+    ROTOR_COMPARISON_SOURCES,
+    paired_packet_logs,
+)
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
 from polar_voluntary_tracker import (
@@ -309,10 +313,8 @@ def paired_capture_audit(
     logs = paired_packet_logs(
         setup_path.parent, setup_path.name.removesuffix(".setup.json")
     )
-    return {
-        **captures,
-        "feedback_replay": verify_paired_feedback(polar, decoded, logs, setup),
-    }
+    verification, alternatives = verify_paired_feedback(polar, decoded, logs, setup)
+    return {**captures, "feedback_replay": verification}, alternatives
 
 
 def export_xdf(
@@ -406,7 +408,7 @@ def export_xdf(
         )
     paired_capture = None
     if paired:
-        paired_capture = paired_capture_audit(
+        paired_capture, rotor_alternatives = paired_capture_audit(
             streams, setup, setup_path, polar, polar_time, polar_clock, tolerance
         )
     if reference_marker_id:
@@ -428,6 +430,13 @@ def export_xdf(
         ("polar", polar_time, polar[:, 0]),
         ("display", display_time, shown[:, 0]),
     ]
+    if paired:
+        records.extend(
+            (source, polar_time, levels)
+            for source, levels in zip(
+                ROTOR_COMPARISON_SOURCES, rotor_alternatives.T, strict=True
+            )
+        )
     clock_residuals = {
         "vernier": vernier_error,
         "polar": polar_error,

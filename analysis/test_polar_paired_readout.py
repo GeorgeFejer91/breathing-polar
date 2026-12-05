@@ -96,6 +96,21 @@ class PairedPacketReadoutTest(unittest.TestCase):
         self.assertAlmostEqual(old.level, 1.8, places=5)
         self.assertAlmostEqual(new.level, -0.7, places=5)
 
+    def test_same_tick_rotor_comparisons_separate_timing_from_support_correction(self):
+        state = paired_readout()
+        for index in range(4):
+            rotor = packet(index, level=1.8 if index < 3 else -0.7, tilt_rate=0)
+            support = packet(index, support=True, tilt_rate=0)
+            state.observe(rotor, support=False)
+            state.observe(support, support=True)
+        between = (rotor.received_s + support.received_s) / 2
+        paired, (at_shared, latest) = state.with_rotor_comparisons(between)
+        self.assertAlmostEqual(paired.level, 1.8, places=5)
+        self.assertAlmostEqual(at_shared, 1.8, places=5)
+        self.assertAlmostEqual(latest, -0.7, places=5)
+        _, (_, before_receipt) = state.with_rotor_comparisons(rotor.received_s - 0.001)
+        self.assertAlmostEqual(before_receipt, 1.8, places=5)
+
     def test_an_initial_delivery_backlog_is_already_too_old(self):
         state = paired_readout()
         for index in range(4):

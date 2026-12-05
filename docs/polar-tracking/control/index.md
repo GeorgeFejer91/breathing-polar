@@ -3145,6 +3145,27 @@ require new recordings.
 
 **Sources.** [Reproduce the live-window comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-paired-averaging-windows-and-short-timing-corrections) · [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
 
+### What does the support Polar add on the same breath?
+
+**Plain language.** The export can reconstruct what the drum's Polar would
+have reported by itself. One estimate uses the same samples as the pair.
+The other uses the newest drum samples available at each feedback update.
+The comparison also scores how much each trace rises and falls. A trace
+with half the breathing depth can still have **r = 1.00**.
+
+**Technical calculation.** In an imposed-motion test, the paired median
+rise gain was **0.873**, compared with **0.407** from the same rotor samples
+alone. Fall gains were **0.830** and **0.859**. The scorer compares waveform
+and phase on common ticks and derives depth gains at the Vernier turning
+points on fully covered breaths. In the standing replay with simulated
+uneven delivery, the newest drum-only trace reached **r = 0.842** against
+recorded spirometry, compared with **0.807** for the pair. In a separate
+simulated tipping hold, height error was **0.061 mm** for the pair and
+**3.487 mm** for the drum alone at the same times. A new wearer take is
+needed to measure these effects against Vernier.
+
+**Sources.** [Run the same-trial comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-the-paired-readout-with-the-same-drum-polar-alone) · [Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

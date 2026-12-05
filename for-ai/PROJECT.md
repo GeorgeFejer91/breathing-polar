@@ -318,6 +318,15 @@ Preserve usable display headroom separately from the signal representation.
   hold error from 0.061 to 0.050 mm and retained 0.476 mm of a 0.48 mm
   adjustment. Compare the selectable 60 ms window with 30 ms on the
   physical fixture before new Vernier and airflow recording.
+- [x] [Compare paired and drum-only readouts at the same emission ticks](../analysis/README.md#compare-the-paired-readout-with-the-same-drum-polar-alone).
+  The export reconstructs the exact shared rotor window and the latest
+  rotor-only window. Same-trial scoring includes common-clock waveform,
+  phase, breathing depth and coverage. A half-depth synthetic trace kept
+  r = 1.00 while rise and fall gains correctly scored 0.50.
+  Under variable packet delay on 39 standing trials the newest drum
+  trace reached r = 0.842 versus 0.807 for the pair. In the separately
+  imposed tipping holds, the pair reduced same-time drum error from
+  3.487 to 0.061 mm. Use the comparison on the next wearer take.
 - [x] [Use shaft inclination to estimate support motion](../analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft).
   A locked-drum setup rejected a simulated lean in its learned direction.
   With measured torso motion applied to a virtual mount at full transfer,

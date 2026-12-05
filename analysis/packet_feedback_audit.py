@@ -12,7 +12,11 @@ from polar_packet_readout import (
     PacketReadout,
     packet_readouts,
 )
-from polar_paired_readout import PAIRED_ROLES, PairedPacketReadout
+from polar_paired_readout import (
+    PAIRED_ROLES,
+    ROTOR_COMPARISON_SOURCES,
+    PairedPacketReadout,
+)
 from polar_voluntary_tracker import step_readouts
 
 LEVEL_TOLERANCE = 1e-10
@@ -60,6 +64,7 @@ def read_batches(payload, decoded, inference, *, contiguous=False):
 
 
 def verify_paired_feedback(polar, decoded, logs, setup):
+    """Verify emitted levels and compute rotor-only comparators on the same ticks."""
     inference = polar[:, 3]
     if not np.isfinite(inference).all() or np.any(np.diff(inference) <= 0):
         raise ValueError("Expected finite, increasing paired inference times")
@@ -93,11 +98,12 @@ def verify_paired_feedback(polar, decoded, logs, setup):
         ):
             raise ValueError(f"A {role} packet predates the clock-qualified capture")
     replay = np.full((len(inference), 3), np.nan)
+    alternatives = np.full((len(inference), len(ROTOR_COMPARISON_SOURCES)), np.nan)
     for i, tick in enumerate(inference):
         for role in PAIRED_ROLES:
             for packet in batches[role].get(tick, ()):
                 readout.observe(packet, support=role == "support")
-        reading = readout.step(tick)
+        reading, alternatives[i] = readout.with_rotor_comparisons(tick)
         if reading is not None:
             replay[i] = reading
     for label, recorded, actual, tolerance in (
@@ -111,7 +117,7 @@ def verify_paired_feedback(polar, decoded, logs, setup):
                 f"Paired packet replay disagrees with recorded {label} at tick {mismatch}"
             )
     finite = np.isfinite(replay[:, 0])
-    return {
+    report = {
         "window_s": readout.window_s,
         "verified_ticks": len(inference),
         "verified_finite_ticks": int(finite.sum()),
@@ -125,7 +131,16 @@ def verify_paired_feedback(polar, decoded, logs, setup):
         "packet_log_sha256": {
             role: hashlib.sha256(payloads[role]).hexdigest() for role in PAIRED_ROLES
         },
+        "rotor_comparison_finite_ticks": {
+            name: int(count)
+            for name, count in zip(
+                ROTOR_COMPARISON_SOURCES,
+                np.isfinite(alternatives).sum(axis=0),
+                strict=True,
+            )
+        },
     }
+    return report, alternatives
 
 
 def verify_packet_feedback(

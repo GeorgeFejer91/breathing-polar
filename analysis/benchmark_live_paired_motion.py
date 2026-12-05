@@ -9,10 +9,20 @@ import json
 
 import numpy as np
 from polar_packet_readout import Packet, PacketReadout
-from polar_paired_readout import NS, PairedClock, PairedPacketReadout
+from polar_paired_readout import (
+    NS,
+    ROTOR_COMPARISON_SOURCES,
+    PairedClock,
+    PairedPacketReadout,
+)
 from polar_paired_rotor import PairedRotorCalibration
 from polar_voluntary_tracker import ThreeLevelCalibration
-from score_wearer_control import cycle_score, waveform
+from score_wearer_control import (
+    cycle_depth_agreement,
+    cycle_intervals,
+    cycle_score,
+    waveform,
+)
 
 RATE = 200
 OUTPUT_HZ = 50
@@ -85,7 +95,7 @@ def report():
 
     time = np.arange(0, KNOTS[-1], 1 / OUTPUT_HZ)
     reference = np.interp(time, KNOTS, LEVELS)
-    outputs = {"pair": [], "rotor_only": []}
+    outputs = {name: [] for name in ("pair", "rotor_only", *ROTOR_COMPARISON_SOURCES)}
     cursor = 0
     for tick in START_S + time:
         while cursor < len(schedule) and schedule[cursor][0] <= tick:
@@ -94,9 +104,11 @@ def report():
             if not support:
                 single.observe_packet(packet)
             cursor += 1
-        result = state.step(tick)
+        result, rotor_levels = state.with_rotor_comparisons(tick)
         outputs["pair"].append(result.level if result is not None else np.nan)
         outputs["rotor_only"].append(single.step(tick))
+        for name, value in zip(ROTOR_COMPARISON_SOURCES, rotor_levels, strict=True):
+            outputs[name].append(value)
 
     result = {}
     hold = ((time >= 5.5) & (time < 9)) | ((time >= 11.5) & (time < 15))
@@ -108,6 +120,17 @@ def report():
             "hold_rmse": float(
                 np.sqrt(np.mean((estimate[hold] - reference[hold]) ** 2))
             ),
+        }
+    comparison = ("pair", *ROTOR_COMPARISON_SOURCES)
+    common = np.isfinite([outputs[name] for name in comparison]).all(axis=0)
+    cycles = cycle_intervals(time, reference, 0.5, 0.03)
+    result["common_rotor_waveforms"] = {}
+    for name in comparison:
+        estimate = np.where(common, outputs[name], np.nan)
+        result["common_rotor_waveforms"][name] = {
+            **waveform(reference, estimate),
+            **cycle_score(time, reference, estimate, 0.5, max_gap=0.03),
+            "cycle_depth": cycle_depth_agreement(reference, estimate, cycles, 0.5),
         }
     return result
 

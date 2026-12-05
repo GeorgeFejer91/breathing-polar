@@ -280,6 +280,81 @@ class PairedWearerExportTest(unittest.TestCase):
             self.export()
         self.assertFalse(self.samples.exists())
 
+    def test_same_trial_rotor_comparison_separates_support_loss_from_height_error(self):
+        self.recording()
+        report = self.export()
+        samples = load_samples(self.samples)
+        paired = samples["polar"]
+        at_shared = samples["rotor_at_shared_time"]
+        latest = samples["rotor_latest"]
+        np.testing.assert_array_equal(paired[:, 0], at_shared[:, 0])
+        np.testing.assert_array_equal(paired[:, 0], latest[:, 0])
+        np.testing.assert_array_equal(
+            np.isfinite(paired[:, 1]), np.isfinite(at_shared[:, 1])
+        )
+        self.assertTrue(np.any(~np.isfinite(paired[:, 1]) & np.isfinite(latest[:, 1])))
+        self.assertEqual(
+            report["paired_osc_capture"]["feedback_replay"][
+                "rotor_comparison_finite_ticks"
+            ],
+            {
+                name: int(np.isfinite(samples[name][:, 1]).sum())
+                for name in ("rotor_at_shared_time", "rotor_latest")
+            },
+        )
+        block = {
+            "name": "same-trial",
+            "condition": "synthetic",
+            "start_s": 3.65,
+            "end_s": 12.6,
+        }
+        result = score(samples, [block], settle=0.1, max_age=0.2, min_excursion=0.1)
+        block = result["blocks"][0]
+        self.assertGreater(
+            block["waveforms"]["rotor_latest"]["coverage"],
+            block["waveforms"]["polar"]["coverage"],
+        )
+        common = block["common_rotor_waveforms"]
+        self.assertLess(
+            common["polar"]["level_rmse"], common["rotor_at_shared_time"]["level_rmse"]
+        )
+        self.assertEqual(
+            common["polar"]["matched_samples"],
+            common["rotor_latest"]["matched_samples"],
+        )
+
+    def test_common_breath_depth_exposes_halved_gain_and_excludes_a_dropout(self):
+        time = np.arange(901) / 50
+        vernier = 0.5 + 0.4 * np.cos(2 * np.pi * time / 3)
+        shallow = 0.5 + 0.5 * (vernier - 0.5)
+        gap = shallow.copy()
+        gap[(time >= 7) & (time < 7.3)] = np.nan
+        samples = {
+            name: np.column_stack((time, values, np.zeros(len(time))))
+            for name, values in (
+                ("vernier", vernier),
+                ("polar", vernier),
+                ("display", vernier),
+                ("rotor_at_shared_time", shallow),
+                ("rotor_latest", gap),
+            )
+        }
+        block = {
+            "name": "depth",
+            "condition": "synthetic",
+            "start_s": 0.0,
+            "end_s": 18.0,
+            "score_cycles": True,
+        }
+        report = score(samples, [block], settle=0, max_age=0.2, min_excursion=0.1)
+        common = report["blocks"][0]["common_rotor_waveforms"]
+        row = common["rotor_at_shared_time"]
+        self.assertAlmostEqual(row["signed_r"], 1.0)
+        self.assertAlmostEqual(row["cycle_depth"]["median_rise_gain"], 0.5)
+        self.assertAlmostEqual(row["cycle_depth"]["median_fall_gain"], 0.5)
+        self.assertEqual(row["cycle_depth"]["eligible_cycles"], 5)
+        self.assertEqual(row["cycle_depth"]["complete_cycles"], 4)
+
     def test_paired_replay_uses_the_averaging_window_frozen_at_acquisition(self):
         self.recording(window_s=0.060)
         report = self.export()

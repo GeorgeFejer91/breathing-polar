@@ -14,6 +14,7 @@ from itertools import combinations, pairwise
 from pathlib import Path
 
 import numpy as np
+from polar_paired_readout import ROTOR_COMPARISON_SOURCES
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import COMPARISON_MODES
 from respiratory_turns import ordered_pairs
@@ -34,7 +35,15 @@ PACE_TURN_TOLERANCE_S = 1.0
 
 
 def load_samples(path):
-    rows = {name: [] for name in (*SOURCES, *COMPARISON_SOURCES, REST_GAIN_EPOCH)}
+    rows = {
+        name: []
+        for name in (
+            *SOURCES,
+            *COMPARISON_SOURCES,
+            *ROTOR_COMPARISON_SOURCES,
+            REST_GAIN_EPOCH,
+        )
+    }
     with path.open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         if reader.fieldnames != ["time_s", "source", "level", "clipped"]:
@@ -152,6 +161,39 @@ def cycle_score(time, reference, estimate, min_excursion, *, max_gap=REFERENCE_G
         "estimated_median_bpm": float(60 / np.median(periods)) if periods else None,
         "peak_mae": float(np.mean(peaks_error)) if len(peaks_error) else None,
         "trough_mae": float(np.mean(troughs_error)) if len(troughs_error) else None,
+    }
+
+
+def cycle_depth_agreement(reference, estimate, cycles, min_excursion):
+    """Measure signed rises and falls between Vernier turns with complete coverage."""
+    left, peak, right = cycles.T
+    expected = np.column_stack(
+        (reference[peak] - reference[left], reference[peak] - reference[right])
+    )
+    eligible = (expected >= min_excursion).all(axis=1)
+    covered = np.array(
+        [
+            np.isfinite(estimate[a : b + 1]).all()
+            for a, b in zip(left, right, strict=True)
+        ],
+        dtype=bool,
+    )
+    matched = eligible & covered
+    level = np.column_stack(
+        (estimate[peak] - estimate[left], estimate[peak] - estimate[right])
+    )[matched]
+    target = expected[matched]
+    depth = waveform(target.mean(axis=1), level.mean(axis=1))
+    median_gain = (
+        np.median(level / target, axis=0).tolist() if matched.any() else (None, None)
+    )
+    return {
+        "eligible_cycles": int(eligible.sum()),
+        "complete_cycles": int(matched.sum()),
+        "signed_depth_r": depth["signed_r"],
+        "depth_rmse": depth["level_rmse"],
+        "median_rise_gain": median_gain[0],
+        "median_fall_gain": median_gain[1],
     }
 
 
@@ -721,6 +763,16 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
         raise ValueError(
             "The comparison estimates need the same emission times as the displayed Polar mapping"
         )
+    rotor_sources = tuple(name for name in ROTOR_COMPARISON_SOURCES if name in samples)
+    if rotor_sources and (
+        rotor_sources != ROTOR_COMPARISON_SOURCES
+        or comparisons
+        or any(
+            not np.array_equal(samples[name][:, 0], samples["polar"][:, 0])
+            for name in rotor_sources
+        )
+    ):
+        raise ValueError("Both rotor comparisons need the paired Polar emission ticks")
     epochs = samples.get(REST_GAIN_EPOCH)
     if mode in REST_GAIN_MODES:
         if epochs is None or not len(epochs) or not len(samples["polar"]):
@@ -742,24 +794,30 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
         # revision. Within the recording every recenter must pass through zero.
         armed = revision > 0
         if np.any(armed[1:] == armed[:-1]) or np.any(np.diff(revision[armed]) != 1):
-            raise ValueError("Invalid sequence of recorded rest-gain calibration revisions")
+            raise ValueError(
+                "Invalid sequence of recorded rest-gain calibration revisions"
+            )
         epoch_at_tick = np.searchsorted(t, emitted, side="right") - 1
         parent, adjusted = (samples[name][:, 1] for name in comparisons[:2])
         if not np.array_equal(
             np.isfinite(adjusted), armed[epoch_at_tick] & np.isfinite(parent)
         ):
-            raise ValueError("Rest-gain calibration revisions disagree with paired output coverage")
+            raise ValueError(
+                "Rest-gain calibration revisions disagree with paired output coverage"
+            )
         if mode == "vibration" and np.any(
             np.isfinite(samples[comparisons[2]][:, 1]) & ~np.isfinite(adjusted)
         ):
-            raise ValueError("Vibration feedback requires a current, armed rest-gain estimate")
+            raise ValueError(
+                "Vibration feedback requires a current, armed rest-gain estimate"
+            )
     elif epochs is not None:
         raise ValueError(
             "Unexpected rest-gain calibration revisions without the paired readouts"
         )
     output = {
         source: observed_at(samples[source], time, max_age)
-        for source in (*SOURCES[1:], *comparisons)
+        for source in (*SOURCES[1:], *comparisons, *rotor_sources)
     }
     results = []
     for block in blocks:
@@ -812,6 +870,26 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                     time[within], reference_cycles, logged, min_excursion, max_age
                 )
             result["waveforms"][source] = summary
+        if rotor_sources:
+            levels = {
+                source: output[source][within] for source in ("polar", *rotor_sources)
+            }
+            common = np.isfinite(list(levels.values())).all(axis=0)
+            paired_reference = reference[within]
+            matched = result["common_rotor_waveforms"] = {}
+            for source, values in levels.items():
+                on_shared_ticks = np.where(common, values, np.nan)
+                matched[source] = waveform(paired_reference, on_shared_ticks)
+                if score_cycles:
+                    matched[source]["cycle_scoring"] = cycle_score(
+                        time[within], paired_reference, on_shared_ticks, min_excursion
+                    )
+                    matched[source]["cycle_depth"] = cycle_depth_agreement(
+                        paired_reference,
+                        on_shared_ticks,
+                        reference_cycles,
+                        min_excursion,
+                    )
         for event in block.get("events", []):
             event_bounds, selected = interval(event, time, bounds)
             kind = event["kind"]
