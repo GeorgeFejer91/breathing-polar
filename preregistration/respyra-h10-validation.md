@@ -97,6 +97,9 @@ control-gain tolerances before recording the confirmation cohort.
    [development LSL bridge](../analysis/README.md#live-three-level-polar-calibration)
    emits the Polar level and timing for this setup. Qualify the participant
    display and its timing alongside the bridge before collecting evidence.
+   The [photodiode timing check](../analysis/README.md#check-display-timing-with-a-photodiode)
+   links a physical light transition to the recorded Polar emission and
+   software swap. Use the shared mechanical event for sensor-to-light timing.
 2. Display the Polar feedback with a fixed, visible scale and headroom
    above and below the setup levels. Ask the wearer to move between
    comfortable levels, choosing when to move and when to settle. Include

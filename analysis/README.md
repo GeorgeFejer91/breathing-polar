@@ -3050,6 +3050,57 @@ fixed middle when input resumed. Both display and Polar CSVs were
 recorded. Physical screen timing and wearer-directed comparison with
 Vernier still need to be verified in the lab.
 
+### Check display timing with a photodiode
+
+Use the native meter with the same monitor, refresh rate, and window mode
+planned for collection. Enable a patch for this separate bench recording.
+
+```powershell
+uv run analysis/polar_control_display.py --source-id bench-polar --csv ".for-ai-local/bench-display.csv" --photodiode-patch
+```
+
+Attach the photodiode at the center of the 40-logical-pixel square near
+the meter's right edge. Its center is at the height of the middle setup
+guide. The square is black while the displayed level is below 0.5 or
+the dot is absent. It is white at or above 0.5. The square and dot are
+painted in the same frame.
+
+Record `PolarControl`, `PolarDisplay`, and the separately sampled optical
+signal in one XDF. Publish the photodiode samples with type
+`PolarDisplayLight` and one channel labeled `light`, oriented so larger
+values mean more light. Use the acquisition timestamps of the samples.
+Start recording the photodiode before opening the display. Start and end
+with the patch dark, and keep recording light until after closing the
+display. Move across the middle guide in both directions several times.
+Space the crossings far enough apart that the fixed matching windows
+do not overlap.
+
+Set dark and light thresholds from the monitor and detector's measured
+plateaus. The command illustrates thresholds, clock tolerance, maximum
+sample gap, and a signed edge-matching window in seconds. Use values
+appropriate to the measured bench setup.
+
+```powershell
+uv run analysis/check_display_light.py bench.xdf bench-display.display.json --dark-max 0.4 --light-min 2.0 --clock-tolerance-s 0.005 --max-sample-gap-s 0.005 --earliest-s -0.02 --latest-s 0.08
+```
+
+The checker verifies which transmitted Polar level each visible frame used.
+It reports the two photodiode sample times that bracket each light edge,
+the corresponding delay bounds from the software swap and Polar emission,
+and any missing, extra or ambiguous transitions. A blank caused by stale
+data has a software-to-light interval and no linked emission time.
+The signed matching window allows for the light to change before the
+software callback runs. The XDF clock fit residuals are reported
+separately. For full sensor-to-light timing, also record the shared
+mechanical event described in the [equipment timing protocol](../preregistration/respyra-h10-validation.md#equipment-timing-and-recording).
+[Qt buffer-swap documentation](https://doc.qt.io/qt-6/qopenglwindow.html#frameSwapped)
+
+With synthetic Polar input over LSL, a live Windows check observed the
+patch and the matching display stream at two low levels, two high levels,
+and a dropout. The separate XDF test used a simulated 500 Hz detector
+and recovered the imposed 23 ms delay within a 22–24 ms sample bracket.
+A bench measurement requires a physical photodiode recording.
+
 ### Prepare a wearer-control XDF for scoring
 
 Start LabRecorder before marking the first setup level. Select the Vernier

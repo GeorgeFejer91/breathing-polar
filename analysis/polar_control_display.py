@@ -145,9 +145,13 @@ def paint_raw_ruler(painter, chart, raw, dot_y, color):
     painter.restore()
 
 
-def paint_meter(window, scale, frame):
+def photodiode_is_bright(level):
+    return level is not None and math.isfinite(level) and level >= 0.5
+
+
+def paint_meter(window, scale, frame, *, photodiode_patch=False):
     from PySide6.QtCore import QPointF, QRectF, Qt
-    from PySide6.QtGui import QColor, QFont, QPainter, QPen
+    from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 
     w, h = window.width(), window.height()
     painter = QPainter(window)
@@ -164,11 +168,18 @@ def paint_meter(window, scale, frame):
     )
     top, bottom = h * METER_TOP, h * METER_BOTTOM
     left, right = w * 0.20, w * 0.72
+    label = QFont("Segoe UI")
+    label.setPixelSize(max(14, round(h * 0.033)))
+    if photodiode_patch:
+        # Reserve space for the label and the patch without moving the middle scan line.
+        metrics = QFontMetricsF(label)
+        label_width = max(
+            metrics.horizontalAdvance(text) for text in ("Low", "Middle", "High")
+        )
+        right = min(right, w - 64 - label_width)
     chart = QRectF(left, top, right - left, bottom - top)
     painter.setPen(QPen(QColor("#829693"), 1.25))
     painter.drawRect(chart)
-    label = QFont("Segoe UI")
-    label.setPixelSize(max(14, round(h * 0.033)))
     painter.setFont(label)
 
     def y(level):
@@ -208,11 +219,22 @@ def paint_meter(window, scale, frame):
     painter.drawText(
         QRectF(0, h * 0.92, w, 0.06 * h), Qt.AlignmentFlag.AlignCenter, "Esc to finish"
     )
+    if photodiode_patch:
+        color = "#ffffff" if photodiode_is_bright(frame.level) else "#000000"
+        painter.fillRect(QRectF(w - 48, y(0.5) - 20, 40, 40), QColor(color))
     painter.end()
 
 
 def run_display(
-    inlet, outlet, clock, writer, scale, *, duration=None, fullscreen=False
+    inlet,
+    outlet,
+    clock,
+    writer,
+    scale,
+    *,
+    duration=None,
+    fullscreen=False,
+    photodiode_patch=False,
 ):
     from pylsl.util import LostError
     from PySide6.QtCore import QSize, Qt, QTimer
@@ -246,7 +268,7 @@ def run_display(
                 self.latest_level = samples[-1][0]
                 self.latest_time = stamps[-1]
             frame = scale.frame(self.latest_level, self.latest_time, clock())
-            paint_meter(self, scale, frame)
+            paint_meter(self, scale, frame, photodiode_patch=photodiode_patch)
             self.painted_frame = frame
 
         def log_swap(self):
@@ -348,6 +370,8 @@ def main(args):
             "max_polar_age_s": scale.max_age_s,
             "software_timing": "QOpenGLWindow.frameSwapped on the local LSL clock",
         }
+        if args.photodiode_patch:
+            metadata["photodiode_patch"] = True
         with sidecar.open("x", encoding="utf-8") as file:
             json.dump(metadata, file, indent=2)
         with args.csv.open("x", encoding="utf-8", newline="", buffering=1) as file:
@@ -361,6 +385,7 @@ def main(args):
                 scale,
                 duration=args.duration_s,
                 fullscreen=args.fullscreen,
+                photodiode_patch=args.photodiode_patch,
             )
     finally:
         inlet.close_stream()
@@ -396,6 +421,11 @@ if __name__ == "__main__":
     cli.add_argument("--max-age-s", type=float, default=0.25)
     cli.add_argument("--duration-s", type=float)
     cli.add_argument("--fullscreen", action="store_true")
+    cli.add_argument(
+        "--photodiode-patch",
+        action="store_true",
+        help="enable the optical timing patch for a dedicated bench recording",
+    )
     args = cli.parse_args()
     if args.duration_s is not None and (
         not math.isfinite(args.duration_s) or args.duration_s <= 0
