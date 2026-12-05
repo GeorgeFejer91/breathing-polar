@@ -9,6 +9,11 @@ import json
 from pathlib import Path
 
 import numpy as np
+from check_back_strap_play import (
+    apply_strap_play,
+    fit_midpoint_reversals,
+    held_out_summary,
+)
 from check_polar_combiner import (
     intervals,
     observations,
@@ -204,6 +209,7 @@ def score_back_strap(
     repeat_mm,
     quiet_mm,
     guide=None,
+    play_fit=None,
 ):
     ratio = protocol.get("reduction")
     anchors = np.asarray(protocol["setup_mm"], dtype=float)
@@ -223,6 +229,8 @@ def score_back_strap(
             "Use a generated back strap protocol and positive measurement tolerances"
         )
     polar = level_to_mm(level, anchors)
+    if play_fit is not None:
+        polar = apply_strap_play(emitted, polar, *play_fit, max_gap)
     output = observed_at(np.column_stack((emitted, polar)), time, max_gap)
     expected = anchors[1] + input_mm / ratio
     errors = {"mechanical": carriage - expected, "readout": output - carriage}
@@ -305,7 +313,16 @@ def score_back_strap(
     return report
 
 
-def score_xdf(xdf, setup_path, windows_path, source_id, tolerance, **scoring):
+def score_xdf(
+    xdf,
+    setup_path,
+    windows_path,
+    source_id,
+    tolerance,
+    *,
+    check_strap_play=False,
+    **scoring,
+):
     if not np.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("Clock tolerance must be positive and finite")
     protocol = json.loads(windows_path.read_bytes())
@@ -322,7 +339,7 @@ def score_xdf(xdf, setup_path, windows_path, source_id, tolerance, **scoring):
         streams, TRAVEL_TYPE, TRAVEL_LABELS, tolerance, source_id
     )
 
-    def score(branch):
+    def score(branch, *, play_fit=None):
         return score_back_strap(
             time,
             readings[:, 0],
@@ -332,17 +349,32 @@ def score_xdf(xdf, setup_path, windows_path, source_id, tolerance, **scoring):
             protocol,
             setup_end,
             guide=readings[:, 1] if "guide_holds" in protocol else None,
+            play_fit=play_fit,
             **scoring,
         )
 
-    return {
+    baseline = score(level)
+    report = {
         **metadata,
         "travel_clock_fit_max_residual_s": residual,
-        **score(level),
+        **baseline,
         **fixture_packet_comparison(
             streams, setup, emitted, level, tolerance, score, setup_path=setup_path
         ),
     }
+    if check_strap_play:
+        fit = fit_midpoint_reversals(
+            time, readings[:, 0], readings[:, 2], protocol, baseline
+        )
+        comparison = report["strap_play"] = {"fit": fit}
+        if fit["status"] == "resolved":
+            corrected = score(
+                level, play_fit=(fit["radius_mm"], fit["direct_fraction"])
+            )
+            comparison["held_out"] = held_out_summary(
+                corrected, protocol, fit["fit_end_s"]
+            )
+    return report
 
 
 if __name__ == "__main__":
@@ -356,6 +388,11 @@ if __name__ == "__main__":
     cli.add_argument("--repeat-tolerance-mm", type=float, required=True)
     cli.add_argument("--quiet-tolerance-mm", type=float, required=True)
     cli.add_argument("--max-gap-s", type=float, default=0.25)
+    cli.add_argument(
+        "--check-strap-play",
+        action="store_true",
+        help="fit play from both middle reversals and score held-out correction",
+    )
     args = cli.parse_args()
     report = score_xdf(
         args.xdf,
@@ -363,6 +400,7 @@ if __name__ == "__main__":
         args.windows,
         args.travel_source_id,
         args.clock_tolerance_s,
+        check_strap_play=args.check_strap_play,
         settle=args.settle_s,
         max_gap=args.max_gap_s,
         repeat_mm=args.repeat_tolerance_mm,

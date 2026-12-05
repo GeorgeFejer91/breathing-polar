@@ -1,7 +1,7 @@
 import unittest
 
 import numpy as np
-from benchmark_tilt_hysteresis import inverse_play_readout, play_readout
+from polar_play import inverse_play_readout, play_readout
 
 
 class PlayReadoutTests(unittest.TestCase):

@@ -1901,6 +1901,26 @@ error from **0.013** to **0.031** spans with the imposed noise.
 
 **Sources.** [Reproduce the pilot and simulation comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-whether-correcting-strap-play-restores-small-adjustments) · [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_inverse_play.py) · [Play operators and inversion](https://dml.cz/handle/10338.dmlcz/151937)
 
+### Can the bench distinguish strap play from noisy Polar feedback?
+
+**Plain language.** The bench measures how far the strap moved and how
+far the drum actually turned. This lets it test whether a small movement
+was lost in the mount before applying a correction to Polar. The fitting
+uses the middle position. The high and low movements and the box holds
+are checked separately.
+
+**Technical calculation.** Fit a play model to the two middle reversals
+using only the synchronized strap and carriage gauges. Freeze the fit
+and replay the correction using the recorded Polar signal. In a generated
+**3:2** fixture recording, the fit recovered a **0.10 mm** play radius
+and **55%** direct motion. All four later reversal gains rose from
+**0.719** to **1.000**, and four hold-height errors fell from **0.045 mm**
+to below **0.001 mm**. A direct fixture with noisy Polar readings stayed
+within the gauge repeat tolerance, so it received no correction. The
+physical fixture and wearer-directed validation are still pending.
+
+**Sources.** [Run the bench check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-whether-a-measured-reversal-loss-can-be-corrected) · [Fit and verification details](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-a-strap-play-correction-on-held-out-bench-movements) · [Bench implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_back_strap_play.py)
+
 ### Can a rotating mount preserve held levels across recline angles?
 
 **Plain language.** A strip that lengthens as the chest expands could turn the Polar so it keeps reporting that position throughout a hold. We simulated the mount using previously recorded chest motion. With the axle tilted 30° away from the across-chest direction, five of eight wearers passed setup at every modeled recline angle. The same geometry followed the rise into a hold and the release with median correlation around 0.97. During irregular breathing, faster delivery helped, but a direct reading of the same strip’s length still reached only 0.683 against the recorded strain belt.

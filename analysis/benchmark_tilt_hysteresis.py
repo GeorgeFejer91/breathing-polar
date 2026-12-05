@@ -15,6 +15,7 @@ from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import load_trials
 from benchmark_quiet_levels import PRIMARY, TICKS, group_quiet, level_windows
 from benchmark_rest_breaks import rest_breaks
+from polar_play import play_readout
 from polar_stage_centers import StageCenterTracker, stage_center_readouts
 from reconstruct_pilot_feedback import ROOT, read_recording
 from test_stage_centers import fixture
@@ -26,32 +27,6 @@ SETTINGS = {
     for d in (0.05, 0.10, 0.20)
     for p in (0.25, 0.50)
 }
-
-
-def play_readout(values, width, direct):
-    """Track one level of memory. A constant input holds and each new movement passes at least direct."""
-    if not (np.isfinite(width) and width >= 0 and 0 < direct <= 1):
-        raise ValueError(
-            "Require finite nonnegative width and a direct fraction in (0,1]"
-        )
-    out = np.full(len(values), np.nan)
-    last = None
-    for i, x in enumerate(values):
-        if not np.isfinite(x):
-            last = None
-            continue
-        last = x if last is None else min(x + width, max(x - width, last))
-        out[i] = direct * x + (1 - direct) * last
-    return out
-
-
-def inverse_play_readout(measured, width, direct):
-    """Invert direct × height + (1 − direct) × play(height) on each available run."""
-    measured = np.asarray(measured, dtype=float)
-    # In measurement units the remembered level is still a play operator,
-    # with a radius scaled by the direct fraction of the forward response.
-    reversed_step = play_readout(measured, direct * width, direct)
-    return measured + (measured - reversed_step) / direct
 
 
 def waves_for(parent):

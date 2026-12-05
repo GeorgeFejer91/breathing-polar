@@ -17,7 +17,7 @@ from benchmark_packet_endpoint import (
     terminal_trace,
 )
 from benchmark_quiet_levels import PRIMARY
-from benchmark_tilt_hysteresis import inverse_play_readout, play_readout
+from polar_play import inverse_play_readout, play_readout
 from polar_repeat_setup import HZ
 from polar_vibration import REPLAY_RECIPE
 from reconstruct_pilot_feedback import ROOT

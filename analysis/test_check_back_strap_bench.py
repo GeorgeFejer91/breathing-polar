@@ -8,6 +8,7 @@ import numpy as np
 from benchmark_optical_linkage import transmitted_travel
 from check_back_strap_bench import score_back_strap, score_xdf
 from plan_combiner_bench import build_plan, marker_guide, windows_from_xdf, write_plan
+from polar_play import play_readout
 from polar_voluntary_tracker import (
     COMPARISON_TYPE,
     OUTLET_LABELS,
@@ -105,6 +106,46 @@ class BackStrapBenchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_plan(1.5)
 
+    def test_strap_play_is_fitted_on_middle_reversals_and_scored_on_later_blocks(self):
+        report = self.assert_full_xdf_scoring(1.5, play_fixture="partial")
+        comparison = report["strap_play"]
+        fit = comparison["fit"]
+        self.assertEqual(fit["status"], "resolved")
+        self.assertAlmostEqual(fit["radius_mm"], 0.1, places=3)
+        self.assertAlmostEqual(fit["direct_fraction"], 0.55, places=3)
+        rows = comparison["held_out"]
+        self.assertEqual(len(rows["reversals"]), 4)
+        self.assertEqual(len(rows["box_holds"]), 4)
+        for reversal in rows["reversals"]:
+            self.assertAlmostEqual(reversal["overall_gain"], 1, places=6)
+            self.assertFalse(reversal["condition"].startswith("middle"))
+        for hold in rows["box_holds"]:
+            self.assertGreater(hold["start_s"], fit["fit_end_s"])
+            self.assertAlmostEqual(hold["polar_mm"], hold["input_mm"] / 1.5, places=6)
+        self.assertLess(rows["waveforms"][0]["overall"]["level_rmse_mm"], 0.01)
+        changed = self.assert_full_xdf_scoring(1.5, play_fixture="changed_after_fit")
+        self.assertEqual(changed["strap_play"]["fit"], fit)
+        change_rows = changed["strap_play"]["held_out"]["reversals"]
+        self.assertEqual(
+            [r["polar_step_mm"] for r in change_rows],
+            [r["polar_step_mm"] for r in rows["reversals"]],
+        )
+        self.assertNotEqual(
+            change_rows[0]["carriage_step_mm"], rows["reversals"][0]["carriage_step_mm"]
+        )
+
+    def test_no_strap_correction_is_selected_for_a_direct_link_with_readout_noise(self):
+        report = self.assert_full_xdf_scoring(1.5, play_fixture="direct")
+        self.assertEqual(report["strap_play"]["fit"]["status"], "within_repeatability")
+        self.assertNotIn("held_out", report["strap_play"])
+
+    def test_strap_play_requires_continuous_gauge_coverage_during_a_reversal(self):
+        report = self.assert_full_xdf_scoring(1.5, play_fixture="missing_gauge")
+        self.assertEqual(
+            report["strap_play"]["fit"]["status"], "unusable_gauge_coverage"
+        )
+        self.assertNotIn("held_out", report["strap_play"])
+
     def test_guide_holds_separate_linkage_motion_from_polar_readout_in_xdf(self):
         report = self.assert_full_xdf_scoring(2, guide_holds=True)
         checks = report["guide_holds"]
@@ -162,7 +203,13 @@ class BackStrapBenchTests(unittest.TestCase):
                 self.assert_full_xdf_scoring(1.5, comparison=fault)
 
     def assert_full_xdf_scoring(
-        self, ratio, *, guide_holds=False, anchor_slip=False, comparison=None
+        self,
+        ratio,
+        *,
+        guide_holds=False,
+        anchor_slip=False,
+        comparison=None,
+        play_fixture=None,
     ):
         frames, plan = build_plan(ratio, back_strap=True, guide_holds=guide_holds)
         planned_time, planned_input, planned_guide = np.asarray(frames).T
@@ -186,6 +233,10 @@ class BackStrapBenchTests(unittest.TestCase):
         times = np.arange(start - 1, marker_t[-1] + 1, 0.02)
         raw_input = np.interp(times - start, planned_time, planned_input)
         carriage = transmitted_travel(raw_input / ratio, 0.10, relaxation=0)
+        if play_fixture in ("partial", "changed_after_fit", "missing_gauge"):
+            carriage = play_readout(raw_input / ratio, 0.10, 0.55)
+        elif play_fixture == "direct":
+            carriage = raw_input / ratio
         guide = np.interp(times - start, planned_time, planned_guide)
         if anchor_slip:
             plateaus = [w for w in plan["windows"] if w["kind"] == "plateaus"]
@@ -201,6 +252,19 @@ class BackStrapBenchTests(unittest.TestCase):
         )
         readings = np.zeros((len(times), len(OUTLET_LABELS)))
         readings[:, 0] = 0.5 + carriage / 7 + 0.10 * guide / 6
+        if play_fixture:
+            readings[:, 0] = 0.5 + carriage / 6
+        if play_fixture == "direct":
+            readings[:, 0] += 0.005 * np.sin(2 * np.pi * 1.6 * times)
+        if play_fixture == "changed_after_fit":
+            later = start + plan["windows"][5]["nominal_end_s"]
+            gauge[times > later, 2] *= 0.8
+        if play_fixture == "missing_gauge":
+            ramp = times - (start + plan["windows"][0]["nominal_end_s"])
+            gauge[(ramp > 0) & (ramp < 0.4), 2] = np.nan
+        # Publish each generated gauge measurement slightly after its paired
+        # Polar emission so clock-rounding cannot change their order.
+        gauge_time = times + 0.001 if play_fixture else times
         packet_setup = {}
         packet_stream = b""
         if comparison:
@@ -257,7 +321,7 @@ class BackStrapBenchTests(unittest.TestCase):
                     strings=True,
                 )
                 + xdf_stream(2, "PolarControl", "polar", OUTLET_LABELS, times, readings)
-                + xdf_stream(3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, times, gauge)
+                + xdf_stream(3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, gauge_time, gauge)
                 + packet_stream
             )
             destination = root / "run"
@@ -282,6 +346,7 @@ class BackStrapBenchTests(unittest.TestCase):
                 max_gap=0.25,
                 repeat_mm=0.01,
                 quiet_mm=0.03,
+                **({"check_strap_play": True} if play_fixture else {}),
             )
 
         self.assertEqual(report["mechanism"], "back_strap")
@@ -291,6 +356,8 @@ class BackStrapBenchTests(unittest.TestCase):
         self.assertEqual(len(report["reversals"]), 6)
         self.assertTrue(all(h["verified_input_hold"] for h in report["box_holds"]))
         self.assertTrue(all(h["verified_carriage_hold"] for h in report["box_holds"]))
+        if play_fixture:
+            return report
         for step in report["reversals"]:
             self.assertEqual(step["outcome"], "measured")
             self.assertAlmostEqual(abs(step["target_carriage_step_mm"]), 0.48 / ratio)

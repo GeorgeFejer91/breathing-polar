@@ -684,6 +684,18 @@ For a run with exact raw packets and inference times, the
 before the 60 ms average is scored.
 [Scoring details](../../analysis/README.md#score-the-single-input-back-strap)
 
+### Check whether a measured reversal loss can be corrected
+
+Use the same XDF and append `--check-strap-play` to the scorer command
+above. The first two middle-position reversals fit the model from the
+strap and carriage gauges. Record valid gauge samples through the ramps as
+well as the plateaus. The other four reversals, the varied pace block and
+the box holds test the result after the model is fixed. Look for an
+improvement in reversal gain and check held height and range on the same
+take. `strap_play.fit` reports when the measured loss is within gauge
+repeatability or the input is insufficient for a fit.
+[Bench fit and generated checks](../../analysis/README.md#check-a-strap-play-correction-on-held-out-bench-movements)
+
 ### Record a setup timing mark
 
 Use the 200 Hz raw OSC recording setup above. Add one independent binary

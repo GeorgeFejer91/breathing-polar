@@ -4616,6 +4616,40 @@ signs and no remaining offset. A second generated XDF rejected a 0.50 mm
 anchor slip that occurred between plateaus and recovered before scoring.
 The other three guide checks remained usable in that replay.
 
+### Check a strap-play correction on held-out bench movements
+
+Add `--check-strap-play` to the [single-input back strap scorer](#score-the-single-input-back-strap).
+The opt-in check uses the two middle-position reversals to estimate
+mechanical transmission. It compares the independently measured strap
+travel, divided by the installed reduction, with the drum carriage on
+the same gauge clock. It fits the play radius from 0.005 to 0.500 mm at
+0.005 mm intervals and fits the direct fraction from 0.25 to 1.00 by
+least squares. The first large approach initializes the remembered
+height. The unchanged and fitted carriage errors are reported in
+`strap_play.fit` along with the time range used.
+
+A fit requires complete gauge coverage through the transitions and a
+decrease in carriage RMSE greater than the measured repeat tolerance.
+Cases at the highest radius, at the lowest direct fraction, or within
+repeatability return a fit status without an applied correction. When the
+loss is resolved, freeze the parameters. Replay the inverse on the
+selected Polar readout alone, restarting its memory after a dropout.
+The `strap_play.held_out` report scores the high and low reversals, varying
+depth and pace, and box holds against the measured upstream strap
+position. Compare `overall_gain`, `polar_mm`, `polar_range_mm`, and the
+`overall` waveform scores with the original rows. This bench check uses
+the gauges for equipment calibration and scoring. The causal correction
+uses Polar alone.
+
+In a generated 3:2 XDF with 0.10 mm play radius and 55% direct motion,
+the fit recovered both settings. The held-out 0.32 mm carriage-equivalent
+reversals went from 0.230 to 0.320 mm in both directions. All four box
+holds kept a fixed level and their 0.045 mm height errors dropped below
+0.001 mm. Changing the reserved carriage readings left the fit and the
+corrected Polar steps identical. A direct linkage with noisy Polar
+readings stayed within repeatability, and a calibration gauge dropout
+made the fit unavailable. The measurements in these checks are generated.
+
 ### Compare two Polars at the same sample time
 
 Run `python analysis/benchmark_paired_support.py --optics <standing-archive>`.
