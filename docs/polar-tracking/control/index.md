@@ -1264,6 +1264,25 @@ On simulated clean high and low plateaus, the packet setting that best tracked r
 
 **Sources.** [Reproduce the transferred blends and pointwise bounds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_state_blend.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can acceleration measure travel between breath levels?
+
+**Plain language.** A chest can move up or down while the strap keeps almost the same angle. We tried estimating that travel from the acceleration during each rise or fall and carrying the correction forward after the turn. On the 24 reserved trials, the smaller correction brought Polar’s rise and fall gains closer to Vernier. A control that used the same turn timing with zero acceleration contribution produced nearly the same gains. Both passed **0 of 12** low, steady-window checks. [Thoracoabdominal displacement study](https://www.sciencedirect.com/science/article/pii/S1746809424005524)
+
+| Polar calculation | Vernier r | Phase locking | Rise / fall gain | Peak / trough MAE (spans) | Low, steady windows passed | Pace changes recovered |
+|---|---:|---:|---:|---:|---:|---:|
+| Current live readout | 0.757 | 0.925 | 0.929 / 0.932 | 0.358 / 0.332 | 0 / 12 | 4 / 48 |
+| Smaller acceleration correction | 0.755 | 0.926 | 0.968 / 0.958 | 0.367 / 0.325 | 0 / 12 | 4 / 48 |
+| Same smaller correction with zero acceleration contribution | 0.754 | 0.922 | 0.976 / 0.967 | 0.373 / 0.332 | 0 / 12 | 4 / 48 |
+| Larger acceleration correction | 0.725 | 0.919 | 0.995 / 0.989 | 0.385 / 0.337 | 0 / 12 | 3 / 48 |
+
+**What the sensor can resolve.** In an idealized simulation, the strap moved vertically by 5 mm with a fixed orientation and zero speed at both ends. Over 0.8 seconds the peak acceleration was 3.93 mg, and all 64 tested orientations recovered the motion within 1 mm after rounding the axes to whole mg. Over four seconds the peak was 0.16 mg, and only **2 of 64** orientations recovered it within 1 mm. With unrounded samples, the four-second estimate was **4.98 mm**. The archived H10 samples use whole-mg axis values. This test assumes noiseless acceleration along gravity and illustrates why integration can lose a slow movement. [Polar H10 accelerometer data format](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md)
+
+**Technical calculation.** Subtract the time-weighted mean from the measured acceleration magnitude between two turns. With zero velocity at both ends, this removes a constant bias. Integrate the remaining acceleration twice to estimate signed travel along gravity, valid for the simulated direction of motion. Three prescribed rises and falls during the Polar-only setup set the conversion from metres to setup spans. At runtime a reversal of at least 0.08 spans confirms a turn. Apply a quarter or half of the accumulated discrepancy between estimated travel and change in static tilt. Limit that accumulated correction before mixing and keep the live signal’s full height range. A reversal can be confirmed after a hold, so the estimate can arrive too late to correct the held level. A replay that spreads samples over each measured packet interval gave **r = 0.757** for the smaller correction and also passed zero steady-window checks.
+
+Even when the recorded Vernier supplied the start and end times, the estimated depth changes from acceleration reached **r = 0.707** and **0.241** in the two pilots, compared with **0.891** and **0.938** from the live readout at those same turns. The belt marks supply turn timing. Zero vertical velocity at those times is an assumption.
+
+**Sources.** [Reproduce the turn integration, controls and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_turn_displacement.py) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can a different tilt calculation recover control?
 
 **Plain language.** We tried changing how the Polar setup handles sideways motion, how it learns timing from two breaths, and how much it suppresses small reversals. The curved correction gave nearly the same results as linear tilt. Giving more weight to differences between the setup breaths improved phase locking, but worsened height error and correlation. Suppressing reversals made some later windows quieter at the cost of smaller breaths and a different resting height depending on which way the signal arrived.

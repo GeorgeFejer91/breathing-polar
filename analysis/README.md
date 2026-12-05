@@ -2666,6 +2666,14 @@ and whether steady traces can also match the measured reference height
 inside the range of available outputs at each tick.
 [Transferred blend results](../docs/polar-tracking/control/index.md#can-polar-choose-which-readout-to-trust)
 
+Run `uv run analysis/benchmark_turn_displacement.py` to integrate acceleration
+between presumed zero-velocity turns. The script compares a causal
+Polar-only correction, a matched control with zero contribution from
+integrated acceleration, and a timing diagnostic using recorded Vernier
+turns. Add `--spread-packet-times` to check the inferred native sample
+clock. The simulation tests 5 mm movements at fixed sensor orientations.
+[Turn integration results](../docs/polar-tracking/control/index.md#can-acceleration-measure-travel-between-breath-levels)
+
 ### Can gain and rest position recover measured peak and trough heights?
 
 Run `uv run analysis/benchmark_feedback_gain_curve.py` for fixed, uncapped
