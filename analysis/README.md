@@ -2189,6 +2189,33 @@ crossed the threshold. At 2:1, 0.10 mm play and one-quarter transfer,
 blocks come from optical recordings of standing people.
 [Published comparison](../docs/polar-tracking/control/index.md#will-a-small-breath-adjustment-survive-support-motion)
 
+**Combined tolerance for axle alignment, play and support tilt.** Run
+`python analysis/benchmark_straight_back_alignment.py --data PATH_TO_PARENT`.
+Recompute the optical tilt projection at 0°, ±7.5°, ±15° and ±30° from the
+front-to-back axle. Use the same 74 eight-second standing motion blocks
+from 13 reserved participants at every tested angle. Replay the six
+reversal and posture-only pairs from each block at each of the three packet
+phases, yielding 1,332 pairs per bearing, play and tilt transfer. Use the
+3:2 drive and 0.05, 0.10 or 0.15 mm of play. Test tilt transfer in 6.25 point
+increments through 50%, then in 12.5 point increments to full transfer.
+Use the 200 Hz variable-delay case and its last-30-ms readout at 10 Hz.
+
+Count detection and false steps at 0.24 mm as above. In the matched control,
+also require mean absolute height error and the 5th-to-95th percentile
+width no greater than 10% of the setup span in the full final four seconds.
+Report the largest transfer that passes every scored pair at that bearing
+and at all lower tested transfers. For each stated alignment tolerance,
+require both tested directions and every smaller tested bearing.
+
+With 0.05 mm play, the model passed at 25% transfer with exact front-to-back
+alignment and at 18.75% across the full ±30° grid. With 0.10 mm play the
+corresponding limits were 18.75% and 12.5%. At exact alignment and 25%
+transfer, 0.10 mm play detected all 1,332 reversals without a false step, yet
+only 1,296 holds were both steady and accurate. With 0.15 mm play every
+tested positive transfer failed at least one pair. Repeated packet phases
+share the same motion records and do not increase the participant count.
+[Published comparison](../docs/polar-tracking/control/index.md#how-much-support-tilt-can-the-back-strap-tolerate)
+
 **Straight back strap with delayed and missing packets.** Run
 `python analysis/benchmark_straight_back_packets.py --data PATH_TO_PARENT`.
 Reuse the 74 optical motion blocks and 444 paired reversals above at 3:2

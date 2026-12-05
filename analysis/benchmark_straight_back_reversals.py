@@ -57,7 +57,9 @@ def motion_blocks(track, axis):
         for start in range(0, end - length + 1, length):
             support = angles[start : start + length, axis]
             if np.isfinite(support).all():
-                yield np.r_[np.repeat(support[0], PREPARE_TICKS), support]
+                yield np.concatenate(
+                    (np.repeat(support[:1], PREPARE_TICKS, axis=0), support)
+                )
 
 
 def score_pair(moved, held, direction):

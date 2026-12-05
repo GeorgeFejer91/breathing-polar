@@ -2364,6 +2364,39 @@ the strap changes are simulated. The combined physical test is pending.
 
 **Sources.** [Reproduce the reversal comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_reversals.py) · [Test a reversal on the bench](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#test-a-shallow-reversal-while-the-support-tilts) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### How much support tilt can the back strap tolerate?
+
+**Plain language.** A strap can pick up a small adjustment and still show
+a held breath at the wrong height. With the axle pointing front to back,
+0.10 mm of modeled play and 25% tilt transfer, it detected **1,332 of 1,332**
+small adjustments. Only **1,296 of 1,332** matched holds stayed both steady
+and at the intended height. Reducing the play to 0.05 mm made all of those
+holds pass at that alignment and tilt transfer.
+
+| Modeled play | Axle pointing front to back | All tested angles within ±30° |
+|---|---:|---:|
+| 0.05 mm | 25% | 18.75% |
+| 0.10 mm | 18.75% | 12.5% |
+| 0.15 mm | 0% | 0% |
+
+The table gives the largest tested fraction of support tilt that still
+passed every check at the listed alignment. With 0.15 mm of play, even
+the smallest positive transfer tested caused some reversals to fall
+below the detection threshold.
+
+**Technical calculation.** Use 74 optical motion blocks from 13 participants
+reserved from the prior axle selection. Model a 3:2 drive with 0.48 mm
+reversals in both directions at three heights and replay each block at
+three packet phases. Test angles of 0°, ±7.5°, ±15° and ±30°. Model 36-sample
+packets at 200 Hz, variable delivery delay and the last 30 ms readout at
+10 Hz. A reversal must move the output at least 0.24 mm in the correct
+direction. Its matched hold must avoid a false step and keep both mean
+height error and the 5th-to-95th percentile width within 10% of the setup
+span. These are targets for the physical bench. The motion blocks are
+measured and the strap movements are programmed.
+
+**Sources.** [Reproduce the alignment comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_alignment.py) · [Measure support tilt on the bench](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-support-tilt-with-fixed-strap-length) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+
 ### How do late or missing packets affect the back strap signal?
 
 **Plain language.** When we made packets arrive unevenly, the readout using

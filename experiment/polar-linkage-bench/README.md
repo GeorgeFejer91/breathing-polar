@@ -594,6 +594,16 @@ replays when that support angle reached the rotor at one quarter
 strength. The bench should measure that transfer independently from
 play or drift. [Orientation comparison](../../docs/polar-tracking/control/index.md#can-support-tilt-move-the-display-during-a-hold)
 
+For the combined reversal and hold check, measure play and tilt transfer
+on the same assembly. With 0.05 mm play the model passed at 25% transfer
+at exact front-to-back alignment and 18.75% at every tested bearing up to
+30° in either direction. With 0.10 mm play, the corresponding targets were
+18.75% and 12.5%. At this reduction, 18.75% transfer corresponds to about
+0.074 mm of apparent strap motion per degree of projected support tilt.
+Check both signs of tilt at high, middle and low positions, and compare
+the reported height with the independently held strap length throughout
+each dwell. [Combined tolerance comparison](../../docs/polar-tracking/control/index.md#how-much-support-tilt-can-the-back-strap-tolerate)
+
 ### Test a shallow reversal while the support tilts
 
 Use the same gauges and frozen setup as the checks above. At a fixed
