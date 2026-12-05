@@ -87,7 +87,16 @@ def strip_layouts(grid, selection):
     )
 
 
-def collect(archive, kind, *, bundle, tail_samples, selection=None, layouts=strip_layouts):
+def collect(
+    archive,
+    kind,
+    *,
+    bundle,
+    tail_samples,
+    selection=None,
+    layouts=strip_layouts,
+    hold_scorer=hold_scores,
+):
     rows = {}
     for trial, xyz, biopac in optical_trials(archive):
         t = 0.35 + np.arange(int((xyz.shape[1] / SOURCE_HZ - 1) * 10)) / 10
@@ -131,7 +140,7 @@ def collect(archive, kind, *, bundle, tail_samples, selection=None, layouts=stri
                 if estimate is None:
                     continue
                 if kind == "holds":
-                    scores = [hold_scores(t, ref, estimate, a, b) for a, b in bouts[1:]]
+                    scores = [hold_scorer(t, ref, estimate, a, b) for a, b in bouts[1:]]
                 else:
                     use = t >= 30
                     scores = [
@@ -151,14 +160,14 @@ def all_scored(trials, include):
     return (row for person, rows in trials.values() if include(person) for row in rows)
 
 
-def matched_rotors(trials, include, selected, *, irregular):
+def matched_rotors(trials, include, selected, *, irregular, summarize_result=summarize):
     keys = {"rotor/along_2", f"rotor/{selected}"}
     paired = []
     for person, rows in trials.values():
         comparison = [row for row in rows if row[0] in keys]
         if include(person) and {row[0] for row in comparison} == keys:
             paired.extend(comparison)
-    return summarize(paired, irregular=irregular)
+    return summarize_result(paired, irregular=irregular)
 
 
 def choose_geometry(rows, required_wearers):

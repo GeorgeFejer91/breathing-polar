@@ -2997,6 +2997,57 @@ exercise across four separate recordings. On matched high holds it
 increased drift error and overshot release despite a small improvement
 in held level error. See the [matched tables and reference roles](../docs/polar-tracking/control/index.md#does-combining-two-strips-capture-more-of-each-breath).
 
+### Check upper and lower expansion paths during recorded holds
+
+Run the regional comparison on the [Shafiq and Veluvolu archives](https://doi.org/10.6084/m9.figshare.c.3258022).
+
+```powershell
+python analysis/benchmark_regional_hold_linkage.py "Breath Hold.zip" "Irregular Breathing.zip"
+```
+
+Use the four crosswise paths from the measured 4 × 4 front torso marker
+grid. Average the two upper rows and the two lower rows separately.
+Compare each region and blends with 25%, 50%, or 75% on the upper region.
+The 25% weighting comes from the earlier chest-and-waist tape comparison.
+Here both inputs are partial surface lengths from the front-facing marker
+grid. The original tape comparison used full chest and waist circumference.
+
+Use the same 15 mm modeled rotor, 30° axle and measured torso orientation
+as in the [previous strip comparison](#combine-chest-expansion-across-and-along-the-torso).
+Quantize acceleration to whole mg and release the final 30 ms average at
+each complete 180 ms packet. Use its latest value on the 10 Hz grid with
+the existing 0.25 s causal smoothing. Use the first practice hold and its
+preceding breathing to set the level of each signal independently. For
+the irregular recordings, freeze the scale from the first 30 s. The
+model uses no belt values to set its own height. References are the
+two optical markers on a belt during holds and the BIOPAC strain belt
+during irregular breathing. Setup failure removes a recording from the
+matched comparison. The report keeps coverage for each candidate.
+
+For subsequent marked holds, check seconds 1.5–5.5 and a separate four
+seconds ending 1.5 s before release when the full hold lasts at least
+11 s. Require a reference range of at most 0.10 setup spans and a median
+at or above 0.65 or at or below 0.35. Passing requires both mean absolute
+level error and output range of at most 0.10 spans. Judge agreement
+during the hold as well as over the waveform around it.
+
+| Matched readout on 12 later holds from four wearers | Waveform r around holds | Early hold error (spans) | Late high passes | Late low passes |
+| --- | ---: | ---: | ---: | ---: |
+| Single lengthwise strip | 0.966 | 0.102 | 3 / 6 | 2 / 3 |
+| 25% upper and 75% lower | 0.873 | 0.321 | 0 / 6 | 2 / 3 |
+| Equal blend | 0.939 | 0.283 | 2 / 6 | 0 / 3 |
+
+The 75% upper blend reached r = 0.982 on its smaller matched sample of
+eight holds from three wearers. It passed none of the three late low
+windows. Across the 15 holds with a readable single-strip setup, the
+single lengthwise strip passed 6/9 late high and 2/3 late low windows.
+In five matched irregular recordings, the single strip and 25% upper
+blend reached r = 0.601 and 0.593, with phase locking of 0.634 and 0.555.
+These are real recorded movements through a modeled rotor. The dataset
+contains no live Polar feedback or Vernier reference. Keep the single
+lengthwise strip as a hold comparator on the bench and retain independent
+testing of wide chest and waist tapes. [Primary study](https://doi.org/10.1038/sdata.2017.52)
+
 ### Combine chest and waist circumference against airflow
 
 Download the three `processed-data/0cmH2O_*` CSV directories and

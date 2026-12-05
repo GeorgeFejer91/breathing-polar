@@ -1808,6 +1808,26 @@ The serial bridge records the three independent gauges as one LSL sample and kee
 
 **Sources.** [Reproduce the two-strip and matched-window comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_combined_linkage.py) · [Optical recordings and belt channel](https://pmc.ncbi.nlm.nih.gov/articles/PMC5404625/) · [Bench scoring instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-the-combined-strip-bench)
 
+### Do upper and lower expansion paths preserve held height?
+
+**Plain language.** A single lengthwise strip preserved held height more
+often in these recordings. On the same later holds, it passed **5 of 9** late high and low
+windows. The blend with 25% upper and 75% lower movement passed **2 of 9**.
+A blend weighted toward the upper strip reached correlation **r = 0.982**
+on its smaller matched sample and missed all three late low heights.
+
+**Technical calculation.** Average pairs of upper and lower crosswise
+surface paths from the recorded chest markers. Run each blend through the
+same modeled 15 mm rotor as the single lengthwise path, with 180 ms packet
+delivery. Test the final four seconds ending 1.5 s before release against
+separate optical belt markers. A pass requires the level error and movement
+range each to be within 0.10 setup spans. In five irregular recordings,
+the single strip and 25% upper blend reached **r = 0.601** and **0.593**
+against BIOPAC strain. These measurements cover local surface paths and
+deliberate holds with a simulated Polar readout.
+
+**Sources.** [Reproduce the regional hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-upper-and-lower-expansion-paths-during-recorded-holds) · [Study and recordings](https://doi.org/10.1038/sdata.2017.52)
+
 ### Can a chest-and-waist linkage preserve breath depth?
 
 **Plain language.** Combining movement around the chest and waist followed changes in breathing depth more closely than the chest alone. In a separate human archive with measured airflow, giving the waist three times the influence of the chest kept median within-breath correlation above **0.90** in normal, deep and fast breathing. The combination increased its output for all 18 held-out subjects whose measured breath volume increased in the deep-breathing trial. It recovered a median **94%** of their depth change. Chest alone recovered **156%** and waist alone **78%**.
