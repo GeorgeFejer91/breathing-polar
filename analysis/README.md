@@ -1960,6 +1960,70 @@ chest level and airflow are unverified, and the belt itself drifts during
 these holds. The investigators used BIOPAC sensors without live
 Polar feedback. [Auricle 1.0.1](https://doi.org/10.13026/pmet-th75)
 
+### Check whether filtering erases the measured chest level
+
+Use the [CEBSDB 1.0.0 records](https://physionet.org/content/cebsdb/1.0.0/).
+Download `SHA256SUMS.txt`, the baseline `.hea` and `.dat` files `b001`
+through `b020`, the post-music `.dat` files `p001` through `p020`, and
+the long-recording `.hea` and `.dat` files `m006` through `m020`.
+
+```powershell
+uv run analysis/benchmark_cebs_coupling.py <cebsdb-directory>
+```
+
+Check SHA-256 on every input used. The archive describes separate
+baseline and post-music measurements, but 19 of the 20 corresponding
+`.dat` pairs are byte-for-byte identical in version 1.0.0. The headers
+specify different voltage conversions. Treating the converted copies as
+independent would count the same recorded samples twice. Use the final
+five minutes of the separate `m` recordings for later evaluation.
+[Published checksum manifest](https://physionet.org/files/cebsdb/1.0.0/SHA256SUMS.txt)
+
+The recorded chest acceleration channel was filtered at 0.5–100 Hz and
+the piezoresistive belt at 0.05–10 Hz. Compare ordinary low-pass
+tracking, compensation from a modeled first-order 0.5 Hz high-pass to
+0.05 Hz, restoration to DC with and without subtracting the mean of
+the baseline setup, and log energy in the 5–25 Hz band. Use the same
+clock and resolve each output only at the end of its completed 100 ms
+block. Apply 0.20 s exponential smoothing to level outputs and 0.35 s
+to the energy output. The compensation uses a first-order model of the
+stated cutoffs. The actual acquisition filter order is unspecified.
+
+Set the polarity of each method from five development participants.
+Only the accelerometer sets the per-person readout center, scale and
+optional bias in seconds 5–35 of the baseline. Apply them to later
+baseline data and to the final five minutes of the long recordings
+without recalibration. Start the filter at each recording's beginning
+and let its state run through that recording. Score signed correlation,
+phase and its coverage, and rise and fall at the measured belt turns
+for the other 15 participants. The hindsight check searches a single
+shift of up to 1.5 s in either direction and allows either polarity.
+
+| Readout | Later baseline signed r | Late music signed r | Late music rise / fall gain |
+|---|---:|---:|---:|
+| Ordinary smoothing | −0.086 | −0.097 | −0.071 / −0.101 |
+| Match the belt cutoff | −0.161 | −0.166 | 0.000 / −0.031 |
+| Restore slow levels | 0.000 | 0.000 | 0.005 / −0.007 |
+| Restore after removing the setup bias | −0.015 | 0.001 | 0.041 / 0.205 |
+| Vibration energy | 0.083 | 0.066 | 0.091 / 0.063 |
+
+No reserved person reached signed r ≥ 0.90 with any readout. The highest
+median absolute r with hindsight polarity and timing was 0.447 at
+baseline and 0.430 late in the music recording, both from matching the
+nominal belt cutoff. Restoring to DC without subtracting the early mean
+left median phase coverage at zero. These results concern one recorded
+AC-coupled acceleration channel against an AC-coupled reference. They
+support qualifying the input's response to a physical held level before
+using filter compensation for feedback.
+
+In a simulation using the exact first-order model, DC restoration
+preserved held levels of +1.50 and −0.50. Adding a constant offset of
+0.005 spans to the measured input moved the final-second estimates to
++1.644 and −0.282. Leaving a 0.05 Hz high-pass let the upper hold decay
+to +0.492. The archived trials were supine and did not ask for
+deliberate holds. Assess hold fidelity with independent airflow and a
+Vernier force channel whose steady level has been qualified.
+
 ### Compare raw chest depth with belt height during recorded holds
 
 Run `python analysis/benchmark_optical_hold_levels.py <dataset-directory>` on

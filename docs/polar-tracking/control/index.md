@@ -3404,6 +3404,29 @@ needed to verify held levels and wearer control with Polar feedback.
 
 **Sources.** [Reproduce the later-breath and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#does-setting-up-on-one-hold-help-the-chest-signal-follow-later-breaths) · [Auricle recordings and protocol](https://doi.org/10.13026/pmet-th75)
 
+### Can software restore slow chest motion after filtering?
+
+**Plain language.** A chest sensor that removes slow changes can drift
+toward its starting level while the wearer keeps holding. In a simulation,
+undoing the filter preserved a high level of 1.50 and a low level of
+−0.50 when the filter was known exactly. A small input offset shifted the
+final readings to **1.644 and −0.282**. Leaving a weaker version of the
+filter made the high hold fall to **0.492**.
+
+**Technical calculation.** CEBSDB records chest acceleration and a
+piezoresistive belt on the same clock, with documented lower cutoffs of
+0.5 Hz and 0.05 Hz. Compare ordinary smoothing, modeled first-order
+cutoff compensation, full restoration with and without a fixed setup
+bias estimate, and the strength of fast vibrations. In the released
+files, **19 of 20** post-music waveform files exactly repeat the
+corresponding baseline bytes. Use the final five minutes of the separate
+long recordings for later evaluation. Across 15 reserved participants,
+the best median absolute correlation was **0.430** even when polarity
+and a fixed time shift could be chosen afterward. The archive used a
+different accelerometer and belt. It has no independently verified holds.
+
+**Sources.** [Reproduce the filtering and duplicate-file checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-whether-filtering-erases-the-measured-chest-level) · [CEBSDB acquisition and protocol](https://physionet.org/content/cebsdb/1.0.0/) · [Published checksum manifest](https://physionet.org/files/cebsdb/1.0.0/SHA256SUMS.txt)
+
 ### Does the feedback reach a held level and stay there?
 
 **Plain language.** A trace can reach the right height by the end of a
