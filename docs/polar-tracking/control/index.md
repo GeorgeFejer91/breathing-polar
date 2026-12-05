@@ -3184,6 +3184,24 @@ locking to **0.859** and gave waveform **r = 0.804**.
 
 **Sources.** [Run the prediction comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-predictions-for-a-late-support-packet) · [Differential accelerometer study](https://www.mdpi.com/1424-8220/22/24/9953)
 
+### Do matching packet boundaries make the pair faster?
+
+**Plain language.** Two sensors can agree on when each measurement happened
+and still send their packets at different points in time. In the quiet-radio
+replay, lining up the packet boundaries reduced the median age of the
+feedback from **169 ms to 135 ms**. All twelve simulated four-second holds
+kept feedback. With the recorded Wi-Fi interference delays, the paired
+output went blank at least once during every simulated hold at each offset.
+
+**Technical calculation.** Apply separately recorded H10 receipt patterns
+to simulated paired 200 Hz streams with 36 samples per packet. On 39
+reserved standing trials, waveform agreement with recorded spirometry
+reached **r = 0.865** with aligned boundaries and **0.843** with a 90 ms
+offset. The bench clock check now reports packet-boundary separation on
+the calibrated device clocks, including how it changes over the capture.
+
+**Sources.** [Run the packet-boundary comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-aligned-and-staggered-polar-packet-boundaries) · [Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
+
 ### Can a weighted pivot stay level while the wearer moves?
 
 **Plain language.** A small weight below the mount's pivot can help

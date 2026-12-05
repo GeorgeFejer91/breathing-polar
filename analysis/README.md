@@ -5079,6 +5079,48 @@ Synchronous acquisition is also used in published differential
 accelerometer hardware for respiratory measurements.
 [Differential accelerometer study](https://www.mdpi.com/1424-8220/22/24/9953)
 
+### Compare aligned and staggered Polar packet boundaries
+
+```powershell
+python analysis/benchmark_paired_packet_phase.py --optics <standing-archive> --chamber <chamber-2-zip>
+```
+
+Keep the 200 Hz, 36-sample model and the live 30 ms shared window. Shift
+the support packet boundaries by 0, 45, 90 or 135 ms in the same aligned
+sample clock. Use both orderings of the two quiet H10 traces and both
+orderings of the two forced Wi-Fi overlap traces. Replay the measured
+additional delays and missing slots through the live packet tracker. The
+chamber recordings are separate runs. Sample age uses the simulated
+capture clock and the measured added delay above each capture's fastest
+receipt. The minimum radio delay and screen delay require their own
+measurement. [Chamber data and extraction](#replay-measured-h10-packet-delays)
+
+| Offset | Quiet median / p95 sample age (ms) | Standing waveform r | Phase locking | Depth r |
+| --- | ---: | ---: | ---: | ---: |
+| 0 ms | 135 / 216 | 0.865 | 0.868 | 0.767 |
+| 45 ms | 169 / 223 | 0.851 | 0.810 | 0.753 |
+| 90 ms | 169 / 224 | 0.843 | 0.752 | 0.745 |
+| 135 ms | 168 / 220 | 0.846 | 0.827 | 0.726 |
+
+Age is pooled over simulated four-second holds. Standing scores compare
+the simulated Polar readouts with recorded spirometry across 39
+reserved trials from 13 participants and 235 expirations. Every quiet
+offset gave 12 of 12 complete imposed holds, with settled p95 error
+between 0.061 and 0.062 mm. Under forced overlap, no offset completed
+a hold and only about 39–40% of hold ticks carried feedback.
+[Standing camera and spirometer dataset](https://salford-repository.worktribe.com/output/5333692/accuracy-of-depth-camera-estimations-of-tidal-volumes)
+
+The [paired clock-check report](#qualify-the-relative-clocks-of-two-polar-sensors)
+now gives each stream's median packet period and the median and p95
+distance to the nearest support packet boundary on the calibrated clock.
+It also reports the first and last quarter separately. This diagnoses the
+packet schedules after timestamp alignment. As a sensitivity calculation,
+using the smallest and largest device-time cadences from the archive as
+fixed physical cadences would separate two initially aligned packet
+streams by 45 ms after about 65 seconds. Measure phase over the intended
+session length on the two physical sensors.
+[Polar device timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md)
+
 ### Check a gravity-weighted support under cord load
 
 Run `python analysis/benchmark_weighted_support.py --optics <standing-archive>`.

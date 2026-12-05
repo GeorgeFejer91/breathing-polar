@@ -333,6 +333,12 @@ Preserve usable display headroom separately from the signal representation.
   Checking recent motion reduced that error to 0.267 mm. The measured
   pair stayed within 0.086 mm. Use the measured pair for the physical
   hold comparison with a displacement gauge.
+- [x] [Compare packet-boundary timing using measured H10 delivery traces](../analysis/README.md#compare-aligned-and-staggered-polar-packet-boundaries).
+  Aligning packet ends reduced quiet modeled median sample age from
+  169 to 135 ms and improved reserved standing r from 0.843 to 0.865.
+  Forced overlap left zero of twelve complete holds at every offset.
+  The clock report measures phase early and late. Use it during the next
+  two-H10 physical qualification before wearer testing.
 - [x] [Use shaft inclination to estimate support motion](../analysis/README.md#correct-drum-height-from-the-tilt-along-its-shaft).
   A locked-drum setup rejected a simulated lean in its learned direction.
   With measured torso motion applied to a virtual mount at full transfer,

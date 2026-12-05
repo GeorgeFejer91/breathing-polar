@@ -50,6 +50,40 @@ def fit_relative_clock(rotor, support, max_skew_s):
     }
 
 
+def packet_end_phase(rotor, support, mapping):
+    """Compare packet boundaries after alignment of the device clocks."""
+    rotor_s = (rotor - mapping["rotor_reference_ns"]) / NS
+    support_s = mapping["rotor_offset_s"] + (
+        (support - mapping["support_reference_ns"])
+        / NS
+        * mapping["rotor_seconds_per_support_second"]
+    )
+    overlap = rotor_s[(rotor_s >= support_s[0]) & (rotor_s <= support_s[-1])]
+    right = np.searchsorted(support_s, overlap)
+    left = np.maximum(0, right - 1)
+    distance = np.minimum(
+        abs(overlap - support_s[left]), abs(support_s[right] - overlap)
+    )
+    quarter = max(1, len(distance) // 4)
+    return {
+        "overlapping_rotor_packets": len(overlap),
+        "rotor_median_period_s": float(np.median(np.diff(rotor_s))),
+        "support_median_period_s": float(np.median(np.diff(support_s))),
+        "median_nearest_support_end_s": float(np.median(distance))
+        if len(distance)
+        else None,
+        "p95_nearest_support_end_s": float(np.quantile(distance, 0.95))
+        if len(distance)
+        else None,
+        "first_quarter_median_nearest_end_s": float(np.median(distance[:quarter]))
+        if len(distance)
+        else None,
+        "last_quarter_median_nearest_end_s": float(np.median(distance[-quarter:]))
+        if len(distance)
+        else None,
+    }
+
+
 def inspect_xdf(xdf, rotor, support, *, tolerance_s, max_skew_s):
     if not 0 < tolerance_s <= 0.010:
         raise ValueError("Set the XDF clock tolerance to no more than 10 ms")
@@ -93,7 +127,7 @@ def inspect_xdf(xdf, rotor, support, *, tolerance_s, max_skew_s):
         "matching_trains": {},
         "qualified": False,
     }
-    results = {}
+    results, endpoints = {}, {}
     for role, setup in setups.items():
         receipts, decoded, raw = recorded_raw_acc(streams, setup, tolerance_s)
         if min(time[-1], receipts[-1]) < deadline:
@@ -105,6 +139,9 @@ def inspect_xdf(xdf, rotor, support, *, tolerance_s, max_skew_s):
             for corrected, (_, packet) in zip(receipts, decoded, strict=True)
         ]
         picked = pulses(packets, setup["sample_rate_hz"])
+        endpoints[role] = np.array(
+            [packet.sensor_ns for packet in packets], dtype=np.int64
+        )
         matches = [
             contact_matched_trains(picked, train, tolerance_s) for train in edges
         ]
@@ -124,6 +161,10 @@ def inspect_xdf(xdf, rotor, support, *, tolerance_s, max_skew_s):
             fit_relative_clock(results["rotor"], results["support"], max_skew_s)
         )
         report["rotor_reference_recorder_lower_s"] = float(edges[0, 0, 0] - tolerance_s)
+        if report["qualified"]:
+            report["packet_end_phase"] = packet_end_phase(
+                endpoints["rotor"], endpoints["support"], report["mapping"]
+            )
     return report
 
 

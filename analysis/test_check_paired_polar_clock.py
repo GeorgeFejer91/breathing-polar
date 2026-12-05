@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 from benchmark_polar_timing_marker import CONTACTS, frames, insert_pulses
-from check_paired_polar_clock import inspect_xdf
+from check_paired_polar_clock import inspect_xdf, packet_end_phase
 from check_polar_timing_marker import CONTACT_LABELS, CONTACT_TYPE, NS
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE
 from test_export_wearer_control import xdf_stream
@@ -70,6 +70,29 @@ def write_recording(path, *, support_clock_step_ns=0, duplicate=False):
 
 
 class PairedPolarClockTest(unittest.TestCase):
+    def test_packet_boundaries_can_be_staggered_even_after_the_clocks_are_aligned(self):
+        rotor_epoch, support_epoch = 600_000_000 * NS, 610_000_000 * NS
+        rotor_time = np.arange(20) * 0.18
+        rotor_stamps = rotor_epoch + np.rint(rotor_time * NS).astype(np.int64)
+        support_stamps = support_epoch + np.rint(
+            (rotor_time + 0.045) * 1.000375 * NS
+        ).astype(np.int64)
+        result = packet_end_phase(
+            rotor_stamps,
+            support_stamps,
+            {
+                "rotor_reference_ns": rotor_epoch,
+                "support_reference_ns": support_epoch,
+                "rotor_offset_s": 0.0,
+                "rotor_seconds_per_support_second": 1 / 1.000375,
+            },
+        )
+        self.assertEqual(result["overlapping_rotor_packets"], 19)
+        self.assertAlmostEqual(result["median_nearest_support_end_s"], 0.045)
+        self.assertAlmostEqual(result["p95_nearest_support_end_s"], 0.045)
+        self.assertAlmostEqual(result["first_quarter_median_nearest_end_s"], 0.045)
+        self.assertAlmostEqual(result["last_quarter_median_nearest_end_s"], 0.045)
+
     def test_only_calibration_trains_set_the_mapping(self):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "paired.xdf"
@@ -83,6 +106,8 @@ class PairedPolarClockTest(unittest.TestCase):
             )
         self.assertTrue(aligned["qualified"])
         self.assertFalse(shifted["qualified"])
+        self.assertLess(aligned["packet_end_phase"]["p95_nearest_support_end_s"], 0.001)
+        self.assertNotIn("packet_end_phase", shifted)
         self.assertEqual(aligned["mapping"], shifted["mapping"])
         self.assertLessEqual(aligned["rotor_reference_recorder_lower_s"], TIMES[0, 0])
         self.assertGreater(
