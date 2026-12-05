@@ -12,12 +12,12 @@ from test_polar_voluntary_tracker import anchor, axes
 
 
 class CombinerBenchTests(unittest.TestCase):
-    def run_fixture(self, fault=None):
+    def run_fixture(self, fault=None, waveform_excursion=None):
         radius = 15.0
         setup_mm = [-3, 0, 3]
         calibration = ThreeLevelCalibration.fit(*(anchor(x / radius) for x in setup_mm))
         reader = CausalReadout(calibration, 100)
-        ticks = np.arange(610) / 10 + 0.02
+        ticks = np.arange(1220 if waveform_excursion is not None else 610) / 10 + 0.02
         starts = np.arange(5, 53, 6)
         sweep_start = 55
         phase = np.clip((ticks - sweep_start) / 4, 0, 1)
@@ -44,15 +44,28 @@ class CombinerBenchTests(unittest.TestCase):
         if fault == "slip":
             carriage += 0.20 * np.sin(np.pi * phase)
             measured_travel = carriage + 0.30 * low
+        if waveform_excursion is not None:
+            wave = ticks >= 62
+            time = ticks[wave]
+            expected = motion_wave(time)
+            difference = 0.6 * np.sin(2 * np.pi * time / 3)
+            a[wave], b[wave] = expected + difference, expected - difference
+            distorted = 0.65 * motion_wave(time - 1.15)
+            carriage[wave] = distorted if fault == "mechanical_wave" else expected
+            measured_travel[wave] = distorted if fault == "h10_wave" else carriage[wave]
         gauge = np.column_stack((a, b, carriage))
         if fault == "gauge_dropout":
             gauge[(sweep_start + 1 <= ticks) & (ticks < sweep_start + 2)] = np.nan
+        if fault == "no_carriage_wave":
+            gauge[ticks >= 62, 2] = np.nan
         rows = []
         for tick, travel in zip(ticks, measured_travel, strict=True):
             arrival = tick - np.arange(9, -1, -1) / 100
             reader.observe(tick, arrival, axes(np.full(10, travel / radius)))
             level = reader.step(tick)
             if fault == "polar_dropout" and sweep_start + 1 <= tick < sweep_start + 2:
+                level = None
+            if fault == "wave_dropout" and 74 <= tick < 79:
                 level = None
             rows.append(
                 [
@@ -68,6 +81,14 @@ class CombinerBenchTests(unittest.TestCase):
             setup = root / "bench-polar.setup.json"
             windows = root / "windows.json"
             xdf = root / "bench.xdf"
+            waveform_protocol = (
+                {
+                    "min_cycle_excursion_mm": waveform_excursion,
+                    "waveforms": [{"start_s": 64, "end_s": 117, "condition": "mixed"}],
+                }
+                if waveform_excursion is not None
+                else {}
+            )
             setup.write_text(
                 json.dumps(
                     {
@@ -84,6 +105,7 @@ class CombinerBenchTests(unittest.TestCase):
                 json.dumps(
                     {
                         "setup_mm": setup_mm,
+                        **waveform_protocol,
                         "plateaus": [
                             {
                                 "start_s": int(start),
@@ -112,7 +134,9 @@ class CombinerBenchTests(unittest.TestCase):
                 + xdf_stream(
                     2, "PolarControl", "bench-polar", OUTLET_LABELS, ticks, rows
                 )
-                + xdf_stream(3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, ticks, gauge)
+                + xdf_stream(
+                    3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, ticks + 0.03, gauge
+                )
             )
             result = score_xdf(
                 xdf,
@@ -129,6 +153,7 @@ class CombinerBenchTests(unittest.TestCase):
 
     def test_equal_average_from_both_inputs_and_over_range_holds(self):
         result = self.run_fixture()
+        self.assertNotIn("waveforms", result)
         steps = result["single_input_steps"]
         self.assertEqual([row["input"] for row in steps], ["A", "A", "B", "B"])
         for row in steps:
@@ -175,6 +200,77 @@ class CombinerBenchTests(unittest.TestCase):
         for sweep in (varying, missing):
             self.assertFalse(sweep["verified_constant_mean"])
             self.assertIsNone(sweep["polar_steady"])
+
+    def test_waveforms_locate_loss_of_depth_and_timing_in_the_correct_stage(self):
+        for fault, distorted, intact in (
+            ("mechanical_wave", "mechanical", "tracking"),
+            ("h10_wave", "tracking", "mechanical"),
+        ):
+            with self.subTest(fault=fault):
+                window = self.run_fixture(fault, 1.0)["waveforms"][0]
+                self.assertGreater(window[intact]["signed_r"], 0.98)
+                self.assertLess(window[distorted]["signed_r"], 0.85)
+                self.assertLess(window["overall"]["signed_r"], 0.85)
+                self.assertGreater(window[distorted]["peak_mae_mm"], 1.0)
+                complete = [
+                    row
+                    for row in window[distorted]["cycles"]
+                    if row["estimate_period_s"] is not None
+                ]
+                self.assertGreaterEqual(len(complete), 4)
+                self.assertGreater(
+                    np.ptp([row["reference_period_s"] for row in complete]), 5.0
+                )
+                np.testing.assert_array_equal(
+                    np.sign(np.diff([row["estimate_period_s"] for row in complete])),
+                    np.sign(np.diff([row["reference_period_s"] for row in complete])),
+                )
+                self.assertGreater(
+                    np.ptp([row["reference_rise_mm"] for row in complete]), 3.0
+                )
+                self.assertLess(np.median([row["rise_gain"] for row in complete]), 0.8)
+                self.assertLess(np.median([row["fall_gain"] for row in complete]), 0.8)
+                self.assertGreater(
+                    np.median([row["estimate_peak_delay_s"] for row in complete]), 0.8
+                )
+
+    def test_waveform_gaps_preserve_mechanical_scores_and_do_not_create_cycles(self):
+        window = self.run_fixture("wave_dropout", 1.0)["waveforms"][0]
+        self.assertAlmostEqual(window["mechanical"]["signed_r"], 1.0)
+        self.assertEqual(window["mechanical"]["coverage"], 1.0)
+        tracking = window["tracking"]
+        self.assertLess(tracking["coverage"], 0.95)
+        self.assertGreater(tracking["max_paired_gap_s"], 4.5)
+        self.assertGreaterEqual(tracking["reference_cycles"], 5)
+        lost = [row for row in tracking["cycles"] if row["start_s"] < 76 < row["end_s"]]
+        self.assertEqual(len(lost), 1)
+        self.assertIsNone(lost[0]["rise_gain"])
+        self.assertIsNone(lost[0]["estimate_period_s"])
+
+    def test_waveform_can_compare_inputs_to_h10_without_a_carriage_gauge(self):
+        window = self.run_fixture("no_carriage_wave", 1.0)["waveforms"][0]
+        self.assertIsNone(window["mechanical"]["signed_r"])
+        self.assertIsNone(window["tracking"]["signed_r"])
+        self.assertGreater(window["overall"]["signed_r"], 0.98)
+        json.dumps(window, allow_nan=False)
+
+    def test_waveforms_require_a_positive_finite_excursion(self):
+        with self.assertRaisesRegex(ValueError, "min_cycle_excursion_mm"):
+            self.run_fixture(waveform_excursion=0)
+
+
+def motion_wave(time):
+    periods = np.array([7, 10, 5, 12, 8, 7, 9])
+    start = np.r_[62, 62 + np.cumsum(periods)]
+    rise = [3, 7, 9, 4, 8, 6, 9]
+    return np.select(
+        [(left <= time) & (time < right) for left, right in zip(start[:-1], start[1:])],
+        [
+            -4 + depth * np.sin(np.pi * (time - left) / period) ** 2
+            for left, period, depth in zip(start[:-1], periods, rise, strict=True)
+        ],
+        default=-4.0,
+    )
 
 
 if __name__ == "__main__":

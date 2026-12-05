@@ -124,3 +124,14 @@ whole interval, so sequential movements with the same final mean are
 visible. Use the [XDF scoring instructions](../../analysis/README.md#score-the-combined-strip-bench)
 to separate carriage error, H10 tracking error and unintended H10 motion
 during verified constant-mean exchanges.
+
+Record an additional continuous window of movements with changing
+depth and pace. Begin and end with an extra cycle so the troughs that
+bound the scored movements have observations on both sides. For a first
+run, use roughly 3, 7, 5 and 9 mm peak-to-trough excursions, in cycles
+of about 6, 10, 7 and 12 seconds. Keep both inputs inside the fixture's
+measured travel. Move the inputs together for one run and vary their
+relative timing and share of the motion in another. Let the gauges
+determine the actual extrema and durations. Enter the window under
+`waveforms` in the same protocol and keep the high and low plateaus in
+the report to check drift separately.

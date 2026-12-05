@@ -12,6 +12,7 @@ import numpy as np
 from check_polar_linkage import EDGE_S, HOLD_S, fixture_emissions, level_to_mm
 from export_wearer_control import recorded_stream
 from pyxdf import load_xdf
+from score_wearer_control import cycle_intervals, cycle_score, observed_at, waveform
 
 TRAVEL_TYPE = "PolarLinkageTravel"
 TRAVEL_LABELS = ("input_a_mm", "input_b_mm", "carriage_mm")
@@ -25,6 +26,7 @@ def intervals(protocol, key, setup_end, minimum):
         if (
             not np.isfinite([start, stop]).all()
             or start < last
+            or stop <= start
             or stop - start < minimum - 1e-9
             or not isinstance(row["condition"], str)
             or not row["condition"].strip()
@@ -169,6 +171,91 @@ def redistributions(
     return results
 
 
+def cycle_transfer(time, reference, estimate, min_excursion, max_gap):
+    detected = cycle_intervals(time, estimate, min_excursion, max_gap)
+    starts, peaks, ends = detected.T
+    cycles = []
+    for left, peak, right in cycle_intervals(time, reference, min_excursion, max_gap):
+        rise, fall = reference[peak] - reference[[left, right]]
+        row = {
+            "start_s": float(time[left]),
+            "end_s": float(time[right]),
+            "reference_period_s": float(time[right] - time[left]),
+            "reference_rise_mm": float(rise),
+            "reference_fall_mm": float(fall),
+            "rise_gain": None,
+            "fall_gain": None,
+            "estimate_period_s": None,
+            "estimate_peak_delay_s": None,
+        }
+        cycles.append(row)
+        if not np.isfinite(estimate[left : right + 1]).all():
+            continue
+        if rise >= min_excursion:
+            row["rise_gain"] = float((estimate[peak] - estimate[left]) / rise)
+        if fall >= min_excursion:
+            row["fall_gain"] = float((estimate[peak] - estimate[right]) / fall)
+
+        matching = detected[
+            (left < peaks) & (peaks < right) & (starts < peak) & (peak < ends)
+        ]
+        if len(matching):
+            a, b, c = matching[0]
+            if np.isfinite(reference[a : c + 1]).all():
+                row["estimate_period_s"] = float(time[c] - time[a])
+                row["estimate_peak_delay_s"] = float(time[b] - time[peak])
+    return cycles
+
+
+def waveform_transfer(time, reference, estimate, start, stop, min_excursion, max_gap):
+    scores = waveform(reference, estimate)
+    phase = cycle_score(time, reference, estimate, min_excursion, max_gap=max_gap)
+    paired = np.isfinite(reference) & np.isfinite(estimate)
+    return {
+        "level_rmse_mm": scores.pop("level_rmse"),
+        "peak_mae_mm": phase.pop("peak_mae"),
+        "trough_mae_mm": phase.pop("trough_mae"),
+        **scores,
+        **phase,
+        "max_paired_gap_s": float(np.max(np.diff(np.r_[start, time[paired], stop]))),
+        "cycles": cycle_transfer(time, reference, estimate, min_excursion, max_gap),
+    }
+
+
+def waveform_windows(windows, time, readings, polar, min_excursion, max_gap):
+    results = []
+    for condition, start, stop in windows:
+        inside = (start <= time) & (time < stop)
+        carriage, expected = readings[inside, 2:].T
+        output = polar[inside]
+        stages = {
+            "mechanical": (expected, carriage),
+            "tracking": (carriage, output),
+            "overall": (expected, output),
+        }
+        results.append(
+            {
+                "condition": condition,
+                "start_s": start,
+                "end_s": stop,
+                "gauge_samples": int(inside.sum()),
+                **{
+                    name: waveform_transfer(
+                        time[inside],
+                        reference,
+                        estimate,
+                        start,
+                        stop,
+                        min_excursion,
+                        max_gap,
+                    )
+                    for name, (reference, estimate) in stages.items()
+                },
+            }
+        )
+    return results
+
+
 def score_combiner(
     time,
     travel,
@@ -218,7 +305,7 @@ def score_combiner(
         repeat_mm,
         quiet_mm,
     )
-    return {
+    result = {
         "setup_mm": anchors.tolist(),
         "settle_s": settle,
         "max_gap_s": max_gap,
@@ -228,6 +315,26 @@ def score_combiner(
         "single_input_steps": input_steps(settled, repeat_mm),
         "redistributions": sweeps,
     }
+    if "waveforms" in protocol:
+        try:
+            excursion = float(protocol["min_cycle_excursion_mm"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("Set a positive min_cycle_excursion_mm") from error
+        if not np.isfinite(excursion) or excursion <= 0:
+            raise ValueError("Set a positive min_cycle_excursion_mm")
+        if not protocol["waveforms"]:
+            raise ValueError("Provide at least one waveform window")
+        observed = observed_at(np.column_stack((emitted, polar)), time, max_gap)
+        result["min_cycle_excursion_mm"] = excursion
+        result["waveforms"] = waveform_windows(
+            intervals(protocol, "waveforms", setup_end, 0),
+            time,
+            readings,
+            observed,
+            excursion,
+            max_gap,
+        )
+    return result
 
 
 def score_xdf(xdf, setup_path, protocol_path, source_id, tolerance, **scoring):

@@ -2191,13 +2191,14 @@ stream of independent gauge measurements. Use LSL stream type
 are sampled. Enter the actual setup carriage positions in the protocol.
 Zero the two input measurements at the middle setup position.
 
-The protocol contains `setup_mm`, `plateaus` and `redistributions`.
+The protocol requires `setup_mm`, `plateaus` and `redistributions`.
+Add `waveforms` and `min_cycle_excursion_mm` to score continuous movement.
 Each interval has `condition`, `start_s` and `end_s` on the same
 synchronized recording clock. Repeat a plateau's condition name for
 related steps to report each input's gain. Use the actual observed times.
-For example, the abbreviated protocol below records three A-only
-plateaus and one later exchange. The complete fixture run repeats the
-test for B and includes high and low plateaus and exchanges.
+The abbreviated protocol below records three A-only plateaus, one
+exchange and one waveform window. The complete fixture run repeats
+the test for B and includes high and low plateaus and exchanges.
 
 ```json
 {
@@ -2209,6 +2210,10 @@ test for B and includes high and low plateaus and exchanges.
   ],
   "redistributions": [
     {"condition": "middle exchange", "start_s": 60, "end_s": 66}
+  ],
+  "min_cycle_excursion_mm": 0.5,
+  "waveforms": [
+    {"condition": "mixed depth and pace", "start_s": 70, "end_s": 130}
   ]
 }
 ```
@@ -2230,6 +2235,26 @@ when the recorded inputs moved in opposite directions and their mean
 stayed inside the tolerance throughout the exchange. The report gives
 the observed peak-to-peak ranges of that mean, the carriage and the
 Polar readout, and it records missing coverage separately.
+
+Each waveform window compares the two-input mean with the carriage,
+the carriage with the H10, and the two-input mean with the H10. For
+each gauge sample, use the latest H10 value already emitted on the
+shared clock, up to `--max-gap-s` old. The comparison uses the frozen
+scale and the original clock without fitted shifts. Report signed
+correlation, phase locking and offset, level RMSE, errors at reference
+peaks and troughs, matched coverage and the longest gap.
+
+Set `min_cycle_excursion_mm` above the gauge noise and below the smallest
+excursion the run is meant to verify. The report lists each complete
+reference trough–peak–trough cycle, the reference rise and fall, and
+the corresponding signed gains at the same timestamps. Gain of one
+means the output moved by the measured reference distance. The report
+also gives the output's own cycle duration and peak delay when both
+peaks fall within each other's cycles and both cycles have observations
+throughout. Compare successive rows for depth and pace changes. A gap
+can leave a cycle or its gain unscored. Read the continuous scores
+together with the high and low hold results from the plateau test.
+
 [Bench scorer](check_polar_combiner.py) · [LSL clock synchronization](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
 
 ### Test frozen chest tilt against radar across postures

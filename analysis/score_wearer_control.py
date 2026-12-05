@@ -84,43 +84,41 @@ def waveform(reference, estimate):
     }
 
 
-def cycle_landmarks(time, waveform, min_excursion, max_gap):
-    """Derive phase only inside full trough–peak–trough cycles."""
-    phase = np.full(len(time), np.nan)
-    peaks, troughs, periods = [], [], []
+def cycle_intervals(time, waveform, min_excursion, max_gap):
+    """Find complete trough–peak–trough cycles within continuous observations."""
+    cycles = []
     good = np.flatnonzero(np.isfinite(waveform))
     cuts = np.flatnonzero((np.diff(good) != 1) | (np.diff(time[good]) > max_gap)) + 1
     for region in np.split(good, cuts):
         if len(region) < 3:
             continue
-        clock = time[region]
         trace = waveform[region]
         maxima = find_peaks(trace, prominence=min_excursion)[0]
         minima = find_peaks(-trace, prominence=min_excursion)[0]
         for left, right in pairwise(minima):
             inner = maxima[(maxima > left) & (maxima < right)]
-            if len(inner) != 1:
-                continue
-            middle = inner[0]
-            phase[region[left : right + 1]] = np.interp(
-                clock[left : right + 1],
-                clock[[left, middle, right]],
-                [0, np.pi, 2 * np.pi],
-            )
-            peaks.append(region[middle])
-            troughs.append(region[left])
-            periods.append(clock[right] - clock[left])
-    return phase, periods, np.asarray(peaks, dtype=int), np.asarray(troughs, dtype=int)
+            if len(inner) == 1:
+                cycles.append((region[left], region[inner[0]], region[right]))
+    return np.asarray(cycles, dtype=int).reshape(-1, 3)
 
 
-def cycle_score(time, reference, estimate, min_excursion):
+def cycle_landmarks(time, waveform, min_excursion, max_gap):
+    """Derive phase only inside full trough–peak–trough cycles."""
+    phase = np.full(len(time), np.nan)
+    troughs, peaks, ends = cycle_intervals(time, waveform, min_excursion, max_gap).T
+    for left, peak, right in zip(troughs, peaks, ends, strict=True):
+        phase[left : right + 1] = np.interp(
+            time[left : right + 1], time[[left, peak, right]], [0, np.pi, 2 * np.pi]
+        )
+    return phase, (time[ends] - time[troughs]).tolist(), peaks, troughs
+
+
+def cycle_score(time, reference, estimate, min_excursion, *, max_gap=REFERENCE_GAP_S):
     """Pair independent phase estimates on the original clock without filling gaps."""
     ref_phase, ref_periods, peaks, troughs = cycle_landmarks(
-        time, reference, min_excursion, REFERENCE_GAP_S
+        time, reference, min_excursion, max_gap
     )
-    phase, periods, _, _ = cycle_landmarks(
-        time, estimate, min_excursion, REFERENCE_GAP_S
-    )
+    phase, periods, _, _ = cycle_landmarks(time, estimate, min_excursion, max_gap)
     valid_ref = np.isfinite(ref_phase)
     common = valid_ref & np.isfinite(phase)
     mean_angle = (
