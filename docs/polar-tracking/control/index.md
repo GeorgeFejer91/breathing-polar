@@ -1403,6 +1403,23 @@ The bench design combines the two strip movements with a moving pulley. Two gaug
 
 **Sources.** [Reproduce the two-strip and matched-window comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_combined_linkage.py) · [Optical recordings and belt channel](https://pmc.ncbi.nlm.nih.gov/articles/PMC5404625/) · [Bench scoring instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-the-combined-strip-bench)
 
+### Can a chest-and-waist linkage preserve breath depth?
+
+**Plain language.** Combining movement around the chest and waist followed changes in breathing depth more closely than the chest alone. In a separate human archive with measured airflow, giving the waist three times the influence of the chest kept median within-breath correlation above **0.90** in normal, deep and fast breathing. The combination increased its output for all 18 held-out subjects whose measured breath volume increased in the deep-breathing trial. It recovered a median **94%** of their depth change. Chest alone recovered **156%** and waist alone **78%**.
+
+| Displacement on held-out recordings | Normal r | Deep r | Fast r |
+|---|---:|---:|---:|
+| Chest tape alone | 0.896 | 0.951 | 0.807 |
+| Waist tape alone | 0.968 | 0.946 | 0.872 |
+| Equal chest and waist | 0.946 | 0.967 | 0.929 |
+| 25% chest, 75% waist | 0.954 | 0.966 | 0.904 |
+
+**Technical calculation.** Use two circumference tapes and the airflow recorded during separate tests at zero set pressure. Choose the fixed transmission ratio on ten subjects and test it on twenty others. Set separate motion and reference scales from the initial 20 seconds of normal breathing. Integrate airflow within each complete breath and compare waveforms on the recorded clock. Measure excursion by how far the output moves between the reference breath onset and peak, and from peak to the next onset. The values above are medians across subjects of signed within-breath correlations.
+
+Using the reported 15 mm rotor and the current fixture's 15 mm range, a fourfold reduction gave at least 5° of setup motion and enough travel for the central 90% of the movement in all three trials for **15 of 20** held-out subjects. In that subset a modeled rotor delivered every **100 ms** kept correlation at **0.948** for normal breathing and **0.965** for deep breathing, with deep rise and fall gains of **0.93** and **0.92**. At the pilot's modeled **360 ms** delivery, those correlations were **0.894** and **0.915**. Fast breathing fell from **0.867** at 100 ms to **0.193** at 360 ms. At 100 ms, peak-based phase locking was **0.995** for normal breathing and **0.996** for deep breathing, with a median deep-breath peak delay of **0.33 seconds**. The archive used encoder tapes and airflow. The rotor and delivery timing were simulated. Testing the attachment, verifying high and low holds, and comparing against Vernier require physical recordings.
+
+**Sources.** [Original circumference and airflow recordings](https://doi.org/10.13026/25q9-y416) · [Reproduce the linkage and packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_circumference_linkage.py)
+
 ### Can a mount read outward chest movement relative to nearby points?
 
 **Plain language.** We modeled a mount with feet on the chest and a contact point between them. The contact turns the Polar as the chest bulges relative to the feet. This geometry rejects rigid movement of all the points together. The version chosen using both irregular breathing and holds followed ordinary breaths reasonably well in the optical recordings. During holds it could overshoot on release by about three times the motion measured at the belt.

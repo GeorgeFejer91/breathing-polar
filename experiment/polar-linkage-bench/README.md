@@ -135,3 +135,14 @@ relative timing and share of the motion in another. Let the gauges
 determine the actual extrema and durations. Enter the window under
 `waveforms` in the same protocol and keep the high and low plateaus in
 the report to check drift separately.
+
+The [chest-and-waist tape comparison](../../analysis/README.md#combine-chest-and-waist-circumference-against-airflow)
+also gives a candidate for the two-input rig. For a 25% chest and 75%
+waist mixture with a fourfold overall reduction, feed the equal-average
+pulley with one-eighth of the measured chest excursion at stage A and
+three-eighths of the waist excursion at stage B. A 16 mm chest-only or
+waist-only excursion would give 1 mm or 3 mm at the carriage. Measure A
+and B after those reductions and check both rises and falls. With the
+same motion, compare the effects of completed 100 and 360 ms packets
+when they are available. Record the full travel, including whether the
+physical neutral leaves room for high and low breaths.

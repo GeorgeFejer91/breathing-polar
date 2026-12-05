@@ -2013,6 +2013,68 @@ exercise across four separate recordings. On matched high holds it
 increased drift error and overshot release despite a small improvement
 in held level error. See the [matched tables and reference roles](../docs/polar-tracking/control/index.md#does-combining-two-strips-capture-more-of-each-breath).
 
+### Combine chest and waist circumference against airflow
+
+Download the three `processed-data/0cmH2O_*` CSV directories and
+`SHA256SUMS.txt` from [PhysioNet 1.0.0](https://doi.org/10.13026/25q9-y416).
+Keep the original directory layout. The command checks all 90 CSVs
+against the release manifest. Subjects breathed through a mask at zero
+set pressure, with separate normal, deep and panting recordings. Two
+rotary encoder tapes measured circumference at the armpits and waist.
+Airflow came from a separate calibrated venturi device.
+
+```powershell
+python analysis/benchmark_circumference_linkage.py <PhysioNet-root>
+```
+
+Compare chest alone, waist alone, and chest weights of 25%, 50%, or 75%
+with the remaining weight on the waist. The coefficients act on tape
+displacement in millimeters. Choose a combined ratio on the ten subjects
+whose IDs are divisible by three, maximizing the lowest median correlation
+across the three breathing styles. Score the frozen ratio on the other
+twenty. Use the first 20 s of normal breathing as setup, with the 5th–95th
+percentile span from each output and the airflow-derived volume calculated
+independently. The output needs only the tapes in setup. Keep each span
+fixed through later normal, deep and fast breaths.
+
+For scoring, integrate the recorded airflow between the archive's onset
+indices, starting each complete breath at zero. Skip cycles shorter than
+0.25 s or with a rise or fall below 5% of the reference setup span. Hold
+the reference peak time fixed when comparing rise and fall gains. Find
+the output maximum within that reference interval to score peak delay
+and peak phase locking. Report the median of per-breath signed correlations
+within each recording, then the median across recordings. A flat output
+has undefined correlation. The report counts those breaths in the gain
+denominator and gives separate counts for correlation and peak timing.
+These measures assess shape, excursion and timing within breaths.
+The data do not have independently marked high or low holds.
+
+The selected ratio was 25% chest and 75% waist. On held-out subjects,
+median r was 0.954, 0.966 and 0.904 for normal, deep and fast breathing.
+Chest alone reached 0.896, 0.951 and 0.807. When deep breaths had a larger
+airflow-derived rise than held-out normal breaths, the combined output
+rose more in 18 of 18 comparisons. Its median gain for that depth change
+was 0.944, compared with 1.556 for chest alone and 0.782 for waist alone.
+
+With a 15 mm rotor and a 15 mm total carriage range, a 4:1 reduction
+kept the widest central 90% of all three recordings inside the travel
+budget for 19/20 subjects and also gave at least 5° of modeled normal
+setup motion for 15/20. A 2:1 reduction met both checks in 12/20. These are
+within-trial span checks. Aligning the physical neutral and measuring
+extreme travel still require the fixture.
+
+On the matched 15-subject subset at 4:1, model gravity perpendicular to
+the axle of a stationary mount. At the end of each 10- or 36-sample
+packet, round the last sample's gravity components to whole milligravity
+units and convert back to angle. Hold that result until the next complete
+packet. Also test 0.25 s causal smoothing at 360 ms. Compare with the
+instantaneous displacement using the same breath windows after 0.36 s.
+The virtual rotor assumes ideal transmission without friction, motion
+noise or a travel stop and does not model display latency. No Polar or
+Vernier was recorded in this archive.
+
+[Reproduce the comparison](benchmark_circumference_linkage.py) · [PhysioNet recordings and protocol](https://doi.org/10.13026/25q9-y416)
+
 ### Compare relative outward chest movement with strip extension
 
 ```powershell
