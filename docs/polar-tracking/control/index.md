@@ -716,6 +716,27 @@ calculated offline on the original feedback waveform.
 
 **Sources.** [Breath periods, matching and final rests](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_uncued_breaths.py) · [Six recorded breaks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_rest_breaks.py)
 
+### Did the feedback speed up and slow down with the wearer?
+
+**Plain language.** Two traces can both have a median of 10 breaths a minute even
+if just one speeds up and slows down. The scorer now checks each measured
+pace change. In a simulation, the responsive signal followed **3 of 3**
+changes. The fixed-rate signal recovered **0 of 3** despite the same
+median breathing rate.
+
+**Technical calculation.** Match two consecutive complete breaths on the
+original timestamps for Vernier, emitted Polar and the display. Compare
+changes of at least one second in breath period. Keep each eligible
+Vernier change in the denominator when output is missing or its turns
+cannot be matched. In six later uncued blocks from the two pilots, live
+rest + gain recovered **1 of 65** changes and vibration-corrected tilt
+recovered **2 of 65**. On the reserved paced trials, vibration correction
+reached **r = 0.778** and phase locking of **0.933**. The archived trials
+used Vernier-driven feedback. Voluntary pace control with Polar-driven
+feedback still needs a wearer recording.
+
+**Sources.** [Pace change scoring and pilot comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-changes-in-uncued-pace)
+
 ### Can the wearer see movement past the display range?
 
 **Plain language.** The previous live meter stopped its dot at −1 and 2,

@@ -16,6 +16,20 @@ def stream(time, signal, clipped=None):
     return np.column_stack((time, signal, flags))
 
 
+def changing_pace_samples():
+    def breathing(time, troughs):
+        cycle = np.interp(time, troughs, np.arange(len(troughs)))
+        return 0.5 - 0.4 * np.cos(2 * np.pi * cycle)
+
+    troughs = [0, 6, 12, 16, 24, 30, 36, 42, 48]
+    reference, polar, display = (np.arange(48 * hz + 1) / hz for hz in (50, 25, 20))
+    return {
+        "vernier": stream(reference, breathing(reference, troughs)),
+        "polar": stream(polar + 0.12, breathing(polar, troughs)),
+        "display": stream(display, breathing(display, np.arange(0, 49, 6))),
+    }
+
+
 def paired_box_samples():
     time = np.arange(410) / 10
     blocks, reference = [], np.full(len(time), 0.5)
@@ -56,6 +70,89 @@ def paired_box_samples():
 
 
 class WearerControlTest(unittest.TestCase):
+    def test_native_pace_changes_distinguish_same_median_bpm(self):
+        samples = changing_pace_samples()
+        block = {
+            "name": "free",
+            "condition": "seated",
+            "start_s": 0,
+            "end_s": 48,
+            "score_cycles": True,
+        }
+        scores = score(samples, [block], settle=0.25, max_age=0.25, min_excursion=0.1)[
+            "blocks"
+        ][0]["waveforms"]
+        polar = scores["polar"]["cycle_scoring"]
+        display = scores["display"]["cycle_scoring"]
+        self.assertAlmostEqual(polar["reference_median_bpm"], 10)
+        self.assertAlmostEqual(display["estimated_median_bpm"], 10)
+        confirmed = polar["pace_changes"]
+        fixed = display["pace_changes"]
+        self.assertEqual((confirmed["eligible"], confirmed["recovered"]), (3, 3))
+        self.assertEqual((fixed["eligible"], fixed["recovered"]), (3, 0))
+        self.assertEqual(
+            [row["direction"] for row in confirmed["changes"]],
+            ["faster", "slower", "faster"],
+        )
+        np.testing.assert_allclose(
+            [row["output_period_change_s"] for row in confirmed["changes"]], [-2, 4, -2]
+        )
+        np.testing.assert_allclose(
+            [row["change_turn_delay_s"] for row in confirmed["changes"]], 0.12
+        )
+
+    def test_native_pace_change_reports_false_changes_when_reference_pace_is_steady(
+        self,
+    ):
+        samples = changing_pace_samples()
+        time = samples["vernier"][:, 0]
+        samples["vernier"][:, 1] = 0.5 - 0.4 * np.cos(2 * np.pi * time / 6)
+        phase = np.interp(
+            samples["polar"][:, 0] - 0.12,
+            [0, 6, 11.3, 18.7, 24, 30, 36, 42, 48],
+            np.arange(9),
+        )
+        samples["polar"][:, 1] = 0.5 - 0.4 * np.cos(2 * np.pi * phase)
+        block = {
+            "name": "free",
+            "condition": "seated",
+            "start_s": 0,
+            "end_s": 48,
+            "score_cycles": True,
+        }
+        scored = score(samples, [block], settle=0.25, max_age=0.25, min_excursion=0.1)[
+            "blocks"
+        ][0]
+        pace = scored["waveforms"]["polar"]["cycle_scoring"]["pace_changes"]
+        self.assertEqual(pace["eligible"], 0)
+        self.assertGreaterEqual(pace["unchanged_measurable"], 4)
+        self.assertEqual(pace["false_changes"], 2)
+
+    def test_missing_native_frame_keeps_reference_pace_opportunities_in_denominator(
+        self,
+    ):
+        samples = changing_pace_samples()
+        logged = samples["polar"]
+        index = np.searchsorted(logged[:, 0], 17.311)
+        samples["polar"] = np.insert(logged, index, [17.311, np.nan, 0], axis=0)
+        block = {
+            "name": "free",
+            "condition": "seated",
+            "start_s": 0,
+            "end_s": 48,
+            "score_cycles": True,
+        }
+        score_block = score(
+            samples, [block], settle=0.25, max_age=0.25, min_excursion=0.1
+        )["blocks"][0]
+        pace = score_block["waveforms"]["polar"]["cycle_scoring"]["pace_changes"]
+        self.assertEqual((pace["eligible"], pace["recovered"]), (3, 1))
+        self.assertEqual(
+            [row["outcome"] for row in pace["changes"]],
+            ["recovered", "output_unavailable", "output_unavailable"],
+        )
+        self.assertIsNone(pace["changes"][1]["output_period_change_s"])
+
     def test_paired_box_depth_compares_the_counterbalanced_attempts_at_the_cue(self):
         samples, blocks = paired_box_samples()
         result = score(samples, blocks, settle=0.25, max_age=0.2, min_excursion=0.1)

@@ -14,6 +14,7 @@ from benchmark_pilot_baselines import FAST, final_readouts, prepare_baselines
 from benchmark_repeat_setup import repeat_setup_readouts
 from polar_repeat_setup import HZ, MATCHED_TIMING, STRONG
 from reconstruct_pilot_feedback import ROOT, read_recording
+from respiratory_turns import ordered_pairs
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import find_peaks
 from scipy.stats import spearmanr
@@ -57,36 +58,6 @@ def turns(signal, spans, threshold, smooth_s, distance_s):
         np.asarray(troughs, int),
         np.asarray(cycles, int).reshape(-1, 3),
     )
-
-
-def ordered_pairs(reference, output, time, tolerance_s):
-    """Maximize one-to-one matches then minimize their summed absolute time errors."""
-    n, m = len(reference), len(output)
-    count = np.zeros((n + 1, m + 1), dtype=int)
-    error = np.zeros_like(count, dtype=float)
-    step = np.zeros_like(count)
-    for i, a in enumerate(reference, 1):
-        for j, b in enumerate(output, 1):
-            choices = [
-                (count[i - 1, j], -error[i - 1, j], 1),
-                (count[i, j - 1], -error[i, j - 1], 2),
-            ]
-            delta = round(abs(time[a] - time[b]), 9)
-            if delta <= tolerance_s:
-                choices.append(
-                    (count[i - 1, j - 1] + 1, -error[i - 1, j - 1] - delta, 3)
-                )
-            count[i, j], neg_error, step[i, j] = max(choices)
-            error[i, j] = -neg_error
-    result = {}
-    i, j = n, m
-    while i and j:
-        kind = step[i, j]
-        if kind == 3:
-            result[reference[i - 1]] = output[j - 1]
-        i -= kind != 2
-        j -= kind != 1
-    return result
 
 
 def event_scores(reference, output, time, common, tolerance_s):

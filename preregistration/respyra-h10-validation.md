@@ -233,8 +233,11 @@ Vernier, emitted Polar and actual display observations from one LabRecorder
 XDF on the qualified shared clock. Score one recording with the documented
 samples and events format. Use the export audit to verify that the
 blinded review and feedback samples came from the same XDF. Preserve
-rejected opportunities in the report. Use transition marks for hold release and
-separate cyclic windows for changes in pace.
+rejected opportunities in the report. Use transition marks for hold release.
+Keep a cyclic window open across a freely chosen pace change so both
+neighboring breaths can be compared on the recorded clock. Report the
+change in cycle length and timing at each matched turn along with median
+pace. [Free-pace scoring](../analysis/README.md#score-changes-in-uncued-pace)
 [Operator markers and independent reference review](../analysis/README.md#record-and-review-wearer-control-events)
 [Synchronized XDF export](../analysis/README.md#prepare-a-wearer-control-xdf-for-scoring)
 [Wearer-control scoring](../analysis/README.md#score-a-wearer-directed-recording)

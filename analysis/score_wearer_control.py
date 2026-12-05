@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import COMPARISON_MODES
+from respiratory_turns import ordered_pairs
 from scipy.signal import find_peaks
 from wearer_control_identity import verify_scoring_recording
 
@@ -28,6 +29,8 @@ FLOAT_TOLERANCE = 1e-9
 ARRIVAL_FRACTION = 0.25
 SIGNED_HOLD_S = 4.0
 BOX_SEQUENCE_S = 16.0
+PACE_CHANGE_S = 1.0
+PACE_TURN_TOLERANCE_S = 1.0
 
 
 def load_samples(path):
@@ -149,6 +152,87 @@ def cycle_score(time, reference, estimate, min_excursion, *, max_gap=REFERENCE_G
         "estimated_median_bpm": float(60 / np.median(periods)) if periods else None,
         "peak_mae": float(np.mean(peaks_error)) if len(peaks_error) else None,
         "trough_mae": float(np.mean(troughs_error)) if len(troughs_error) else None,
+    }
+
+
+def native_pace_changes(time, reference_cycles, raw, min_excursion, max_age):
+    """Compare neighboring Vernier periods with cycles on native output timestamps."""
+    stamps, values, _ = raw.T
+    output_cycles = cycle_intervals(stamps, values, min_excursion, max_age)
+    troughs = ordered_pairs(
+        np.unique(reference_cycles[:, (0, 2)]),
+        np.unique(output_cycles[:, (0, 2)]),
+        time,
+        PACE_TURN_TOLERANCE_S,
+        output_time=stamps,
+    )
+    peaks = ordered_pairs(
+        reference_cycles[:, 1],
+        output_cycles[:, 1],
+        time,
+        PACE_TURN_TOLERANCE_S,
+        output_time=stamps,
+    )
+    actual_cycles = set(map(tuple, output_cycles))
+    changes = []
+    unchanged_measurable = false_changes = 0
+    for (a, high1, b), (shared, high2, c) in pairwise(reference_cycles):
+        if b != shared:
+            continue
+        before, after = float(time[b] - time[a]), float(time[c] - time[b])
+        change = after - before
+        first = (troughs.get(a), peaks.get(high1), troughs.get(b))
+        second = (troughs.get(b), peaks.get(high2), troughs.get(c))
+        matched = first in actual_cycles and second in actual_cycles
+        covered = continuous_output(raw, time[a], time[c], max_age)
+        output = None
+        if matched and covered:
+            i, j, k = first[0], first[2], second[2]
+            earlier, later = float(stamps[j] - stamps[i]), float(stamps[k] - stamps[j])
+            output = (earlier, later, float(stamps[j] - time[b]))
+        if abs(change) < PACE_CHANGE_S - FLOAT_TOLERANCE:
+            if output is not None:
+                unchanged_measurable += 1
+                false_changes += (
+                    abs(output[1] - output[0]) >= PACE_CHANGE_S - FLOAT_TOLERANCE
+                )
+            continue
+
+        output_change = None if output is None else output[1] - output[0]
+        if not covered:
+            outcome = "output_unavailable"
+        elif output is None:
+            outcome = "turns_unmatched"
+        elif abs(output_change) < PACE_CHANGE_S - FLOAT_TOLERANCE:
+            outcome = "change_below_minimum"
+        elif output_change * change < 0:
+            outcome = "reversed"
+        else:
+            outcome = "recovered"
+        changes.append(
+            {
+                "middle_trough_s": float(time[b]),
+                "end_s": float(time[c]),
+                "direction": "faster" if change < 0 else "slower",
+                "reference_period_before_s": before,
+                "reference_period_after_s": after,
+                "reference_period_change_s": change,
+                "output_period_before_s": None if output is None else output[0],
+                "output_period_after_s": None if output is None else output[1],
+                "output_period_change_s": output_change,
+                "change_turn_delay_s": None if output is None else output[2],
+                "outcome": outcome,
+            }
+        )
+    return {
+        "minimum_change_s": PACE_CHANGE_S,
+        "turn_tolerance_s": PACE_TURN_TOLERANCE_S,
+        "eligible": len(changes),
+        "measurable": sum(row["output_period_change_s"] is not None for row in changes),
+        "recovered": sum(row["outcome"] == "recovered" for row in changes),
+        "unchanged_measurable": unchanged_measurable,
+        "false_changes": false_changes,
+        "changes": changes,
     }
 
 
@@ -700,6 +784,11 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 results.append(result)
                 continue
             result["rest_gain_calibration_revision"] = int(revision[first])
+        score_cycles = block.get("score_cycles", False)
+        if score_cycles:
+            reference_cycles = cycle_intervals(
+                time[within], reference[within], min_excursion, REFERENCE_GAP_S
+            )
         for source, estimate in output.items():
             values = estimate[within]
             summary = waveform(reference[within], values)
@@ -715,9 +804,12 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             )
             if source == "display":
                 summary["logged_clipped_frames"] = int(np.count_nonzero(logged[:, 2]))
-            if block.get("score_cycles", False):
-                summary["cycle_scoring"] = cycle_score(
+            if score_cycles:
+                cycles = summary["cycle_scoring"] = cycle_score(
                     time[within], reference[within], values, min_excursion
+                )
+                cycles["pace_changes"] = native_pace_changes(
+                    time[within], reference_cycles, logged, min_excursion, max_age
                 )
             result["waveforms"][source] = summary
         for event in block.get("events", []):

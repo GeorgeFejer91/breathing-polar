@@ -6,6 +6,7 @@
 
 import argparse
 import json
+from collections import Counter
 from itertools import product
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from polar_repeat_setup import HZ, MAX_AGE
 from polar_signal_processing import ridge_coefficients
 from polar_vibration import REPLAY_RECIPE, describe, fit_tilt_lead, spectral_matrices
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT
+from score_wearer_control import REFERENCE_GAP_S, cycle_intervals, native_pace_changes
 from threadpoolctl import threadpool_limits
 from verify_rest_gain_live import incremental_parent
 
@@ -189,6 +191,59 @@ def report(data, replay, *, tilt_training=False):
     }
 
 
+def wearer_pace_report(data, replay):
+    """Apply the prospective turn scorer to the two frozen readouts on pilot rests."""
+    names = BASE, "vibration-corrected tilt"
+    minimum_excursion, max_age = 0.10, 0.25
+
+    def build(streams, timeline, parent, _tracker, settings):
+        return levels(
+            timeline,
+            streams,
+            parent,
+            settings,
+            tilt_training=True,
+            recipe=REPLAY_RECIPE,
+        )
+
+    pilots = read_pilots(data, replay, build, chronological=True)
+    reserved, rests = summarize(pilots, development=False, names=names)
+    totals = (
+        "eligible",
+        "measurable",
+        "recovered",
+        "unchanged_measurable",
+        "false_changes",
+    )
+    for column, name in enumerate(names):
+        counts = []
+        for rest in rests:
+            time = rest["time"]
+            reference = cycle_intervals(
+                time, rest["belt"], minimum_excursion, REFERENCE_GAP_S
+            )
+            raw = np.column_stack((time, rest["wave"][:, column], np.zeros_like(time)))
+            counts.append(
+                native_pace_changes(time, reference, raw, minimum_excursion, max_age)
+            )
+        summary = reserved[name]["uncued_pace"] = {
+            field: sum(row[field] for row in counts) for field in totals
+        }
+        summary["outcomes"] = dict(
+            Counter(change["outcome"] for row in counts for change in row["changes"])
+        )
+    return {
+        "clock": "reconstructed 10 Hz pilot clock",
+        "reserved_paced_trials": sum(
+            repeat >= 5 for paced, _ in pilots for repeat, _ in paced
+        ),
+        "later_uncued_blocks": len(rests),
+        "minimum_excursion": minimum_excursion,
+        "maximum_output_age_s": max_age,
+        "scores": reserved,
+    }
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--data", type=Path, default=ROOT / "data/xdf-csv")
@@ -198,11 +253,21 @@ if __name__ == "__main__":
         action="store_true",
         help="Use the recorded setup tilt 0.3 s ahead to fit the correction.",
     )
+    cli.add_argument(
+        "--wearer-pace",
+        action="store_true",
+        help="compare the two frozen live readouts with the wearer-control pace scorer",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
+        result = (
+            wearer_pace_report(args.data, args.replay)
+            if args.wearer_pace
+            else report(args.data, args.replay, tilt_training=args.tilt_training)
+        )
         print(
             json.dumps(
-                report(args.data, args.replay, tilt_training=args.tilt_training),
+                result,
                 indent=2,
                 allow_nan=False,
             )

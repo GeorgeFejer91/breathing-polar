@@ -1674,6 +1674,37 @@ trough error, cycle count and median pace. Compare successive
 wearer-chosen pace blocks directly. This scoring needs no metronome
 template. [Respiratory phase from waveform landmarks](https://journals.plos.org/ploscompbiol/article?id=10.1371%2Fjournal.pcbi.1014672)
 
+#### Score changes in uncued pace
+
+For `cycles` blocks, `cycle_scoring.pace_changes` also reports changes
+within a block. Compare two consecutive complete Vernier breaths. When
+their periods differ by at least one second, keep that change in the
+denominator. Match both peaks and all three troughs to consecutive
+output cycles using their original logged times. Match turns one-to-one
+within one second and check coverage across both breaths. A recovered
+change has the same direction and at least a one-second difference in
+output period. The report retains the two periods, the direction and
+the delay of the middle trough, and distinguishes missing output from
+unmatched or incorrect turns. It also reports how often an otherwise
+matched output changed pace while Vernier's change was below threshold.
+
+A synthetic signal with three pace changes recovered all three. A
+constant-rate signal with the same median 10 breaths per minute recovered
+none. On the archived pilots, six later uncued blocks contained 65
+qualifying changes with the prospective scorer's 0.10-span minimum
+excursion and the reconstructed 10 Hz clock. Live rest + gain recovered
+1, and vibration-corrected tilt recovered 2. They supplied complete
+matched turns for only 1 and 3 of the 65 changes. The rest were unmatched
+despite continuous output across the two reference breaths. The vibration-corrected
+estimate's signed waveform r was 0.778 on the 24 reserved paced trials,
+with phase locking of 0.933 and rise/fall gains of 0.991/1.006. Testing
+voluntary control requires a new recording with measured screen times
+and a record of the wearer's intended changes.
+
+```powershell
+uv run analysis/benchmark_packet_coupling.py --wearer-pace
+```
+
 The CLI has been exercised on an existing paced replay export and on
 synthetic logs with known clipping, half-gain, reversals, pace changes
 and missing output. An actual wearer-directed recording with display
