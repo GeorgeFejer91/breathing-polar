@@ -12,7 +12,14 @@ from test_polar_voluntary_tracker import anchor, axes
 
 
 class CombinerBenchTests(unittest.TestCase):
-    def run_fixture(self, fault=None, waveform_excursion=None, *, capstan_ratio=None):
+    def run_fixture(
+        self,
+        fault=None,
+        waveform_excursion=None,
+        *,
+        capstan_ratio=None,
+        compare_packets=False,
+    ):
         radius = 15.0
         setup_mm = [-3, 0, 3]
         calibration = ThreeLevelCalibration.fit(*(anchor(x / radius) for x in setup_mm))
@@ -116,6 +123,36 @@ class CombinerBenchTests(unittest.TestCase):
                 if waveform_excursion is not None
                 else {}
             )
+            comparison_stream = b""
+            comparison_setup = {}
+            if compare_packets:
+                modes = (
+                    "polar_direct",
+                    "polar_packet_lead",
+                    "polar_packet_short",
+                    "polar_packet_short_lead",
+                )
+                level = np.asarray(rows)[:, 0]
+                peer = np.column_stack(
+                    (level + 0.15, level, level - 0.10, level + 0.20)
+                )
+                if fault == "paired_dropout":
+                    peer[100, 2] = np.nan
+                comparison_setup = {
+                    "comparison_source_id": "bench-packet-variants",
+                    "packet_short_check": {
+                        "feedback_mapping": modes[1],
+                        "comparison_channels": list(modes),
+                    },
+                }
+                comparison_stream = xdf_stream(
+                    4,
+                    "PolarControlComparison",
+                    "bench-packet-variants",
+                    modes,
+                    ticks,
+                    peer,
+                )
             setup.write_text(
                 json.dumps(
                     {
@@ -125,6 +162,7 @@ class CombinerBenchTests(unittest.TestCase):
                         },
                         "calibration": asdict(calibration),
                         "min_anchor_gap_deg": 2.5,
+                        **comparison_setup,
                     }
                 )
             )
@@ -163,6 +201,7 @@ class CombinerBenchTests(unittest.TestCase):
                     2, "PolarControl", "bench-polar", OUTLET_LABELS, ticks, rows
                 )
                 + xdf_stream(3, TRAVEL_TYPE, "gauges", labels, ticks + 0.03, gauge)
+                + comparison_stream
             )
             result = score_xdf(
                 xdf,
@@ -177,6 +216,36 @@ class CombinerBenchTests(unittest.TestCase):
                 quiet_mm=0.05,
             )
         return result
+
+    def test_packet_variants_score_against_the_same_carriage_and_report_the_active_branch(
+        self,
+    ):
+        result = self.run_fixture(capstan_ratio=4, compare_packets=True)
+        comparison = result["packet_comparison"]
+        self.assertEqual(comparison["feedback_mapping"], "polar_packet_lead")
+        self.assertEqual(
+            set(comparison["alternatives"]),
+            {"polar_direct", "polar_packet_short", "polar_packet_short_lead"},
+        )
+        alternate = comparison["alternatives"]["polar_packet_short_lead"]
+        self.assertAlmostEqual(
+            alternate["box_holds"][0]["polar_mm"] - result["box_holds"][0]["polar_mm"],
+            1.2,
+        )
+        self.assertEqual(
+            alternate["box_holds"][0]["carriage_mm"],
+            result["box_holds"][0]["carriage_mm"],
+        )
+        self.assertAlmostEqual(
+            alternate["box_holds"][0]["first_second_tracking_p95_mm"], 1.2
+        )
+        self.assertAlmostEqual(
+            alternate["box_holds"][0]["last_second_tracking_p95_mm"], 1.2
+        )
+
+    def test_packet_variants_require_a_shared_dropout_mask(self):
+        with self.assertRaisesRegex(ValueError, "dropout mask"):
+            self.run_fixture("paired_dropout", compare_packets=True)
 
     def test_five_gauges_isolate_lost_movement_from_an_intact_carriage(self):
         result = self.run_fixture(capstan_ratio=4)

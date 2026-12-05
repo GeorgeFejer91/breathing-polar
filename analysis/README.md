@@ -2696,6 +2696,15 @@ drift minus predicted drift. Each comparison requires paired gauge
 coverage. If the waist gauge drops out, the chest capstan comparison
 can still be scored.
 
+For recordings made with [all four packet readouts](#compare-shorter-packet-readouts-in-a-live-recording),
+record the comparison outlet with the gauge stream. The scorer names the
+displayed branch and scores the other three against the same independently
+measured carriage and input windows. A qualified box hold reports the
+95th percentile of absolute Polar-to-carriage error separately in its
+first and last seconds. This uses the latest already-emitted Polar level
+at each paired gauge timestamp and the same maximum gap as the waveform
+scores. Missing coverage leaves the affected second unscored.
+
 [Bench scorer](check_polar_combiner.py) · [LSL clock synchronization](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
 
 ### Test frozen chest tilt against radar across postures
@@ -3218,6 +3227,36 @@ term reached +0.25 on rises and −0.25 on falls. Both branches settled at
 1.6 s dropout and resumed at 0.50. These checks cover known sensor input.
 Wearer-directed H10–Vernier validation still requires independent paired
 hold, depth and pace observations. [Development protocol](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+
+### Compare shorter packet readouts in a live recording
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --short-packet-comparison --csv session-polar.csv --feedback-mapping polar_packet_short_lead
+```
+
+Keep the same three Polar-only setup anchors for all four readouts.
+Record `respyra_polar_control` and `respyra_polar_comparison` in
+LabRecorder, with the independent measurement and marker streams.
+The comparison stream contains `polar_direct`, `polar_packet_lead`,
+`polar_packet_short`, and `polar_packet_short_lead`, in that order.
+The mapping flag selects the displayed value. The setup JSON records
+the choice, and all four values share each emission tick.
+
+At 200 Hz, the short direct readout averages the last six confirmed
+samples. The short prediction also checks the preceding two groups
+of six. If both changes point the same way, it uses the smaller
+slope times packet age plus 15 ms. The correction stays within a
+quarter of the setup excursion. The underlying level extrapolates
+past the setup anchors and a stable input clears the trend. The same
+implementation runs the [modeled mount replay](#replay-the-weighted-mount-through-the-live-packet-tracker).
+
+A 200 Hz software loopback with variable-size notifications exercised
+the actual OSC and LSL interfaces. All four outputs held the same
+high, middle and low levels, blanked during an injected dropout and
+recovered together. The [bench scorer](#score-the-combined-strip-bench)
+and [wearer-recording export](#prepare-a-wearer-control-xdf-for-scoring)
+check the original ticks and require the selected output and dropout
+masks to match before scoring alternative readouts.
 
 ### Compare magnitude correction during live tracking
 

@@ -145,6 +145,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             "hold_stable",
             "rest_gain",
             "vibration",
+            "packet_short",
         )
         or "comparison_channels" in setup
     )
@@ -153,7 +154,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             "The sidecar comparison channels disagree with the recorded mode"
         )
     chosen = setup["feedback_mapping"]
-    # These modes publish two complete branches or mark the same tick missing in both.
+    # Packet comparison modes publish all branches or mark the same tick missing in all.
     corrected = mode in OSC_MODES or setup["corrected_calibration"] is not None
     expected = np.isfinite(polar)
     if (
@@ -167,6 +168,10 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             )
         )
         or (not corrected and (mode == "magnitude" or chosen == labels[1]))
+        or (
+            mode == "packet_short"
+            and np.any(np.isfinite(peer[:, 2:]) != expected[:, None])
+        )
         or not np.array_equal(peer[:, labels.index(chosen)], polar, equal_nan=True)
     ):
         raise ValueError(

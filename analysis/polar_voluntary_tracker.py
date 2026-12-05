@@ -28,14 +28,17 @@ COMPARISON_TYPE = "PolarControlComparison"
 COMPARISON_LEVELS = ("polar_direct", "polar_posture_corrected")
 MAGNITUDE_LEVELS = ("polar_direct", "polar_magnitude_corrected")
 PACKET_LEVELS = ("polar_direct", "polar_packet_lead")
+SHORT_PACKET_LEVELS = (*PACKET_LEVELS, "polar_packet_short", "polar_packet_short_lead")
+PACKET_MODES = ("packet", "packet_short")
 TWO_BREATH_LEVELS = TWO_BREATH_MODES["two_breath"]
 COMPARISON_MODES = {
     "posture": COMPARISON_LEVELS,
     "magnitude": MAGNITUDE_LEVELS,
     "packet": PACKET_LEVELS,
+    "packet_short": SHORT_PACKET_LEVELS,
     **TWO_BREATH_MODES,
 }
-OSC_MODES = ("packet", *TWO_BREATH_MODES)
+OSC_MODES = (*PACKET_MODES, *TWO_BREATH_MODES)
 MAGNITUDE_CAPTURE_S = 20
 MAGNITUDE_GROUP_S = 0.36
 MAGNITUDE_SMOOTHING_S = 0.65
@@ -538,7 +541,7 @@ def main(args):
                 inlet,
                 pylsl.local_clock,
                 args.anchor_s,
-                contiguous=mode in ("magnitude", "packet"),
+                contiguous=mode in ("magnitude", *PACKET_MODES),
             )
             levels.append(readings)
         comparison = summary = None
@@ -601,10 +604,13 @@ def main(args):
                     correction=correction,
                 ),
             )
-        elif mode == "packet":
+        elif mode in PACKET_MODES:
             calibration = ThreeLevelCalibration.fit(*levels)
             paired_readouts = tuple(
-                packet_mode.PacketReadout(calibration, sample_rate, lead=lead)
+                packet_mode.PacketReadout(
+                    calibration, sample_rate, lead=lead, short=short
+                )
+                for short in ((False, True) if mode == "packet_short" else (False,))
                 for lead in (False, True)
             )
             default_mapping = PACKET_LEVELS[0]
@@ -623,6 +629,13 @@ def main(args):
                 "smoothing_s": packet_mode.SMOOTHING_S,
                 "max_age_s": packet_mode.MAX_AGE_S,
             }
+            if mode == "packet_short":
+                summary.update(
+                    comparison_channels=list(SHORT_PACKET_LEVELS),
+                    short_average_s=paired_readouts[-1].short_block_s,
+                    short_trend_blocks=packet_mode.SHORT_BLOCKS,
+                    short_advance_s=paired_readouts[-1].short_block_s / 2,
+                )
         else:
             readout = CausalReadout(ThreeLevelCalibration.fit(*levels), sample_rate)
         if mode is not None:
@@ -663,7 +676,7 @@ def main(args):
                 args.csv.open("x", newline="", encoding="utf-8", buffering=1)
             )
             packet_log = None
-            if mode == "packet":
+            if mode in PACKET_MODES:
                 packet_file = stack.enter_context(
                     packet_path.open("x", newline="", encoding="utf-8", buffering=1)
                 )
@@ -718,6 +731,13 @@ def arguments(argv=None):
         help="optional minimum angle between each adjacent pair of setup levels",
     )
     modes = cli.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--short-packet-comparison",
+        dest="comparison_mode",
+        action="store_const",
+        const="packet_short",
+        help="record the shorter packet readouts alongside the existing two",
+    )
     modes.add_argument(
         "--two-breath-setup",
         dest="comparison_mode",
@@ -807,10 +827,7 @@ def arguments(argv=None):
     )
     args = cli.parse_args(argv)
     if args.osc_acc_address is not None:
-        if args.osc_acc_rate is None or args.comparison_mode not in (
-            None,
-            *TWO_BREATH_MODES,
-        ):
+        if args.osc_acc_rate is None or args.comparison_mode not in (None, *OSC_MODES):
             cli.error(
                 "OSC packet comparison needs --osc-acc-rate and its packet or two-breath setup"
             )
@@ -825,6 +842,8 @@ def arguments(argv=None):
         args.comparison_mode = args.comparison_mode or "packet"
     elif args.comparison_mode in TWO_BREATH_MODES:
         cli.error("Two-breath comparisons require --osc-acc-address and --osc-acc-rate")
+    elif args.comparison_mode == "packet_short":
+        cli.error("--short-packet-comparison requires --osc-acc-address and --osc-acc-rate")
     elif args.osc_acc_rate is not None or args.osc_port is not None:
         cli.error("--osc-acc-rate and --osc-port require --osc-acc-address")
     requested = args.feedback_mapping

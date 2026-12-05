@@ -29,7 +29,7 @@ from benchmark_linkage_headroom import CHEST_WEIGHT, prepare, range_result, setu
 from benchmark_optical_linkage import transmitted_travel
 from check_polar_linkage import level_to_mm
 from plan_combiner_bench import build_plan
-from polar_packet_readout import LIMIT, Packet, PacketReadout
+from polar_packet_readout import Packet, PacketReadout
 from polar_voluntary_tracker import ThreeLevelCalibration
 
 READOUTS = ("live direct", "live lead", "last 30 ms", "short lead")
@@ -58,14 +58,13 @@ def packet_outputs(travel, anchors, rate, count, phase, *, noise_mg=0):
     calibration = ThreeLevelCalibration.fit(
         *(np.repeat(a[None, :], 12, axis=0) for a in np.rint(gravity(anchors)))
     )
-    readers = [PacketReadout(calibration, rate, lead=lead) for lead in (False, True)]
+    readers = [
+        PacketReadout(calibration, rate, lead=lead, short=short)
+        for short in (False, True)
+        for lead in (False, True)
+    ]
     levels = np.full((len(ticks), len(READOUTS)), np.nan)
     index = 0
-    short_average_s = 0.030
-    tail = round(short_average_s * rate)
-    fast_level = np.nan
-    fast_speed = 0.0
-    fast_receipt = 0.0
     for row, tick in enumerate(ticks):
         while index < len(stamps) and stamps[index] <= tick:
             end = ends[index] + 1
@@ -74,26 +73,11 @@ def packet_outputs(travel, anchors, rate, count, phase, *, noise_mg=0):
             )
             for reader in readers:
                 reader.observe_packet(packet)
-            if index:
-                blocks = packet.xyz_mg[-3 * tail :].reshape(3, tail, 3).mean(axis=1)
-                short_levels = calibration.levels(blocks)
-                first, second = np.diff(short_levels)
-                fast_level = short_levels[-1]
-                fast_speed = (
-                    np.copysign(min(abs(first), abs(second)), second) / short_average_s
-                    if first * second > 0
-                    else 0.0
-                )
-                fast_receipt = packet.received_s
             index += 1
         emitted = [reader.step(tick / NS) for reader in readers]
-        # All three traces use the same confirmed packet availability and freshness.
-        if emitted[0] is not None:
-            age = tick / NS - fast_receipt
-            adjustment = np.clip(
-                (age + short_average_s / 2) * fast_speed, -LIMIT, LIMIT
-            )
-            levels[row] = (*emitted, fast_level, fast_level + adjustment)
+        # All four traces use the same confirmed packet availability and freshness.
+        if all(value is not None for value in emitted):
+            levels[row] = emitted
     return ticks / NS, levels
 
 

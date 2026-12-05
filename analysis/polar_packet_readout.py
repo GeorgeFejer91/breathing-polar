@@ -10,6 +10,8 @@ import numpy as np
 
 AVERAGE_S = 0.12
 SMOOTHING_S = 0.12
+SHORT_AVERAGE_S = 0.03
+SHORT_BLOCKS = 3
 MAX_AGE_S = 0.75
 ADVANCE_S = 0.2
 LIMIT = 0.25
@@ -175,15 +177,20 @@ class PolarOscInlet:
 
 
 class PacketReadout:
-    """Same fixed level in both branches. Only the optional slope term is bounded."""
+    """Track a fixed level from complete packets with optional slope correction."""
 
-    def __init__(self, calibration, sample_rate, *, lead):
+    def __init__(self, calibration, sample_rate, *, lead, short=False):
         if not np.isfinite(sample_rate) or sample_rate <= 0:
             raise ValueError("The configured ACC sample rate must be positive")
         self.calibration = calibration
         self.sample_rate = sample_rate
         self.lead = lead
+        self.short = short
+        self.short_count = max(1, round(SHORT_AVERAGE_S * sample_rate))
+        self.short_block_s = self.short_count / sample_rate
         self.window = max(1, round(AVERAGE_S * sample_rate))
+        if short:
+            self.window = max(self.window, SHORT_BLOCKS * self.short_count)
         self.history = deque(maxlen=HISTORY)
         self.received = None
         self.cadence = PacketCadence(sample_rate)
@@ -212,6 +219,25 @@ class PacketReadout:
         self.received = packet.received_s
         self.recent = np.concatenate((self.recent, packet.xyz_mg))[-self.window :]
         if len(self.recent) < self.window:
+            return
+        if self.short:
+            blocks = (
+                self.recent[-SHORT_BLOCKS * self.short_count :]
+                .reshape(SHORT_BLOCKS, self.short_count, 3)
+                .mean(axis=1)
+            )
+            if np.any(np.linalg.norm(blocks, axis=1) <= 1e-8):
+                self._reset()
+                return
+            self.average = blocks[-1]
+            if self.lead:
+                first, second = np.diff(self.calibration.levels(blocks))
+                self.slope = (
+                    np.copysign(min(abs(first), abs(second)), second)
+                    / self.short_block_s
+                    if first * second > 0
+                    else 0.0
+                )
             return
         average = self.recent.mean(axis=0)
         if np.linalg.norm(average) <= 1e-8:
@@ -244,6 +270,12 @@ class PacketReadout:
             return None
         if self.average is None:
             return None
+        if self.short:
+            level = self.calibration.level(self.average)
+            adjustment = np.clip(
+                (age + self.short_block_s / 2) * self.slope, -LIMIT, LIMIT
+            )
+            return float(level + adjustment)
         if self.smoothed is None:
             self.smoothed = self.average.copy()
         else:

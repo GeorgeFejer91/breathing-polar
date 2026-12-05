@@ -1598,7 +1598,14 @@ are modeled packets and carriage positions. The archives supply tape,
 airflow and aeration signals. The physical mount still needs tests
 against Vernier and independently verified holds.
 
-**Sources.** [Reproduce packet timing, gains and holds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-the-weighted-mount-through-the-live-packet-tracker) · [Measured H10 packet size at 200 Hz](https://arxiv.org/html/2611.30774v1#S2.SS1)
+The shorter prediction is available in the live comparison. One
+recording can capture all four readouts on the same display ticks.
+In a 200 Hz software loopback they retained the same high, middle,
+and low levels and recovered together after a simulated dropout.
+The physical bench scorer reports entry and final height error
+against the same carriage measurements.
+
+**Sources.** [Reproduce packet timing, gains and holds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-the-weighted-mount-through-the-live-packet-tracker) · [Record all four readouts](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-shorter-packet-readouts-in-a-live-recording) · [Measured H10 packet size at 200 Hz](https://arxiv.org/html/2611.30774v1#S2.SS1)
 
 ### Can one setup leave enough room for both shallow and deep breaths?
 

@@ -176,6 +176,12 @@ class WearerExportTest(unittest.TestCase):
                 corrected[25:end] = np.nan
                 corrected[end:] = first["median"] + 1.3 * (baseline[end:] - recent["median"])
             estimates = np.column_stack((baseline, corrected))
+            if mode == "packet_short":
+                estimates = np.column_stack(
+                    (estimates, baseline + 0.1, corrected + 0.1)
+                )
+                if source_fault == "short dropout":
+                    estimates[10, 2] = np.nan
             if mode == "vibration":
                 vibration = corrected + 0.04
                 vibration[10] = np.nan
@@ -216,6 +222,8 @@ class WearerExportTest(unittest.TestCase):
                 setup[f"{mode}_check"].update(
                     parameters={"normal_output_shift": -0.125}, static_level_radius_setup_spans=0.05
                 )
+            if mode == "packet_short":
+                setup[f"{mode}_check"]["comparison_channels"] = list(labels)
             if mode not in OSC_MODES:
                 setup[f"{mode}_check"]["corrected_calibration"] = (
                     {} if corrected_available else None
@@ -381,6 +389,17 @@ class WearerExportTest(unittest.TestCase):
 
     def test_packet_lead_scores_holds_with_one_shared_calibration(self):
         self.assert_comparison_scores_holds("packet")
+
+    def test_short_packet_mode_scores_all_four_on_the_same_hold_windows(self):
+        self.assert_comparison_scores_holds("packet_short")
+
+    def test_short_packet_export_rejects_dropouts_in_an_alternate_column(self):
+        labels = COMPARISON_MODES["packet_short"]
+        self.make_recording(
+            feedback=labels[-1], mode="packet_short", source_fault="short dropout"
+        )
+        with self.assertRaisesRegex(ValueError, "dropout mask"):
+            self.export()
 
     def test_two_breath_levels_score_the_same_holds_as_the_selected_gain(self):
         self.assert_comparison_scores_holds("two_breath")

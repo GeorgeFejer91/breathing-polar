@@ -455,6 +455,13 @@ at the actual start and end of each prompted window, including the box
 holds. The displayed clock times are positions in the command file.
 After the final window, confirm completion before stopping LabRecorder.
 
+To score all four packet readouts from one physical run, enable
+`--short-packet-comparison` in the
+[live tracker](../../analysis/README.md#compare-shorter-packet-readouts-in-a-live-recording)
+and include its `PolarControlComparison` stream in LabRecorder.
+The scorer compares their entry and final height against the same
+independently measured carriage position.
+
 ```powershell
 python analysis/plan_combiner_bench.py mark bench-4-to-1/plan.json bench-markers.csv
 python analysis/plan_combiner_bench.py windows bench-4-to-1/plan.json bench.xdf bench-windows.json --marker-source-id bench-markers --setup-mm -3 0 3 --clock-tolerance-s 0.005 --min-cycle-excursion-mm 0.5

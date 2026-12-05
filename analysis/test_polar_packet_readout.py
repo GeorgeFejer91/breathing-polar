@@ -41,12 +41,33 @@ def packet(sensor_s, receipt_s, level, n=36):
     return Packet(DEVICE_START_NS + round(sensor_s * 1e9), receipt_s, gravity(level, n))
 
 
-def readout(lead=True, rate=100):
+def readout(lead=True, rate=100, **options):
     model = ThreeLevelCalibration.fit(gravity(0), gravity(0.5), gravity(1))
-    return PacketReadout(model, rate, lead=lead)
+    return PacketReadout(model, rate, lead=lead, **options)
 
 
 class PacketReadoutTest(unittest.TestCase):
+    def test_short_branch_tracks_recent_rise_then_retains_an_over_range_hold(self):
+        direct, lead = (readout(mode, rate=200, short=True) for mode in (False, True))
+        ramp = np.vstack(
+            (gravity(0.6, 18), gravity(0.8, 6), gravity(1.0, 6), gravity(1.2, 6))
+        )
+        for observer in (direct, lead):
+            observer.observe_packet(packet(0, 100, 0.5))
+            observer.observe_packet(Packet(DEVICE_START_NS + 180_000_000, 100.18, ramp))
+        self.assertAlmostEqual(direct.step(100.18), 1.2)
+        self.assertAlmostEqual(lead.step(100.18), 1.3)
+        self.assertAlmostEqual(lead.step(100.23), 1.2 + LIMIT)
+
+        for observer in (direct, lead):
+            observer.observe_packet(packet(0.36, 100.36, 1.4))
+            self.assertAlmostEqual(observer.step(100.7), 1.4)
+            self.assertIsNone(observer.step(101.15))
+            observer.observe_packet(packet(1.8, 101.8, -0.5))
+            self.assertIsNone(observer.step(101.8))
+            observer.observe_packet(packet(1.98, 101.98, -0.5))
+            self.assertAlmostEqual(observer.step(101.98), -0.5)
+
     def test_exact_framing_and_malformed_datagrams(self):
         # Reference byte layout from the publisher's OSC big-endian scalar writer.
         native = bytes.fromhex(

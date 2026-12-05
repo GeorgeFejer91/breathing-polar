@@ -10,7 +10,8 @@ from pathlib import Path
 
 import numpy as np
 from check_polar_linkage import EDGE_S, HOLD_S, fixture_emissions, level_to_mm
-from export_wearer_control import recorded_stream
+from export_wearer_control import check_comparison, recorded_stream
+from polar_voluntary_tracker import COMPARISON_TYPE, SHORT_PACKET_LEVELS
 from pyxdf import load_xdf
 from score_wearer_control import cycle_intervals, cycle_score, observed_at, waveform
 from stream_combiner_gauges import CAPSTAN_LABELS, TRAVEL_LABELS, TRAVEL_TYPE
@@ -326,6 +327,16 @@ def waveform_windows(windows, time, readings, polar, min_excursion, max_gap):
     return results
 
 
+def tracking_error_p95(time, error, start, stop, max_gap):
+    selected = (time >= start) & (time < stop) & np.isfinite(error)
+    if (
+        selected.sum() < 3
+        or np.max(np.diff(np.r_[start, time[selected], stop])) > max_gap
+    ):
+        return None
+    return float(np.quantile(np.abs(error[selected]), 0.95))
+
+
 def capstan_windows(windows, transfers, time, settle, max_gap, quiet_mm):
     results = []
     for window in windows:
@@ -482,6 +493,8 @@ def score_combiner(
     }
     if "reversals" in protocol:
         result["reversals"] = reversal_scores(settled, protocol["reversals"], repeat_mm)
+    if "box_holds" in protocol or "waveforms" in protocol:
+        observed = observed_at(np.column_stack((emitted, polar)), time, max_gap)
     if "box_holds" in protocol:
         holds = plateaus(
             intervals(protocol, "box_holds", setup_end, 0),
@@ -492,12 +505,21 @@ def score_combiner(
             0,
             max_gap,
         )
+        error = observed - travel[:, 2]
         for hold in holds:
-            hold["duration_s"] = hold["end_s"] - hold["start_s"]
+            start, end = hold["start_s"], hold["end_s"]
+            hold["duration_s"] = end - start
             hold["verified_input_hold"] = (
                 hold["duration_s"] >= HOLD_S - 1e-8
                 and hold.get("input_mean_range_mm", np.inf) <= quiet_mm
             )
+            if hold["verified_input_hold"]:
+                hold["first_second_tracking_p95_mm"] = tracking_error_p95(
+                    time, error, start, start + 1, max_gap
+                )
+                hold["last_second_tracking_p95_mm"] = tracking_error_p95(
+                    time, error, end - 1, end, max_gap
+                )
         result["box_holds"] = holds
     if "waveforms" in protocol:
         try:
@@ -508,7 +530,6 @@ def score_combiner(
             raise ValueError("Set a positive min_cycle_excursion_mm")
         if not protocol["waveforms"]:
             raise ValueError("Provide at least one waveform window")
-        observed = observed_at(np.column_stack((emitted, polar)), time, max_gap)
         result["min_cycle_excursion_mm"] = excursion
         result["waveforms"] = waveform_windows(
             intervals(protocol, "waveforms", setup_end, 0),
@@ -536,11 +557,18 @@ def score_xdf(
     if capstan_ratio is not None and capstan_ratio not in (2, 3, 4):
         raise ValueError("Capstan ratio must be 2, 3 or 4")
     protocol = json.loads(protocol_path.read_bytes())
+    setup = json.loads(setup_path.read_bytes())
+    packet_setup = setup.get("packet_short_check")
+    selectors = [{"type": "PolarControl"}, {"type": TRAVEL_TYPE}]
+    if packet_setup is not None:
+        selectors.append(
+            {"type": COMPARISON_TYPE, "source_id": setup["comparison_source_id"]}
+        )
     streams, _ = load_xdf(
         str(xdf),
         synchronize_clocks=False,
         dejitter_timestamps=False,
-        select_streams=[{"type": "PolarControl"}, {"type": TRAVEL_TYPE}],
+        select_streams=selectors,
     )
     emitted, level, setup_end, calibration, metadata = fixture_emissions(
         streams, setup_path, tolerance
@@ -560,6 +588,29 @@ def score_xdf(
     }
     if capstan_ratio is not None:
         result["capstans"] = capstan_diagnostics(time, travel, capstan_ratio, result)
+    if packet_setup is not None:
+        peer_time, peer, _, peer_error = recorded_stream(
+            streams,
+            COMPARISON_TYPE,
+            SHORT_PACKET_LEVELS,
+            tolerance,
+            setup["comparison_source_id"],
+        )
+        comparison = check_comparison(
+            emitted, level, peer_time, peer, packet_setup, "packet_short", tolerance
+        )
+        selected = comparison["feedback_mapping"]
+        result["packet_comparison"] = {
+            **comparison,
+            "comparison_clock_fit_max_residual_s": peer_error,
+            "alternatives": {
+                name: score_combiner(
+                    time, travel[:, :3], emitted, branch, protocol, setup_end, **scoring
+                )
+                for name, branch in zip(SHORT_PACKET_LEVELS, peer.T, strict=True)
+                if name != selected
+            },
+        }
     return result
 
 
