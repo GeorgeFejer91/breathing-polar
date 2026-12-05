@@ -391,6 +391,36 @@ skipped. Check accepted cadence and gaps before using timing scores.
 The serial request reads the gauges and leaves stage control to its
 own program. [Serial framing and timeouts](https://pyserial.readthedocs.io/en/latest/pyserial_api.html#serial.Serial.read_until)
 
+### Record the raw tape inputs with the three displacement gauges
+
+For a run through the capstans, place two independent gauges on the raw
+chest and waist tape pulls, before the capstans. Set each tape gauge to
+zero at the middle setup position. Outward tape movement is positive.
+Stage and carriage readings are positive downward. Use the same
+carriage datum and stage zeros as in the three-gauge setup.
+
+Use the same fresh measurement request for all five gauges. Append
+`raw_chest_mm` and `raw_waist_mm` to the three displacement channels,
+in that order. Here is a reply with the waist tape measurement missing.
+
+```text
+READ,718421006
+718421006,-3.2000,1.4000,0.0600,25.6000,NA
+```
+
+```powershell
+uv run analysis/stream_combiner_gauges.py COM5 travel-audit.csv --source-id bench-gauges --hz 100 --max-roundtrip-ms 10 --raw-tapes
+```
+
+Keep all five readings in one `PolarLinkageTravel` stream so the
+capstan inputs and outputs share a sample timestamp. Use
+`--capstan-ratio 4` on the scorer for a 4:1 run, or provide the
+installed ratio of 2 or 3. Check how closely the independent tape
+gauges, stage gauges, carriage and Polar readout follow each reversal
+and retain each held position. The sensor reader still needs to
+demonstrate fresh acquisition of all five gauges within the
+request window. [Scoring instructions](../../analysis/README.md#score-the-combined-strip-bench)
+
 ### Run the same motion program at each ratio
 
 From the repository root, generate a fresh plan for each reduction.
@@ -411,6 +441,11 @@ In each box cycle, increasing movement, the high hold, decreasing
 movement and the low hold each take four seconds. The high and low
 carriage targets are ±4 mm at every ratio. The small reversal sizes
 are 0.5 mm of combined tape motion divided by the selected reduction.
+If the actuators drive the raw tapes, convert the commanded stage
+positions `A` and `B` using chest `−2 R A` and waist `−2 R B / 3`,
+where `R` is the installed ratio. Confirm actuator stroke and speed
+against those converted commands. Record the actual tape movement
+with the gauges before the capstans.
 
 Start the guided marker process and add its `WearerMarkers` outlet to
 LabRecorder, along with `PolarControl` and `PolarLinkageTravel`. Use the

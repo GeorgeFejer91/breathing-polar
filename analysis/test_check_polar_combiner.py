@@ -12,7 +12,7 @@ from test_polar_voluntary_tracker import anchor, axes
 
 
 class CombinerBenchTests(unittest.TestCase):
-    def run_fixture(self, fault=None, waveform_excursion=None):
+    def run_fixture(self, fault=None, waveform_excursion=None, *, capstan_ratio=None):
         radius = 15.0
         setup_mm = [-3, 0, 3]
         calibration = ThreeLevelCalibration.fit(*(anchor(x / radius) for x in setup_mm))
@@ -53,7 +53,34 @@ class CombinerBenchTests(unittest.TestCase):
             distorted = 0.65 * motion_wave(time - 1.15)
             carriage[wave] = distorted if fault == "mechanical_wave" else expected
             measured_travel[wave] = distorted if fault == "h10_wave" else carriage[wave]
+        labels = TRAVEL_LABELS
         gauge = np.column_stack((a, b, carriage))
+        capstan_protocol = {}
+        if capstan_ratio is not None:
+            labels += ("raw_chest_mm", "raw_waist_mm")
+            raw_chest = -2 * capstan_ratio * a / 0.6
+            raw_waist = -2 * capstan_ratio * b / 3
+            if fault == "capstan_drift":
+                raw_chest[early] = -2 * capstan_ratio * 4
+                relaxation = early * 0.2 * np.clip((ticks - starts[1]) / 6, 0, 1)
+                gauge[:, 0] -= relaxation
+                gauge[:, 2] -= relaxation / 2
+                measured_travel -= relaxation / 2
+            if fault == "waist_dropout":
+                raw_waist[early] = np.nan
+            gauge = np.column_stack((gauge, raw_chest, raw_waist))
+            capstan_protocol = {
+                "reversals": [
+                    {"approach": 0, "from": 1, "to": 2, "input": "A", "direction": -1}
+                ],
+                "box_holds": [
+                    {
+                        "start_s": starts[1] + 1.25,
+                        "end_s": starts[1] + 5.25,
+                        "condition": "high",
+                    }
+                ],
+            }
         if fault == "gauge_dropout":
             gauge[(sweep_start + 1 <= ticks) & (ticks < sweep_start + 2)] = np.nan
         if fault == "no_carriage_wave":
@@ -105,6 +132,7 @@ class CombinerBenchTests(unittest.TestCase):
                 json.dumps(
                     {
                         "setup_mm": setup_mm,
+                        **capstan_protocol,
                         **waveform_protocol,
                         "plateaus": [
                             {
@@ -134,9 +162,7 @@ class CombinerBenchTests(unittest.TestCase):
                 + xdf_stream(
                     2, "PolarControl", "bench-polar", OUTLET_LABELS, ticks, rows
                 )
-                + xdf_stream(
-                    3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, ticks + 0.03, gauge
-                )
+                + xdf_stream(3, TRAVEL_TYPE, "gauges", labels, ticks + 0.03, gauge)
             )
             result = score_xdf(
                 xdf,
@@ -144,12 +170,38 @@ class CombinerBenchTests(unittest.TestCase):
                 windows,
                 "gauges",
                 0.005,
+                capstan_ratio=capstan_ratio,
                 settle=1.25,
                 max_gap=0.25,
                 repeat_mm=0.05,
                 quiet_mm=0.05,
             )
         return result
+
+    def test_five_gauges_isolate_lost_movement_from_an_intact_carriage(self):
+        result = self.run_fixture(capstan_ratio=4)
+        capstans = result["capstans"]
+        row = capstans["reversals"][0]
+        self.assertTrue(row["chest_to_a"]["reference_reversed"])
+        self.assertAlmostEqual(row["chest_to_a"]["gain"], 0.6)
+        self.assertIsNone(row["waist_to_b"]["gain"])
+        self.assertAlmostEqual(row["raw_to_carriage"]["gain"], 0.6)
+        self.assertAlmostEqual(result["reversals"][0]["carriage_gain"], 1)
+
+    def test_raw_hold_reveals_a_drifting_stage(self):
+        result = self.run_fixture("capstan_drift", capstan_ratio=4)
+        hold = result["capstans"]["box_holds"][0]["chest_to_a"]
+        self.assertTrue(hold["reference_steady"])
+        self.assertAlmostEqual(hold["reference_drift_mm"], 0)
+        self.assertLess(hold["error_drift_mm"], -0.10)
+
+    def test_missing_waist_still_allows_chest_diagnostics(self):
+        result = self.run_fixture("waist_dropout", capstan_ratio=2)
+        hold = result["capstans"]["box_holds"][0]
+        self.assertTrue(hold["chest_to_a"]["coverage"]["usable"])
+        self.assertFalse(hold["waist_to_b"]["coverage"]["usable"])
+        self.assertFalse(hold["raw_to_carriage"]["coverage"]["usable"])
+        self.assertTrue(result["box_holds"][0]["verified_input_hold"])
 
     def test_equal_average_from_both_inputs_and_over_range_holds(self):
         result = self.run_fixture()

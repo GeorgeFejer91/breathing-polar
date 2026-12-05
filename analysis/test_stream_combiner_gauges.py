@@ -95,6 +95,44 @@ class GaugeBridgeTests(unittest.TestCase):
         self.assertTrue(math.isnan(pushed[-1][0][2]))
         self.assertEqual(rows[-1]["carriage_mm"], "")
 
+    def test_raw_tape_mode_rejects_short_frames_and_keeps_partial_samples(self):
+        labels = (
+            "input_a_mm",
+            "input_b_mm",
+            "carriage_mm",
+            "raw_chest_mm",
+            "raw_waist_mm",
+        )
+        port = Port(
+            [
+                (0.001, b"50,1,3,2\n"),
+                (0.001, b"50,1,3,2,-8,NA\n"),
+                (0.001, b"51,1,3,2\n"),
+                (0.001, b""),
+            ]
+        )
+        pushed = []
+        log = io.StringIO()
+        capture(
+            port,
+            lambda values, stamp: pushed.append(values),
+            log,
+            clock=port.clock,
+            sleep=port.wait,
+            hz=100,
+            budget_s=0.01,
+            duration_s=0.018,
+            first_id=50,
+            labels=labels,
+        )
+        rows = list(csv.DictReader(io.StringIO(log.getvalue())))
+        self.assertEqual(tuple(rows[0])[-5:], labels)
+        self.assertEqual([r["status"] for r in rows], ["partial", "malformed"])
+        self.assertEqual(rows[1]["raw_chest_mm"], "")
+        self.assertEqual(len(pushed), 1)
+        self.assertEqual(pushed[0][:4], (1, 3, 2, -8))
+        self.assertTrue(math.isnan(pushed[0][4]))
+
 
 if __name__ == "__main__":
     unittest.main()

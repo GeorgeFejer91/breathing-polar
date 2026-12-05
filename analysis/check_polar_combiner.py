@@ -13,7 +13,7 @@ from check_polar_linkage import EDGE_S, HOLD_S, fixture_emissions, level_to_mm
 from export_wearer_control import recorded_stream
 from pyxdf import load_xdf
 from score_wearer_control import cycle_intervals, cycle_score, observed_at, waveform
-from stream_combiner_gauges import TRAVEL_LABELS, TRAVEL_TYPE
+from stream_combiner_gauges import CAPSTAN_LABELS, TRAVEL_LABELS, TRAVEL_TYPE
 
 
 def intervals(protocol, key, setup_end, minimum):
@@ -326,6 +326,101 @@ def waveform_windows(windows, time, readings, polar, min_excursion, max_gap):
     return results
 
 
+def capstan_windows(windows, transfers, time, settle, max_gap, quiet_mm):
+    results = []
+    for window in windows:
+        start, stop = window["start_s"], window["end_s"]
+        row = {"condition": window["condition"], "start_s": start, "end_s": stop}
+        for name, pair in transfers.items():
+            coverage, gauge = observations(time, pair, start + settle, stop, max_gap)
+            score = row[name] = {"coverage": coverage}
+            if gauge is None:
+                continue
+            reference, measured = (float(value) for value in gauge["late"])
+            reference_drift, measured_drift = (
+                float(value) for value in gauge["late"] - gauge["early"]
+            )
+            span = float(gauge["range"][0])
+            score.update(
+                reference_mm=reference,
+                measured_mm=measured,
+                level_error_mm=measured - reference,
+                reference_range_mm=span,
+                reference_steady=span <= quiet_mm,
+                reference_drift_mm=reference_drift,
+                measured_drift_mm=measured_drift,
+                error_drift_mm=measured_drift - reference_drift,
+            )
+        results.append(row)
+    return results
+
+
+def capstan_reversals(plateaus, reversals, names, repeat_mm):
+    results = []
+    for reversal in reversals:
+        approach, start, end = (
+            plateaus[reversal[key]] for key in ("approach", "from", "to")
+        )
+        row = {
+            key: reversal[key]
+            for key in ("input", "direction", "approach", "from", "to")
+        }
+        row["condition"] = end["condition"]
+        direction = row["direction"]
+        for name in names:
+            first, before, after = (state[name] for state in (approach, start, end))
+            score = row[name] = {
+                "reference_reversed": None,
+                "reference_step_mm": None,
+                "measured_step_mm": None,
+                "gain": None,
+            }
+            if not all(state["coverage"]["usable"] for state in (first, before, after)):
+                continue
+            incoming = before["reference_mm"] - first["reference_mm"]
+            step = after["reference_mm"] - before["reference_mm"]
+            measured = after["measured_mm"] - before["measured_mm"]
+            reversed_direction = (
+                incoming * direction < -repeat_mm and step * direction > repeat_mm
+            )
+            score.update(
+                reference_reversed=reversed_direction,
+                reference_step_mm=step,
+                measured_step_mm=measured,
+                gain=measured / step if reversed_direction else None,
+            )
+        results.append(row)
+    return results
+
+
+def capstan_diagnostics(time, travel, ratio, bench):
+    a, b, carriage, chest, waist = travel.T
+    expected_a, expected_b = -chest / (2 * ratio), -3 * waist / (2 * ratio)
+    center = bench["setup_mm"][1]
+    raw_mean = center + (expected_a + expected_b) / 2
+    transfers = {
+        "chest_to_a": np.column_stack((expected_a, a)),
+        "waist_to_b": np.column_stack((expected_b, b)),
+        "raw_to_stage_mean": np.column_stack((raw_mean, center + (a + b) / 2)),
+        "raw_to_carriage": np.column_stack((raw_mean, carriage)),
+    }
+    max_gap = bench["max_gap_s"]
+    quiet = bench["redistribution_tolerance_mm"]
+    plateaus = capstan_windows(
+        bench["plateaus"], transfers, time, bench["settle_s"], max_gap, quiet
+    )
+    result = {"ratio": ratio, "plateaus": plateaus}
+    if "reversals" in bench:
+        result["reversals"] = capstan_reversals(
+            plateaus, bench["reversals"], transfers, bench["repeat_tolerance_mm"]
+        )
+    if "box_holds" in bench:
+        result["box_holds"] = capstan_windows(
+            bench["box_holds"], transfers, time, 0, max_gap, quiet
+        )
+    return result
+
+
 def score_combiner(
     time,
     travel,
@@ -426,9 +521,20 @@ def score_combiner(
     return result
 
 
-def score_xdf(xdf, setup_path, protocol_path, source_id, tolerance, **scoring):
+def score_xdf(
+    xdf,
+    setup_path,
+    protocol_path,
+    source_id,
+    tolerance,
+    *,
+    capstan_ratio=None,
+    **scoring,
+):
     if not np.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("Clock tolerance must be positive and finite")
+    if capstan_ratio is not None and capstan_ratio not in (2, 3, 4):
+        raise ValueError("Capstan ratio must be 2, 3 or 4")
     protocol = json.loads(protocol_path.read_bytes())
     streams, _ = load_xdf(
         str(xdf),
@@ -441,14 +547,20 @@ def score_xdf(xdf, setup_path, protocol_path, source_id, tolerance, **scoring):
     )
     if not -np.pi / 2 < calibration.low_angle < 0 < calibration.high_angle < np.pi / 2:
         raise ValueError("Invalid Polar anchor angles for the fixture")
+    labels = TRAVEL_LABELS if capstan_ratio is None else CAPSTAN_LABELS
     time, travel, _, residual = recorded_stream(
-        streams, TRAVEL_TYPE, TRAVEL_LABELS, tolerance, source_id
+        streams, TRAVEL_TYPE, labels, tolerance, source_id
     )
-    return {
+    result = {
         **metadata,
         "travel_clock_fit_max_residual_s": residual,
-        **score_combiner(time, travel, emitted, level, protocol, setup_end, **scoring),
+        **score_combiner(
+            time, travel[:, :3], emitted, level, protocol, setup_end, **scoring
+        ),
     }
+    if capstan_ratio is not None:
+        result["capstans"] = capstan_diagnostics(time, travel, capstan_ratio, result)
+    return result
 
 
 if __name__ == "__main__":
@@ -457,6 +569,7 @@ if __name__ == "__main__":
     cli.add_argument("setup", type=Path)
     cli.add_argument("windows", type=Path)
     cli.add_argument("--travel-source-id")
+    cli.add_argument("--capstan-ratio", type=int, choices=(2, 3, 4))
     cli.add_argument("--settle-s", type=float, required=True)
     cli.add_argument("--clock-tolerance-s", type=float, required=True)
     cli.add_argument("--repeat-tolerance-mm", type=float, required=True)
@@ -469,6 +582,7 @@ if __name__ == "__main__":
         args.windows,
         args.travel_source_id,
         args.clock_tolerance_s,
+        capstan_ratio=args.capstan_ratio,
         settle=args.settle_s,
         max_gap=args.max_gap_s,
         repeat_mm=args.repeat_tolerance_mm,

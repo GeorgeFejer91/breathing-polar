@@ -17,6 +17,7 @@ from time import sleep
 
 TRAVEL_TYPE = "PolarLinkageTravel"
 TRAVEL_LABELS = ("input_a_mm", "input_b_mm", "carriage_mm")
+CAPSTAN_LABELS = (*TRAVEL_LABELS, "raw_chest_mm", "raw_waist_mm")
 MAX_REPLY_BYTES = 96
 AUDIT_LABELS = (
     "sequence",
@@ -26,7 +27,6 @@ AUDIT_LABELS = (
     "sample_lsl_s",
     "half_roundtrip_s",
     "ignored_replies",
-    *TRAVEL_LABELS,
 )
 
 
@@ -46,10 +46,8 @@ class Poll:
     def half_roundtrip(self):
         return (self.stop - self.start) / 2 if self.values is not None else None
 
-    def row(self, sequence):
-        values = (
-            self.values if self.values is not None else (math.nan,) * len(TRAVEL_LABELS)
-        )
+    def row(self, sequence, channel_count):
+        values = self.values if self.values is not None else (math.nan,) * channel_count
         return (
             sequence,
             self.status,
@@ -62,11 +60,11 @@ class Poll:
         )
 
 
-def parse_reply(line):
+def parse_reply(line, channel_count=len(TRAVEL_LABELS)):
     sequence, *fields = line.decode("ascii").rstrip("\r\n").split(",")
-    if not sequence.isdecimal() or len(fields) != len(TRAVEL_LABELS):
+    if not sequence.isdecimal() or len(fields) != channel_count:
         raise ValueError(
-            "Expected a request ID and three calibrated displacement values"
+            f"Expected a request ID and {channel_count} calibrated displacement values"
         )
     values = []
     for field in fields:
@@ -80,7 +78,7 @@ def parse_reply(line):
     return int(sequence), tuple(values)
 
 
-def poll_frame(port, sequence, clock, budget_s):
+def poll_frame(port, sequence, clock, budget_s, channel_count=len(TRAVEL_LABELS)):
     command = f"READ,{sequence}\n".encode("ascii")
     start = clock()
     if port.write(command) != len(command):
@@ -99,7 +97,7 @@ def poll_frame(port, sequence, clock, budget_s):
         if not packet.endswith(b"\n"):
             return Poll(start, stop, "incomplete", ignored)
         try:
-            reply_to, values = parse_reply(packet)
+            reply_to, values = parse_reply(packet, channel_count)
         except ValueError:
             ignored += 1
             status = "malformed"
@@ -111,14 +109,27 @@ def poll_frame(port, sequence, clock, budget_s):
         available = sum(math.isfinite(v) for v in values)
         if available == 0:
             return Poll(start, stop, "missing_gauges", ignored)
-        status = "accepted" if available == len(TRAVEL_LABELS) else "partial"
+        status = "accepted" if available == channel_count else "partial"
         return Poll(start, stop, status, ignored, values)
     return Poll(start, clock(), status, ignored)
 
 
-def capture(port, push, output, *, clock, sleep, hz, budget_s, duration_s, first_id):
+def capture(
+    port,
+    push,
+    output,
+    *,
+    clock,
+    sleep,
+    hz,
+    budget_s,
+    duration_s,
+    first_id,
+    labels=TRAVEL_LABELS,
+):
     audit = csv.writer(output)
-    audit.writerow(AUDIT_LABELS)
+    audit.writerow((*AUDIT_LABELS, *labels))
+    channel_count = len(labels)
     tallies = Counter()
     max_published_roundtrip = 0.0
     start = clock()
@@ -126,8 +137,8 @@ def capture(port, push, output, *, clock, sleep, hz, budget_s, duration_s, first
         for sequence in count(first_id):
             if duration_s is not None and clock() - start >= duration_s:
                 break
-            sample = poll_frame(port, sequence, clock, budget_s)
-            audit.writerow(sample.row(sequence))
+            sample = poll_frame(port, sequence, clock, budget_s, channel_count)
+            audit.writerow(sample.row(sequence, channel_count))
             output.flush()
             if sample.values is not None:
                 push(sample.values, sample.timestamp)
@@ -155,11 +166,11 @@ def capture(port, push, output, *, clock, sleep, hz, budget_s, duration_s, first
     }
 
 
-def lsl_outlet(pylsl, source_id, budget_ms):
+def lsl_outlet(pylsl, source_id, budget_ms, labels=TRAVEL_LABELS):
     stream = pylsl.StreamInfo(
         "polar_linkage_gauges",
         TRAVEL_TYPE,
-        len(TRAVEL_LABELS),
+        len(labels),
         0,
         pylsl.cf_double64,
         source_id,
@@ -168,7 +179,7 @@ def lsl_outlet(pylsl, source_id, budget_ms):
     description.append_child_value("timestamp_method", "host_request_reply_midpoint")
     description.append_child_value("max_roundtrip_ms", str(budget_ms))
     channels = description.append_child("channels")
-    for name in TRAVEL_LABELS:
+    for name in labels:
         channel = channels.append_child("channel")
         channel.append_child_value("label", name)
         channel.append_child_value("unit", "mm")
@@ -183,6 +194,9 @@ def main():
     cli.add_argument("--baud", type=int, default=115200)
     cli.add_argument("--hz", type=float, default=100)
     cli.add_argument("--max-roundtrip-ms", type=float, default=10)
+    cli.add_argument(
+        "--raw-tapes", action="store_true", help="Read two additional raw tape gauges"
+    )
     cli.add_argument("--duration-s", type=float)
     args = cli.parse_args()
     numbers = (
@@ -205,7 +219,8 @@ def main():
     import serial
 
     budget = args.max_roundtrip_ms / 1000
-    outlet = lsl_outlet(pylsl, args.source_id, args.max_roundtrip_ms)
+    labels = CAPSTAN_LABELS if args.raw_tapes else TRAVEL_LABELS
+    outlet = lsl_outlet(pylsl, args.source_id, args.max_roundtrip_ms, labels)
     with (
         args.audit_csv.open("x", newline="", encoding="utf-8") as output,
         serial.serial_for_url(
@@ -232,6 +247,7 @@ def main():
             budget_s=budget,
             duration_s=args.duration_s,
             first_id=100_000_000 + secrets.randbelow(900_000_000),
+            labels=labels,
         )
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["published"] else 1

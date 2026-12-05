@@ -2603,6 +2603,28 @@ hold the report keeps measured level, level error, drift and
 peak-to-peak output movement on the frozen setup scale. Box hold
 scores use the whole marked hold, including any settling after it begins.
 
+For a [five-gauge capstan recording](../experiment/polar-linkage-bench/README.md#record-the-raw-tape-inputs-with-the-three-displacement-gauges),
+add `--capstan-ratio 4` to the scorer command, using the installed
+ratio of 2, 3 or 4. With outward tape motion positive, the expected
+downward movements of stages A and B are `−chest/(2R)` and
+`−3 × waist/(2R)`. The expected carriage position is their average
+plus the middle setup position. The `capstans` report compares each
+prediction with its independent gauge. It compares the combined
+prediction with the measured stage mean and with the measured
+carriage. The original report still covers stage-to-carriage and
+carriage-to-Polar transfer.
+
+The capstan reversal report uses the observed approach, turn and
+return plateaus. A signed gain is the measured return step divided by
+the expected return step. It is reported when the predicted motion
+reverses in the marked direction and both legs exceed the repeat
+tolerance. Use the main reversal report to check the commanded
+target size. On a marked hold, compare the predicted level range
+against the quiet tolerance and read `error_drift_mm` as measured
+drift minus predicted drift. Each comparison requires paired gauge
+coverage. If the waist gauge drops out, the chest capstan comparison
+can still be scored.
+
 [Bench scorer](check_polar_combiner.py) · [LSL clock synchronization](https://labstreaminglayer.readthedocs.io/info/time_synchronization.html)
 
 ### Test frozen chest tilt against radar across postures

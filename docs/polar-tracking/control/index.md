@@ -1541,6 +1541,9 @@ waist tapes into movement at the averaging pulley. A 16 mm pull at
 the chest should move the pulley 1 mm at the 4:1 setting. The same
 pull at the waist should move it 3 mm. The three preset pairs use
 different drum sizes and leave the ratio fixed during feedback.
+Five gauges can check where a small movement is lost. Two measure the
+original tape pulls, two measure the capstan outputs and one measures
+the final carriage. The H10 records its own readout alongside them.
 
 **Technical calculation.** Both capstans have a 72 mm input pitch
 radius. Their output radii are 9 and 27 mm at 4:1. The existing
@@ -1548,9 +1551,14 @@ pulley averages the output travel. The cord paths provide clearance
 for up to ±110 mm on each input, subject to the separate ±20 mm
 carriage travel. The CAD checks test this geometry. The printed
 parts and their friction, tension, and usable travel still need
-bench measurements before any wearer test.
+bench measurements before any wearer test. The scorer compares the
+travel predicted from the measured tape pulls with each stage's
+measured travel. It reports signed reversal gain and the difference
+between predicted and measured drift during marked holds. In a
+synthetic XDF, it measured 60% of the expected chest capstan movement
+and full transfer from the stage mean to the carriage.
 
-**Sources.** [Assembly dimensions and printable parts](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#convert-raw-tape-motion-before-the-averaging-pulley) · [Reproduce the geometry checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/check_tape_reducer.py)
+**Sources.** [Assembly dimensions and printable parts](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#convert-raw-tape-motion-before-the-averaging-pulley) · [Reproduce the geometry checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/check_tape_reducer.py) · [Record and score the five gauges](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#record-the-raw-tape-inputs-with-the-three-displacement-gauges)
 
 ### Can one setup leave enough room for both shallow and deep breaths?
 
