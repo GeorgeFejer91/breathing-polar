@@ -397,6 +397,18 @@ def capture_anchor(inlet, clock, duration, *, contiguous=False):
     return rows, (start, stop)
 
 
+def step_readouts(readouts, inference):
+    levels = [
+        branch.step(inference) if branch is not None else None for branch in readouts
+    ]
+    if any(
+        branch is not None and value is None
+        for branch, value in zip(readouts, levels, strict=True)
+    ):
+        return [None] * len(readouts)
+    return levels
+
+
 def live(
     inlet,
     outlet,
@@ -407,6 +419,7 @@ def live(
     *,
     comparison=None,
     packet_log=None,
+    packet_tick_log=False,
     output_hz=OUTPUT_HZ,
 ):
     started = clock()
@@ -417,12 +430,14 @@ def live(
     while duration is None or clock() - started < duration:
         scheduled = clock()
         if packet_log is not None:
-            for packet in inlet.pull_packets():
+            batch = inlet.pull_packets()
+            for packet in batch:
                 for branch in readouts:
                     branch.observe_packet(packet)
-                packet_log.writerow(
-                    (packet.received_s, packet.sensor_ns, len(packet.xyz_mg))
-                )
+                if not packet_tick_log:
+                    packet_log.writerow(
+                        (packet.received_s, packet.sensor_ns, len(packet.xyz_mg))
+                    )
         else:
             samples, stamps = inlet.pull_chunk(timeout=0, max_samples=512)
             if stamps:
@@ -431,15 +446,7 @@ def live(
                     if branch is not None:
                         branch.observe(received, stamps, samples)
         inference = clock()
-        levels = [
-            branch.step(inference) if branch is not None else None
-            for branch in readouts
-        ]
-        if any(
-            branch is not None and value is None
-            for branch, value in zip(readouts, levels, strict=True)
-        ):
-            levels = [None] * len(readouts)
+        levels = step_readouts(readouts, inference)
         level = levels[active]
         emitted = clock()
         outlet.push_sample(
@@ -457,6 +464,11 @@ def live(
                 timestamp=emitted,
             )
         writer.writerow((emitted, "polar", "" if level is None else level, ""))
+        if packet_log is not None and packet_tick_log:
+            packet_log.writerows(
+                (packet.received_s, packet.sensor_ns, len(packet.xyz_mg), inference)
+                for packet in batch
+            )
         time.sleep(max(0.0, scheduled + interval - clock()))
 
 
@@ -625,12 +637,8 @@ def main(args):
             )
         elif mode in PACKET_MODES:
             calibration = ThreeLevelCalibration.fit(*levels)
-            paired_readouts = tuple(
-                packet_mode.PacketReadout(
-                    calibration, sample_rate, lead=lead, short=short
-                )
-                for short in ((False, True) if mode == "packet_short" else (False,))
-                for lead in (False, True)
+            paired_readouts = packet_mode.packet_readouts(
+                calibration, sample_rate, short_comparison=mode == "packet_short"
             )
             default_mapping = PACKET_LEVELS[0]
             summary = {
@@ -648,6 +656,8 @@ def main(args):
                 "smoothing_s": packet_mode.SMOOTHING_S,
                 "max_age_s": packet_mode.MAX_AGE_S,
             }
+            if raw_osc_id is not None:
+                summary["packet_inference_logged"] = True
             if mode == "packet_short":
                 summary.update(
                     comparison_channels=list(SHORT_PACKET_LEVELS),
@@ -704,7 +714,9 @@ def main(args):
                 )
                 packet_log = csv.writer(packet_file)
                 packet_log.writerow(
-                    ("receipt_lsl_s", "device_endpoint_ns", "sample_count")
+                    packet_mode.PACKET_TICK_COLUMNS
+                    if raw_osc_id
+                    else packet_mode.PACKET_LOG_COLUMNS
                 )
                 inlet.flush()
             writer = csv.writer(file)
@@ -719,6 +731,7 @@ def main(args):
                 args.duration_s,
                 comparison=comparison,
                 packet_log=packet_log,
+                packet_tick_log=raw_osc_id is not None,
                 output_hz=args.output_hz,
             )
     except KeyboardInterrupt:

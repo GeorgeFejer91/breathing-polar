@@ -41,7 +41,16 @@ def native_clock(time, stream_id):
 
 
 def xdf_stream(
-    stream_id, kind, source_id, labels, time, values, *, clocks=True, strings=False
+    stream_id,
+    kind,
+    source_id,
+    labels,
+    time,
+    values,
+    *,
+    clocks=True,
+    strings=False,
+    native_origin=None,
 ):
     channels = "".join(f"<channel><label>{label}</label></channel>" for label in labels)
     sample_format = "string" if strings else "double64"
@@ -53,11 +62,17 @@ def xdf_stream(
     chunks = [xdf_chunk(2, header.encode(), stream_id)]
     if clocks:
         for marker in (0, 10, 20, 30):
-            local = native_clock(marker, stream_id)
+            local = (
+                native_clock(marker, stream_id)
+                if native_origin is None
+                else native_origin + marker
+            )
             chunks.append(xdf_chunk(4, pack("<dd", local, marker - local), stream_id))
     data = pack("<BI", 4, len(time))
     for t, row in zip(time, values, strict=True):
-        data += pack("<Bd", 8, native_clock(t, stream_id))
+        data += pack(
+            "<Bd", 8, native_clock(t, stream_id) if native_origin is None else t
+        )
         if strings:
             for value in row:
                 encoded = value.encode("utf-8")

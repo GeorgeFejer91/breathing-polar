@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from check_rest_gain_recording import verify_rest_gain
 from convert_xdf_to_csv import channel_labels
+from packet_feedback_audit import verify_packet_feedback
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
@@ -21,6 +22,8 @@ from polar_voluntary_tracker import (
     COMPARISON_TYPE,
     OSC_MODES,
     OUTLET_LABELS,
+    PACKET_MODES,
+    ThreeLevelCalibration,
 )
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
@@ -325,7 +328,7 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
         raise ValueError("Force and Polar levels must be finite or missing")
     raw_capture = None
     if raw_id is not None:
-        receipts, _, raw_capture = recorded_raw_acc(streams, setup, tolerance)
+        receipts, decoded, raw_capture = recorded_raw_acc(streams, setup, tolerance)
         raw_capture["linked_feedback_ticks"] = check_osc_receipts(
             polar, polar_clock, polar_time, receipts, tolerance
         )
@@ -361,6 +364,24 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
             mode,
             tolerance,
         )
+        packet_setup = setup[f"{mode}_check"]
+        if mode in PACKET_MODES and packet_setup.get("packet_inference_logged"):
+            packet_name = f"{polar_id}.packets.csv"
+            if raw_capture is None or packet_setup.get("packet_log") != packet_name:
+                raise ValueError(
+                    "Exact packet replay needs the recorded OSC capture and its matching packet log"
+                )
+            if np.any(correct_clock(polar[:, 3], polar_clock) > polar_time + tolerance):
+                raise ValueError("A recorded Polar inference time follows its emission")
+            raw_capture["feedback_replay"] = verify_packet_feedback(
+                polar,
+                peer,
+                decoded,
+                setup_path.with_name(packet_name),
+                ThreeLevelCalibration(**setup["calibration"]),
+                setup["sample_rate_hz"],
+                labels.index(packet_setup["feedback_mapping"]),
+            )
         if mode in REST_GAIN_MODES:
             rest_report, (epochs_time, epochs) = verify_rest_gain(
                 setup[f"{mode}_check"],

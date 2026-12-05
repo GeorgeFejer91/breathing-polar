@@ -17,6 +17,8 @@ ADVANCE_S = 0.2
 LIMIT = 0.25
 HISTORY = 3
 CLOCK_DRIFT_ALLOWANCE = 0.002
+PACKET_LOG_COLUMNS = ("receipt_lsl_s", "device_endpoint_ns", "sample_count")
+PACKET_TICK_COLUMNS = (*PACKET_LOG_COLUMNS, "inference_time_s")
 
 
 @dataclass(frozen=True)
@@ -299,3 +301,11 @@ class PacketReadout:
         level = self.calibration.level(self.smoothed)
         adjustment = np.clip((age + ADVANCE_S) * self.slope, -LIMIT, LIMIT)
         return float(level + adjustment)
+
+
+def packet_readouts(calibration, sample_rate, *, short_comparison):
+    return tuple(
+        PacketReadout(calibration, sample_rate, lead=lead, short=short)
+        for short in ((False, True) if short_comparison else (False,))
+        for lead in (False, True)
+    )

@@ -1,0 +1,231 @@
+import base64
+import csv
+import json
+import unittest
+from dataclasses import asdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+from export_wearer_control import export_xdf
+from packet_feedback_audit import PACKET_TICK_COLUMNS, verify_packet_feedback
+from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE
+from polar_control_display import DISPLAY_CHANNELS
+from polar_packet_readout import Packet, PacketReadout
+from polar_voluntary_tracker import (
+    COMPARISON_TYPE,
+    OUTLET_LABELS,
+    SHORT_PACKET_LEVELS,
+    ThreeLevelCalibration,
+)
+from test_export_wearer_control import xdf_chunk, xdf_stream
+from test_polar_packet_readout import PATH, encode
+
+
+class PacketFeedbackAuditTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.journal = Path(temporary.name) / "session.packets.csv"
+        self.calibration = ThreeLevelCalibration((1, 0, 0), (0, 1, 0), -0.3, 0.3)
+        self.raw = [
+            (i + 1, Packet((i + 10) * 180_000_000, receipt, self.axes(angle)))
+            for i, (receipt, angle) in enumerate(
+                ((1.00, 0.1), (1.18, 0.3), (1.36, 0.6))
+            )
+        ]
+        self.ticks = (1.01, 1.19, 1.37, 1.39, 2.20)
+        # The third packet arrives before this tick's inference, but after its dequeue.
+        self.rows = [
+            (p.received_s, p.sensor_ns, len(p.xyz_mg), t)
+            for (_, p), t in zip(self.raw, (1.01, 1.19, 1.39), strict=True)
+        ]
+        self.polar, self.peers = self.capture_levels()
+
+    @staticmethod
+    def axes(angle):
+        angles = np.linspace(angle - 0.03, angle, 36)
+        return (
+            1000
+            * np.column_stack((np.cos(angles), np.sin(angles), np.zeros_like(angles)))
+        ).astype(np.float32)
+
+    def capture_levels(self):
+        readers = [
+            PacketReadout(self.calibration, 200, short=short, lead=lead)
+            for short in (False, True)
+            for lead in (False, True)
+        ]
+        polar, peers = [], []
+        batches = {
+            row[3]: packet for row, (_, packet) in zip(self.rows, self.raw, strict=True)
+        }
+        for tick in self.ticks:
+            if tick in batches:
+                for reader in readers:
+                    reader.observe_packet(batches[tick])
+            output = np.asarray([reader.step(tick) for reader in readers], dtype=float)
+            sample_time = readers[3].received
+            polar.append((output[3], sample_time, sample_time, tick))
+            peers.append(output)
+        return np.asarray(polar, dtype=float), np.array(peers)
+
+    def check_replay(self):
+        with self.journal.open("w", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(PACKET_TICK_COLUMNS)
+            writer.writerows(self.rows)
+        return verify_packet_feedback(
+            self.polar, self.peers, self.raw, self.journal, self.calibration, 200, 3
+        )
+
+    def test_consumed_batch_replays_tick_even_when_more_raw_data_was_available(self):
+        report = self.check_replay()
+        self.assertEqual(report["verified_ticks"], 5)
+        self.assertEqual(report["verified_finite_ticks"], 3)
+        self.assertEqual(report["consumed_packets"], 3)
+        self.assertGreater(self.peers[3, 3], self.peers[2, 3])
+        self.assertGreater(self.peers[3, 3], 1)
+
+    def test_rejects_levels_availability_and_receipts_that_cannot_be_replayed(self):
+        cases = (
+            (self.peers, (2, 0), 1.2),
+            (self.peers, (4, 1), 0.9),
+            (self.polar, (2, 2), 1.22),
+        )
+        for values, index, changed in cases:
+            with self.subTest(index=index):
+                original = values[index]
+                values[index] = changed
+                with self.assertRaisesRegex(ValueError, "replay disagrees"):
+                    self.check_replay()
+                values[index] = original
+
+    def test_rejects_wrong_batch_assignment_and_missing_packet(self):
+        receipt, device, count, _ = self.rows[-1]
+        for row, message in (
+            ((receipt, device, count, 1.01), "receipt after inference"),
+            ((receipt, device, count, 1.37), "replay disagrees"),
+            ((receipt, device + 1, count, 1.39), "unique raw OSC packet"),
+        ):
+            with self.subTest(row=row):
+                self.rows[-1] = row
+                with self.assertRaisesRegex(ValueError, message):
+                    self.check_replay()
+
+    def test_wearer_export_runs_the_audit_before_writing_samples(self):
+        root = self.journal.parent
+        xdf, samples = root / "session.xdf", root / "samples.csv"
+        setup, display = root / "session.setup.json", root / "screen.display.json"
+        self.check_replay()
+        setup.write_text(
+            json.dumps(
+                {
+                    "axis_stream": PATH,
+                    "sample_rate_hz": 200,
+                    "calibration": asdict(self.calibration),
+                    "raw_osc_source_id": "raw",
+                    "comparison_source_id": "peers",
+                    "windows_lsl_s": {
+                        "low": [0, 0.2],
+                        "middle": [0.3, 0.5],
+                        "high": [0.6, 0.8],
+                    },
+                    "packet_short_check": {
+                        "feedback_mapping": SHORT_PACKET_LEVELS[-1],
+                        "comparison_channels": SHORT_PACKET_LEVELS,
+                        "packet_inference_logged": True,
+                        "packet_log": self.journal.name,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        display.write_text(
+            json.dumps(
+                {
+                    "polar_source_id": "session",
+                    "display_range": [-1, 2],
+                    "max_polar_age_s": 0.25,
+                }
+            ),
+            encoding="utf-8",
+        )
+        emitted = np.asarray(self.ticks) + 0.01
+        finite = np.isfinite(self.polar[:, 0])
+        visible = np.column_stack(
+            (
+                self.polar[:, 0],
+                np.where(finite, 0, np.nan),
+                np.where(finite, emitted, np.nan),
+            )
+        )
+        raw = [
+            [
+                str(sequence),
+                base64.b64encode(encode(p.sensor_ns, p.xyz_mg, PATH)).decode("ascii"),
+            ]
+            for sequence, p in self.raw
+        ]
+        force_time = np.arange(60) / 25
+        xdf.write_bytes(
+            b"XDF:"
+            + xdf_chunk(1, b"<info><version>1.0</version></info>")
+            + xdf_stream(
+                1,
+                "Respiration",
+                "belt",
+                ("Force",),
+                force_time,
+                force_time[:, None],
+                native_origin=0,
+            )
+            + xdf_stream(
+                2,
+                "PolarControl",
+                "session",
+                OUTLET_LABELS,
+                emitted,
+                self.polar,
+                native_origin=0,
+            )
+            + xdf_stream(
+                3,
+                "PolarDisplay",
+                "screen",
+                DISPLAY_CHANNELS,
+                emitted + 0.005,
+                visible,
+                native_origin=0,
+            )
+            + xdf_stream(
+                4,
+                COMPARISON_TYPE,
+                "peers",
+                SHORT_PACKET_LEVELS,
+                emitted,
+                self.peers,
+                native_origin=0,
+            )
+            + xdf_stream(
+                5,
+                RAW_ACC_TYPE,
+                "raw",
+                RAW_ACC_LABELS,
+                [p.received_s for _, p in self.raw],
+                raw,
+                native_origin=0,
+                strings=True,
+            )
+        )
+        journal = self.journal.read_bytes()
+        self.journal.write_bytes(journal.replace(b",1.39", b",1.37"))
+        with self.assertRaisesRegex(ValueError, "replay disagrees"):
+            export_xdf(xdf, setup, display, samples, 0.001)
+        self.assertFalse(samples.exists())
+        self.journal.write_bytes(journal)
+        report = export_xdf(xdf, setup, display, samples, 0.001)
+        self.assertEqual(
+            report["raw_osc_capture"]["feedback_replay"]["verified_ticks"], 5
+        )
+        self.assertEqual(report["linked_display_frames"], 3)

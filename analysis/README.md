@@ -3463,14 +3463,22 @@ the packet on the tracker host at receipt. It includes packets received
 during setup and packets later rejected by the cadence check. The
 receive sequence makes recorder losses visible after recording starts.
 Keep the separate `.packets.csv` alongside the XDF for the packets
-presented to the live tracker. A gap on the device clock can still occur
-between successive recorded notifications.
+presented to the live tracker. With raw recording enabled in the two- or
+four-readout three-level mode, the log also records which inference tick
+took each packet. A gap on the device clock can still occur between
+successive recorded notifications.
 
 The [wearer-recording export](#prepare-a-wearer-control-xdf-for-scoring)
 checks sequence continuity and confirms that every finite feedback
 value in an opted-in recording points to a recorded receipt available
-at inference. To extract the acceleration rows for a new comparison,
-use the same setup file and qualified clock tolerance.
+at inference. For a three-level take with an inference log, keep the
+matching `.packets.csv` next to the setup JSON. The export reruns every
+readout from its frozen setup and recorded batches on the original
+tracker clock. A mismatch in levels, missing ticks or source times stops
+the export. The `raw_osc_capture.feedback_replay` audit reports how many
+ticks were checked, the maximum absolute level error and the log hash.
+Captures without an inference log have the receipt check. To extract
+the acceleration rows, use the same setup file and qualified clock tolerance.
 
 ```powershell
 uv run analysis/export_polar_acc_capture.py session.xdf session-polar.setup.json session-raw-acc.csv --clock-tolerance-s 0.005
@@ -3484,12 +3492,12 @@ available to the live estimator.
 
 In the Windows software loopback, the raw outlet retained 133
 datagrams containing 4,788 samples. The received bytes matched the
-synthetic sender. Using the consumed-packet log and recorded
-inference times, replay matched all four readouts on 1,012 feedback
-ticks within 0.0000000001 setup spans, including the missing ticks.
-A generated XDF linked all 940 finite feedback ticks to the original
-packet receipts. Physical H10 capture and wearer-directed testing
-still need a recorded session.
+synthetic sender. From the generated XDF and the 105 packets logged in
+the tested interval, the audit reproduced all four readouts on all
+1,010 feedback ticks with zero numerical error. It matched 931 finite
+ticks and 79 missing ones. The same export linked 1,172 frames from the
+software display and scored the two simulated holds. Physical H10 capture
+and wearer-directed testing still need a recorded session.
 
 ### Compare magnitude correction during live tracking
 

@@ -1708,23 +1708,30 @@ buffer. Timing from the physical H10 to the screen still needs measuring.
 packets it receives in the same recording as the feedback and the
 reference sensors. A later comparison can start from the same raw
 measurements, including the packet gaps and the time when each
-measurement became available.
+measurement became available. In a three-level setup the tracker
+also logs which packets it had actually taken for each tick. The
+export checks whether those batches reproduce the recorded feedback.
 
 **Technical calculation.** The optional raw OSC outlet records the
 original datagram bytes, a receive sequence, and the local receipt
 time. The XDF export checks that finite feedback values reference
 recorded packets received by inference time. The raw CSV retains
-XYZ, packet membership, and the exact device timestamp.
+XYZ, packet membership, and the exact device timestamp. For three-level
+OSC comparisons with the inference log, replay uses the recorded packet
+batches, frozen Polar-only setup and original inference times. The export
+requires the two or four readouts and the active output to match within
+0.0000000001 setup spans, with exact agreement on source receipt times
+and missing values.
 
 A Windows software loopback recorded **133 packets and 4,788
-acceleration samples** from synthetic input. With the consumed-packet
-log and recorded inference times, all four readouts reproduced
-**1,012 of 1,012 feedback ticks**, including the missing ticks.
-The generated XDF linked **all 940 finite ticks** to captured
-receipts. These counts describe the software test. Physical H10
-capture and wearer-directed validation remain open.
+acceleration samples** from synthetic input. The audit used the 105
+packets logged in the tested interval and reproduced all four readouts
+on **1,010 of 1,010 feedback ticks** with zero numerical error. This
+included 931 finite ticks and 79 missing ones. The export linked 1,172
+software display frames from the same XDF. Physical H10 capture and
+wearer-directed validation remain open.
 
-**Sources.** [Record and export the original packet stream](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-the-exact-osc-acceleration-packets-in-the-xdf) · [Verify the XDF packet and receipt checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/test_export_polar_acc_capture.py)
+**Sources.** [Record and export the original packet stream](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-the-exact-osc-acceleration-packets-in-the-xdf) · [Replay the recorded packet batches](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/packet_feedback_audit.py)
 
 ### Do more output updates help the recorded H10?
 
