@@ -3216,6 +3216,25 @@ The physical test still needs the assembled mount and measured travel.
 
 **Sources.** [Record and score the comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-the-single-input-back-strap) · [Exact packet audit code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/packet_feedback_audit.py)
 
+### Can the 60 ms Polar average drive the live display?
+
+**Plain language.** The **60 ms** average is now selectable as live
+feedback. The dot follows the measured tilt and stays at the same
+height while that tilt is steady. The tracker records the **30 ms**
+average alongside it, using the same Polar setup, so both traces
+can be scored against Vernier.
+
+**Technical calculation.** At **200 Hz**, average the last **12 XYZ
+samples** of each confirmed packet for the 60 ms reading. Apply the
+fixed signed tilt map and keep the result until the next accepted
+packet or a dropout. The export checks which average actually drove
+the display and reproduces both estimates from the consumed packets.
+A software loopback reproduced **1,014** ticks with zero replay error
+and held levels above and below the setup marks. Wearer control and
+Vernier agreement still require a synchronized human session.
+
+**Sources.** [Run the live comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-30-and-60-ms-averages-as-live-feedback) · [Tracker implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_voluntary_tracker.py)
+
 ### How can the bench locate the H10 sensing element?
 
 **Plain language.** The part of the H10 that measures acceleration can

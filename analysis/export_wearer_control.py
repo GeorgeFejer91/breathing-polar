@@ -207,6 +207,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             "rest_gain",
             "vibration",
             "packet_short",
+            "packet_averages",
         )
         or "comparison_channels" in setup
     )
@@ -377,6 +378,7 @@ def export_xdf(xdf, setup_path, display_path, destination, tolerance):
                 ThreeLevelCalibration(**setup["calibration"]),
                 setup["sample_rate_hz"],
                 labels.index(packet_setup["feedback_mapping"]),
+                mode=mode,
             )
         if mode in REST_GAIN_MODES:
             rest_report, (epochs_time, epochs) = verify_rest_gain(

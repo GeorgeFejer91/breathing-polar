@@ -17,10 +17,12 @@ from export_wearer_control import (
 )
 from packet_feedback_audit import audit_packet_feedback
 from polar_acc_capture import RAW_ACC_TYPE
+from polar_packet_readout import TERMINAL_AVERAGE_S
 from polar_voluntary_tracker import (
+    COMPARISON_MODES,
     COMPARISON_TYPE,
     OUTLET_LABELS,
-    SHORT_PACKET_LEVELS,
+    PACKET_AVERAGE_LEVELS,
     ThreeLevelCalibration,
 )
 from pyxdf import load_xdf
@@ -29,7 +31,6 @@ from score_wearer_control import hold
 
 EDGE_S = 0.5
 HOLD_S = 4.0
-TERMINAL_AVERAGE_S = 0.06
 
 
 def level_to_mm(level, anchors):
@@ -216,10 +217,22 @@ def fixture_emissions(streams, setup_path, tolerance):
     )
 
 
+def fixture_packet_mode(setup):
+    modes = [
+        mode
+        for mode in ("packet_short", "packet_averages")
+        if setup.get(f"{mode}_check") is not None
+    ]
+    if len(modes) > 1:
+        raise ValueError("A fixture recording needs one declared packet comparison")
+    return next(iter(modes), None)
+
+
 def load_fixture_streams(xdf, setup, *gauge_selectors):
     selectors = [{"type": "PolarControl"}, *gauge_selectors]
-    packet_setup = setup.get("packet_short_check")
-    if packet_setup is not None:
+    mode = fixture_packet_mode(setup)
+    if mode is not None:
+        packet_setup = setup[f"{mode}_check"]
         source_id = setup.get("comparison_source_id")
         if not isinstance(source_id, str) or not source_id:
             raise ValueError("The Polar comparison requires its recorded source ID")
@@ -243,22 +256,24 @@ def load_fixture_streams(xdf, setup, *gauge_selectors):
 def fixture_packet_comparison(
     streams, setup, emitted, level, tolerance, score, *, setup_path
 ):
-    packet_setup = setup.get("packet_short_check")
-    if packet_setup is None:
+    mode = fixture_packet_mode(setup)
+    if mode is None:
         return {}
+    packet_setup = setup[f"{mode}_check"]
+    labels = COMPARISON_MODES[mode]
     peer_time, peer, _, residual = recorded_stream(
         streams,
         COMPARISON_TYPE,
-        SHORT_PACKET_LEVELS,
+        labels,
         tolerance,
         setup["comparison_source_id"],
     )
     comparison = check_comparison(
-        emitted, level, peer_time, peer, packet_setup, "packet_short", tolerance
+        emitted, level, peer_time, peer, packet_setup, mode, tolerance
     )
     branches = {
         name: branch
-        for name, branch in zip(SHORT_PACKET_LEVELS, peer.T, strict=True)
+        for name, branch in zip(labels, peer.T, strict=True)
         if name != comparison["feedback_mapping"]
     }
     if packet_setup.get("packet_inference_logged"):
@@ -281,16 +296,21 @@ def fixture_packet_comparison(
             setup_path.with_name(packet_name),
             ThreeLevelCalibration(**setup["calibration"]),
             sample_rate,
-            SHORT_PACKET_LEVELS.index(comparison["feedback_mapping"]),
-            terminal_average_s=TERMINAL_AVERAGE_S,
+            labels.index(comparison["feedback_mapping"]),
+            mode=mode,
+            terminal_average_s=TERMINAL_AVERAGE_S if mode == "packet_short" else None,
         )
+        terminal_label = PACKET_AVERAGE_LEVELS[1]
+        if terminal is None:
+            terminal = peer[:, labels.index(terminal_label)]
+        else:
+            branches[terminal_label] = terminal
         comparison["exact_replay"] = {
             **replay,
             "raw_osc_source_id": capture["source_id"],
             "terminal_average_samples": max(1, round(TERMINAL_AVERAGE_S * sample_rate)),
             "terminal_finite_ticks": int(np.isfinite(terminal).sum()),
         }
-        branches["polar_packet_mean_60ms"] = terminal
     return {
         "packet_comparison": {
             **comparison,

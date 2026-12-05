@@ -23,6 +23,7 @@ from polar_voluntary_tracker import (
     SHORT_PACKET_LEVELS,
     ThreeLevelCalibration,
 )
+from score_wearer_control import load_samples
 from test_export_wearer_control import xdf_chunk, xdf_stream
 from test_polar_packet_readout import PATH, encode
 
@@ -55,12 +56,13 @@ class PacketFeedbackAuditTests(unittest.TestCase):
             * np.column_stack((np.cos(angles), np.sin(angles), np.zeros_like(angles)))
         ).astype(np.float32)
 
-    def capture_levels(self):
-        readers = [
-            PacketReadout(self.calibration, 200, short=short, lead=lead)
-            for short in (False, True)
-            for lead in (False, True)
-        ]
+    def capture_levels(self, readers=None, selected=3):
+        if readers is None:
+            readers = [
+                PacketReadout(self.calibration, 200, short=short, lead=lead)
+                for short in (False, True)
+                for lead in (False, True)
+            ]
         polar, peers = [], []
         batches = {
             row[3]: packet for row, (_, packet) in zip(self.rows, self.raw, strict=True)
@@ -70,16 +72,19 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                 for reader in readers:
                     reader.observe_packet(batches[tick])
             output = np.asarray([reader.step(tick) for reader in readers], dtype=float)
-            sample_time = readers[3].received
-            polar.append((output[3], sample_time, sample_time, tick))
+            sample_time = readers[selected].received
+            polar.append((output[selected], sample_time, sample_time, tick))
             peers.append(output)
         return np.asarray(polar, dtype=float), np.array(peers)
 
-    def check_replay(self):
+    def write_journal(self):
         with self.journal.open("w", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(PACKET_TICK_COLUMNS)
             writer.writerows(self.rows)
+
+    def check_replay(self):
+        self.write_journal()
         return verify_packet_feedback(
             self.polar, self.peers, self.raw, self.journal, self.calibration, 200, 3
         )
@@ -118,11 +123,23 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     self.check_replay()
 
-    def write_recording(self):
+    def write_recording(self, mode="packet_short"):
         root = self.journal.parent
         xdf, samples = root / "session.xdf", root / "samples.csv"
         setup, display = root / "session.setup.json", root / "screen.display.json"
-        self.check_replay()
+        self.write_journal()
+        polar, peers, labels = self.polar, self.peers, SHORT_PACKET_LEVELS
+        if mode == "packet_averages":
+            labels = ("polar_packet_short", "polar_packet_mean_60ms")
+            polar, peers = self.capture_levels(
+                [
+                    PacketReadout(self.calibration, 200, short=True, lead=False),
+                    PacketReadout(
+                        self.calibration, 200, lead=False, terminal_average_s=0.06
+                    ),
+                ],
+                selected=1,
+            )
         setup.write_text(
             json.dumps(
                 {
@@ -136,9 +153,9 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                         "middle": [0.3, 0.5],
                         "high": [0.6, 0.8],
                     },
-                    "packet_short_check": {
-                        "feedback_mapping": SHORT_PACKET_LEVELS[-1],
-                        "comparison_channels": SHORT_PACKET_LEVELS,
+                    f"{mode}_check": {
+                        "feedback_mapping": labels[-1],
+                        "comparison_channels": labels,
                         "packet_inference_logged": True,
                         "packet_log": self.journal.name,
                     },
@@ -157,10 +174,10 @@ class PacketFeedbackAuditTests(unittest.TestCase):
             encoding="utf-8",
         )
         emitted = np.asarray(self.ticks) + 0.01
-        finite = np.isfinite(self.polar[:, 0])
+        finite = np.isfinite(polar[:, 0])
         visible = np.column_stack(
             (
-                self.polar[:, 0],
+                polar[:, 0],
                 np.where(finite, 0, np.nan),
                 np.where(finite, emitted, np.nan),
             )
@@ -191,7 +208,7 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                 "session",
                 OUTLET_LABELS,
                 emitted,
-                self.polar,
+                polar,
                 native_origin=0,
             )
             + xdf_stream(
@@ -207,9 +224,9 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                 4,
                 COMPARISON_TYPE,
                 "peers",
-                SHORT_PACKET_LEVELS,
+                labels,
                 emitted,
-                self.peers,
+                peers,
                 native_origin=0,
             )
             + xdf_stream(
@@ -238,6 +255,25 @@ class PacketFeedbackAuditTests(unittest.TestCase):
             report["raw_osc_capture"]["feedback_replay"]["verified_ticks"], 5
         )
         self.assertEqual(report["linked_display_frames"], 3)
+
+    def test_export_and_bench_audit_the_live_60_ms_selection(self):
+        xdf, setup_path, display, samples = self.write_recording("packet_averages")
+        report = export_xdf(xdf, setup_path, display, samples, 0.001)
+        self.assertEqual(
+            report["raw_osc_capture"]["feedback_replay"]["max_abs_level_error"], 0
+        )
+        levels = load_samples(samples)
+        np.testing.assert_array_equal(levels["polar"], levels["polar_packet_mean_60ms"])
+        self.assertNotEqual(levels["polar_packet_short"][3, 1], levels["polar"][3, 1])
+
+        setup = json.loads(setup_path.read_bytes())
+        streams = load_fixture_streams(xdf, setup)
+        emitted, level, _, _, _ = fixture_emissions(streams, setup_path, 0.001)
+        comparison = fixture_packet_comparison(
+            streams, setup, emitted, level, 0.001, np.copy, setup_path=setup_path
+        )["packet_comparison"]
+        self.assertEqual(set(comparison["alternatives"]), {"polar_packet_short"})
+        self.assertEqual(comparison["exact_replay"]["terminal_finite_ticks"], 3)
 
     def test_bench_scores_the_60_ms_mean_from_consumed_packets_after_exact_audit(self):
         xdf, setup_path, _, _ = self.write_recording()

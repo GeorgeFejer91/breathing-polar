@@ -52,10 +52,25 @@ def read_batches(payload, decoded, inference):
 
 
 def verify_packet_feedback(
-    polar, comparison, decoded, log_path, calibration, sample_rate, selected
+    polar,
+    comparison,
+    decoded,
+    log_path,
+    calibration,
+    sample_rate,
+    selected,
+    *,
+    mode=None,
 ):
     report, _ = audit_packet_feedback(
-        polar, comparison, decoded, log_path, calibration, sample_rate, selected
+        polar,
+        comparison,
+        decoded,
+        log_path,
+        calibration,
+        sample_rate,
+        selected,
+        mode=mode,
     )
     return report
 
@@ -69,6 +84,7 @@ def audit_packet_feedback(
     sample_rate,
     selected,
     *,
+    mode=None,
     terminal_average_s=None,
 ):
     """Verify recorded outputs and optionally compute a direct terminal average."""
@@ -77,9 +93,8 @@ def audit_packet_feedback(
         raise ValueError("Expected finite, increasing Polar inference times")
     payload = log_path.read_bytes()
     batches = read_batches(payload, decoded, inference)
-    readouts = packet_readouts(
-        calibration, sample_rate, short_comparison=comparison.shape[1] == 4
-    )
+    mode = mode or ("packet_short" if comparison.shape[1] == 4 else "packet")
+    readouts = packet_readouts(calibration, sample_rate, mode)
     terminal = None
     if terminal_average_s is not None:
         terminal = PacketReadout(

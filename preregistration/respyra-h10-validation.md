@@ -97,6 +97,10 @@ control-gain tolerances before recording the confirmation cohort.
    [development LSL bridge](../analysis/README.md#live-three-level-polar-calibration)
    emits the Polar level and timing for this setup. Qualify the participant
    display and its timing alongside the bridge before collecting evidence.
+   When using the [paired packet averages](../analysis/README.md#run-the-30-and-60-ms-averages-as-live-feedback),
+   specify which average drives the display before the take and retain
+   the raw packets and inference journal. Score voluntary control for
+   the average actually shown to the wearer.
    The [photodiode timing check](../analysis/README.md#check-display-timing-with-a-photodiode)
    links a physical light transition to the recorded Polar emission and
    software swap. Use the shared mechanical event for sensor-to-light timing.

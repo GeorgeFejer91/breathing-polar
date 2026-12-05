@@ -11,6 +11,7 @@ import numpy as np
 AVERAGE_S = 0.12
 SMOOTHING_S = 0.12
 SHORT_AVERAGE_S = 0.03
+TERMINAL_AVERAGE_S = 0.06
 SHORT_BLOCKS = 3
 MAX_AGE_S = 0.75
 ADVANCE_S = 0.2
@@ -333,9 +334,19 @@ class PacketReadout:
         return float(level + adjustment)
 
 
-def packet_readouts(calibration, sample_rate, *, short_comparison):
+def packet_readouts(calibration, sample_rate, mode):
+    if mode == "packet_averages":
+        return (
+            PacketReadout(calibration, sample_rate, lead=False, short=True),
+            PacketReadout(
+                calibration,
+                sample_rate,
+                lead=False,
+                terminal_average_s=TERMINAL_AVERAGE_S,
+            ),
+        )
     return tuple(
         PacketReadout(calibration, sample_rate, lead=lead, short=short)
-        for short in ((False, True) if short_comparison else (False,))
+        for short in ((False, True) if mode == "packet_short" else (False,))
         for lead in (False, True)
     )

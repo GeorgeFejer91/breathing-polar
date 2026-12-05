@@ -5641,6 +5641,43 @@ anchor-separation checks on those recordings. They yield no eligible
 three-level Vernier comparison. Intended human setup and feedback remain
 to be tested in the [wearer-directed block](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block).
 
+### Run the 30 and 60 ms averages as live feedback
+
+The packet-average mode records both direct readouts using one three-level
+Polar-only setup. Choose which drives the wearer display before starting
+the take. The 30 ms readout is selected by default. To show the 60 ms
+average with a 200 Hz Polar Stream Mini input, run:
+
+```powershell
+python analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --packet-average-comparison --feedback-mapping polar_packet_mean_60ms --record-raw-osc --output-hz 50 --csv ".for-ai-local/session-polar.csv"
+```
+
+Use the exact OSC acceleration address advertised by the acquisition
+computer. To display the 30 ms average in another take, select
+`polar_packet_short`. Start the [wearer display](#live-wearer-control-display)
+with `--source-id session-polar`. Record `respyra_polar_control`,
+`respyra_polar_comparison`, `respyra_polar_raw_acc` and the display,
+Vernier, airflow and markers in the same XDF. Preserve the Polar setup
+JSON and its packet journal for [export and scoring](#prepare-a-wearer-control-xdf-for-scoring).
+
+Both estimates average XYZ over the end of each confirmed packet, then
+use the frozen signed tilt map. The packet sample counts are rounded
+from the configured native rate. A fixed input gives a fixed height,
+including outside the setup marks. Both outlets report a missing value
+when either readout lacks a usable packet. Export reconstructs and
+verifies both estimates from the batches consumed at the original ticks.
+The scorer reports both waveforms and, on usable holds,
+`packet_60ms_minus_30ms_mae` on the same Vernier samples.
+
+A software loopback using generated 200 Hz packets verified the selected
+60 ms estimate on 1,014 output ticks with zero replay error. The two
+readouts both sustained generated levels of 1.90, 0.50 and −0.50, blanked
+the output during deliberate packet loss and recovered at 0.50. The
+export and scorer processed two generated four-second holds. In a
+second run the native display followed the selected 60 ms output on
+637 distinct updates over a 13-second interval and blanked during
+packet loss. Both runs used a generated reference.
+
 ### Live setup with marked posture changes
 
 Add `--posture-setup` to the [live Polar tracker command](#live-three-level-polar-calibration)
