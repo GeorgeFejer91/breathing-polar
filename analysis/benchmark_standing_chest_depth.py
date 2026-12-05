@@ -125,7 +125,7 @@ class _Reader(pickle._Unpickler):
     dispatch[pickle.BUILD[0]] = load_build
 
 
-def read_camera(path, *, relative_to_back=False):
+def read_camera(path, *, relative_to_back=False, extra_markers=()):
     with path.open("rb") as f:
         if np.lib.format.read_magic(f) != (1, 0):
             raise ValueError("Unknown NPY header")
@@ -140,6 +140,7 @@ def read_camera(path, *, relative_to_back=False):
     }
     if relative_to_back:
         names.update(BACK_MARKERS)
+    names.update(extra_markers)
     out = {"xyz": {m: data["xyz"][m].values(float) for m in names}}
     for key in ("time_merged", "time_front", "time_back", "volume_tet", "volumes_1Hz"):
         out[key] = data[key].values()
@@ -288,7 +289,14 @@ def sync_event(volume):
     return start, peak, float(ratio)
 
 
-def paired_trial(camera, spiro, *, match_waveforms=False):
+def previous_sample(stamps, values, grid):
+    indices = np.searchsorted(stamps, grid, side="right") - 1
+    return np.where(indices >= 0, values[indices], np.nan)
+
+
+def paired_trial(
+    camera, spiro, *, match_waveforms=False, step_signals=(), phase_calibration=None
+):
     grid, waves, sync_volume = camera
     t, volume = spiro[:, 0] / 1000, spiro[:, 1]
     t = t - t[0]
@@ -329,7 +337,12 @@ def paired_trial(camera, spiro, *, match_waveforms=False):
         "shifts": {},
     }
     for dt in SHIFTS:
-        aligned = {key: sample(grid, w, t + lag + dt) for key, w in waves.items()}
+        aligned = {
+            key: (previous_sample if key in step_signals else sample)(
+                grid, w, t + lag + dt
+            )
+            for key, w in waves.items()
+        }
         wave_samples = (
             common & np.all(np.isfinite(list(aligned.values())), axis=0)
             if match_waveforms
@@ -350,6 +363,18 @@ def paired_trial(camera, spiro, *, match_waveforms=False):
             },
             "breaths": breaths,
         }
+        if dt == 0 and phase_calibration:
+            from score_wearer_control import cycle_score
+
+            center, scale = phase_calibration["reference"]
+            ref = np.where(wave_samples, (volume - center) / scale, np.nan)
+            result["phase"] = {
+                key: cycle_score(
+                    t, ref, np.where(wave_samples, (aligned[key] - c) / s, np.nan), 0.1
+                )
+                for key, (c, s) in phase_calibration.items()
+                if key != "reference"
+            }
     return result
 
 

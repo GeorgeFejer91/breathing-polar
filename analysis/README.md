@@ -2012,6 +2012,45 @@ spirometry in standing people. Their moving optical frame is a diagnostic
 for testing the effect of posture compensation on local tilt.
 [Published comparison](../docs/polar-tracking/control/index.md#does-removing-torso-rotation-help-chest-tilt-track-breath-depth)
 
+**Standing expansion from a short strap path.** Run
+`python analysis/benchmark_standing_strap.py --data PATH_TO_PARENT` on the
+same original standing recordings. Compare straight-segment lengths
+between physical surface markers. The xiphoid-height front path is
+`L11_4 → L9_4 → L13_4`. The back path is `L4_3 → L1_3 → L7_3`.
+The chest loop joins the front and back paths in opposite traversal order.
+The lower loop joins the lowest abdominal marker and pelvis landmarks to
+the lower back row. Its shape differs from a continuously measured waist
+tape. Compare the loops alone and with fixed weights of 25% chest and 75%
+lower loop. Evaluate on matched samples and 321 complete expirations
+across 62 later trials from 21 people. The back path reached waveform
+r = 0.902 and depth r = 0.768. The close-to-xiphoid loop gave 0.888 and
+0.537. Whole-chest optical shape gave 0.941 and 0.895.
+
+Model the back path as a drive to a 15 mm rotor with 0.10 mm of mechanical
+play and whole-mg rounding. Freeze the path midpoint and signal scales
+from the first 20 seconds of the first recording. Read the rotor at 180 ms
+packet arrivals using the latest completed angle or the completed
+packet's mean. A short timing correction adds the most recent
+packet-to-packet change to that mean, limited to a quarter of the earlier
+setup span. A second forecast uses agreeing changes across thirds of the
+same packet. Both terms vanish on steady input. Use the measured back
+frame to test support roll about an anterior axle as an additive angular
+error. This optical simulation uses archived camera sampling and clock
+registration from the common sync breath. The modeled rotor reads only
+completed packets.
+
+At 2:1 reduction, the largest required displacement was 15.49 mm from
+neutral, including the later sync breath. All 21 wearers cleared the 5°
+setup-readability check and fitted the ±20 mm travel limit. Direct 1:1
+transmission covered 10 of 21 and 2:1 amplification covered none. The
+reduced latest-sample estimate reached r = 0.872. Averaging the reduced
+packet gave r = 0.864, depth r = 0.737, PLV = 0.942 and fall gain 0.948.
+Peak and trough level errors were 0.425 and 0.335 setup spans. Adding the
+one-packet lead raised r to 0.886, with depth r = 0.635 and PLV = 0.697.
+The known-level simulation retains high and low levels once the filter
+has settled. The original recordings lack deliberate holds and a physical
+H10 strap. [Published comparison](../docs/polar-tracking/control/index.md#can-a-strap-across-the-back-drive-the-polar)
+
 **Irregular breathing and holds.** Run
 `uv run analysis/benchmark_optical_packet_lead.py "Breath Hold.zip" "Irregular Breathing.zip"`.
 We modeled gravity from four optical markers at each of two midline regions

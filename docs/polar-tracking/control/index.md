@@ -2099,6 +2099,39 @@ still need paired H10, Vernier and airflow recordings.
 
 **Sources.** [Original camera and spirometer recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Study and marker placements](https://doi.org/10.3390/s26185793) · [Reproduce the back-frame comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_standing_chest_depth.py)
 
+### Can a strap across the back drive the Polar?
+
+**Plain language.** We measured the length of a path across three skin
+markers on the back. In 21 standing people, that simple expansion measure
+followed the spirometer waveform with **r = 0.902**. It was better at telling
+which breaths were deeper than the same kind of path across the front of the
+chest. The modeled H10 readout lost some of that advantage once we added
+packet timing, measurement rounding, and mechanical play.
+
+| Measure | Wave r | Depth r |
+|---|---:|---:|
+| Front path | 0.575 | 0.263 |
+| Back path | 0.902 | 0.768 |
+| H10 latest sample | 0.872 | 0.710 |
+| H10 packet mean | 0.864 | 0.737 |
+| H10 mean with lead | 0.886 | 0.635 |
+
+**Technical calculation.** Match 321 expirations across 62 later trials.
+Drive the modeled H10 with the back path through a 2:1 reduction into a
+15 mm drum, with 0.10 mm of modeled play and new data every 180 ms. Freeze
+the center and scale from the first 20 seconds of the first recording.
+The 2:1 reduction kept all 21 wearers' modeled travel within **±20 mm**
+and gave a readable setup span. The packet average gave phase locking of
+**0.942** and a median fall gain of **0.948**. Projecting it forward by one
+packet raised waveform correlation and lowered phase locking to **0.697**.
+The lead term vanishes once the last two completed packets are steady.
+
+This compares marker-derived movement and a simulated H10 with
+spirometry during ordinary standing breathing. A physical back strap,
+sustained holds and wearer control against Vernier remain to be tested.
+
+**Sources.** [Original camera and spirometer recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Study and marker placements](https://doi.org/10.3390/s26185793) · [Reproduce the strap-path comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_standing_strap.py)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal
