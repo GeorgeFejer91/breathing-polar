@@ -3235,6 +3235,29 @@ Vernier agreement still require a synchronized human session.
 
 **Sources.** [Run the live comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-30-and-60-ms-averages-as-live-feedback) · [Tracker implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_voluntary_tracker.py)
 
+### Does varying the Polar averaging window improve control?
+
+**Plain language.** We tested whether a Polar estimate could use a short
+average during a clear change and a longer average when movement was
+uncertain. Across 24 reserved pilot trials, the fixed **120 ms** average
+reached **0.568** correlation with Vernier and passed **2 of 12** quiet
+windows. The fixed **60 ms** average reached **0.537** and passed
+**1 of 12**. The 60 ms average recovered **4 of 48** uncued pace changes,
+compared with **1 of 48** for the 120 ms average.
+
+**Technical calculation.** Average XYZ over the last **30 ms** and over
+**60 or 120 ms** of each confirmed Polar packet. Give the short estimate
+more weight when the last three 30 ms blocks show two tilt changes in
+the same direction. Also test weights that account for sample noise or
+require agreement with the previous packet. The noise-weighted 120 ms
+blend reached **0.559** against Vernier and recovered zero pace changes.
+In a simulated fast **0.48 mm** reversal, the fixed 120 ms average
+overshot by **0.051 mm** and the fixed 60 ms average by **0.081 mm**.
+The pilots used Vernier-driven feedback. Voluntary control still needs a
+wearer recording with Polar driving the display.
+
+**Sources.** [Reproduce the adaptive comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-fixed-and-adaptive-packet-averages) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_adaptive_packet_means.py) · [Speed-adaptive filtering](https://gery.casiez.net/publications/CHI2012-casiez.pdf)
+
 ### How can the bench locate the H10 sensing element?
 
 **Plain language.** The part of the H10 that measures acceleration can

@@ -66,8 +66,8 @@ def terminal_estimates(packets, rate):
     return values
 
 
-def terminal_trace(calibration, rate, sensor, receipts, xyz, times):
-    """Publish fixed terminal values only from arrived and confirmed packets."""
+def confirmed_packet_indices(rate, sensor, receipts, xyz, times):
+    """Find the latest available, confirmed packet at each tick, or -1."""
     cadence = PacketCadence(rate)
     events, delay = [], []
     for index, (stamp, receipt, rows) in enumerate(
@@ -78,22 +78,31 @@ def terminal_trace(calibration, rate, sensor, receipts, xyz, times):
             events.append(index)
             delay.append(cadence.excess_delay if status == "confirmed" else np.inf)
     if not events:
-        return {name: np.full(len(times), np.nan) for name in NAMES}
+        return np.full(len(times), -1, dtype=int)
     past = np.searchsorted(receipts[events], times, side="right") - 1
     newest = np.asarray(events)[np.maximum(past, 0)]
     valid = (past >= 0) & (
         times - receipts[newest] + np.asarray(delay)[past] <= MAX_AGE_S
     )
+    return np.where(valid, newest, -1)
+
+
+def terminal_trace(calibration, rate, sensor, receipts, xyz, times):
+    """Publish fixed terminal values only from arrived and confirmed packets."""
+    latest = confirmed_packet_indices(rate, sensor, receipts, xyz, times)
+    if not len(xyz):
+        return {name: np.full(len(times), np.nan) for name in NAMES}
+    newest = np.maximum(latest, 0)
     result = {}
     for name, values in terminal_estimates(xyz, rate).items():
-        usable = valid & (np.linalg.norm(values[newest], axis=1) > 1e-8)
+        usable = (latest >= 0) & (np.linalg.norm(values[newest], axis=1) > 1e-8)
         levels = np.full(len(times), np.nan)
         levels[usable] = calibration.levels(values[newest[usable]])
         result[name] = levels
     return result
 
 
-def rotor_traces(time, kinematics, anchors, phase):
+def rotor_traces(time, kinematics, anchors, phase, *, tracer=terminal_trace):
     calibration, sensor, receipts, position = rotor_packets(
         time, kinematics, anchors, phase
     )
@@ -101,7 +110,7 @@ def rotor_traces(time, kinematics, anchors, phase):
     return ticks, {
         location: {
             name: level_to_mm(values, anchors)
-            for name, values in terminal_trace(
+            for name, values in tracer(
                 calibration, RATE, sensor, receipts, packets, ticks
             ).items()
         }
@@ -109,15 +118,15 @@ def rotor_traces(time, kinematics, anchors, phase):
     }
 
 
-def reversal_bench():
+def reversal_bench(*, tracer=terminal_trace):
     results = {}
     for seconds in (0.15, 0.5):
         time, moved = bench_motion(seconds)
         _, still = bench_motion(seconds, reversal_mm=0)
         grouped = {}
         for phase in PHASES:
-            ticks, motion = rotor_traces(time, moved, ANCHORS, phase)
-            _, controls = rotor_traces(time, still, ANCHORS, phase)
+            ticks, motion = rotor_traces(time, moved, ANCHORS, phase, tracer=tracer)
+            _, controls = rotor_traces(time, still, ANCHORS, phase, tracer=tracer)
             for location, modes in motion.items():
                 for name, values in modes.items():
                     rows = score_steps(
@@ -153,12 +162,14 @@ def reversal_bench():
     return results
 
 
-def tape_scores(time, travel, drive, anchors, references):
+def tape_scores(time, travel, drive, anchors, references, *, tracer=terminal_trace):
     kinematics = measured_kinematics(travel)
     span = float(np.ptp(drive.distance(anchors)))
     scores = {}
     for phase in PHASES:
-        _, readouts = rotor_traces(time - time[0], kinematics, anchors, phase)
+        _, readouts = rotor_traces(
+            time - time[0], kinematics, anchors, phase, tracer=tracer
+        )
         for location, modes in readouts.items():
             for name, values in modes.items():
                 height = drive.distance(
@@ -171,13 +182,13 @@ def tape_scores(time, travel, drive, anchors, references):
     return scores
 
 
-def pilot_terminal_bank(streams, timeline, parent, tracker, settings):
+def pilot_terminal_bank(
+    streams, timeline, parent, tracker, settings, *, tracer=terminal_trace
+):
     calibration, rate, sensor, receipts, packets = native_packets(
         streams, timeline, tracker
     )
-    estimates = terminal_trace(
-        calibration, rate, sensor, receipts, packets, timeline.clock
-    )
+    estimates = tracer(calibration, rate, sensor, receipts, packets, timeline.clock)
     return {
         name: np.where(np.isfinite(parent), settings["gain"] * wave, np.nan)
         for name, wave in estimates.items()
@@ -191,9 +202,11 @@ def replay_packet_means(streams, timeline, settings):
     return replay_with_marked_rest(streams, timeline, parent, means, settings)
 
 
-def pilot_scores(data, replay):
+def pilot_scores(data, replay, *, tracer=terminal_trace, names=NAMES):
     def build(streams, timeline, parent, tracker, settings):
-        chosen = pilot_terminal_bank(streams, timeline, parent, tracker, settings)
+        chosen = pilot_terminal_bank(
+            streams, timeline, parent, tracker, settings, tracer=tracer
+        )
         vibration = vibration_levels(
             timeline,
             streams,
@@ -204,7 +217,7 @@ def pilot_scores(data, replay):
         )
         return np.column_stack((vibration, *chosen.values()))
 
-    names = (BASE, VIBRATION, *NAMES)
+    names = (BASE, VIBRATION, *names)
     people = read_pilots(data, replay, build, chronological=True)
     scores, rests = summarize(people, development=False, names=names)
     for column, name in enumerate(names):

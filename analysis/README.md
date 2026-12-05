@@ -6260,6 +6260,71 @@ both plain averages for the physical comparison and compare the
 recorded Polar feedback with synchronized Vernier in prospective wearers.
 [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
 
+### Compare fixed and adaptive packet averages
+
+```powershell
+python analysis/benchmark_adaptive_packet_means.py --tapes <circumference-flow-root>
+```
+
+Compare fixed 30, 60 and 120 ms XYZ means with estimates that blend the
+30 ms mean with either longer mean. Compute calibrated height for each
+of the three most recent disjoint 30 ms blocks. If the two steps between
+them have the same sign, use the smaller absolute change as motion
+`m`. Otherwise use zero. Give the 30 ms height a weight `m / (m + k)`.
+The fixed values of `k` are 0.005 and 0.02 setup spans. For the noise rule,
+estimate the noise in the difference between adjacent means from the
+median absolute second difference of the recent 120 ms of height
+samples. Use twice that estimated standard deviation, with a minimum
+of 0.005 setup spans, as `k`. For the previous-packet rule, also require
+agreement with the change in 60 ms height between contiguous packets,
+use the smaller motion magnitude and set `k` to 0.005 spans.
+
+The estimate always lies between the two packet heights. A constant
+input retains its height, including beyond the setup marks. Each
+estimate is published only after receipt on the original output clock
+and stays fixed until a new confirmed packet or a gap. The comparison
+uses the idea of adapting smoothing to movement within completed
+packets. [Speed-adaptive filtering](https://gery.casiez.net/publications/CHI2012-casiez.pdf)
+
+| Readout | Pilot Vernier r | Pilot PLV | Pilot steady windows | Pilot pace changes | Simulated fast overshoot (mm) | Virtual deep airflow r |
+|---|---:|---:|---:|---:|---:|---:|
+| 30 ms mean | 0.500 | 0.843 | 0/12 | 2/48 | 0.147 | 0.877 |
+| 60 ms mean | 0.537 | 0.885 | 1/12 | 4/48 | 0.081 | 0.870 |
+| 120 ms mean | 0.568 | 0.912 | 2/12 | 1/48 | 0.051 | 0.856 |
+| Adaptive 60 ms, 0.005 spans | 0.522 | 0.864 | 1/12 | 2/48 | 0.120 | 0.875 |
+| Adaptive 60 ms, 0.02 spans | 0.527 | 0.871 | 1/12 | 2/48 | 0.092 | 0.874 |
+| Adaptive 60 ms, noise | 0.532 | 0.877 | 1/12 | 3/48 | 0.119 | 0.874 |
+| Adaptive 60 ms, previous packet | 0.526 | 0.871 | 1/12 | 2/48 | 0.120 | 0.876 |
+| Adaptive 120 ms, 0.005 spans | 0.536 | 0.885 | 1/12 | 0/48 | 0.054 | 0.871 |
+| Adaptive 120 ms, 0.02 spans | 0.548 | 0.894 | 1/12 | 0/48 | 0.051 | 0.867 |
+| Adaptive 120 ms, noise | 0.559 | 0.903 | 1/12 | 0/48 | 0.051 | 0.868 |
+| Adaptive 120 ms, previous packet | 0.542 | 0.890 | 1/12 | 0/48 | 0.054 | 0.871 |
+
+Use the [terminal packet comparison](#measure-height-at-the-end-of-each-completed-packet)
+to match the 24 reserved pilot trials at native 100 Hz, 12 later low
+quiet windows and 48 uncued pace-change opportunities. The 60 and 120 ms
+means moved in the Vernier direction for 33 and 32 of 51 small changes.
+Their rise and fall gains were 0.626/0.583 and 0.617/0.595. Mean
+absolute errors at the belt's upper and lower turns were 0.296/0.426
+and 0.294/0.425 setup spans. The
+vibration-corrected comparator reached Vernier r = 0.778, PLV = 0.933,
+zero steady windows and five pace changes. Feedback in both pilots was
+driven by Vernier during acquisition.
+
+The engineering columns use the 200 Hz model with the sensor 20 mm
+above the axle. All readouts detected 48/48 matched small reversals
+across the four placement conditions, two speeds and three packet phases,
+with zero false steps in the still controls. In the 0.15 s reversals
+above the axle, the 60 and 120 ms means confirmed motion in a median
+0.50 s. The last-second ranges were 0.051 and 0.040 mm, and the minimum
+settled steps were 0.468 and 0.475 mm for an imposed 0.48 mm. The median
+virtual deep-breath r uses recorded chest and waist movement from 19
+people and three packet phases, with integrated airflow as reference.
+The fixed 60 ms average recovered more pilot pace changes and followed
+virtual airflow more closely. The fixed 120 ms average reduced simulated
+overshoot and settled variation.
+[Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+
 ### Estimate the H10 offset from a drum gauge
 
 Run the [bench recording procedure](../experiment/polar-linkage-bench/README.md#check-the-h10-position-relative-to-the-axle)
