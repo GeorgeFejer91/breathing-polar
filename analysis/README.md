@@ -3150,6 +3150,75 @@ The selected quadratic's final-second error was 0.163 mm. Faster
 output and both local fits were evaluated with a simulated packet
 clock. This comparison still needs physical timing and wearer data.
 
+### Replay measured H10 packet delays
+
+Download `20261008_010249_chamber_2.zip` from the
+[Zenodo chamber deposit](https://doi.org/10.5281/zenodo.23750299). The
+published file MD5 is `437819e5b13eeabe22007fe41432d38d`. Use the same
+[two circumference archives](#transfer-the-chest-and-waist-drive-to-a-separate-respiratory-archive)
+as in the ideal-packet comparison.
+
+```powershell
+uv run analysis/benchmark_linkage_ble.py <chamber-2-zip> <circumference-flow-root> <circumference-transfer-root>
+```
+
+Use both repeats of the forced-channel no-load condition and both repeats
+at nominal 75% Wi-Fi duty. Read actual Polar ACC notifications from Linux
+monitor btsnoop. Reassemble the ATT notification, timestamp its last HCI
+fragment, and keep only 36-sample 16-bit XYZ frames on the PMD data handle.
+The four complete captures yielded 1,680, 1,515, 1,486 and 1,549
+notifications. The archive's separate ROS bag counts were within zero to
+seven frames of these counts. Its distributed CSV counted 28 and 39 fewer
+packets in the loaded runs. The replay uses the complete HCI captures.
+
+The device-clock cadence was 203.81–203.95 Hz. For each run, subtract device
+elapsed time from host elapsed time and place zero at the smallest observed
+difference. The quiet captures' lower delay envelopes drifted by less than
+7 ppm, so use the same time scale on both clocks and preserve slow delay
+growth in the loaded runs. Infer missing packet slots by rounding device
+endpoint gaps to the median packet cadence. There were 25 missing slots
+in the first loaded capture and zero in the other three. This gives
+relative added delay at HCI receipt. The unknown minimum radio and host
+delay and the subsequent path to the screen are outside this calculation.
+
+Map the extra delays and missing slots to the existing nominal 200 Hz
+weighted-rotor model. Use three starting packet offsets of 0, 12 and 24
+samples, paired with trace starts at approximately 0, 60 and 120 seconds.
+Preserve availability order for bursts after mapping to 180 ms packets.
+Compare the final 30 ms average and short lead at 10 and 50 Hz against
+immediate packet receipt. Count breaths with any missing output separately
+from correlation, phase locking and gain on complete breaths. Also compare
+the estimated age of the newest packet against the 750 ms display timeout,
+including on ticks that still show a level.
+
+| Receipt pattern and readout | Normal r | Deep r | Panting r | Seated airflow r | Aeration r | Complete aeration breaths |
+|---|---:|---:|---:|---:|---:|---:|
+| Immediate receipt, 50 Hz short lead | 0.921 | 0.951 | 0.707 | 0.898 | 0.923 | 100% |
+| Quiet, 10 Hz short lead | 0.891 | 0.923 | 0.249 | 0.880 | 0.888 | 100% |
+| Quiet, 50 Hz final 30 ms | 0.882 | 0.903 | 0.262 | 0.880 | 0.886 | 100% |
+| Quiet, 50 Hz short lead | 0.906 | 0.940 | 0.536 | 0.892 | 0.904 | 100% |
+| Forced overlap, 50 Hz short lead | 0.820 | 0.853 | 0.002 | 0.840 | 0.764 | 11.7% |
+
+With quiet timing, the 50 Hz short lead's normal, deep and aeration peak
+phase locking was 0.970, 0.969 and 0.936. Its corresponding rise/fall
+gains relative to the setup spans were 0.813/1.021, 0.912/0.940 and
+0.762/0.754. The 50 Hz final-30-ms average had higher aeration peak phase
+locking at 0.987 and lower waveform agreement at r = 0.886. Under forced
+overlap the short lead lost complete feedback on 88.3% of seated aeration
+breaths, and 22.3% of the ticks that did show a level used a newest
+available packet more than 750 ms old on the simulated clock.
+
+At 50 Hz, the quiet short lead completed all 48 imposed box holds with
+recent samples. Its worst first- and final-second errors were 0.237 and
+0.101 mm, with 0.015 mm drift between the early settled and final windows.
+The 30 ms average had 0.375 and 0.070 mm errors, with 0.013 mm drift.
+With forced overlap, each readout had complete output on 9 of 48 holds.
+Only 8 stayed recent throughout, and the short lead showed final-second
+errors as large as 7.85 mm among the final seconds with complete output.
+Increasing display updates cannot supply measurements during a radio backlog.
+For a physical comparison, measure source-to-screen delay independently and
+retain coverage alongside the Vernier and airflow scores.
+
 ### Replay native pilot packets at 10 and 50 output updates per second
 
 ```powershell

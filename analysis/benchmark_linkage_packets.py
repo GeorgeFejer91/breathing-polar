@@ -69,17 +69,22 @@ def packet_outputs(
     ticks = np.arange(0, len(travel) * NS // SOURCE_HZ, NS // update_hz)
     receipts = stamps / NS
     clock = ticks / NS
-    return clock, replay_packets(calibration, rate, stamps + NS, receipts, packets, clock)
+    return clock, replay_packets(
+        calibration, rate, stamps + NS, receipts, packets, clock
+    )
 
 
-def replay_packets(calibration, rate, sensor_ns, receipts, packets, ticks):
+def replay_packets(
+    calibration, rate, sensor_ns, receipts, packets, ticks, *, modes=READOUTS
+):
     """Run the live readouts with separate device, receipt and inference clocks."""
     readers = [
-        PacketReadout(calibration, rate, lead=lead, short=short)
-        for short in (False, True)
-        for lead in (False, True)
+        PacketReadout(
+            calibration, rate, lead=mode.endswith("lead"), short=mode in READOUTS[2:]
+        )
+        for mode in modes
     ]
-    levels = np.full((len(ticks), len(READOUTS)), np.nan)
+    levels = np.full((len(ticks), len(modes)), np.nan)
     index = 0
     for row, tick in enumerate(ticks):
         while index < len(receipts) and receipts[index] <= tick:
@@ -156,7 +161,9 @@ def summarize(group):
     return summary
 
 
-def depth_trials(directory, *, cohort="held_out", compare_method=compare):
+def depth_trials(
+    directory, *, cohort="held_out", compare_method=compare, summarize_method=summarize
+):
     group = {}
     geometry = 0
     for recordings, tapes, limits in prepare(directory)[cohort]:
@@ -191,10 +198,12 @@ def depth_trials(directory, *, cohort="held_out", compare_method=compare):
                     time, travel, drive, anchors, {style: (reserved, scale)}
                 ),
             )
-    return {"geometry": geometry, "scores": summarize(group)}
+    return {"geometry": geometry, "scores": summarize_method(group)}
 
 
-def independent_reference(directory, *, compare_method=compare):
+def independent_reference(
+    directory, *, compare_method=compare, summarize_method=summarize
+):
     group = {}
     for _, raw, published in source_recordings(directory):
         experiment, error = prepare_flow(raw)
@@ -222,7 +231,7 @@ def independent_reference(directory, *, compare_method=compare):
         record_scores(
             group, compare_method(time[active], travel, drive, anchors, references)
         )
-    return summarize(group)
+    return summarize_method(group)
 
 
 def box_scenario():

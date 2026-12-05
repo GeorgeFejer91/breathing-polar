@@ -1916,6 +1916,35 @@ buffer. Timing from the physical H10 to the screen still needs measuring.
 
 **Sources.** [Reproduce the two-rate comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-local-packet-forecasts-at-two-output-rates) · [Run the live tracker at 50 Hz](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-shorter-packet-readouts-in-a-live-recording) · [Original normal, deep and panting recordings](https://doi.org/10.13026/25q9-y416)
 
+### What happens when real Polar packets arrive late?
+
+**Plain language.** We used arrival times from actual H10 accelerometer
+packets to drive a simulation of the chest-and-waist mount. On the two
+quiet wireless traces, the 50 Hz short prediction stayed available for all
+48 simulated four-second holds. Its worst final-second error was **0.10 mm**.
+When the study forced Bluetooth to share a busy Wi-Fi channel, only **8 of
+48 holds** had both continuous feedback and a recent packet throughout.
+In some other holds, the displayed level was closer to the previous breath
+than to the height the simulated wearer was holding.
+
+**Technical calculation.** We reassembled 36-sample acceleration notifications
+at the receiving computer and used their device timestamps to estimate extra
+delay above the fastest packet in each capture. The quiet runs had 95th
+percentile extra delays of 61 and 65 ms. The two forced-overlap runs reached
+7.79 and 1.85 seconds at the same percentile. We transferred their arrival
+patterns and missing packets to the modeled rotor. A recent packet here has
+a simulated endpoint no more than 750 ms old. The replay measures the effect
+of these arrival patterns. With quiet timing, the 50 Hz short prediction
+reached r = 0.906 and 0.940 against airflow-derived volume during normal
+and deep breathing, and r = 0.904 against seated lung aeration. Against
+aeration, peak phase locking was 0.936 and rise/fall gains were 0.76/0.75
+relative to setup spans. Under forced overlap, r was 0.764 on the 12% of
+seated aeration breaths with a complete trace. Absolute sensor-to-screen
+timing, Vernier agreement and wearer-controlled holds still need paired
+physical recordings.
+
+**Sources.** [Reproduce the timing and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-measured-h10-packet-delays) · [Public chamber captures](https://doi.org/10.5281/zenodo.23750299) · [Wireless timing study](https://arxiv.org/abs/2611.30774)
+
 ### Can we replay the exact packets used for feedback?
 
 **Plain language.** The live tracker can now save the acceleration
