@@ -94,7 +94,7 @@ def correct_packets(packets, offset_mm, rate, *, fit_motion=False):
     return packets - predicted
 
 
-def replay_motion(source, kinematics, anchors, phase):
+def replay_motion(source, kinematics, anchors, phase, *, offset_error=(0.0, 0.0)):
     native_t = np.arange(round(len(source) * RATE / SOURCE_HZ)) / RATE
     native = np.stack([np.interp(native_t, source, field) for field in kinematics])
     noise = np.random.default_rng(42 + phase).normal(0, 2, (len(native_t), 3))
@@ -111,10 +111,13 @@ def replay_motion(source, kinematics, anchors, phase):
         xyz = np.rint(modeled_acceleration(*native, offset) + noise)
         packets = xyz[packet_rows]
         variants = {location: packets}
-        if any(offset):
-            variants[f"{location}, corrected"] = correct_packets(packets, offset, RATE)
+        assumed_offset = np.asarray(offset) + offset_error
+        if assumed_offset.any():
+            variants[f"{location}, corrected"] = correct_packets(
+                packets, assumed_offset, RATE
+            )
             variants[f"{location}, motion fit"] = correct_packets(
-                packets, offset, RATE, fit_motion=True
+                packets, assumed_offset, RATE, fit_motion=True
             )
         for name, rows in variants.items():
             estimated = replay_packets(
@@ -153,15 +156,15 @@ def compare_tapes(time, travel, drive, anchors, references):
     return scores
 
 
-def bench_motion(reversal_s):
+def bench_motion(reversal_s, *, reversal_mm=0.48):
     """Move smoothly between known plateaus with analytic angular derivatives."""
     time = np.arange(22 * SOURCE_HZ) / SOURCE_HZ
     path = np.zeros((3, len(time)))
     for start, duration, strap_step in (
         (1, 1, 12.0),
-        (6, reversal_s, -0.48),
-        (11, 1, -23.52),
-        (16, reversal_s, 0.48),
+        (6, reversal_s, -reversal_mm),
+        (11, 1, -24 + reversal_mm),
+        (16, reversal_s, reversal_mm),
     ):
         magnitude = strap_step / (1.5 * ROTOR_RADIUS_MM)
         fraction = np.clip((time - start) / duration, 0, 1)

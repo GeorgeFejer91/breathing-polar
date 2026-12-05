@@ -3145,6 +3145,33 @@ with correction. The actual H10 mounting offset remains to be measured.
 
 **Sources.** [Reproduce the sensor placement comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-acceleration-from-an-h10-mounted-away-from-the-axle) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/) · [Fixed-axis rotational acceleration](https://openstax.org/books/university-physics-volume-1/pages/10-3-relating-angular-and-translational-quantities)
 
+### Can Polar limit prediction when the mount throws off tilt?
+
+**Plain language.** A prediction can make the feedback move sooner. It
+can also make a small adjustment look much larger than it was. With
+the simulated H10 **20 mm** above the axle, a fast **0.48 mm** adjustment
+overshot by as much as **1.633 mm** with the full prediction. Reducing the
+prediction when two height estimates disagreed lowered that overshoot
+to **0.147 mm**. The direct readout reached the same overshoot and was
+steadier during the hold.
+
+**Technical calculation.** Use the two Polar acceleration axes in the
+modeled drum plane to estimate tilt over the last **30 ms** of each
+received packet. Keep that measured height and taper the timing addition
+linearly to zero as the largest gap from either motion-corrected height
+reaches **1%** of the fixed Polar setup span. The direct readout varied by
+up to **0.054 mm** in the last
+second of the simulated hold, compared with **0.240 mm** under this rule.
+Checking that the predictions pointed in the same direction left the
+worst overshoot unchanged. With recorded chest and waist tape driving
+the virtual mount, median deep-breath correlation with integrated airflow
+across **19 people** and three packet timings was **0.877** direct,
+**0.879** with the height check and **0.892** with the full prediction.
+Measuring agreement with Vernier and voluntary control still requires a
+wearer session with Polar-driven feedback.
+
+**Sources.** [Reproduce the prediction comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#limit-prediction-when-the-rotor-measurements-disagree) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_guard_rotor_prediction.py) · [Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+
 ### How can the bench locate the H10 sensing element?
 
 **Plain language.** The part of the H10 that measures acceleration can

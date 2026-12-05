@@ -151,6 +151,14 @@ while keeping its orientation the same. The bench simulation compares
 20 mm translations and a 0.48 mm strap reversal taking either 0.15 or
 0.50 s. Record the actual trajectory the stage can reproduce.
 
+Use the direct last-30-ms readout for feedback and save the timing
+alternatives from the same packets with the
+[four-readout recording](#run-the-single-input-back-strap-check). Run matching
+four-second windows at the same levels with the actuator still. Score
+first-second overshoot and last-second height variation against the
+independent gauge. The direct readout was steadier during small simulated
+holds. [Prediction comparison](../../analysis/README.md#limit-prediction-when-the-rotor-measurements-disagree)
+
 The chip's position may differ from the center of the housing. To estimate
 the effective offset, use an independent encoder to match sweeps at the
 same drum angle and angular speed magnitude with opposite angular

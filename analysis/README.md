@@ -6081,6 +6081,70 @@ and without motion fit each did so in 8 of 19. Deep phase locking was
 The tape and airflow came from people. The device placement, mechanical
 response and displayed heights were modeled.
 
+### Limit prediction when the rotor measurements disagree
+
+```powershell
+python analysis/benchmark_guard_rotor_prediction.py --data <circumference-flow-root>
+```
+
+Use the same 15 mm drum, 3:2 bench reduction, sensor positions and packet
+timing as the [sensor placement comparison](#check-acceleration-from-an-h10-mounted-away-from-the-axle).
+Keep the last-30-ms estimate from uncorrected Polar acceleration as the
+measured height. The short prediction adds the difference between the
+forecast and that height. Compare the full addition with a half-strength
+addition and two rules that use the corrected packets to check it. For
+direction agreement, require the same sign and use the smallest magnitude
+among the uncorrected prediction and one or both corrected predictions.
+For height agreement, taper the uncorrected addition linearly to zero as
+the largest height difference between the uncorrected and corrected
+estimates reaches 1%, 2.5% or 5% of the fixed setup span. A zero addition
+leaves the measured height. Each check uses completed packets at a 10 Hz
+update rate.
+
+Simulate 0.48 mm reversals in 0.15 or 0.50 s near high and low levels,
+and run matching four-second windows with the drum held still. Test all
+three packet phases with the correct sensor position, an assumed
+position 3 mm higher, or one 3 mm in the opposite sideways direction.
+A detected step requires three consecutive updates at least 0.24 mm
+from the preceding median in the expected direction during the first
+second. Count a false step in the still control when three updates in
+four seconds exceed the same absolute threshold. Measure overshoot beyond
+0.48 mm during the first second, and report the last-second median step
+and range separately.
+
+| Readout, sensor 20 mm above the axle | Worst fast overshoot (mm) | Largest late hold range (mm) | Normal r | Deep r | Deep PLV | Deep rise / fall gain |
+|---|---:|---:|---:|---:|---:|---:|
+| Last 30 ms | 0.147 | 0.054 | 0.846 | 0.877 | 0.965 | 0.875 / 0.858 |
+| Full short prediction | 1.633 | 0.275 | 0.857 | 0.892 | 0.939 | 0.877 / 0.867 |
+| Half-strength prediction | 0.870 | 0.161 | 0.844 | 0.885 | 0.961 | 0.877 / 0.858 |
+| Direction agreement with both corrections | 1.633 | 0.274 | 0.857 | 0.892 | 0.939 | 0.877 / 0.867 |
+| Height agreement, 1% | 0.147 | 0.240 | 0.847 | 0.879 | 0.962 | 0.877 / 0.858 |
+| Height agreement, 2.5% | 0.348 | 0.261 | 0.846 | 0.881 | 0.957 | 0.877 / 0.858 |
+| Height agreement, 5% | 0.966 | 0.268 | 0.851 | 0.887 | 0.960 | 0.877 / 0.858 |
+
+The table gives engineering errors with the true virtual sensor position.
+At 20 mm above the axle, the 1% rule kept worst fast overshoot at 0.147 mm
+under both 3 mm position errors. The last-30-ms readout's worst fast
+discrepancy relative to the same centered readout was 0.198 mm, versus
+0.581 mm for the 1% rule at the known position. Each method detected all
+144 simulated steps by one second, with zero false detections in the
+matching controls. These cases reuse simulated motion and noise across
+methods and settings. The smallest settled step 20 mm above the axle
+was 0.454 mm with the direct readout and 0.455 mm with the 1% rule.
+
+The waveform scores use the same held-out chest and waist tape trials
+to drive the virtual rotor. They summarize person-level medians against
+integrated airflow, with 19 scorable normal and deep records each and 20
+fast-rate records. Eight of 19 deep records reached r ≥ 0.90 at every
+packet phase above the axle with the full prediction or the 1% rule.
+At the fast rate those two median correlations were 0.058 and −0.114.
+The centered full prediction reached deep r = 0.910 and PLV = 0.960.
+The off-axis tests favor carrying the direct estimate into the physical
+bench comparison for small adjustments and steady holds. The modeled
+readouts require synchronized H10, Vernier and wearer-driven feedback
+recordings to assess waveform agreement and actual control.
+[Circumference and airflow recordings](https://physionet.org/content/pressure-flow-circum-cpap/1.0.0/)
+
 ### Estimate the H10 offset from a drum gauge
 
 Run the [bench recording procedure](../experiment/polar-linkage-bench/README.md#check-the-h10-position-relative-to-the-axle)
