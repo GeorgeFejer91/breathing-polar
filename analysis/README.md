@@ -5769,6 +5769,35 @@ and a dropout. The separate XDF test used a simulated 500 Hz detector
 and recovered the imposed 23 ms delay within a 22–24 ms sample bracket.
 A bench measurement requires a physical photodiode recording.
 
+### Check the live outlets before a wearer-control block
+
+For an OSC acquisition, start the usual tracker with raw packet capture,
+the native display, reference sensors and marker logger. Start LabRecorder
+before marking the three Polar setup levels. After setup and before the
+first scored block, run the preflight on the acquisition PC. Use the actual
+sidecar and marker filenames, airflow source ID and channel label. Supply
+the airflow gap limit already qualified for the session if available.
+
+```powershell
+uv run analysis/wearer_control_preflight.py session-polar.setup.json session-display.display.json session-markers --airflow-source-id session-airflow --airflow-channel Flow --max-airflow-gap-s 0.050
+```
+
+For six seconds the command checks that the expected Vernier and airflow
+outlets deliver data, the raw OSC stream contains decodable Polar packets,
+and the selected Polar and display streams deliver finite levels. It checks
+comparison outputs when the setup names them. The marker outlet may be
+idle. The report lists each outlet's name and source ID for LabRecorder,
+native sample gaps, level ranges and any clipped frames. A blank display
+with continued buffer swaps is reported as a problem. The command keeps
+only a summary. [LSL stream discovery and collection](https://labstreaminglayer.readthedocs.io/info/intro.html)
+
+On Windows, the preflight recognized all seven roles from synthetic LSL
+outlets. It identified a blank display with the other outlets active and
+reported all seven missing when the outlets were absent. Verify LabRecorder
+selection and the resulting short XDF separately. Use the physical clock,
+Vernier loading and display checks in the study protocol to qualify the
+actual devices and observed feedback. [LabRecorder guidance](https://github.com/labstreaminglayer/App-LabRecorder) · [Equipment timing and recording](../preregistration/respyra-h10-validation.md#equipment-timing-and-recording)
+
 ### Prepare a wearer-control XDF for scoring
 
 Start LabRecorder before marking the first setup level. Select the Vernier

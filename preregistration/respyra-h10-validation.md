@@ -152,9 +152,11 @@ Inspect the first second of every hold separately from the settled plateau.
 [Live packet timing comparison](../analysis/README.md#compare-packet-timing-during-live-tracking)
 For an OSC acquisition, include the live tracker's raw packet outlet in
 the XDF before the first setup mark. Retain the packet log next to the setup
-JSON. For the three-level comparison, require the export to reproduce all
-recorded levels and dropouts from the frozen setup and the packets assigned
-to each original inference tick.
+JSON. Use the [live outlet check](../analysis/README.md#check-the-live-outlets-before-a-wearer-control-block)
+after setup to detect missing reference samples or a blank display before
+the first scored block. For the three-level comparison, require the export
+to reproduce all recorded levels and dropouts from the frozen setup and
+the packets assigned to each original inference tick.
 [Raw packet capture and export](../analysis/README.md#record-the-exact-osc-acceleration-packets-in-the-xdf)
 The optional shorter comparison records four synchronized readouts from
 the same setup and marks which one drove the display. A comparison of
