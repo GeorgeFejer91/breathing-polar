@@ -3021,6 +3021,44 @@ to the breath then also means exact unit response to that posture
 change. A physical comparison can reveal which strap placements or
 seating conditions provide a sufficiently distinct motion.
 
+### Compare rotation and linear corrections for a single lean axis
+
+Run `uv run analysis/benchmark_rotation_posture.py` on the two original Polar
+and Vernier recordings. Estimate the lean from the dominant spread of 18
+ten-second gravity medians in the initial relaxation. This rest was ordinary
+breathing, with no marked pose or stable breath level. Freeze the lean axis
+per wearer. In the exact model the observed gravity is the neutral gravity
+rotated first by the lean and then by the breath. Invert the breath rotation
+until the component of gravity along the modeled lean axis is back to its
+neutral value. Compare with direct tilt and the small-angle projection along
+the lean axis. Fall back to direct tilt if the axis has weak mathematical
+separation from breathing or no real angle gives a solution.
+
+Fit each scale from the two normal setup breaths. Compare the signed
+within-breath slope of the proposed and original tilt, and limit how much
+correction is applied to retain 75% of that variation before final scaling.
+The unblended inverse retained 0.148 and 0.948 in the two setups. The applied
+weights were 0.293 and 1.0. Keep the new readouts fixed between trials and use
+the existing recentering procedure for the two published comparators. For
+timing, fit the same five trailing differences with four extra setup pauses
+and a fixed positive scale. The fitter uses Polar data from setup only.
+The 75% floor was added for this exploratory screen after the unblended
+calibration suppressed one wearer's setup motion. The later comparisons use
+the existing reserved trial and quiet-window clock. The JSON also reports
+direction of uncued changes, phase, height error at Vernier turn times and
+pace-change recovery.
+
+In the noise-free rotation simulation with a 4° setup span, the modeled
+rotations included four-second high and low holds and lean changes within each
+hold. With the correct lean axis, the inverse hold error was zero to numerical
+precision, compared with 0.028 spans for the linear projection. The inverse
+mean hold error rose to about 0.095 spans at ±2° axis error, 0.142 at ±3° and
+0.236 at ±5°. These sensitivities are specific to the modeled rotations and
+the ratio of lean to breath excursion. On the recorded H10 trials, the
+inverse with timing reached r = 0.500 and tracked zero of 48 eligible pace
+changes, with zero of 12 later quiet low windows both steady and within 0.10
+spans of Vernier. [Published comparison](../docs/polar-tracking/control/index.md#can-polar-separate-a-lean-from-a-breath-using-rotations)
+
 ### Transfer a frozen breathing axis across postures
 
 Run `uv run analysis/benchmark_tilt_axis.py`. Add

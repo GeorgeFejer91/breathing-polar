@@ -282,7 +282,7 @@ Preserve usable display headroom separately from the signal representation.
   The ordered anchor lines preserved positive gain and improved
   depth-dependent lean simulations. Optical recordings with virtual
   leans showed small benefits and regressions by site. Keep this
-  candidate in the benchmark until physical paired validation.
+  candidate in the benchmark until physical paired validation. [Single-axis rotation correction](../analysis/README.md#compare-rotation-and-linear-corrections-for-a-single-lean-axis) preserved noiseless simulated holds on the modeled axis, with 0.236 spans mean hold error at 5° mismatch. Inferring lean from initial rest retained only 0.148 of one wearer's setup breath variation before shrinkage. With timing the inverse gave reserved r = 0.500, PLV = 0.790 and 0/12 jointly steady-and-accurate quiet intervals. Retain the vibration comparator and isolate lean from chest level during marked calibration.
 - [x] [Compare separate timing offsets for rising and falling tilt](../analysis/README.md#compare-separate-timing-offsets-for-rising-and-falling-tilt).
   At matched gain, Vernier r stayed at 0.66 and PLV rose from 0.913 to 0.919.
   Separate offsets corrected simulated delays and amplified hold noise.

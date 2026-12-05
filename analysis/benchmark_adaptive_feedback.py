@@ -137,13 +137,21 @@ def recorded_rest_blocks(streams, timeline):
 
 
 def pilot_data(
-    streams, trials, settings, *, build_levels=smoothed_levels, observe_trial=None
+    streams,
+    trials,
+    settings,
+    *,
+    build_levels=smoothed_levels,
+    observe_trial=None,
+    fixed_columns=(),
 ):
     timeline, belt = prepare_baselines(streams)
     clock = timeline.clock
     parent, tracker = incremental_parent(timeline)
     fixed, gain = settings["first_rest"], settings["gain"]
     bank = build_levels(streams, timeline, parent, tracker, settings)
+    rest_shift = np.ones(bank.shape[1])
+    rest_shift[list(fixed_columns)] = 0
     gain_end = timeline.windows[settings["gain_setup_trial"] - 1][-1]
     recent = marked_rest_anchors(streams, timeline, parent, gain_end)
     indices = timeline.trial_indices(trials)
@@ -152,7 +160,7 @@ def pilot_data(
         if trial.number not in recent:
             continue
         take = indices[trial.number][trial.score_span]
-        wave = bank[take] + (fixed - gain * recent[trial.number])
+        wave = bank[take] + (fixed - gain * recent[trial.number]) * rest_shift
         vernier = trial.references[trial.score_span, 1]
         if not np.isfinite(wave).all():
             raise ValueError(
@@ -168,7 +176,7 @@ def pilot_data(
         take = interval(clock, start, stop)
         time = clock[take] - start
         ref = belt[take]
-        wave = bank[take] + (fixed - gain * anchor)
+        wave = bank[take] + (fixed - gain * anchor) * rest_shift
         wave[time < 10] = np.nan  # Display is blank while the operator marks rest.
         windows = level_windows(
             name,
@@ -315,7 +323,15 @@ def simulations(columns):
     return result
 
 
-def read_pilots(data, replay, build_levels, *, chronological=False, observe_trial=None):
+def read_pilots(
+    data,
+    replay,
+    build_levels,
+    *,
+    chronological=False,
+    observe_trial=None,
+    fixed_columns=(),
+):
     setup = json.loads((replay / "pilot-rest-gain.json").read_bytes())
     paths = sorted(data.glob("*/metadata.json"))
     if len(paths) != 2:
@@ -336,6 +352,7 @@ def read_pilots(data, replay, build_levels, *, chronological=False, observe_tria
             setup["pilots"][str(p)],
             build_levels=build_levels,
             observe_trial=observe_trial,
+            fixed_columns=fixed_columns,
         )
         for p, path in enumerate(paths, 1)
     ]

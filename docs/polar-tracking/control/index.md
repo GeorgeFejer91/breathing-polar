@@ -309,6 +309,51 @@ The [live tracker and participant display](https://github.com/GeorgeFejer91/brea
 
 **Sources.** [Polar setup calculation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_stage_centers.py) · [Independent depth marking](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_breaths.py) · [Plot the range midpoint](../../?plot=control&readout=control_stage_range#waveform-comparison) · [Plot the paced midpoint](../../?plot=control&readout=control_stage_cue#waveform-comparison)
 
+### Can Polar separate a lean from a breath using rotations?
+
+**Plain language.** A torso lean can change the tilt of the Polar strap
+while the wearer holds the same breath. We tested whether a single known
+lean direction could be removed from the three-axis reading. In simulated
+box breathing, the correction followed both four-second holds exactly
+when given the true lean axis. With the axis off by 5°, mean hold error
+was 0.236 setup spans. In the actual pilots, learning the lean from ordinary
+rest removed about 85% of one wearer's signed setup breath motion before
+limiting the correction. Ordinary rest provides weak evidence about the
+direction of a lean at a known breath level.
+
+| Readout | Vernier r | Phase locking |
+|---|---:|---:|
+| Fixed tilt with timing | 0.626 | 0.907 |
+| Linear lean correction with timing | 0.502 | 0.791 |
+| Rotation correction with timing | 0.500 | 0.790 |
+| Vibration-corrected tilt | 0.778 | 0.933 |
+
+The rotation correction reproduced 59% of Vernier's rise and 54% of its
+fall. Its typical error during quiet low windows was 0.826 setup spans.
+It kept one of 12 windows steady and passed zero on both steadiness and
+height. The comparison favors the vibration-corrected tilt for the
+existing placement. Assess lean correction with deliberate, marked
+posture changes at stable chest levels in the paired wearer study.
+
+**Technical calculation.** Use the latest packet mean on the original
+10 Hz grid, the existing magnitude correction and 0.12 s exponential
+smoothing on XYZ. Estimate a putative
+lean axis from the dominant direction of the 18 ten-second Polar gravity
+medians during the initial rest. Treat the observed gravity as the result
+of torso lean followed by breathing rotation. Solve for the signed breathing
+angle that brings gravity back onto the circle for the modeled lean.
+The comparison also tests a linear projection and direct signed tilt.
+Shrink the correction during setup to retain at least 75% of the signed
+within-breath variation across the two normal setup breaths. Freeze that weight,
+midpoint and gain, with no clipping at the setup endpoints. The timing
+variants add signed differences over 0.4–2.0 s of past tilt, so those
+terms vanish for a held tilt. Only Polar enters the estimates after
+setup. Scores use 24 reserved trials and 12 low, steady four-second
+Vernier windows on the original recording clock. This is a retrospective
+screen on the two pilots used in earlier analyses.
+
+**Sources.** [Rotation and pilot benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_rotation_posture.py) · [Study of accelerometer placement and posture](https://doi.org/10.3389/fphys.2020.00823) · [Plot vibration-corrected tilt](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
+
 ### Does adding pauses to the setup help?
 
 **Plain language.** The wearer breathes through a comfortable range, rests for three minutes, then follows two paced breaths. The software makes a second copy of the last two breaths. In the copy, it holds the measured strap position still for four seconds at the top and bottom of each instructed breath. Comparing both versions helps it learn how much recent movement should affect the displayed height. After setup, the display follows the strap. The wearer can move it past either setup level or keep it there by maintaining the same tilt. Vernier supplies the reference for scoring. [Plot the pause-trained trace](../../?plot=control&readout=control_stage_pause#waveform-comparison)
