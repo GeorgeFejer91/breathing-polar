@@ -2398,7 +2398,14 @@ This compares readout behavior under simulated delivery. Measure the
 transport and compare the strap against Vernier during wearer-directed
 breathing to assess biofeedback performance.
 
-**Sources.** [Reproduce the packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_packets.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
+**Physical bench comparison.** The same bench recording can score all four
+live readouts against an independent carriage gauge. The scorer checks that
+the four readouts share the displayed output's original timestamps and gaps.
+It reports each readout's reversal gain, hold height and drift, and
+waveform and phase agreement. The scorer has been tested with synthetic XDFs.
+The measured carriage and wearer results are pending.
+
+**Sources.** [Reproduce the packet comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_packets.py) · [Run the physical bench comparison](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#run-the-single-input-back-strap-check) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 

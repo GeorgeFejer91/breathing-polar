@@ -9,8 +9,13 @@ import json
 from pathlib import Path
 
 import numpy as np
-from export_wearer_control import recorded_stream
-from polar_voluntary_tracker import OUTLET_LABELS, ThreeLevelCalibration
+from export_wearer_control import check_comparison, recorded_stream
+from polar_voluntary_tracker import (
+    COMPARISON_TYPE,
+    OUTLET_LABELS,
+    SHORT_PACKET_LEVELS,
+    ThreeLevelCalibration,
+)
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
 from score_wearer_control import hold
@@ -201,6 +206,49 @@ def fixture_emissions(streams, setup_path, tolerance):
         ThreeLevelCalibration(**setup["calibration"]),
         metadata,
     )
+
+
+def load_fixture_streams(xdf, setup, gauge_selector):
+    selectors = [{"type": "PolarControl"}, gauge_selector]
+    if setup.get("packet_short_check") is not None:
+        source_id = setup.get("comparison_source_id")
+        if not isinstance(source_id, str) or not source_id:
+            raise ValueError("The Polar comparison requires its recorded source ID")
+        selectors.append({"type": COMPARISON_TYPE, "source_id": source_id})
+    streams, _ = load_xdf(
+        str(xdf),
+        synchronize_clocks=False,
+        dejitter_timestamps=False,
+        select_streams=selectors,
+    )
+    return streams
+
+
+def fixture_packet_comparison(streams, setup, emitted, level, tolerance, score):
+    packet_setup = setup.get("packet_short_check")
+    if packet_setup is None:
+        return {}
+    peer_time, peer, _, residual = recorded_stream(
+        streams,
+        COMPARISON_TYPE,
+        SHORT_PACKET_LEVELS,
+        tolerance,
+        setup["comparison_source_id"],
+    )
+    comparison = check_comparison(
+        emitted, level, peer_time, peer, packet_setup, "packet_short", tolerance
+    )
+    return {
+        "packet_comparison": {
+            **comparison,
+            "comparison_clock_fit_max_residual_s": residual,
+            "alternatives": {
+                name: score(branch)
+                for name, branch in zip(SHORT_PACKET_LEVELS, peer.T, strict=True)
+                if name != comparison["feedback_mapping"]
+            },
+        }
+    }
 
 
 def score_xdf(xdf, setup_path, protocol_path, settle, max_gap, repeat_mm, tolerance):

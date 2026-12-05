@@ -9,10 +9,15 @@ import json
 from pathlib import Path
 
 import numpy as np
-from check_polar_linkage import EDGE_S, HOLD_S, fixture_emissions, level_to_mm
-from export_wearer_control import check_comparison, recorded_stream
-from polar_voluntary_tracker import COMPARISON_TYPE, SHORT_PACKET_LEVELS
-from pyxdf import load_xdf
+from check_polar_linkage import (
+    EDGE_S,
+    HOLD_S,
+    fixture_emissions,
+    fixture_packet_comparison,
+    level_to_mm,
+    load_fixture_streams,
+)
+from export_wearer_control import recorded_stream
 from score_wearer_control import cycle_intervals, cycle_score, observed_at, waveform
 from stream_combiner_gauges import CAPSTAN_LABELS, TRAVEL_LABELS, TRAVEL_TYPE
 
@@ -558,18 +563,7 @@ def score_xdf(
         raise ValueError("Capstan ratio must be 2, 3 or 4")
     protocol = json.loads(protocol_path.read_bytes())
     setup = json.loads(setup_path.read_bytes())
-    packet_setup = setup.get("packet_short_check")
-    selectors = [{"type": "PolarControl"}, {"type": TRAVEL_TYPE}]
-    if packet_setup is not None:
-        selectors.append(
-            {"type": COMPARISON_TYPE, "source_id": setup["comparison_source_id"]}
-        )
-    streams, _ = load_xdf(
-        str(xdf),
-        synchronize_clocks=False,
-        dejitter_timestamps=False,
-        select_streams=selectors,
-    )
+    streams = load_fixture_streams(xdf, setup, {"type": TRAVEL_TYPE})
     emitted, level, setup_end, calibration, metadata = fixture_emissions(
         streams, setup_path, tolerance
     )
@@ -579,38 +573,22 @@ def score_xdf(
     time, travel, _, residual = recorded_stream(
         streams, TRAVEL_TYPE, labels, tolerance, source_id
     )
+
+    def score(branch):
+        return score_combiner(
+            time, travel[:, :3], emitted, branch, protocol, setup_end, **scoring
+        )
+
     result = {
         **metadata,
         "travel_clock_fit_max_residual_s": residual,
-        **score_combiner(
-            time, travel[:, :3], emitted, level, protocol, setup_end, **scoring
-        ),
+        **score(level),
     }
     if capstan_ratio is not None:
         result["capstans"] = capstan_diagnostics(time, travel, capstan_ratio, result)
-    if packet_setup is not None:
-        peer_time, peer, _, peer_error = recorded_stream(
-            streams,
-            COMPARISON_TYPE,
-            SHORT_PACKET_LEVELS,
-            tolerance,
-            setup["comparison_source_id"],
-        )
-        comparison = check_comparison(
-            emitted, level, peer_time, peer, packet_setup, "packet_short", tolerance
-        )
-        selected = comparison["feedback_mapping"]
-        result["packet_comparison"] = {
-            **comparison,
-            "comparison_clock_fit_max_residual_s": peer_error,
-            "alternatives": {
-                name: score_combiner(
-                    time, travel[:, :3], emitted, branch, protocol, setup_end, **scoring
-                )
-                for name, branch in zip(SHORT_PACKET_LEVELS, peer.T, strict=True)
-                if name != selected
-            },
-        }
+    result.update(
+        fixture_packet_comparison(streams, setup, emitted, level, tolerance, score)
+    )
     return result
 
 

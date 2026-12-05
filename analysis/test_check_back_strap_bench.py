@@ -8,7 +8,12 @@ import numpy as np
 from benchmark_optical_linkage import transmitted_travel
 from check_back_strap_bench import score_back_strap, score_xdf
 from plan_combiner_bench import build_plan, marker_guide, windows_from_xdf, write_plan
-from polar_voluntary_tracker import OUTLET_LABELS, ThreeLevelCalibration
+from polar_voluntary_tracker import (
+    COMPARISON_TYPE,
+    OUTLET_LABELS,
+    SHORT_PACKET_LEVELS,
+    ThreeLevelCalibration,
+)
 from stream_combiner_gauges import TRAVEL_LABELS, TRAVEL_TYPE
 from test_export_wearer_control import native_clock, xdf_chunk, xdf_stream
 from test_polar_voluntary_tracker import anchor
@@ -127,7 +132,38 @@ class BackStrapBenchTests(unittest.TestCase):
         self.assertNotIn("polar_false_step_mm", first)
         self.assertTrue(all(check["outcome"] == "measured" for check in others))
 
-    def assert_full_xdf_scoring(self, ratio, *, guide_holds=False, anchor_slip=False):
+    def test_short_direct_and_alternatives_use_one_physical_reference(self):
+        report = self.assert_full_xdf_scoring(1.5, comparison="valid")
+        selected = report["packet_comparison"]
+        self.assertEqual(selected["feedback_mapping"], "polar_packet_short")
+        self.assertEqual(
+            set(selected["alternatives"]),
+            set(SHORT_PACKET_LEVELS) - {"polar_packet_short"},
+        )
+        direct = selected["alternatives"]["polar_direct"]
+        step, alt_step = report["reversals"][0], direct["reversals"][0]
+        self.assertEqual(step["carriage_step_mm"], alt_step["carriage_step_mm"])
+        self.assertAlmostEqual(alt_step["polar_step_mm"], 0.75 * step["polar_step_mm"])
+        hold, alt_hold = report["box_holds"][0], direct["box_holds"][0]
+        self.assertEqual(hold["carriage_mm"], alt_hold["carriage_mm"])
+        self.assertAlmostEqual(alt_hold["polar_mm"], 0.75 * hold["polar_mm"])
+        self.assertEqual(
+            report["waveforms"][0]["mechanical"], direct["waveforms"][0]["mechanical"]
+        )
+
+    def test_declared_comparison_must_exist_and_match_selected_readout(self):
+        for fault, message in (
+            ("missing", "Expected one PolarControlComparison stream"),
+            ("clock", "must share every original emission tick"),
+            ("level", "active mapping or its dropout mask"),
+            ("dropout", "active mapping or its dropout mask"),
+        ):
+            with self.subTest(fault=fault), self.assertRaisesRegex(ValueError, message):
+                self.assert_full_xdf_scoring(1.5, comparison=fault)
+
+    def assert_full_xdf_scoring(
+        self, ratio, *, guide_holds=False, anchor_slip=False, comparison=None
+    ):
         frames, plan = build_plan(ratio, back_strap=True, guide_holds=guide_holds)
         planned_time, planned_input, planned_guide = np.asarray(frames).T
         start = 32
@@ -165,6 +201,31 @@ class BackStrapBenchTests(unittest.TestCase):
         )
         readings = np.zeros((len(times), len(OUTLET_LABELS)))
         readings[:, 0] = 0.5 + carriage / 7 + 0.10 * guide / 6
+        packet_setup = {}
+        packet_stream = b""
+        if comparison:
+            packet_setup = {
+                "comparison_source_id": "packet-variants",
+                "packet_short_check": {
+                    "feedback_mapping": "polar_packet_short",
+                    "comparison_channels": list(SHORT_PACKET_LEVELS),
+                },
+            }
+            variants = 0.5 + (readings[:, :1] - 0.5) * np.array([0.75, 1.05, 1, 1.15])
+            variants[:, 2] = readings[:, 0]
+            if comparison == "dropout":
+                variants[90, 0] = np.nan
+            if comparison == "level":
+                variants[90, 2] += 0.1
+            if comparison != "missing":
+                packet_stream = xdf_stream(
+                    4,
+                    COMPARISON_TYPE,
+                    "packet-variants",
+                    SHORT_PACKET_LEVELS,
+                    times + (0.02 if comparison == "clock" else 0),
+                    variants,
+                )
         calibration = ThreeLevelCalibration.fit(anchor(-0.2), anchor(0), anchor(0.2))
         with TemporaryDirectory() as work:
             root = Path(work)
@@ -177,6 +238,7 @@ class BackStrapBenchTests(unittest.TestCase):
                             name: [native_clock(s, 2), native_clock(s + 1, 2)]
                             for name, s in (("low", 1), ("middle", 3), ("high", 5))
                         },
+                        **packet_setup,
                     }
                 ),
                 encoding="utf-8",
@@ -196,6 +258,7 @@ class BackStrapBenchTests(unittest.TestCase):
                 )
                 + xdf_stream(2, "PolarControl", "polar", OUTLET_LABELS, times, readings)
                 + xdf_stream(3, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, times, gauge)
+                + packet_stream
             )
             destination = root / "run"
             write_plan(destination, ratio, back_strap=True, guide_holds=guide_holds)
@@ -223,6 +286,8 @@ class BackStrapBenchTests(unittest.TestCase):
 
         self.assertEqual(report["mechanism"], "back_strap")
         self.assertEqual(report["reduction"], ratio)
+        if not comparison:
+            self.assertNotIn("packet_comparison", report)
         self.assertEqual(len(report["reversals"]), 6)
         self.assertTrue(all(h["verified_input_hold"] for h in report["box_holds"]))
         self.assertTrue(all(h["verified_carriage_hold"] for h in report["box_holds"]))

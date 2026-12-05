@@ -516,6 +516,22 @@ reduction. Report `NA` for the unused `input_b_mm` gauge. Add
 Complete the three-level Polar setup, then mark the actual onsets and ends
 of the programmed windows. Keep the same setup through the entire profile.
 
+To compare four live readouts on one physical run, configure Polar Stream
+Mini to send raw acceleration at 200 Hz, then start the tracker with the
+matching OSC address and rate. This example displays the last 30 ms of
+confirmed samples, the readout used in the
+[packet delay benchmark](../../docs/polar-tracking/control/index.md#how-do-late-or-missing-packets-affect-the-back-strap-signal).
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --short-packet-comparison --feedback-mapping polar_packet_short --record-raw-osc --csv back-polar.csv
+```
+
+Add `respyra_polar_comparison` and `respyra_polar_raw_acc` to LabRecorder
+and keep `back-polar.setup.json` and `back-polar.packets.csv` with the XDF.
+The comparison uses identical output ticks and carriage measurements for
+all four readouts. Use the same scoring command below for either recording
+mode.
+
 ```powershell
 python analysis/plan_combiner_bench.py mark bench-back-2-to-1/plan.json back-markers.csv
 python analysis/plan_combiner_bench.py windows bench-back-2-to-1/plan.json back.xdf back-windows.json --marker-source-id back-markers --setup-mm -3 0 3 --clock-tolerance-s 0.005 --min-cycle-excursion-mm 0.5
@@ -530,7 +546,9 @@ with the carriage and Polar readings. A missing H10 reading leaves the
 independent gauge result available. The box report checks the actual
 four-second input and carriage holds and reports first- and last-second
 height errors. The waveforms report amplitude, phase and timing at each
-stage on the same recorded clock. [Scoring details](../../analysis/README.md#score-the-single-input-back-strap)
+stage on the same recorded clock. For a four-readout run, the result puts
+the three alternate scores under `packet_comparison.alternatives`.
+[Scoring details](../../analysis/README.md#score-the-single-input-back-strap)
 
 ### Test center-guide movement during a hold
 

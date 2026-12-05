@@ -3208,6 +3208,21 @@ reversal magnitudes in that order. Check that the input really reversed
 and settled before reporting branch gains. If the H10 misses the hold,
 keep the measured upstream result and report the tracking coverage.
 
+For a take with `--short-packet-comparison`, include the comparison stream
+in the XDF. The scorer identifies the active mapping from the setup JSON
+and checks that its values and original emission ticks match `PolarControl`.
+All four readouts must agree on which ticks are missing. The usual report
+scores the active mapping. `packet_comparison.alternatives` gives the
+same reversal, hold, and waveform measurements for the other three
+readouts against the same gauges and frozen setup. In a generated 3:2
+recording, an alternate with 75% of the displayed movement scored 75% of
+its reversal and held height, with identical carriage measurements.
+In a Windows software loopback, the live tracker emitted `polar_packet_short`
+as the selected feedback on 208 shared ticks, 16 of them blank. An XDF assembled from
+those output streams and a simulated gauge trace scored both four-second
+holds for all four readouts. Final-second error stayed below 0.005 mm
+and the 1.21-second gap in paired coverage stayed visible in the report.
+
 The synthetic XDF loopback reported 0.24 mm expected travel, 0.14 mm
 carriage travel and 0.12 mm Polar-equivalent travel for all six reversals.
 It separated the injected 0.10 mm mechanical loss from the 0.02 mm
@@ -3929,6 +3944,11 @@ hold, depth and pace observations. [Development protocol](../preregistration/res
 ```powershell
 uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --short-packet-comparison --output-hz 50 --csv session-polar.csv --feedback-mapping polar_packet_short_lead
 ```
+
+For the [straight-back delay comparison](../docs/polar-tracking/control/index.md#how-do-late-or-missing-packets-affect-the-back-strap-signal),
+use `--feedback-mapping polar_packet_short` and omit `--output-hz 50` to
+reproduce the selected 30 ms readout at 10 Hz. The recorded comparison
+still includes all four readouts.
 
 Keep the same three Polar-only setup anchors for all four readouts.
 Record `respyra_polar_control` and `respyra_polar_comparison` in

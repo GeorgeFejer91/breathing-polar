@@ -15,9 +15,14 @@ from check_polar_combiner import (
     tracking_error_p95,
     waveform_windows,
 )
-from check_polar_linkage import HOLD_S, fixture_emissions, level_to_mm
+from check_polar_linkage import (
+    HOLD_S,
+    fixture_emissions,
+    fixture_packet_comparison,
+    level_to_mm,
+    load_fixture_streams,
+)
 from export_wearer_control import recorded_stream
-from pyxdf import load_xdf
 from score_wearer_control import observed_at
 from stream_combiner_gauges import TRAVEL_LABELS, TRAVEL_TYPE
 
@@ -304,14 +309,9 @@ def score_xdf(xdf, setup_path, windows_path, source_id, tolerance, **scoring):
     if not np.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("Clock tolerance must be positive and finite")
     protocol = json.loads(windows_path.read_bytes())
-    streams, _ = load_xdf(
-        str(xdf),
-        synchronize_clocks=False,
-        dejitter_timestamps=False,
-        select_streams=[
-            {"type": "PolarControl"},
-            {"type": TRAVEL_TYPE, "source_id": source_id},
-        ],
+    setup = json.loads(setup_path.read_bytes())
+    streams = load_fixture_streams(
+        xdf, setup, {"type": TRAVEL_TYPE, "source_id": source_id}
     )
     emitted, level, setup_end, calibration, metadata = fixture_emissions(
         streams, setup_path, tolerance
@@ -321,20 +321,25 @@ def score_xdf(xdf, setup_path, windows_path, source_id, tolerance, **scoring):
     time, readings, _, residual = recorded_stream(
         streams, TRAVEL_TYPE, TRAVEL_LABELS, tolerance, source_id
     )
-    return {
-        **metadata,
-        "travel_clock_fit_max_residual_s": residual,
-        **score_back_strap(
+
+    def score(branch):
+        return score_back_strap(
             time,
             readings[:, 0],
             readings[:, 2],
             emitted,
-            level,
+            branch,
             protocol,
             setup_end,
             guide=readings[:, 1] if "guide_holds" in protocol else None,
             **scoring,
-        ),
+        )
+
+    return {
+        **metadata,
+        "travel_clock_fit_max_residual_s": residual,
+        **score(level),
+        **fixture_packet_comparison(streams, setup, emitted, level, tolerance, score),
     }
 
 
