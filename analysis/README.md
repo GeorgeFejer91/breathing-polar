@@ -3155,6 +3155,53 @@ chest-mounted H10 data with a modeled output clock. It does not record
 new wearer-directed feedback or label the archived quiet intervals as
 breath holds.
 
+### Show each complete packet on the next display frame
+
+Run `python analysis/benchmark_packet_frame_timing.py --optics <standing-archive>`
+with the verified standing archive and native pilot CSVs. The same causal
+30 ms readout feeds a 60 Hz display in three ways. One runs inference on
+an independent 10 Hz timer, one on a 50 Hz timer, and one uses the
+latest completed packet at each frame. Start each timer half a period
+after the display start. Use only packets available when inference runs,
+and show only results available by that frame. Keep the native cadence
+and stale-reading rules. No method predicts future height or changes the
+fixed setup scale. With uniformly spaced clock phases within one second,
+the median scheduling delays after receipt were 50.0, 16.7 and 8.3 ms.
+The 95th percentiles were 94.9, 29.1 and 15.8 ms. These values model
+scheduling time and assume negligible processing and display scanout.
+
+| Inference clock | Standing r, regular delivery | Standing r, variable delay | Standing depth r, variable delay | Pilot r vs Vernier |
+| --- | ---: | ---: | ---: | ---: |
+| 10 Hz | 0.854 | 0.802 | 0.691 | 0.494 |
+| 50 Hz | 0.874 | 0.833 | 0.723 | 0.499 |
+| Next frame | 0.876 | 0.840 | 0.720 | 0.500 |
+
+Standing results use recorded spirometry, 236 matched expirations from
+13 reserved participants, and a 200 Hz model of the straight back strap.
+Phase locking under variable delay was 0.870, 0.866 and 0.870. Fall gain
+was 0.823, 0.851 and 0.829. Peak and trough errors were approximately
+0.41 and 0.49 setup spans for all three.
+
+The reversal simulation uses paired 0.48 mm inputs and fixed-length
+controls, with the same support motion in both. Require at least 0.24 mm
+of correctly signed output for 200 ms. All three methods detected all
+444 reversals within one second with regular or variable delivery and
+reported zero false responses. Median latency with regular delivery
+was 0.750, 0.733 and 0.717 s. With variable delivery it was 0.750 s for
+all three. During modeled loss, no method detected any reversals within
+one second and next-frame median latency was 1.417 s. All three kept
+the last two seconds of the simulated high and low box holds within
+0.082 mm of the imposed level, with zero variation in those two seconds.
+
+Pilot inference uses reconstructed receipt times and the original
+100 Hz samples. On the 24 reserved trials the existing vibration
+correction reached r = 0.778 and PLV = 0.933. Next-frame last-30-ms
+tilt reached PLV = 0.843, with rise and fall gains of 0.604 and 0.569.
+All three timing variants failed the steadiness check on all 12
+recorded quiet Vernier windows. Use measured packet logs and a
+photodiode to qualify actual latency. The pilots used live Vernier
+feedback, and standing spirometry used an optical simulation of the mount.
+
 ### Learn a packet forecast from earlier Polar motion
 
 Run `uv run analysis/benchmark_setup_packet_forecast.py` for the two native

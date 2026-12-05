@@ -270,24 +270,30 @@ def standing_report(root):
     )
 
 
-def score_transport(clock, moved, held, direction):
+def sustained_starts(crosses, count):
+    if len(crosses) < count:
+        return np.empty(0, dtype=int)
+    return np.flatnonzero(
+        np.lib.stride_tricks.sliding_window_view(crosses, count).all(axis=1)
+    )
+
+
+def score_transport(clock, moved, held, direction, *, update_hz=UPDATE_HZ):
     before = (clock >= TRANSITION - 1) & (clock < TRANSITION)
-    after = clock >= clock[-1] - (1 - 1 / UPDATE_HZ) - 1e-8
+    after = clock >= clock[-1] - (1 - 1 / update_hz) - 1e-8
     first_two = (clock >= TRANSITION) & (clock < TRANSITION + 2)
-    # No interpolation over missing values. Report the first three consecutive
-    # display updates on the correct side of the change threshold.
+    # Keep the original three-update criterion at 10 Hz (200 ms of support).
+    count = int(np.ceil(0.20 * update_hz)) + 1
     moved_delta = direction * (moved - np.median(moved[before]))
     held_delta = held - np.median(held[before])
     crosses = (clock >= TRANSITION) & (moved_delta >= CHANGE_THRESHOLD_MM)
-    stable = np.flatnonzero(crosses[:-2] & crosses[1:-1] & crosses[2:])
-    response = float(clock[stable[0] + 2] - TRANSITION) if stable.size else None
+    stable = sustained_starts(crosses, count)
+    response = float(clock[stable[0] + count - 1] - TRANSITION) if stable.size else None
     false_early = False
     first_second = (clock >= TRANSITION) & (clock <= TRANSITION + 1)
     for sign in (-1, 1):
         false_crosses = sign * held_delta[first_second] >= CHANGE_THRESHOLD_MM
-        false_early |= bool(
-            np.any(false_crosses[:-2] & false_crosses[1:-1] & false_crosses[2:])
-        )
+        false_early |= bool(len(sustained_starts(false_crosses, count)))
     return {
         "response_s": response,
         "available_first_2s": float(np.isfinite(moved[first_two]).mean()),
@@ -298,7 +304,9 @@ def score_transport(clock, moved, held, direction):
     }
 
 
-def reversals(blocks, rate, schedule, *, observe=measure, names=READOUTS):
+def reversals(
+    blocks, rate, schedule, *, observe=measure, names=READOUTS, update_hz=UPDATE_HZ
+):
     rows = {name: [] for name in names}
     for index, support in enumerate(blocks):
         phase = index % 3 * (PACKET_SAMPLES // 3)
@@ -308,7 +316,9 @@ def reversals(blocks, rate, schedule, *, observe=measure, names=READOUTS):
             )
             _, held_output = observe(held, support, rate, phase, schedule, TRANSITION)
             for name, a, b in zip(names, moved_output.T, held_output.T, strict=True):
-                rows[name].append(score_transport(clock, a, b, direction))
+                rows[name].append(
+                    score_transport(clock, a, b, direction, update_hz=update_hz)
+                )
     summary = {}
     for name, scores in rows.items():
         responses = [r["response_s"] for r in scores if r["response_s"] is not None]

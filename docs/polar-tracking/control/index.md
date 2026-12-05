@@ -2599,6 +2599,29 @@ test is still needed for voluntary control under Polar feedback.
 
 **Sources.** [Reproduce the fixed-advance comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_confirmed_packet_lead.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Original pilot data](../../data/)
 
+### Would showing each Polar packet sooner improve the feedback?
+
+**Plain language.** Showing a new packet on the next screen refresh
+reduced the modeled wait after arrival from **50 ms to 8 ms**. In the
+back-strap simulation with uneven delivery, correlation against recorded
+standing spirometry rose from **0.802 to 0.840**. It barely changed the
+actual Polar–Vernier replay, from **0.494 to 0.500** for the same readout.
+The vibration-corrected comparator still reached **0.778**.
+
+**Technical calculation.** Send the last-30-ms measurement through
+10 Hz, 50 Hz or next-frame inference on a modeled 60 Hz display. With
+variable delivery their standing phase locking was **0.870, 0.866 and
+0.870**. All three displayed 444 simulated shallow reversals within one
+second and had zero false responses in matched fixed-length controls.
+After packet loss the median response took at least 1.42 s for every
+schedule. Their simulated high and low holds settled to within 0.082 mm
+of the input. All three failed the steadiness check on the 12 recorded
+quiet Vernier windows. The standing waveform uses a modeled mount, and
+the pilot receipt times were reconstructed. Actual on-screen timing and
+wearer control still require the paired recording.
+
+**Sources.** [Reproduce the display timing comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#show-each-complete-packet-on-the-next-display-frame) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Original pilot data](../../data/)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal
