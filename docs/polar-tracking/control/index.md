@@ -2267,6 +2267,29 @@ remains the first physical comparison.
 
 **Sources.** [Reproduce the placement screen](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_torso_span_placement.py) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Marker placements](https://www.mdpi.com/1424-8220/26/18/5793)
 
+### Can a depth camera preserve the height of a breath hold?
+
+**Plain language.** We compared a chest-depth camera with a belt in
+recordings of deliberate breath holds. In six of eight late windows where
+the belt stayed low, the camera showed a level above its own setup
+midpoint. The mismatch persisted when we varied the clock alignment.
+Smoothing the camera signal made it less noisy, but none of the tested
+readouts stayed both steady and close to the belt in the late windows.
+
+**Technical calculation.** Use raw depth and belt resistance from 12
+recordings. Set the signal scales and refine the clock offset using
+seconds 10–40 of the camera recording. Compare four-second windows
+at seconds 3–7 and 15–19 of the annotated hold. Seven early and eight late
+windows had a belt at least 0.15 setup spans below its midpoint, with a
+middle-90% range of at most 0.10 spans. A 0.20-second smoother kept height
+error and signal range within 0.10 spans in one early window. Subtracting a
+five-second moving baseline raised median pre-hold waveform r from
+0.217 to 0.373 and passed zero late windows. The hold windows come from
+the published belt-derived annotations. No airflow or Polar acceleration
+was recorded.
+
+**Sources.** [Original depth and belt recordings](https://doi.org/10.58032/AGH/EGVPXQ) · [Study methods](https://arxiv.org/abs/2611.34599) · [Reproduce the hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_optical_hold_levels.py)
+
 ### Does a frozen tilt signal transfer from standing rest to a later task?
 
 **Plain language.** We tested two accelerometers against chest and abdominal

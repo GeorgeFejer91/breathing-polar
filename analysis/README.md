@@ -1748,6 +1748,35 @@ this return toward zero during holds when high-pass filtering is active.
 These records do not supply a qualified absolute hold reference for
 testing the Polar candidates. [BIOPAC guidance on respiration holds](https://www.biopac.com/wp-content/uploads/Respiration-QA.pdf#page=5)
 
+### Compare raw chest depth with belt height during recorded holds
+
+Run `python analysis/benchmark_optical_hold_levels.py <dataset-directory>` on
+the 12 ToF distance CSVs, paired raw belt recordings, and two metadata CSVs
+from the [RODBUK v1.0 release](https://doi.org/10.58032/AGH/EGVPXQ). Use the camera
+Unix time and the belt session start in Europe/Warsaw to set a nominal
+offset. Refine it within ±2 seconds in 0.05-second steps using only the
+early setup window, 10–40 seconds after the camera starts. Maximize signed
+correlation after removing linear drift in the setup. Use the reference
+only for scoring and time alignment. The camera estimate follows the last
+available frame and uses the physical convention that moving toward the
+camera increases height. Freeze each channel's scale independently from
+the middle 90% of its setup signal.
+
+Compare raw position, causal 0.20-second exponential smoothing, and the same
+smoother with a trailing five-second mean subtracted. Median pre-hold
+waveform r was 0.187, 0.217, and 0.373, respectively. Test fixed
+four-second windows at seconds 3–7 and 15–19 of the annotated hold.
+Use those with a raw belt middle-90% range of at most 0.10 setup spans
+and a median at least 0.15 spans from its setup midpoint. Seven early and
+eight late windows qualified, all low. At the early window, smoothing alone
+matched height and steadiness within 0.10 spans in one of seven. All
+three versions passed zero of eight late windows. In six late windows,
+smoothed depth was above its own setup midpoint at every tested offset
+despite the low belt. These are annotated holds with level measured by
+the belt. The annotations depend on the released belt rate, and the archive
+has neither airflow nor Polar acceleration.
+[Published comparison](../docs/polar-tracking/control/index.md#can-a-depth-camera-preserve-the-height-of-a-breath-hold)
+
 ### Compare quiet airflow with held aeration
 
 Use the 20 `ProcessedData_Subject01_PEEP_BH.csv` through
