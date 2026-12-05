@@ -260,8 +260,7 @@ Preserve usable display headroom separately from the signal representation.
   Penalizing out-of-band setup motion halved simulated lean error but
   reached Vernier r = 0.458 on reserved Polar trials. Standing transfer
   with seated calibration displaced the external patch baseline by
-  about two to three display units. Test known-motion calibration and
-  physical placement on newly paired recordings.
+  about two to three display units. In an [independent two-band archive](../analysis/README.md#test-frozen-accelerometer-levels-against-two-shirt-respiration-channels), the 200 Hz model gave chest r = 0.381 at rest and 0.202 during later standing. The latter rise/fall gains were 0.317/0.318, while the two reference bands agreed at r = 0.893. Test physical placement and known-motion calibration on new paired recordings.
 - [x] [Add a live development setup with marked posture changes](../analysis/README.md#live-setup-with-marked-posture-changes).
   Synthetic LSL verified the seven capture windows, held over-range
   level, dropout and low-level recovery. Simulated correction reduced

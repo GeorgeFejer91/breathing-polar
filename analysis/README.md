@@ -2828,6 +2828,54 @@ establish consistent control direction or breath-by-breath agreement.
 This is an external posture test with a different patch and reference.
 It supplies no Polar/Vernier hold or wearer-directed validation.
 
+### Test frozen accelerometer levels against two shirt respiration channels
+
+Use the [Vollmer et al. PhysioNet release v1.0.2](https://physionet.org/content/simultaneous-measurements/1.0.2/).
+Keep `SHA256SUMS.txt` and the 13 sets of `x001` through `x013`
+`.dat`, `.hea` and `.aux` files in their release paths under
+`generated_data/`. Leave the waveforms with the archive.
+
+```powershell
+uv run analysis/benchmark_sensor_shirt.py <release-directory>
+```
+
+The script checks the hashes of all 39 inputs. It uses the two archived
+three-axis signals, eMotion Faros and Hexoskin, and the shirt's thoracic
+and abdominal respiration channels. The archive's authors aligned the
+devices on ECG and resampled to 256 Hz. The comparison uses that released
+clock. It applies no respiration-based time shift.
+
+Simulate 36-sample notifications at 100 Hz and 200 Hz, taking the latest
+available archive sample at each native boundary and averaging the last
+120 ms of acceleration at each notification. Round the Faros acceleration
+to 1 mg. Keep Hexoskin in its released units. Apply a causal 0.12 s smoother
+on the 10 Hz display clock. Use seconds 15–75 after the rest marker to set
+the gravity center, direction when fitted, median and 5th–95th percentile
+span. Each shirt reference defines its own scale from the same clock
+window. The tracker receives acceleration alone at setup and playback.
+Select one axis rule and polarity for each device using the thoracic
+correlations of participants 1–4 at 200 Hz. Both selected a tilt toward
+positive X. Keep that selection at both rates.
+
+For participants 5–13, use seconds 90–210 after each task marker. Use the
+manually reviewed walking and incline starts. Score signed correlation,
+peak and trough errors, phase locking and coverage, and median rise and
+fall gains at the reference cycle landmarks. Angles retain a fixed
+center and scale after setup. A synthetic test checks that over-range
+tilt settles at a level held above setup and that later samples cannot
+change earlier output.
+
+Across nine reserved participants, Faros at 200 Hz reached median
+thoracic / abdominal `r = 0.381 / 0.462` at rest,
+`0.201 / 0.281` walking, `0.202 / 0.213` at the later stationary
+2-back task, and `0.166 / 0.219` uphill. The best Hexoskin task reached
+0.222 thoracic and 0.112 abdominal. Faros thoracic rise / fall gains
+were 0.582 / 0.623 at rest and 0.317 / 0.318 at 2-back. The shirt
+references correlated 0.798 at rest and 0.893 at 2-back on the same nine
+recordings. No reserved estimate reached 0.90 in any scored block.
+The benchmark uses two other accelerometers and shirt references,
+with a simulated packet schedule and no verified hold intervals.
+
 ### Live three-level Polar calibration
 
 The [live Polar tracker](polar_voluntary_tracker.py) accepts the H10's

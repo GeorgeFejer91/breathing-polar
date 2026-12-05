@@ -1620,6 +1620,36 @@ The audit shows the strain channel can stay nearly flat during visible movement.
 
 **Sources.** [Handley et al., recording protocol and marker locations](https://doi.org/10.3390/s26185793) · [Versioned marker and spirometer recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Reproduce the standing chest-depth comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_standing_chest_depth.py)
 
+### Does a frozen tilt signal transfer from standing rest to a later task?
+
+**Plain language.** We tested two accelerometers against chest and abdominal
+respiration bands recorded in the same shirt. Faster simulated delivery
+helped the Faros estimate at standing rest. During the later standing task,
+it reproduced about a third of the shirt's rise and fall. Both shirt bands
+agreed much more closely with each other during that later task. The result
+supports testing a mount that measures expansion directly.
+
+| Task | Faros r (chest / abdomen) | Band pair r |
+|---|---:|---:|
+| Standing rest | 0.381 / 0.462 | 0.798 |
+| Level walk | 0.201 / 0.281 | 0.688 |
+| Later standing task | 0.202 / 0.213 | 0.893 |
+| Uphill walk | 0.166 / 0.219 | 0.813 |
+
+**Technical calculation.** The table shows median signed Pearson r across
+nine reserved wearers at the modeled 200 Hz setting, with 36 samples per
+notification and 10 Hz display updates. Four other wearers selected the
+axis rule and its sign. The first minute of acceleration setup in standing
+rest set each wearer's center and scale. The table uses two minutes per
+task on the archive's ECG-aligned clock. With modeled 100 Hz delivery,
+Faros chest / abdomen r at rest was 0.359 / 0.396. At 200 Hz, its chest
+phase locking was 0.638 at rest and 0.324 during the later standing task.
+The Hexoskin accelerometer reached a maximum task median of 0.222 against
+the chest band. The recordings have other accelerometers and shirt bands,
+with no independently verified holds.
+
+**Sources.** [Recordings, sensors and task timing](https://physionet.org/content/simultaneous-measurements/1.0.2/) · [Reproduce waveform and height scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-frozen-accelerometer-levels-against-two-shirt-respiration-channels)
+
 ### Does looking at the chest improve the radar comparison?
 
 **Plain language.** We checked whether an earlier comparison underestimated chest accelerometry because it used the radar example’s first distance channel. That channel is labeled 0 m in the archive, while the study places the chest about 0.5 m from the radar. Reading the nearest stored distance improved the median correlation in all four conditions. In seated rest it rose from **0.246 to 0.301**. The chest accelerometer calculation and the recordings in each comparison stayed fixed.
