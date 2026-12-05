@@ -1201,6 +1201,48 @@ At recorded packet delivery, the second row multiplies the usual timing correcti
 
 **Sources.** [Reproduce the cross-wearer classification and feedback bounds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_quiet_discrimination.py) · [See the measured quiet windows in Data Replay](../../?plot=control&quiet=polar_rest_gain&quietZoom=1#quiet-window-replay)
 
+### Does motion inside a Polar packet help identify stillness?
+
+**Plain language.** Two packets can have the same average even when the
+strap moves within one of them. We added measurements of that movement and
+the faster vibrations inside each packet. The movement detector found two
+more quiet intervals, but it also mistook seven more small changes for
+stillness. Applying it to the feedback kept the paced correlation near
+the current method and passed zero of 12 separate quiet low windows for
+both height and steadiness.
+
+| Detector input | Quiet detected | Small moves marked quiet |
+|---|---:|---:|
+| Packet averages | 6 / 9 | 10 / 51 |
+| Averages and native movement | 8 / 9 | 17 / 51 |
+| Averages and native vibration | 5 / 9 | 19 / 51 |
+| All three | 4 / 9 | 15 / 51 |
+
+With the movement detector, paced correlation and phase locking were
+0.773 and 0.931, compared with 0.778 and 0.933 for vibration-corrected tilt.
+Rise and fall gains were 0.982 and 0.995. Both versions followed 19 of 51
+small uncued changes in the correct direction. Direct tilt followed 32 of
+51 but had lower paced correlation (0.568) and passed zero quiet low
+windows for both height and steadiness. These are exploratory recordings
+of two wearers, with naturally quiet intervals during uncued rest.
+
+**Technical calculation.** At each 10 Hz update, use only completed
+36-sample H10 packets at 100 Hz. Split a packet into thirds and measure
+consistent motion in the breathing, sideways and gravity directions.
+Also measure 5–30 Hz vibration power and cross-axis coupling after
+detrending in the packet's gravity frame. Subtract the median of each
+native feature from the wearer's own two normal setup breaths. Take the
+median of those features across the latest two seconds and compare with
+summaries of packet-average motion over the same period. Fit logistic
+classifiers with Vernier labels from the other wearer's first uncued break
+and freeze the decision threshold at a budget of at most 10% of that
+donor's small movements. Later classifications use Polar only. The gate
+reduces the adjustment away from direct tilt by up to 80%. It applies no
+limiter to the direct level. Score the same 24 reserved paced trials and
+12 low quiet windows as the packet-average comparison above.
+
+**Sources.** [Native stillness benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_native_stillness.py) · [Independent study of respiratory volume and chest vibration](https://pubmed.ncbi.nlm.nih.gov/31946963/) · [Plot the vibration-corrected comparison](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
+
 ### Why does Polar move while Vernier is steady?
 
 **Plain language.** In Pilot 1, the direct tilt estimate moved during all eight low, steady Vernier intervals. In Pilot 2, the tilt alone would have stayed within the steadiness threshold in six of ten intervals. The timing correction carried some earlier movement into those intervals. At 108–112 seconds of Pilot 2’s final rest, movement fell from 0.302 setup spans to 0.047 when we removed that correction. Open the comparison to see the measured belt, the usual Polar feedback, and a dotted green line showing what Polar would have displayed using tilt alone. The linked examples zoom the vertical axis to the displayed traces. Clear “Zoom to interval” to restore the scale shared by all windows. These were naturally quiet intervals during rest. [Plot Pilot 1](../../?plot=control&quiet=control_stage_normal_center&direct=1&quietZoom=1&quietWindow=1-18-60#quiet-window-replay) · [Plot Pilot 2](../../?plot=control&quiet=control_stage_normal_center&direct=1&quietZoom=1&quietWindow=2-final-108#quiet-window-replay)

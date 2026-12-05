@@ -3928,6 +3928,29 @@ attainable percentile spread over every pointwise mixture of direct tilt
 and timing-adjusted feedback.
 [Cross-wearer results](../docs/polar-tracking/control/index.md#can-polar-tell-a-steady-hold-from-a-small-movement)
 
+Run `uv run analysis/benchmark_native_stillness.py` to add native travel and
+vibration to the two-second linear stillness classifier on the same splits.
+Read completed 36-sample packets. Project the medians of their three 12-row
+groups onto the local breathing, sideways and gravity directions. If both
+successive changes have the same sign, use twice the smaller absolute change
+and transform it with `log1p` in mg. In the same local frame, summarize
+5–30 Hz vibration with log power and regularized cross-axis coupling.
+Subtract each feature's median during two normal setup breaths and take
+trailing two-second medians from the latest completed packets. Fit each
+logistic classifier with the other wearer's earlier Vernier labels, and
+freeze the thresholds before testing. No Vernier sample enters the receiver's
+setup or inference.
+
+With native motion, quiet detection improved from 6/9 to 8/9, with false
+stillness on 17/51 small movements versus 10/51 with means alone. Mean AUC
+fell from 0.868 to 0.841. At an equal 10% false-stillness limit per receiver,
+both rankings detected 4/9 quiet windows. With native vibration the hindsight
+threshold detected 5/9. This operating-point adjustment is diagnostic and
+uses the test labels. Reducing the timing adjustment with the native movement
+classifier gave r = 0.773, PLV = 0.931 and 0/12 low windows both steady and
+close to Vernier. The original vibration correction gave r = 0.778 and also
+passed 0/12. [Published native-feature comparison](../docs/polar-tracking/control/index.md#does-motion-inside-a-polar-packet-help-identify-stillness)
+
 Run `uv run analysis/benchmark_packet_motion_fit.py` to compare ordinary
 and robust linear fits within completed Polar packets. Each estimates
 XYZ at the midpoint of the latest 12 samples and uses the original
