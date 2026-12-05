@@ -2431,6 +2431,26 @@ measured and the strap movements are programmed.
 
 **Sources.** [Reproduce the alignment comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_straight_back_alignment.py) · [Measure support tilt on the bench](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-support-tilt-with-fixed-strap-length) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3)
 
+### How can the bench separate tilt from real strap movement?
+
+**Plain language.** Hold the strap at one length and rotate the support.
+One gauge measures the support angle and another measures any actual drum
+motion. The bench report compares both with the Polar display level. It
+also checks for a brief false movement between the marked holds, even if
+the display eventually returns to the right height.
+
+**Technical calculation.** Record the support angle, anchor separation,
+drum travel and Polar feedback on the same XDF clock. Convert the Polar
+level back to angle using the frozen Polar setup. Subtract the measured
+drum rotation from the Polar angle change, then divide by the independently
+measured support rotation. In generated XDF tests, a 5° support step and
+0.30 mm of drum motion gave **0.429** total transfer and **0.20** residual
+transfer in both directions. The scorer rejected a temporary anchor slip and records with
+missing plateau data. These tests use known software inputs. The physical
+mount and paired wearer measurements are pending.
+
+**Sources.** [Run the tilt measurement](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-support-tilt-with-fixed-strap-length) · [Read the XDF scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/check_support_tilt.py)
+
 ### How do late or missing packets affect the back strap signal?
 
 **Plain language.** When we made packets arrive unevenly, the readout using

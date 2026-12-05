@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pylsl==1.18.2", "pyserial==3.5"]
 # ///
-"""Publish independently sampled bench displacement on a bounded LSL clock."""
+"""Publish independently sampled bench gauges on a bounded LSL clock."""
 
 import argparse
 import csv
@@ -18,6 +18,8 @@ from time import sleep
 TRAVEL_TYPE = "PolarLinkageTravel"
 TRAVEL_LABELS = ("input_a_mm", "input_b_mm", "carriage_mm")
 CAPSTAN_LABELS = (*TRAVEL_LABELS, "raw_chest_mm", "raw_waist_mm")
+ANGLE_TYPE = "PolarSupportTilt"
+ANGLE_LABELS = ("support_projected_deg",)
 MAX_REPLY_BYTES = 96
 AUDIT_LABELS = (
     "sequence",
@@ -64,7 +66,7 @@ def parse_reply(line, channel_count=len(TRAVEL_LABELS)):
     sequence, *fields = line.decode("ascii").rstrip("\r\n").split(",")
     if not sequence.isdecimal() or len(fields) != channel_count:
         raise ValueError(
-            f"Expected a request ID and {channel_count} calibrated displacement values"
+            f"Expected a request ID and {channel_count} calibrated gauge values"
         )
     values = []
     for field in fields:
@@ -167,9 +169,10 @@ def capture(
 
 
 def lsl_outlet(pylsl, source_id, budget_ms, labels=TRAVEL_LABELS):
+    angles = labels == ANGLE_LABELS
     stream = pylsl.StreamInfo(
-        "polar_linkage_gauges",
-        TRAVEL_TYPE,
+        "polar_support_tilt" if angles else "polar_linkage_gauges",
+        ANGLE_TYPE if angles else TRAVEL_TYPE,
         len(labels),
         0,
         pylsl.cf_double64,
@@ -182,7 +185,7 @@ def lsl_outlet(pylsl, source_id, budget_ms, labels=TRAVEL_LABELS):
     for name in labels:
         channel = channels.append_child("channel")
         channel.append_child_value("label", name)
-        channel.append_child_value("unit", "mm")
+        channel.append_child_value("unit", "deg" if angles else "mm")
     return pylsl.StreamOutlet(stream)
 
 
@@ -194,8 +197,14 @@ def main():
     cli.add_argument("--baud", type=int, default=115200)
     cli.add_argument("--hz", type=float, default=100)
     cli.add_argument("--max-roundtrip-ms", type=float, default=10)
-    cli.add_argument(
+    gauge_mode = cli.add_mutually_exclusive_group()
+    gauge_mode.add_argument(
         "--raw-tapes", action="store_true", help="Read two additional raw tape gauges"
+    )
+    gauge_mode.add_argument(
+        "--support-angle",
+        action="store_true",
+        help="Read one projected support angle in degrees",
     )
     cli.add_argument("--duration-s", type=float)
     args = cli.parse_args()
@@ -220,6 +229,9 @@ def main():
 
     budget = args.max_roundtrip_ms / 1000
     labels = CAPSTAN_LABELS if args.raw_tapes else TRAVEL_LABELS
+    if args.support_angle:
+        labels = ANGLE_LABELS
+    stream_type = ANGLE_TYPE if args.support_angle else TRAVEL_TYPE
     outlet = lsl_outlet(pylsl, args.source_id, args.max_roundtrip_ms, labels)
     with (
         args.audit_csv.open("x", newline="", encoding="utf-8") as output,
@@ -228,7 +240,7 @@ def main():
         ) as port,
     ):
         print(
-            f"Waiting for an LSL recorder to subscribe to {TRAVEL_TYPE} ({args.source_id}).",
+            f"Waiting for an LSL recorder to subscribe to {stream_type} ({args.source_id}).",
             flush=True,
         )
         try:

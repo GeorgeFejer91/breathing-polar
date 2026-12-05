@@ -208,8 +208,8 @@ def fixture_emissions(streams, setup_path, tolerance):
     )
 
 
-def load_fixture_streams(xdf, setup, gauge_selector):
-    selectors = [{"type": "PolarControl"}, gauge_selector]
+def load_fixture_streams(xdf, setup, *gauge_selectors):
+    selectors = [{"type": "PolarControl"}, *gauge_selectors]
     if setup.get("packet_short_check") is not None:
         source_id = setup.get("comparison_source_id")
         if not isinstance(source_id, str) or not source_id:

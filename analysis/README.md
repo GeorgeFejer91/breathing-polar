@@ -3375,6 +3375,39 @@ signs and no remaining offset. A second generated XDF rejected a 0.50 mm
 anchor slip that occurred between plateaus and recovered before scoring.
 The other three guide checks remained usable in that replay.
 
+### Measure support tilt separately from drum travel
+
+Follow the [fixed-strap tilt procedure](../experiment/polar-linkage-bench/README.md#check-support-tilt-with-fixed-strap-length).
+`analysis/check_support_tilt.py` reads projected degrees from
+`PolarSupportTilt`, independent anchor and carriage travel from
+`PolarLinkageTravel`, the three ordered dwells from `WearerMarkers`, and
+the Polar outputs from the same XDF. The existing serial bridge can
+record an independent signed angle using `--support-angle`. Set the
+radius, ratio and gauge tolerances from the assembled fixture.
+
+Recover rotor angle from the recorded Polar-only calibration and the
+observed level, including values beyond the setup anchors. Compute the
+settled steps from the `before` to the `tilted` dwell using final
+half-second medians. To obtain `residual_transfer`, subtract the
+independent drum angle from the Polar angle change and divide by the
+measured support angle change. `total_transfer` uses the full displayed
+Polar change. A positive ratio means the displayed tilt moved in the
+direction of the support. Report drift, the return error and the largest
+apparent strap change during the entire anchor-stable block when available.
+The scorer checks anchor length even in the intervals between holds,
+and withholds the transfer if the support fails to settle or return,
+or if required hold samples are missing. Recordings with four packet
+readouts get the same scoring for each verified branch.
+
+Generated XDFs recovered a signed residual transfer of 0.20 through a
+5° support rotation in both directions, with 0.30 mm of injected drum
+motion. They rejected an anchor slip between marks, missing support or
+Polar samples during a dwell, and a support that failed to return. A
+separate fixture recovered a larger transient apparent movement between
+dwells even when the settled residual was unchanged. In a separate serial
+and LSL loopback, the bridge recorded all 72 valid signed angle samples
+and omitted seven missing replies.
+
 ### Score the combined-strip bench
 
 Follow the [two-input pulley layout](../experiment/polar-linkage-bench/README.md#test-the-combined-expansion-strips).

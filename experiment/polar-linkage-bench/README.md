@@ -610,6 +610,53 @@ Check both signs of tilt at high, middle and low positions, and compare
 the reported height with the independently held strap length throughout
 each dwell. [Combined tolerance comparison](../../docs/polar-tracking/control/index.md#how-much-support-tilt-can-the-back-strap-tolerate)
 
+Record an independent angle gauge aimed at the rotor's sensing plane.
+It should measure projected support tilt in degrees, with positive rotation
+in the direction that increases the Polar level. Keep the gauge attached
+to the support and measure the drum's separate arc length with the
+travel gauge. A serial angle controller that answers `READ,<id>` with
+`<id>,<signed degrees>` can use the existing bridge in angle mode.
+
+```powershell
+uv run analysis/stream_combiner_gauges.py COM6 tilt-audit.csv --source-id bench-angle --support-angle
+uv run analysis/wearer_control_markers.py record tilt-markers.csv
+```
+
+Select both gauge streams, the Polar output and `WearerMarkers` in
+LabRecorder. Also select the Polar comparison stream if running the
+four-readout mode. Start recording before Polar setup. Once setup is
+finished, mark each orientation test with a unique label and a `before`,
+`tilted` and `after` dwell in that order. Mark each dwell as the support
+stops moving and give it at least four seconds. For example, enter these
+commands at the corresponding events.
+
+```text
+block tilt middle-positive
+hold before
+end
+hold tilted
+end
+hold after
+end
+end
+```
+
+Repeat at three strap heights and in both directions. Enter `quit` in the
+marker terminal before stopping LabRecorder. Use the actual source IDs,
+drum radius, installed ratio and measured tolerances when scoring.
+
+```powershell
+uv run analysis/check_support_tilt.py tilt.xdf back-polar.setup.json --travel-source-id back-gauges --angle-source-id bench-angle --marker-source-id tilt-markers --radius-mm 15 --ratio 1.5 --clock-tolerance-s 0.005 --quiet-input-mm 0.02 --quiet-angle-deg 0.05 --min-tilt-deg 0.5
+```
+
+`total_transfer` is the change in displayed rotor angle divided by the
+measured support rotation. `residual_transfer` removes the independently
+measured drum rotation from that displayed angle before dividing. Read
+both values together to see how much apparent breathing movement is due
+to drum motion and how much remains. The report also includes the largest
+apparent strap movement across the entire block when Polar coverage is
+complete. [Scoring details](../../analysis/README.md#measure-support-tilt-separately-from-drum-travel)
+
 ### Test a shallow reversal while the support tilts
 
 Use the same gauges and frozen setup as the checks above. At a fixed
