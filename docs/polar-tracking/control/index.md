@@ -2277,6 +2277,33 @@ open.
 
 **Sources.** [Assembly and plan commands](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#set-up-equal-chest-and-waist-input-at-21) · [Gauge and XDF checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-equal-weight-21-capstans-on-the-same-gauges)
 
+### Can archived radar independently verify Vernier holds?
+
+**Plain language.** A public archive pairs contactless chest-motion radar
+with Vernier belt force. We checked whether the radar could show how much
+the chest moved and whether it stayed steady at the top and bottom of a
+breath. We found two identical force files under different pair labels
+and excluded both. Only three of the 18 remaining force traces contained
+a four-second low plateau, and none contained a high plateau. These were
+steady belt readings. The release provides no airflow labels to show
+whether the wearers held their breath.
+
+**Technical calculation.** Use the first 30 seconds of each 20 Hz radar
+recording to select range and angle. Read phase directly, with a fixed
+center fitted during setup, or by accumulating phase changes. Follow the
+release's final-180-second Vernier crop. As a sensitivity check, use
+40–84 seconds to fit sign and a clock shift up to ±8 seconds, then score
+94–170 seconds against raw force. Across the three readouts, median
+signed correlation was **0.092–0.110** and median phase locking was
+**0.239–0.276**. Each readout reached 0.90 in **0 of 18** assigned
+comparisons, and each met the combined peak, trough and excursion criteria
+in **0 of 18**. The opposite-side controls produced similar correlations.
+These scores depend on inferred alignment and participant assignment.
+The physical Polar comparison still needs concurrent Vernier and
+independent airflow on a verified clock.
+
+**Sources.** [Radar and Vernier archive, version 2](https://doi.org/10.6084/m9.figshare.33286755.v2) · [Reproduce the comparison and force audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#audit-paired-radar-and-vernier-force-recordings)
+
 ### How much looseness can hide a small breath adjustment?
 
 **Plain language.** When breathing changes direction, a loose part can move

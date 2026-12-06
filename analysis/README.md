@@ -7987,3 +7987,74 @@ markers as proxies for a deliberate recentering action. Run
 `uv run analysis/plot_feedback_height_adjustments.py` to regenerate the two
 wearers’ normal-depth, fifth-repeat examples.
 [Peak, trough and uncued results](../docs/polar-tracking/control/index.md#does-changing-the-display-gain-recover-breath-depth)
+
+### Audit paired radar and Vernier force recordings
+
+From the [version 2 file manifest](https://api.figshare.com/v2/articles/33286755/versions/2),
+download the ten `P*_S1_Raw Data FMCW Radar.bin` files and all twenty
+`P*_Vernier.csv` files to an ignored local directory. Verify their published
+MD5 sums. The two radar files within each pair contain the same capture
+according to the manifest. The study also releases heart-rate summaries
+from the H10. This comparison uses radar and raw Vernier force.
+
+```powershell
+uv run analysis/benchmark_vernier_radar.py .for-ai-local/vernier-chest-motion-33286755 --out .for-ai-local/vernier-chest-motion-33286755/benchmark.json
+```
+
+In the 10 Hz force files, `P1_S1_Vernier.csv` and `P2_S1_Vernier.csv` are
+byte-for-byte identical through all 2,610 samples. Exclude both labels.
+Three within-pair references also share an identical prefix before the
+final 180-second crop, after which the two force traces differ. The
+source's comparison script resets each clock at the start of its cropped
+window. The raw radar files carry no corresponding shared sensor event.
+Three of the ten radar captures end with an incomplete frame, which the
+benchmark drops.
+
+Read the four receive channels from the first transmit chirp. Apply a
+Blackman window and a 1,024-point range transform. During the first 30
+seconds, find the largest 0.08–0.55 Hz complex motion energy between
+0.4 and 2.5 m for each sector from 20° to 60° off center. Freeze both
+range bins and steering angles. The three readouts are unwrapped phase,
+phase after subtracting a circle center fitted during radar setup, and
+accumulated phase increments from consecutive complex samples. Each uses
+past and current radar frames. No rhythm is imposed on the readout.
+The two selected range bins are within 0.04 m in nine pairs, so the two
+beams may pick up the same person's movement or a shared reflection.
+
+Compare both the assigned and opposite-side belt files. On the nominal
+file-end clock, report absolute correlation as a timing check. For a
+separate diagnostic, use the 40–84 s interval to choose sign and a shift
+from −8 to +8 s in 0.1 s steps. Maximize absolute correlation in the
+0.08–0.55 Hz band and freeze the choice. Score signed Pearson correlation
+and 0.04–0.45 Hz Hilbert phase locking on 94–170 s. Neither score feeds
+back into the readout. The clock correction can confuse respiratory
+phase with clock error.
+
+Scale the radar and Vernier independently with their 5th and 95th
+percentiles from the early alignment interval. Leave the values unclipped.
+Find Vernier turns with 0.2-span prominence, 0.12 s Gaussian smoothing
+and 0.7 s minimum separation. Use the same times on both signals to
+score absolute peak and trough error and signed excursion gain. Require
+both median errors ≤0.15 spans and both median gains within 0.8–1.2.
+
+| Readout | Absolute r on nominal clock | Later signed r | Later PLV | Peak / trough error, spans | Rise / fall gain | Opposite-side signed r |
+|---|---:|---:|---:|---:|---:|---:|
+| Phase | 0.105 | 0.100 | 0.276 | 0.909 / 1.096 | 0.194 / 0.125 | 0.089 |
+| Phase with setup center | 0.092 | 0.092 | 0.239 | 0.936 / 1.076 | 0.161 / 0.139 | 0.110 |
+| Phase increments | 0.128 | 0.110 | 0.256 | 0.755 / 0.998 | 0.163 / 0.173 | 0.117 |
+
+Entries are medians across the 18 available comparisons per readout and
+pairing. Each assigned-side readout passed 0 of 18 correlation and 0 of 18
+combined amplitude checks. Median absolute fitted shifts ranged from 3.9
+to 4.35 s. This result leaves the underlying sensor disagreement
+unresolved because the pair assignments and clock alignment are inferred.
+
+Independently scan all four-second force windows on the 10 Hz grid after
+the first 30 s of the final crop. The peak-to-peak force range must stay
+within 0.10 early spans, with a median at or below 0.25 for a low plateau
+or at or above 0.75 for a high plateau. Three distinct traces had a low
+plateau and zero had a high plateau. The paired later interval also had
+zero qualifying windows on its assigned-side four-second grid. The
+archive supplies no independent airflow or confirmed voluntary holds.
+Keep the physical test on a verified shared clock with independent airflow
+and recorded H10 motion. [Study recording protocol](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
