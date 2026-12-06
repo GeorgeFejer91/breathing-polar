@@ -9091,3 +9091,78 @@ continued motion on the other axes. Every correction reaches exactly the
 measured height five ticks after the first steady sample. The worst entry
 adjustment for the quarter-strength Polar lead was 0.113 spans. Human
 control with this feedback remains unverified.
+
+### Transfer frozen accelerometer readouts to EmoWear
+
+Use the [EmoWear 1.0.0 CSV package and meta.csv](https://doi.org/10.5281/zenodo.10407279)
+described by [Rahmani et al.](https://doi.org/10.1038/s41597-024-03429-3).
+The BioHarness 3 records triaxial chest acceleration at 100 Hz and a
+capacitive respiratory waveform at 25 Hz. The archive has 49 participants.
+The CSV package includes all four required files for 48 participants.
+Read `signals-bh3-acc.csv`, `signals-bh3-rsp.csv`, `markers-unique.csv` and
+`markers-phase2.csv` below each participant folder, with `meta.csv` beside
+the folders. The analysis used range retrieval of those 192 members and
+checked every member against the published ZIP CRC and size. The archive
+MD5 listed by Zenodo is `8157ec5e81c1c979d4cd2614bd4c3f89`. The downloaded
+metadata matched MD5 `d5dfd9a877b13fda3f3e1a24e1fe3fdf`.
+
+```powershell
+uv run --script analysis/benchmark_emowear_transfer.py <csv-directory>
+```
+
+Use the released timestamps, excluding clips flagged as missing BioHarness
+data. Put both signals on the same 10 Hz clock. Only the reference uses
+interpolation between nearby samples. Average the most recent 120 ms of
+acceleration, apply causal smoothing, and normalize to a unit vector.
+The first 60 seconds of the initial seated baseline fix each participant's
+accelerometer axis and scale. The full direction and sign of the fixed
+housing projection come from 12 development wearers. The setup-based
+projections learn a direction separately on each wearer and use the
+development direction for polarity. The respiratory channel receives its
+own median and 5th-to-95th percentile scale for scoring. Axes, scales and
+centers stay fixed after setup.
+
+Simulate H10 delivery by releasing complete groups of 36 of the 100 Hz
+samples. Use the same frozen PCA direction for the released packets, and
+compare that readout with the two-second, movement-limited forecast.
+Train the forecast on the first 40 seconds of setup, select on the last
+20 seconds and refit on the full setup using acceleration alone. The
+offline comparison uses a forward–backward 0.15–0.35 Hz filter on the
+same tilt projection, following the frequency range of the [EmoWear
+respiration study](https://arxiv.org/html/2412.00411). The offline filter
+can discard a held level when tilt stays constant.
+
+Score 36 reserved wearers. Compare the rest of the baseline, the timed
+seated clips and the marked walks. Trim two seconds from the edges of
+scored periods and require at least 12 paired seconds. Compute signed
+correlation and phase locking on the same clock. Measure peak and trough
+height and rise and fall gain at complete reference breaths. Take the
+median across periods for each wearer and then across wearers.
+
+| Readout | Later baseline r | Seated r / PLV | Seated peak / trough MAE | Seated rise / fall gain | Walking r |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed housing projection | 0.325 | 0.296 / 0.545 | 2.480 / 2.181 | 0.274 / 0.274 | 0.127 |
+| Setup tilt PCA | 0.391 | 0.401 / 0.671 | 2.332 / 2.060 | 0.349 / 0.333 | 0.151 |
+| Motion-penalized tilt | 0.133 | 0.051 / 0.578 | 2.746 / 2.264 | 0.085 / 0.093 | 0.009 |
+| Simulated H10 packets | 0.341 | 0.294 / 0.560 | 2.330 / 1.929 | 0.254 / 0.274 | 0.015 |
+| Polar-only packet lead | 0.349 | 0.267 / 0.522 | 2.310 / 1.891 | 0.243 / 0.233 | 0.016 |
+| Offline narrow band | 0.549 | 0.432 / 0.620 | 1.594 / 1.573 | 0.366 / 0.399 | 0.049 |
+
+All 36 later baselines, 1,339 seated clips and 1,339 walk intervals met
+the common scoring coverage. The native tilt PCA gave r ≥ 0.90 in two
+seated clips. None of the readouts passed both the 0.10-span height and
+steadiness tolerances in the 348 quiet reference windows, including 332
+seated windows. For native tilt PCA on seated clips, the fixed-scale RMSE
+was 2.210 spans. Removing the mean error within each clip in hindsight
+reduced this to 0.285 spans. The median absolute mean discrepancy was
+2.092 spans. Relative to their own setup centers, the median shifts in
+mean level were 1.327 spans for the belt and 0.800 for tilt PCA. This
+comparison cannot attribute the discrepancy to either device. The
+recordings provide no independent posture and airflow confirmation for
+deliberately held levels. The packet replay models sample grouping and
+omits Bluetooth transport delays.
+
+In a known-angle simulation, both the native and packetized tilt readouts
+held levels beyond setup and retained a 0.069-span adjustment at each end.
+The maximum height error from one second into a four-second hold was
+0.001 spans for the native readout and 0.003 spans for packetized tilt.

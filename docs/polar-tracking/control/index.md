@@ -336,6 +336,35 @@ Those properties still need testing with live Polar feedback and a wearer.
 
 **Sources.** [Reproduce the forecasts and see rise and fall agreement](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#learn-a-causal-correction-using-recent-polar-history) · [Plot the vibration comparator](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Does the readout transfer to another chest sensor?
+
+EmoWear provides synchronized chest acceleration and a BioHarness breathing
+belt. We used one minute of each person's initial seated rest to set the
+tilt direction and scale, then tested the fixed settings in later recordings
+from 36 held-out wearers. The simulated H10 timing releases 36 samples at a
+time. It uses the same measured acceleration as the other readouts.
+
+| Readout | Seated | Walking |
+| --- | ---: | ---: |
+| Native tilt | 0.401 | 0.151 |
+| H10-sized packets | 0.294 | 0.015 |
+| Packets with Polar-only forecast | 0.267 | 0.016 |
+| Offline narrow-band filter | 0.432 | 0.049 |
+
+The table gives signed correlation. Native tilt reached r ≥ 0.90 in
+**2 of 1,339** seated clips. Its rise and fall gains were **0.35** and
+**0.33**, or about a third of the
+belt's change in setup spans. Its median height RMSE was **2.210 spans**.
+Removing the average discrepancy in each clip in hindsight reduced that
+error to **0.285 spans**. Correlation stayed at 0.401. Both the belt and
+the accelerometer had shifted from their starting levels.
+
+All readouts missed the height and steadiness tolerance in the **348**
+quiet belt windows. These recordings used BioHarness hardware and had no
+wearer-directed holds under live Polar feedback.
+
+**Sources.** [Reproduce the EmoWear comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-frozen-accelerometer-readouts-to-emowear) · [EmoWear data](https://doi.org/10.5281/zenodo.10407279) · [Study protocol and sensor placement](https://doi.org/10.1038/s41597-024-03429-3)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.
