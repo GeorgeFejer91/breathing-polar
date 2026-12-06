@@ -13,8 +13,7 @@ import numpy as np
 from check_rest_gain_recording import verify_rest_gain
 from convert_xdf_to_csv import channel_labels
 from packet_feedback_audit import (
-    recorded_packet_setup,
-    verify_packet_feedback,
+    audit_recorded_packet_feedback,
     verify_paired_feedback,
 )
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
@@ -505,17 +504,19 @@ def export_xdf(
                 )
             if np.any(correct_clock(polar[:, 3], polar_clock) > polar_time + tolerance):
                 raise ValueError("A recorded Polar inference time follows its emission")
-            calibration, correction = recorded_packet_setup(setup)
-            raw_capture["feedback_replay"] = verify_packet_feedback(
+            replay, alternatives = audit_recorded_packet_feedback(
                 polar,
                 peer,
                 decoded,
                 setup_path.with_name(packet_name),
-                calibration,
-                setup["sample_rate_hz"],
+                setup,
                 labels.index(packet_setup["feedback_mapping"]),
                 mode=mode,
-                sensor_calibration=correction,
+                averages={},
+            )
+            raw_capture["feedback_replay"] = replay
+            records.extend(
+                (source, polar_time, levels) for source, levels in alternatives.items()
             )
         if mode in REST_GAIN_MODES:
             rest_report, (epochs_time, epochs) = verify_rest_gain(

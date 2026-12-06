@@ -14,11 +14,12 @@ from pathlib import Path
 
 import numpy as np
 from polar_box_cues import BOX_PHASE_S, BOX_PHASES
+from polar_packet_readout import UNCORRECTED_SENSOR_SOURCE
 from polar_paired_readout import ROTOR_COMPARISON_SOURCES
 from polar_pose_step import POSE_STEP_MODE, POSE_STEP_SIDE
 from polar_posture_correction import POSTURE_MODE, check_posture_levels
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
-from polar_voluntary_tracker import COMPARISON_MODES
+from polar_voluntary_tracker import COMPARISON_MODES, PACKET_MODES
 from respiratory_turns import ordered_pairs
 from scipy.signal import find_peaks
 from wearer_control_identity import verify_scoring_recording
@@ -48,6 +49,7 @@ def load_samples(path):
             *SOURCES,
             *COMPARISON_SOURCES,
             *ROTOR_COMPARISON_SOURCES,
+            UNCORRECTED_SENSOR_SOURCE,
             REST_GAIN_EPOCH,
         )
     }
@@ -953,6 +955,18 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
         )
     ):
         raise ValueError("Both rotor comparisons need the paired Polar emission ticks")
+    if UNCORRECTED_SENSOR_SOURCE in samples:
+        if (
+            mode not in PACKET_MODES
+            or rotor_sources
+            or not np.array_equal(
+                samples[UNCORRECTED_SENSOR_SOURCE][:, 0], samples["polar"][:, 0]
+            )
+        ):
+            raise ValueError(
+                "The uncorrected rotor needs the single-H10 packet emission ticks"
+            )
+        rotor_sources = (UNCORRECTED_SENSOR_SOURCE,)
     epochs = samples.get(REST_GAIN_EPOCH)
     if mode in REST_GAIN_MODES:
         if epochs is None or not len(epochs) or not len(samples["polar"]):

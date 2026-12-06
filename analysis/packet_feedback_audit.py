@@ -10,6 +10,7 @@ import numpy as np
 from polar_packet_readout import (
     PACKET_TICK_COLUMNS,
     SHORT_AVERAGE_S,
+    UNCORRECTED_SENSOR_SOURCE,
     PacketReadout,
     SensorCalibration,
     packet_readouts,
@@ -293,6 +294,43 @@ def audit_packet_feedback(
     return report, levels.get("terminal")
 
 
+def audit_recorded_packet_feedback(
+    polar, comparison, decoded, log_path, setup, selected, *, mode, averages
+):
+    calibration, correction = recorded_packet_setup(setup)
+    raw_scale = raw_rejection = None
+    if correction is not None:
+        try:
+            raw_scale = ThreeLevelCalibration.fit(
+                *setup["rotor_anchors_mg"], rotor_axis=True
+            )
+            if np.min(raw_scale.anchor_gaps_degrees) < setup.get(
+                "min_anchor_gap_deg", 0
+            ):
+                raise ValueError(
+                    "The uncorrected marks fall below the recorded minimum angle"
+                )
+        except ValueError as error:
+            raw_scale = None
+            raw_rejection = {"status": "setup_rejected", "reason": str(error)}
+    report, levels = audit_packet_averages(
+        polar,
+        comparison,
+        decoded,
+        log_path,
+        calibration,
+        setup["sample_rate_hz"],
+        selected,
+        mode=mode,
+        averages=averages,
+        sensor_calibration=correction,
+        uncorrected_scale=raw_scale,
+    )
+    if raw_rejection is not None:
+        report["without_sensor_calibration"] = raw_rejection
+    return report, levels
+
+
 def audit_packet_averages(
     polar,
     comparison,
@@ -305,6 +343,7 @@ def audit_packet_averages(
     mode,
     averages,
     sensor_calibration=None,
+    uncorrected_scale=None,
 ):
     """Verify the original replay and compute named averages from its consumed packets."""
     inference = polar[:, 3]
@@ -314,6 +353,11 @@ def audit_packet_averages(
     batches = read_batches(payload, decoded, inference)
     mode = mode or ("packet_short" if comparison.shape[1] == 4 else "packet")
     readouts = packet_readouts(calibration, sample_rate, mode)
+    uncorrected_reader = (
+        packet_readouts(uncorrected_scale, sample_rate, mode)[selected]
+        if uncorrected_scale is not None
+        else None
+    )
     alternative_readouts = {
         name: PacketReadout(
             calibration,
@@ -328,8 +372,14 @@ def audit_packet_averages(
     levels = np.full(comparison.shape, np.nan)
     receipts = np.full((len(inference), 2), np.nan)
     alternative_levels = {name: np.full(len(inference), np.nan) for name in averages}
+    if uncorrected_reader is not None:
+        uncorrected = alternative_levels[UNCORRECTED_SENSOR_SOURCE] = np.full(
+            len(inference), np.nan
+        )
     for i, tick in enumerate(inference):
         for packet in batches.get(tick, ()):
+            if uncorrected_reader is not None:
+                uncorrected_reader.observe_packet(packet)
             if sensor_calibration is not None:
                 packet = sensor_calibration.correct_packet(packet)
             for readout in readers:
@@ -338,6 +388,8 @@ def audit_packet_averages(
         receipts[i] = readouts[selected].sample_time, readouts[selected].received
         for name, reader in alternative_readouts.items():
             alternative_levels[name][i] = reader.step(tick)
+        if uncorrected_reader is not None:
+            uncorrected[i] = uncorrected_reader.step(tick)
 
     for name, agrees in (
         (
@@ -385,4 +437,11 @@ def audit_packet_averages(
     }
     if sensor_calibration is not None:
         report["rotor_sensor_calibration"] = sensor_calibration.as_report()
+    if uncorrected_reader is not None:
+        observed = np.isfinite(uncorrected)
+        report["without_sensor_calibration"] = {
+            "status": "replayed",
+            "finite_ticks": int(observed.sum()),
+            "shared_finite_ticks": int((observed & finite[:, selected]).sum()),
+        }
     return report, alternative_levels

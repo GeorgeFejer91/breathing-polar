@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 from polar_control_display import DisplayScale
+from polar_voluntary_tracker import PACKET_HOLD_LEVELS
 from score_wearer_control import cycle_score, observed_at, score, transition, waveform
 
 
@@ -71,6 +72,42 @@ def paired_box_samples():
 
 
 class WearerControlTest(unittest.TestCase):
+    def test_sensor_calibration_uses_shared_vernier_ticks_and_complete_breaths(self):
+        samples = changing_pace_samples()
+        for label in PACKET_HOLD_LEVELS:
+            samples[label] = samples["polar"].copy()
+        raw_name = "rotor_without_sensor_calibration"
+        raw = samples["polar"].copy()
+        raw[:, 1] = 0.5 + 0.5 * (raw[:, 1] - 0.5)
+        raw[(raw[:, 0] > 15) & (raw[:, 0] < 17), 1] = np.nan
+        samples[raw_name] = raw
+        block = {
+            "name": "free",
+            "condition": "seated",
+            "start_s": 0,
+            "end_s": 48,
+            "score_cycles": True,
+        }
+        result = score(samples, [block], settle=0.25, max_age=0.25, min_excursion=0.1)[
+            "blocks"
+        ][0]
+        matched = result["common_rotor_waveforms"]
+        calibrated, uncorrected = matched["polar"], matched[raw_name]
+        self.assertEqual(calibrated["matched_samples"], uncorrected["matched_samples"])
+        self.assertLess(
+            calibrated["matched_samples"],
+            result["waveforms"]["polar"]["matched_samples"],
+        )
+        self.assertGreater(calibrated["cycle_depth"]["complete_cycles"], 0)
+        self.assertEqual(
+            calibrated["cycle_depth"]["complete_cycles"],
+            uncorrected["cycle_depth"]["complete_cycles"],
+        )
+        self.assertAlmostEqual(
+            uncorrected["cycle_depth"]["median_rise_gain"],
+            0.5 * calibrated["cycle_depth"]["median_rise_gain"],
+        )
+
     def test_native_pace_changes_distinguish_same_median_bpm(self):
         samples = changing_pace_samples()
         block = {

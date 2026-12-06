@@ -7531,6 +7531,35 @@ missing values during the simulated packet gap. The drum travel was
 generated in software.
 [Live setup and capture command](../experiment/polar-linkage-bench/README.md#calibrate-using-stationary-poses-without-measured-angles)
 
+### Compare the correction with uncorrected Polar on the same recorded ticks
+
+One calibrated rotor take is enough to compare the two signal estimates.
+Rebuild a second rotor scale from the original, uncorrected captures at
+the same three marked positions. Run the same packet readout that supplied
+feedback, including the selected averaging window and timing method, on
+the recorded packets before the XYZ correction. Both outputs use the
+original inference and emission times. The recorded minimum setup angle
+also applies to the uncorrected fit. If its marks fail qualification, the
+audit reports the reason and keeps the calibrated result.
+
+For `check_back_strap_bench.py`, use `matched_sensor_calibration_scores`
+in the packet comparison. Both scores use the same usable Polar ticks and
+the same independent displacement gauge. For `export_wearer_control.py`,
+the replayed trace is `rotor_without_sensor_calibration`. Use
+`common_rotor_waveforms` from `score_wearer_control.py` to compare each trace
+on shared Vernier ticks. With cycle scoring enabled, the shared comparison
+also scores phase locking and rise and fall depth on complete observed
+breaths. The wearer sees the calibrated signal during this recording. The
+reconstructed trace tests measurement differences on the recorded motion.
+
+Reusing the software OSC rehearsal and a simulated gauge stream gave
+1,446 shared finite Polar ticks out of 1,519 audited ticks. In the last
+second of the four-second high hold, the 95th-percentile absolute height
+error fell from 0.601 to 0.089 mm. At the low hold it fell from 0.990 to
+0.081 mm. Physical measurement and a wearer-directed recording remain
+pending.
+[Bench scoring procedure](../experiment/polar-linkage-bench/README.md#calibrate-using-stationary-poses-without-measured-angles)
+
 ### Separate drum quantization, packet variation, and linkage play
 
 ```powershell

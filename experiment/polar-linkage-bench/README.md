@@ -198,10 +198,13 @@ uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-
 ```
 
 Use the independent displacement gauge to compare drum height through
-holds and reversals. Run the same gauge program on a separate take with
-the calibration option omitted and a different CSV filename. The gravity
-audit measures magnitude. The three drum marks give the readout its
-direction and scale.
+holds and reversals. Run the [single-input bench scorer](#run-the-single-input-back-strap-check)
+on the calibrated take with the gauge's source ID and the marked test
+windows. In `packet_comparison.matched_sensor_calibration_scores`, both
+scores use the same packets, the same readout and the same gauge times.
+The audit reports whether the uncorrected marks meet the setup criteria.
+The gravity audit measures magnitude. The three drum marks give each
+readout its direction and scale.
 [Simulation and scoring](../../analysis/README.md#fit-drum-sensor-calibration-without-measured-pose-angles)
 
 ### Measure small reversals before changing the readout

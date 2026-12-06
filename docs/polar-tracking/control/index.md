@@ -4396,6 +4396,29 @@ check measures the actual drum's travel with an independent gauge.
 
 **Sources.** [Live tracker and exact replay](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-rotor-sensor-correction-on-live-packets) · [Bench recording command](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-using-stationary-poses-without-measured-angles)
 
+### Can one recording compare calibrated and raw Polar estimates?
+
+**Plain language.** Record the calibrated tracker and the drum gauge once.
+The replay calculates what the same tracker would have reported from the
+original accelerometer readings before correction. Both estimates can be
+scored against the same physical motion, even when the drum moves a little
+differently each time you repeat a hold.
+
+**Technical calculation.** Fit a second scale from the three uncorrected
+drum-mark captures. Apply the same packet window and readout on the
+original inference clock. Score both estimates where they have a value.
+With a wearer recording, the scorer uses shared Vernier samples and can
+compare phase locking and depth on breaths covered by both traces.
+
+In a software rehearsal with a simulated gauge, the two estimates shared
+**1,446 valid tracker updates**. In the last second of the high hold,
+95th-percentile absolute height error fell from **0.601 to 0.089 mm**. In
+the low hold it fell from **0.990 to 0.081 mm**. The calibrated signal
+would drive feedback in this comparison. Testing how a wearer responds
+to it requires a live session.
+
+**Sources.** [Shared-packet scoring and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-the-correction-with-uncorrected-polar-on-the-same-recorded-ticks) · [Gauge recording and scoring](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-using-stationary-poses-without-measured-angles)
+
 ### How small a reversal can the Polar drum resolve?
 
 **Plain language.** A small change in breath height first has to move

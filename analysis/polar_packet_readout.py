@@ -14,6 +14,7 @@ SHORT_AVERAGE_S = 0.03
 TERMINAL_AVERAGE_S = 0.06
 HOLD_AVERAGE_S = 0.12
 DIRECT_PACKET_MODES = ("packet_averages", "packet_hold")
+UNCORRECTED_SENSOR_SOURCE = "rotor_without_sensor_calibration"
 SHORT_BLOCKS = 3
 MAX_AGE_S = 0.75
 ADVANCE_S = 0.2

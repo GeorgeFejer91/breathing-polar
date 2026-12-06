@@ -292,10 +292,56 @@ class PacketFeedbackAuditTests(unittest.TestCase):
         self.assertEqual(
             replay["rotor_sensor_calibration"], rotor["rotor_sensor_calibration"]
         )
-        tampered = json.loads(setup.read_bytes())
-        for row in tampered["rotor_anchors_mg"][2]:
+        raw_method = "rotor_without_sensor_calibration"
+        raw_scale = ThreeLevelCalibration.fit(*anchors, rotor_axis=True)
+        raw_reader = PacketReadout(
+            raw_scale,
+            200,
+            lead=False,
+            terminal_average_s=0.12,
+        )
+        expected, _ = self.capture_levels([raw_reader], selected=0)
+        levels = load_samples(samples)
+        np.testing.assert_array_equal(levels[raw_method][:, 0], levels["polar"][:, 0])
+        np.testing.assert_array_equal(levels[raw_method][:, 1], expected[:, 0])
+        self.assertNotEqual(levels[raw_method][3, 1], levels["polar"][3, 1])
+
+        metadata = json.loads(setup.read_bytes())
+        streams = load_fixture_streams(xdf, metadata)
+        emitted, level, _, _, _ = fixture_emissions(streams, setup, 0.001)
+        comparison = fixture_packet_comparison(
+            streams,
+            metadata,
+            emitted,
+            level,
+            0.001,
+            np.copy,
+            setup_path=setup,
+        )["packet_comparison"]
+        common = comparison["matched_sensor_calibration_scores"]
+        self.assertEqual(common["shared_finite_ticks"], 3)
+        np.testing.assert_array_equal(common["with_sensor_calibration"], level)
+        np.testing.assert_array_equal(
+            common["without_sensor_calibration"], expected[:, 0]
+        )
+        metadata["min_anchor_gap_deg"] = float(
+            (
+                min(raw_scale.anchor_gaps_degrees)
+                + min(self.calibration.anchor_gaps_degrees)
+            )
+            / 2
+        )
+        setup.write_text(json.dumps(metadata), encoding="utf-8")
+        narrower = samples.with_name("qualified-only.csv")
+        report = export_xdf(xdf, setup, display, narrower, 0.001)
+        status = report["raw_osc_capture"]["feedback_replay"][
+            "without_sensor_calibration"
+        ]
+        self.assertEqual(status["status"], "setup_rejected")
+        self.assertNotIn(raw_method, load_samples(narrower))
+        for row in metadata["rotor_anchors_mg"][2]:
             row[1] += 30
-        setup.write_text(json.dumps(tampered), encoding="utf-8")
+        setup.write_text(json.dumps(metadata), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "frozen sensor-corrected rotor scale"):
             export_xdf(xdf, setup, display, samples.with_name("changed.csv"), 0.001)
 

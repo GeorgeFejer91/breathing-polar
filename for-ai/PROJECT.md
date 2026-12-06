@@ -656,6 +656,11 @@ Preserve usable display headroom separately from the signal representation.
   the marked scale. The software loopback reproduced 1,519 captured ticks
   exactly and reduced simulated hold error from 1.56 to 0.085 mm on the
   same received packets. The physical gauge comparison remains pending.
+  The [same-take comparison](../analysis/README.md#compare-the-correction-with-uncorrected-polar-on-the-same-recorded-ticks)
+  now scores the calibrated and uncorrected readouts on common ticks against
+  a fixture gauge or Vernier. The simulated gauge check shared 1,446 ticks
+  and reduced final-second high/low hold error from 0.601/0.990 to
+  0.089/0.081 mm. A physical gauge recording can use the same scorer.
 - [x] [Separate drum quantization, packet variation, and linkage play](../analysis/README.md#separate-drum-quantization-packet-variation-and-linkage-play).
   Worst clean code ambiguity was 0.024 mm at a 30° shaft inclination.
   In a replay of residuals from both original Polar recordings, a

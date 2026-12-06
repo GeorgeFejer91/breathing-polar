@@ -19,11 +19,15 @@ from export_wearer_control import (
 )
 from packet_feedback_audit import (
     UNCORRECTED_PAIRED_SOURCE,
-    audit_packet_averages,
-    recorded_packet_setup,
+    audit_recorded_packet_feedback,
 )
 from polar_acc_capture import RAW_ACC_TYPE
-from polar_packet_readout import DIRECT_PACKET_MODES, HOLD_AVERAGE_S, TERMINAL_AVERAGE_S
+from polar_packet_readout import (
+    DIRECT_PACKET_MODES,
+    HOLD_AVERAGE_S,
+    TERMINAL_AVERAGE_S,
+    UNCORRECTED_SENSOR_SOURCE,
+)
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
     COMPARISON_TYPE,
@@ -354,21 +358,28 @@ def fixture_packet_comparison(
             hold_label: HOLD_AVERAGE_S,
             FULL_PACKET_AVERAGE: None,
         }
-        calibration, correction = recorded_packet_setup(setup)
-        replay, averages = audit_packet_averages(
+        replay, averages = audit_recorded_packet_feedback(
             readings,
             peer,
             decoded,
             setup_path.with_name(packet_name),
-            calibration,
-            sample_rate,
+            setup,
             labels.index(comparison["feedback_mapping"]),
             mode=mode,
             averages={
                 name: width for name, width in durations.items() if name not in labels
             },
-            sensor_calibration=correction,
         )
+        uncorrected = averages.pop(UNCORRECTED_SENSOR_SOURCE, None)
+        if uncorrected is not None:
+            shared = np.isfinite(level) & np.isfinite(uncorrected)
+            comparison["matched_sensor_calibration_scores"] = {
+                "shared_finite_ticks": int(shared.sum()),
+                "with_sensor_calibration": score(np.where(shared, level, np.nan)),
+                "without_sensor_calibration": score(
+                    np.where(shared, uncorrected, np.nan)
+                ),
+            }
         branches.update(averages)
         terminal = (
             averages[terminal_label]
