@@ -215,7 +215,7 @@ def packet_forecast(packet, setup_rows, direct, setup, primary_axis):
     return result
 
 
-def score_group(clock, belt, bank, periods):
+def score_group(clock, belt, bank, periods, *, methods=METHODS):
     scores, eligible, quiet = [], 0, []
     for start, end in periods:
         use = (clock >= start) & (clock < end)
@@ -240,7 +240,7 @@ def score_group(clock, belt, bank, periods):
             )
         count = len(y) // QUIET_TICKS
         target = y[: count * QUIET_TICKS].reshape(-1, QUIET_TICKS)
-        wave = x[: count * QUIET_TICKS].reshape(-1, QUIET_TICKS, len(METHODS))
+        wave = x[: count * QUIET_TICKS].reshape(-1, QUIET_TICKS, len(methods))
         stable = (
             np.ptp(np.quantile(target, [0.05, 0.95], axis=1), axis=0) <= QUIET_LIMIT
         )
@@ -248,8 +248,8 @@ def score_group(clock, belt, bank, periods):
             width = np.ptp(np.quantile(wave[stable], [0.05, 0.95], axis=1), axis=0)
             error = np.mean(abs(wave[stable] - target[stable, :, None]), axis=1)
             quiet.extend((error <= QUIET_LIMIT) & (width <= QUIET_LIMIT))
-    result = np.array(scores).reshape(-1, len(METHODS), len(OUTCOMES))
-    return result, eligible, np.array(quiet, dtype=bool).reshape(-1, len(METHODS))
+    result = np.array(scores).reshape(-1, len(methods), len(OUTCOMES))
+    return result, eligible, np.array(quiet, dtype=bool).reshape(-1, len(methods))
 
 
 def median_or_none(values):
@@ -257,12 +257,12 @@ def median_or_none(values):
     return float(np.median(good)) if len(good) else None
 
 
-def summarize_rows(by_person):
+def summarize_rows(by_person, *, methods=METHODS):
     scores = [value for value, _, _ in by_person if len(value)]
     all_scores = np.concatenate(scores, axis=0)
     quiet = np.concatenate([a for _, _, a in by_person], axis=0)
     measures = {}
-    for m, method in enumerate(METHODS):
+    for m, method in enumerate(methods):
         measures[method] = {
             k: median_or_none(
                 np.array([median_or_none(v[:, m, i]) for v in scores], dtype=float)
@@ -312,14 +312,16 @@ def simulated_holds():
     return report
 
 
-def load_records(folder):
+def load_records(folder, *, codes=None):
     meta = pd.read_csv(folder / "meta.csv")
     bad = meta[meta["Zephyr BioHarness 3"] == "missing"]
     missing = {int(code): set(rows.Sequence) for code, rows in bad.groupby("Code")}
     participants = sorted(
         p
         for p in folder.iterdir()
-        if p.is_dir() and (p / "signals-bh3-acc.csv").is_file()
+        if p.is_dir()
+        and (p / "signals-bh3-acc.csv").is_file()
+        and (codes is None or (p.name[:2].isdigit() and int(p.name[:2]) in codes))
     )
     records, unavailable = [], []
     for person in participants:

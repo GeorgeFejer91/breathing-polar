@@ -421,6 +421,35 @@ outside the setup range and held the new levels after half a second.
 
 [Reproduce the nonlinear transfer benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-nonlinear-height-and-motion-corrections-to-polar) · [Plot the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison) · [EmoWear recordings](https://zenodo.org/records/10407279)
 
+### Does a back sensor help separate breathing from leaning?
+
+In **438 seated intervals** from 12 people, we measured movement at the
+back separately from the chest. Subtracting half the apparent height
+change predicted from the back reduced error against the BioHarness belt
+from **1.259 to 0.970 setup spans**. Median waveform correlation changed
+from **0.311 to 0.313**. The second sensor helped with the overall height
+of the signal. It helped much less with the shape of each breath.
+
+We then trained a correction on eight other recordings to estimate the
+back sensor's contribution from chest accelerometry alone. On 24 reserved
+H10 trials, this correction used Polar during setup and replay and Vernier
+for scoring. The table shows signed correlation and one-second height error.
+
+| H10 readout | r | Height error |
+| --- | ---: | ---: |
+| Vibration comparator | 0.778 | 0.438 |
+| Half correction | 0.773 | 0.421 |
+| Full correction | 0.764 | 0.411 |
+
+The full correction reproduced **103%** of Vernier's rise and fall size.
+It lowered median height error in later low windows from **0.470 to 0.384
+spans**. All variants passed **zero of 12** windows for both height and
+steadiness and recovered **two of 65** recorded pace changes. Those pilot
+recordings used Vernier-driven feedback. They show how the correction
+tracks the belt without establishing how well a wearer can control it.
+
+[Reproduce the back-motion comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-measured-back-motion-reference-and-chest-only-transfer) · [Plot the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison) · [EmoWear study](https://doi.org/10.1038/s41597-024-03429-3)
+
 ### How much would Polar need to move to match Vernier heights?
 
 On 24 reserved H10 trials, letting the recorded Vernier waveform guide each

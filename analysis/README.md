@@ -9448,3 +9448,86 @@ second of each four-second hold. They reproduced a 0.06-span step at both
 ends beyond the setup range, while a fixed off-path input retained a
 steady height adjustment. The simulations keep the relationship between
 the acceleration components fixed during tracking.
+
+### Test a measured back-motion reference and chest-only transfer
+
+```powershell
+uv run --script analysis/benchmark_emowear_back_reference.py <EmoWear-csv-directory>
+```
+
+Use the [EmoWear v1.0.0 CSV recordings](https://zenodo.org/records/10407279).
+Add `signals-back-acc.csv` and `signals-back-gyro.csv` to each selected
+wearer's extracted BioHarness and marker files. Use wearers 01–12 with
+both usable streams for development and the first 12 available paired
+wearers after 12 for independent scoring. Compare the simulated H10
+packetized BioHarness tilt with a second-device back correction and a
+correction that uses chest accelerometry during tracking. The back IMU
+is mounted separately from the BioHarness. It provides motion information
+and can also sense breathing-related movement. [EmoWear instrumentation and synchronization](https://doi.org/10.1038/s41597-024-03429-3)
+
+Take the mean of observed LSM6DSOX accelerometer and gyro rows within
+each preceding 100 ms. Convert mg to g and millidegrees per second to
+degrees per second. Advance the previous gravity direction by the measured
+gyro rotation and blend toward the current measured gravity with a 0.50 s
+time constant. Reset after missing data. At each wearer's first minute of
+setup, fit a regularized projection from back tilt to apparent chest height
+using the largest quartile of usable half-second back changes. Center the
+back projection at the median setup orientation. Keep at least 75% of the
+original signed chest gain over the setup samples by scaling the correction
+once before tracking. Compare subtracting this full or half back projection,
+a trailing four-second mean of the full projection, and the projected back
+signal by itself as a diagnostic.
+
+Fit the chest-only correction to the back projection over four-second
+means from the eight development wearers. Use the same fixed setup path
+method as earlier to evaluate sideways and gravity-direction deviations
+from the chest's own breathing-axis level. Balance training windows within
+wearer and give each wearer equal weight. The settled map keeps unit gain
+along the learned setup path and at least 0.25 gain at fixed auxiliary
+readings. Scale remains fixed through a hold and has no output height cap.
+Only the donor corpus's usual Polar-like polarity convention uses donor
+belt data. The back mapping and teaching target use the accelerometer and
+gyroscope. The H10 pilots' own Vernier waveforms are used for scoring.
+
+Compare later seated periods, walking, and seated periods whose median
+measured back orientation differed from setup by at least 2°. Score only
+periods with common data coverage across methods. Report the 0.10-span
+height and movement criteria on four-second BioHarness quiet windows.
+Replay the original H10 trials with the full and half chest-only correction
+and a full-strength version that applies the same offset to the Polar rest mark.
+
+| Readout | Seated r | Seated height RMSE | Walking r | Walking height RMSE | Seated quiet passes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chest accelerometer | 0.311 | 1.259 | 0.072 | 2.806 | 0/297 |
+| Full back tilt removal | 0.314 | 0.978 | 0.065 | 1.897 | 0/297 |
+| Half back tilt removal | 0.313 | 0.970 | 0.082 | 2.373 | 0/297 |
+| Slow back tilt removal | 0.304 | 1.002 | 0.081 | 2.413 | 0/297 |
+| Back signal only | −0.037 | 1.211 | 0.091 | 1.243 | 4/297 |
+| Chest-only correction | 0.334 | 1.288 | 0.085 | 2.671 | 0/297 |
+
+The common coverage included 438 of 453 eligible seated intervals and
+431 of 441 walking intervals. Half back tilt removal changed typical seated
+center error from 1.24 to 0.95 spans and centered RMSE from 0.21 to 0.20.
+In the 387 seated intervals with measured
+back orientation at least 2° from setup, the full two-sensor correction
+reduced height RMSE from 1.261 to 1.024 spans. Correlation changed from
+0.294 to 0.290. On four-second seated intervals, chest-only recovery of
+the measured back adjustment gave RMSE 0.999 spans versus 1.014 with zero
+adjustment. The back-only signal passed a few quiet windows and reproduced
+less than 1% of the belt's typical seated rise and fall.
+
+| H10 readout | Vernier r | PLV | One-second RMSE | Rise / fall gain | Low quiet median MAE | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration comparator | 0.778 | 0.933 | 0.438 | 0.99 / 1.01 | 0.470 | 2/65 |
+| Half chest-only correction | 0.773 | 0.934 | 0.421 | 1.01 / 1.02 | 0.427 | 2/65 |
+| Full chest-only correction | 0.764 | 0.932 | 0.411 | 1.03 / 1.03 | 0.384 | 2/65 |
+| Full correction at the rest mark | 0.764 | 0.932 | 0.444 | 1.03 / 1.03 | 0.456 | 2/65 |
+
+The full correction reduced r from 0.771 to 0.747 in Pilot 1 and from
+0.785 to 0.781 in Pilot 2. No H10 readout passed any of the 12 four-second
+low windows for both height and steadiness. In a synthetic case with
+independent control of back tilt and chest level, removing the measured
+shared tilt reduced held-level error from 0.180 to 0.019 spans. A second
+simulation retained 0.06-span steady changes beyond setup with a fixed
+auxiliary input. The archived quiet intervals cannot identify deliberate
+holds or responses to Polar feedback.
