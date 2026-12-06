@@ -10438,6 +10438,77 @@ movement, no timing threshold could distinguish the two. Retain the
 existing replay and record independently measured posture and airflow
 during the three [matched wearer attempts](#record-and-score-a-matched-posture-and-depth-pair).
 
+### Compare baseline updates after breaths and reversals
+
+```powershell
+uv run analysis/benchmark_polar_cycle_offsets.py
+```
+
+Start with vibration-corrected tilt on the original Polar clock. Use
+the same marked rests and sideways coupling fitted during earlier
+Polar-only rest as the existing step detector. At 10 Hz, confirm an
+extremum after the measured level has reversed by 0.15 setup spans.
+Compare two ways to construct a high and low pair. The first uses the
+peak and the average of both troughs in a confirmed full breath. The
+second uses the latest two opposite confirmed extrema. A complete
+pair starts the baseline. A missed measurement or gap longer than
+0.15 s clears turn history and requires a fresh pair, while the
+previous correction stays fixed.
+
+Compare each new pair with the last accepted pair. Require a sideways
+midpoint change at least as large as the selected threshold, a
+predicted height change of at least 0.05 spans, and a measured height
+midpoint change of 50–150% of the prediction, with the same sign. The
+matched-swing versions also require the high and low changes to differ
+by at most the larger of 0.08 height spans or 35% of the height midpoint
+change. For sideways changes the corresponding allowances are 0.20
+spans or 40%. The midpoint-only variants use just the first three
+requirements. Subtract a quarter, half or all of each accepted
+predicted offset at the confirmation tick. Leave the scale and the
+offset fixed between acceptances. The wearer sets the pace through the
+measured changes. Neither live inference nor wearer setup uses Vernier
+or a prescribed rhythm.
+
+Use the existing multimetric selection rule on 20 trials recorded
+before the reserved repetitions. Score the same 24 reserved trials
+against Vernier, on the original timestamps. Check four-second quiet
+windows and changes in uncued pace separately.
+
+| Polar readout | Vernier r | PLV | One-second RMSE | Peak / trough MAE | Quiet passes | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.7777 | 0.9328 | 0.441 | 0.367 / 0.323 | 0/12 | 2/65 |
+| Existing sideways half correction | 0.7850 | 0.9320 | 0.415 | 0.353 / 0.307 | 0/12 | 1/65 |
+| Full breath, matched swing, 0.25 / quarter | 0.7777 | 0.9328 | 0.441 | 0.367 / 0.323 | 0/12 | 2/65 |
+| Latest turn pair, matched swing, 0.25 / half, earlier selection | 0.7795 | 0.9334 | 0.450 | 0.367 / 0.330 | 0/12 | 2/65 |
+| Latest turn pair, midpoint only, 0.25 / half, highest reserved r | 0.7807 | 0.9331 | 0.447 | 0.361 / 0.338 | 0/12 | 2/65 |
+
+Rise and fall gains for the selected readout were 0.994 and 1.006.
+Matched-swing full breaths never changed a scored reserved trace. The
+selected turn-pair rule changed two, and its looser midpoint-only
+counterpart changed 14. In simulation, a gradual lean added 0.96
+height spans. The full-breath rule at 0.45 with full correction
+removed that error on later high and low holds and passed a further
+0.12-span voluntary rise in full. An intentionally raised breathing
+level producing the exact same Polar readings lost its entire
+0.96-span change. A deliberate shift without sideways movement passed
+through unchanged.
+
+For a separate hindsight bound, allow an arbitrary constant offset at
+every eligible update time, including turns the actual rule rejects.
+After global centering, split each trace into its within-interval
+deviations and its interval means. The possible normalized outputs
+span arbitrary centered interval means and a nonnegative ray through
+the within-interval Polar deviations. Divide the squared projection
+of Vernier onto those parts by its centered energy and take the square
+root. This gives bounds of **0.839** for complete-breath updates,
+**0.891** for updates after the first high and low pair, and **0.906**
+when any confirmed turn can change the offset. The corresponding
+counts of trials with a bound of at least 0.90 are 8, 13 and 15 of 24.
+These bounds give Vernier access to every scored sample and place no
+constraint on the size of the offsets. They describe the original
+vibration-corrected waveform and these update times. They cannot
+establish that a Polar-only estimator can infer the required changes.
+
 ### Test a Polar rotor driven by measured chest depth
 
 The [AGH depth and respiratory-belt archive](https://doi.org/10.58032/AGH/EGVPXQ)

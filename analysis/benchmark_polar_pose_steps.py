@@ -80,9 +80,8 @@ def correction_bank(side, height, anchor, coupling):
     return np.column_stack(correction), detections
 
 
-def pilot_readout(
-    streams, timeline, parent, tracker, settings, diagnostics, *, audit=False
-):
+def pose_replay_inputs(streams, timeline, parent, tracker, settings):
+    """Return the common fixed Polar level, sideways scale, and earlier rest fit."""
     clock = timeline.clock
     axis = normalized_axes(timeline, tracker, settings)[:, 1]
     points, _ = components(tracker, timeline.packet, timeline.xyz, clock)
@@ -91,7 +90,12 @@ def pilot_readout(
     coupling = fit_sideways_coupling(height[early], axis[early])
     vibration = readout(streams, timeline, parent, tracker, settings)[:, 1]
     fixed = replay_with_marked_rest(streams, timeline, parent, vibration, settings)
-    bank = np.repeat(fixed[:, None], len(NAMES), axis=1)
+    return fixed, axis, coupling
+
+
+def pose_replay_episodes(streams, timeline, fixed, axis):
+    """Use only scored episodes preceded by a complete sideways rest mark."""
+    clock = timeline.clock
     marks = timeline_rest_marks(streams, timeline)
     arms = [
         ("trial", number, *marks[number], start, stop)
@@ -101,8 +105,6 @@ def pilot_readout(
         ("rest", name, start, start + 10, start + 10, stop)
         for name, start, stop in recorded_rest_blocks(streams, timeline)
     )
-    episodes = []
-    checked_ticks = 0
     for kind, identifier, rest_start, rest_stop, start, stop in arms:
         take = interval(clock, start, stop)
         if not np.isfinite(fixed[take]).any() or rest_stop > start:
@@ -110,7 +112,18 @@ def pilot_readout(
         rest_side = axis[interval(clock, rest_start, rest_stop)]
         if not np.isfinite(rest_side).all():
             continue
-        anchor = np.median(rest_side)
+        yield kind, identifier, take, float(np.median(rest_side))
+
+
+def pilot_readout(
+    streams, timeline, parent, tracker, settings, diagnostics, *, audit=False
+):
+    clock = timeline.clock
+    fixed, axis, coupling = pose_replay_inputs(streams, timeline, parent, tracker, settings)
+    bank = np.repeat(fixed[:, None], len(NAMES), axis=1)
+    episodes = []
+    checked_ticks = 0
+    for kind, identifier, take, anchor in pose_replay_episodes(streams, timeline, fixed, axis):
         correction, ticks = correction_bank(axis[take], fixed[take], anchor, coupling)
         bank[take, 1:] -= correction
         episodes.append((kind, identifier, [len(t) for t in ticks]))

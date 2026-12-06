@@ -4919,6 +4919,31 @@ Across 24 reserved trials, the best timing-check variant reached signed
 half correction. None passed the 12 later quiet-window checks.
 [Timing settings, simulation and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-timing-of-both-axes-before-correcting-a-sideways-step)
 
+### Can changes at the high and low points correct a slow lean?
+
+**Plain language.** A slow lean may shift both the high and low points
+of a breath. We tested using sideways tilt to decide whether to shift
+the Polar baseline. One version checked that both points moved
+together. Another checked their average change. The correction stays
+fixed through a pause. A deliberate change that produces the same
+Polar motion as a lean can lose height.
+
+**Technical calculation.** At 10 Hz, confirm a high or low point after
+a reversal of 0.15 setup spans. Form a high and low pair after a whole
+breath or at each newly confirmed reversal. Compare how far both
+points moved with the shift predicted from sideways tilt using earlier
+Polar rest. Apply a fixed fraction of the prediction and keep that
+offset fixed between updates. On 24 held-out trials the
+best latest-turn version reached **0.781** signed correlation with
+Vernier and passed **0 of 12** later quiet-window checks. The existing
+sideways half correction reached **0.785**. In a separate calculation
+with hindsight access to Vernier, the upper bounds were **0.839**
+with whole-breath updates, **0.891** after an initial high and low pair,
+and **0.906** with updates at every confirmed turn. No Polar-only rule
+tested here reproduced the offsets needed for that last result.
+
+**Sources.** [Reproduce the turn and hold comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-baseline-updates-after-breaths-and-reversals)
+
 ### Can changing gain after a lean recover breath height?
 
 An increasing curve can make some height changes larger and others

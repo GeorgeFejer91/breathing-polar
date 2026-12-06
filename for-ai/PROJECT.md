@@ -553,6 +553,13 @@ Preserve usable display headroom separately from the signal representation.
   None of 12 quiet windows admitted even a hindsight curve that retained
   half of every input change. Retain the original comparator and record
   independent posture during the wearer test.
+- [x] [Compare offsets updated after a breath or a turn](../analysis/README.md#compare-baseline-updates-after-breaths-and-reversals).
+  The best new version reached reserved Vernier r = 0.7807 with 0/12
+  quiet passes. Hindsight bounds were 0.839 after complete breaths,
+  0.891 after an initial high and low pair, and 0.906 when any
+  confirmed turn could update. A modeled voluntary change matching
+  the Polar pattern of a lean lost height. Keep the existing live
+  comparator while qualifying independent posture and airflow.
 - [x] [Verify incremental sideways correction on the original clock](../analysis/README.md#check-the-single-tick-sideways-correction-against-the-replay).
   The shared rest fit and step rule matched all 33,020 finite batch
   outputs across both pilots. Gaps clear step evidence.
