@@ -2717,6 +2717,34 @@ independent Vernier and airflow.
 
 **Sources.** [Reproduce the level and waveform comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-level-between-breaths-as-pressure-changes) · [Pressure, tape, and aeration archive](https://doi.org/10.13026/d767-e709)
 
+### Can more gain restore breath depth without shifting the held level?
+
+**Plain language.** We tested giving small movements a bigger
+response. A fixed center always displayed the same height for a
+given input. A center that moved with the signal also stayed steady
+on a hold, but could display different heights for the same input
+depending on whether the wearer approached it from above or below.
+
+**Technical calculation.** In the equal chest-and-waist virtual
+mount with 2:1 reduction, keep the normal setup zero and use
+positive inner and outer gains. On 813 breaths from 13 reserved
+wearers, the selected moving-center map reached within-breath
+correlation **0.942** with aeration and whole-window correlation
+**0.871**. The original fixed gain gave **0.914** and **0.841**.
+The moving-center map increased sustained height error from
+**0.157 to 0.324 setup spans**. It also allowed two steady
+outputs **0.375 spans** apart at the same simulated input.
+At the original gain, hypothetical **10 ms** delivery brought
+within-breath correlation to **0.954** and whole-window
+correlation to **0.860**. It recovered about 70% of rise and fall
+height. Even a hindsight static increasing curve fit to the
+10 ms output reached a median of **0.870**. A separate hindsight
+fit of independent chest and waist gains to the raw tapes reached
+**0.892**. The reference was measured aeration during continued
+breathing under mask pressure.
+
+**Sources.** [Reproduce the gain and delivery comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#amplify-small-mount-movements-while-preserving-held-levels) · [Pressure, tape, and aeration archive](https://doi.org/10.13026/d767-e709)
+
 ### Can setup motion choose how much chest and waist movement to use?
 
 **Plain language.** We tested whether a short period of normal breathing

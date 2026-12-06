@@ -3896,6 +3896,97 @@ shifts while breathing. The modeled result motivates a direct comparison
 with synchronized Polar, Vernier, and airflow during wearer-selected
 holds. [Reproduce the comparison](benchmark_circumference_baselines.py)
 
+### Amplify small mount movements while preserving held levels
+
+```powershell
+uv run analysis/benchmark_circumference_motion_gain.py <transfer-archive>
+```
+
+Use the equal-weight chest and waist drive, 2:1 reduction, 0.10 mm
+of modeled play and whole-mg rotor samples. Compare fixed gains
+and maps with higher gain near a center and lower gain farther out.
+For level `x`, let `d` be the measured deviation from the center,
+limited to the chosen radius. The output is
+`outer × x + (inner − outer) × d`. In the fixed-center map,
+set the center at the normal setup zero. In the moving-center map,
+carry the previous center forward and move it only as much as
+needed to place it within the radius of the newly observed level.
+Both slopes are positive, the output continues above and below the
+setup range, and a steady input causes no decay. Missing readings
+leave gaps and keep the last center. After setup, keep each map's
+own early median zero fixed and apply the chosen gains without
+reference data.
+
+Compare four fixed gains and 54 two-slope maps. The two-slope
+grid crosses three inner gains (1.25, 1.50 and 1.75), three
+outer gains (0.60, 0.80 and 1.00), and radii of 0.25, 0.50 and
+1.00 setup spans for each center rule. Choose on seven earlier
+wearers with IDs divisible by three. Require within-breath r,
+whole-window r, and phase locking within 0.02 of the original
+readout. Minimize the largest proportional error among median
+rise, fall, and sustained level-change gains, then favor the
+smaller sustained and endpoint errors. Score the frozen choices
+on the same 13 reserved wearers, 216 pressure windows and 813
+breaths as the previous matched 2:1 comparison. For whole-window
+r, pool the qualifying baseline, elevated and recovery windows
+separately for each wearer. The windows contain 97,000 samples
+across the 13 wearers. Take the median r across wearers. Use each
+original clock and fixed scale without recentering individual
+windows or breaths.
+
+| Readout at 180 ms | Within-breath r | Whole-window r | Rise / fall gain | Sustained change gain | Sustained change MAE, spans |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original gain | 0.914 | 0.841 | 0.671 / 0.665 | 1.324 | 0.157 |
+| Fixed gain 1.50 | 0.914 | 0.841 | 1.007 / 0.997 | 1.986 | 0.373 |
+| Fixed center, 1.75 / 1.00, radius 0.50 | 0.910 | 0.833 | 0.975 / 0.971 | 1.831 | 0.476 |
+| Moving center, 1.75 / 1.00, radius 0.25 | 0.942 | 0.871 | 1.125 / 1.104 | 1.324 | 0.324 |
+
+Phase locking was 0.981 for all four readouts. Every selected map
+kept simulated four-second high and low levels steady. The moving
+center passed a 0.06-span reversal with gain 1.75 at both levels.
+The same input held after opposing approaches nevertheless
+differed by 0.375 output spans. The greatest difference permitted by
+this map is twice the radius times the difference between the two
+gains. The fixed-center map gave an identical output on both
+approaches. The best observed whole-window r among the 58 maps was
+0.878. The results favor retaining the original map for the physical
+held-level comparison.
+
+Separately, keep the original gain and the same recorded tape
+motion, gear, mechanical play, and 100 Hz rotor quantization.
+Simulate release at the end of 180, 100, 30 and 10 ms packets.
+The shorter intervals are hypothetical. Compare only the shared
+windows, which retained all 13 wearers and 813 breaths.
+
+| Simulated packet interval | Within-breath r | Whole-window r | Rise / fall gain | Sustained change MAE, spans |
+| --- | ---: | ---: | ---: | ---: |
+| 180 ms | 0.914 | 0.841 | 0.671 / 0.665 | 0.157 |
+| 100 ms | 0.940 | 0.853 | 0.694 / 0.693 | 0.163 |
+| 30 ms | 0.951 | 0.858 | 0.699 / 0.692 | 0.153 |
+| 10 ms | 0.954 | 0.860 | 0.699 / 0.692 | 0.152 |
+
+For a hindsight bound, fit one unrestricted nondecreasing curve
+to each wearer's aeration data on the same whole-window samples.
+Give identical input readings the same output. At 10 ms the best
+such maps had median r of 0.870, and five of the 13 wearers had
+a bound of at least 0.90. These curves can use later aeration
+data and may have zero gain in parts of their range. The bound
+applies to a static map of the modeled scalar input.
+
+On the same samples, the two raw tapes before the mount gave
+whole-window r = 0.878 with equal physical weighting. Fitting a
+separate nonnegative chest and waist coefficient to each reserved
+wearer's observed aeration raised median r to 0.892, with six
+of 13 reaching 0.90. This hindsight calculation removes the
+common gain and packet constraints. It still assumes that a
+linear combination of those two measured circumferences supplies
+the desired respiratory level.
+
+The archive measures aeration during continued breathing through
+pressure changes. These comparisons use a virtual Polar mount and
+provide no evidence of deliberately selected high and low holds
+while viewing actual Polar feedback.
+
 ### Set chest and waist weights from setup motion alone
 
 ```powershell

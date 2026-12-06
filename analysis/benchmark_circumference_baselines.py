@@ -144,8 +144,10 @@ def setup_levels(time, tape, reference):
     )
 
 
-def virtual_polar(time, raw, *, ratios=(2, 3, 4), modes=MOUNT_MODES):
-    """Model 180 ms packets, with no finite estimate beyond the drum's range."""
+def virtual_polar(
+    time, raw, *, ratios=(2, 3, 4), modes=MOUNT_MODES, packet_rows=PACKET_ROWS
+):
+    """Model completed packets, with no finite estimate beyond the drum's range."""
     stride = 100 // HZ
     native = np.arange((len(time) - 1) * stride + 1) / 100
     early = (native >= SETUP_START) & (native < SETUP_END)
@@ -163,12 +165,12 @@ def virtual_polar(time, raw, *, ratios=(2, 3, 4), modes=MOUNT_MODES):
         visible = np.isfinite(position) & (abs(position) <= drive.half_range_mm)
         output = np.full(len(native), np.nan)
         for section in spans(visible):
-            start = (section.start + PACKET_ROWS - 1) // PACKET_ROWS * PACKET_ROWS
-            if section.stop - start < PACKET_ROWS:
+            start = (section.start + packet_rows - 1) // packet_rows * packet_rows
+            if section.stop - start < packet_rows:
                 continue
             take = slice(start, section.stop)
             travel = transmitted_travel(position[take], 0.10, relaxation=0)
-            output[take] = drive.distance(rotor_readout(travel, 0, PACKET_ROWS, 0))
+            output[take] = drive.distance(rotor_readout(travel, 0, packet_rows, 0))
         result[mode] = normalized_level(output, early)
         if result[mode] is None:
             return None
