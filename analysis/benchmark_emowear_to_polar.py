@@ -154,8 +154,7 @@ def pose_signals(packet, axis, gravity, setup, base):
     return np.column_stack((base, scale_levels(extra, extra[setup]) - 0.5))
 
 
-def archive_design(records, shared):
-    result = []
+def archive_signals(records, shared):
     for _, clock, setup, reference, fast, packet, periods in records:
         axis = calibration_axis(fast[setup], None)
         axis *= -1 if axis @ shared < 0 else 1
@@ -174,15 +173,14 @@ def archive_design(records, shared):
             ):
                 blocks.append(part)
         if blocks:
-            result.append(
-                (
-                    base,
-                    belt,
-                    {n: design_history(canonical, n) for n in HISTORIES},
-                    blocks,
-                )
-            )
-    return result
+            yield base, belt, canonical, setup, blocks
+
+
+def archive_design(records, shared):
+    return [
+        (base, truth, {n: design_history(signals, n) for n in HISTORIES}, blocks)
+        for base, truth, signals, _, blocks in archive_signals(records, shared)
+    ]
 
 
 def selection_loss(people, seconds, weights):
@@ -277,6 +275,32 @@ def archive_scores(people, models):
     return result
 
 
+def h10_signals(streams, timeline, parent, tracker, settings):
+    clock = timeline.clock
+    normal = timeline.windows[settings["gain_setup_trial"] - 1][-2]
+    setup = interval(clock, normal, normal + 20)
+    xyz, fresh, _ = packet_grid(timeline.packet, timeline.xyz, clock, max_age=MAX_AGE)
+    measured = smooth_direction(np.where(fresh[:, None], xyz, np.nan))
+    gravity = unit(np.mean(measured[setup], axis=0))
+    axis = unit(tracker.tangent @ tracker.direction)
+    direct = np.where(
+        fresh, settings["gain"] * packet_static_level(tracker, xyz), np.nan
+    )
+    vibration = readout(streams, timeline, parent, tracker, settings)[:, 1]
+    raw = (vibration, np.where(np.isfinite(direct), direct, vibration))
+    signals = [
+        pose_signals(
+            measured,
+            axis,
+            gravity,
+            setup,
+            replay_with_marked_rest(streams, timeline, parent, origin, settings),
+        )
+        for origin in raw
+    ]
+    return signals, setup, raw
+
+
 def transfer_to_h10(data, replay, models):
     recorded_errors = []
     seconds, original_weights = models[LABELS.index("relative · monotone gain")]
@@ -284,27 +308,10 @@ def transfer_to_h10(data, replay, models):
     restored[1:3] = 0.0
 
     def build(streams, timeline, parent, tracker, settings):
-        clock = timeline.clock
-        normal = timeline.windows[settings["gain_setup_trial"] - 1][-2]
-        setup = interval(clock, normal, normal + 20)
-        xyz, fresh, _ = packet_grid(
-            timeline.packet, timeline.xyz, clock, max_age=MAX_AGE
-        )
-        measured = smooth_direction(np.where(fresh[:, None], xyz, np.nan))
-        gravity = unit(np.mean(measured[setup], axis=0))
-        axis = unit(tracker.tangent @ tracker.direction)
-        direct = np.where(
-            fresh, settings["gain"] * packet_static_level(tracker, xyz), np.nan
-        )
-        vibration = readout(streams, timeline, parent, tracker, settings)[:, 1]
-        raw = (vibration, np.where(np.isfinite(direct), direct, vibration))
-        base = [
-            replay_with_marked_rest(streams, timeline, parent, origin, settings)
-            for origin in raw
-        ]
+        signals, _, _ = h10_signals(streams, timeline, parent, tracker, settings)
+        base = [row[:, 0] for row in signals]
         options = [*base]
-        for i, read in enumerate(base):
-            values = pose_signals(measured, axis, gravity, setup, read)
+        for i, (read, values) in enumerate(zip(base, signals, strict=True)):
             designs = {n: design_history(values, n) for n in HISTORIES}
             options.extend(emit(read, designs[n], weights) for n, weights in models)
             if i == 0:

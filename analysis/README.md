@@ -9373,3 +9373,78 @@ preserved the small changes and stayed flat at every programmed plateau.
 The simulation supplied a consistent mixture for setup and tracking. The
 archived recordings measured Vernier and H10 without independent labels for
 posture, airflow or intended breath holds.
+
+### Transfer nonlinear height and motion corrections to Polar
+
+```powershell
+uv run --script analysis/benchmark_emowear_nonlinear_transfer.py <EmoWear-csv-directory>
+```
+
+Reuse the [same EmoWear data and subject split](#train-on-emowear-and-transfer-the-fitted-correction-to-polar).
+Select regularization on four development wearers after fitting eight.
+Freeze coefficients from all 12 and score the other 36 EmoWear wearers and
+both H10 pilots. Separately refit with the 48 EmoWear wearers and score that
+fit on H10 only. Neither Polar wearer's Vernier labels enter a fit or
+setting choice. Fit the wearer-specific path on their own raw Polar setup
+breaths. Use the recentered replay output as the base display height and
+the continuous Polar tilt to calculate path residuals. Use no paced cue
+during tracking.
+
+Define the setup path as the expected sideways and gravity-direction
+components of the normalized acceleration at each measured breathing-axis
+level after a linear fit to the setup data. The
+height correction combines smooth nonlinear functions of the distances from
+this path in eight directions, with three fixed basis functions per
+direction. Subtract the value each basis function takes on the path. This
+keeps the settled gain at one on the learned path. Normalize each basis
+function in setup so its maximum derivative with respect to the primary
+reading, at fixed auxiliary readings, is at most one. Bound the sum of
+absolute height coefficients by 0.75 during training, which guarantees
+a settled gain of at least 0.25. Keep the same bound at evaluation to
+handle numerical tolerance. No output height clipping is applied.
+
+The separate motion correction uses the latest two seconds of trailing
+Polar history. Its nonlinear terms are products of recent change,
+current tilt relative to the setup center, and sideways path deviation.
+Limit the motion correction by the existing measured-spread rule over the
+last six samples. It falls to zero after half a second at constant measured
+tilt. The height term remains at the measured posture, so a held output
+settles to a fixed level.
+
+Compare height only, motion only and both terms together. The loss combines
+absolute and centered height error, normalized excursion errors at reference
+turns, and mean error over one- and four-second windows. Balance periods
+within wearer and weigh wearers equally. Also test applying the steady
+correction to the existing marked-rest anchor, using the same Polar samples
+and no new setup or ongoing baseline change. Use the original reference samples
+and score signed correlation, phase locking, peak and trough error, signed
+gains and joint turn tolerances. Apply the same four-second low-window and
+uncued pace checks as the previous transfer analysis.
+
+| H10 readout | Vernier r | PLV | One-second RMSE | Rise / fall gain | Low quiet median MAE | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration comparator | 0.778 | 0.933 | 0.438 | 0.99 / 1.01 | 0.470 | 2/65 |
+| Height only | 0.766 | 0.932 | 1.370 | 1.15 / 1.14 | 1.429 | 0/65 |
+| Motion only | 0.737 | 0.937 | 0.442 | 0.87 / 0.86 | 0.459 | 0/65 |
+| Joint | 0.744 | 0.931 | 1.358 | 1.06 / 1.03 | 1.424 | 0/65 |
+| Height only at the rest mark | 0.766 | 0.932 | 0.497 | 1.15 / 1.14 | 0.424 | 0/65 |
+| Joint with corrected rest mark | 0.744 | 0.931 | 0.483 | 1.06 / 1.03 | 0.374 | 0/65 |
+| Joint, 48 donors and corrected rest mark | 0.722 | 0.910 | 0.531 | 1.16 / 1.18 | 0.388 | 0/65 |
+
+The 12-wearer joint fit with a corrected rest mark traded lower quiet
+height error for more movement while Vernier was quiet. Its median
+5th–95th percentile width was 0.410 spans versus 0.351 for the comparator.
+None of the ten variants passed a low quiet window jointly for height and
+movement or matched every prescribed turn in any reserved trial.
+
+The 36 independent EmoWear wearers provided 1,375 later seated periods.
+Across wearer medians, the simulated packet baseline gave r = 0.306 and
+RMSE = 2.109 spans. Height only gave r = 0.225 and RMSE = 2.400. The joint
+fit gave r = 0.210 and RMSE = 2.402. The movement-only version gave
+r = 0.264 and RMSE = 2.100.
+
+In simulation, all six fitted corrections held their level after half a
+second of each four-second hold. They reproduced a 0.06-span step at both
+ends beyond the setup range, while a fixed off-path input retained a
+steady height adjustment. The simulations keep the relationship between
+the acceleration components fixed during tracking.

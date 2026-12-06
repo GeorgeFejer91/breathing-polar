@@ -391,6 +391,36 @@ fits on that comparator passed **0 of 12** low quiet windows.
 
 **Sources.** [Reproduce the training and transfer analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#train-on-emowear-and-transfer-the-fitted-correction-to-polar) · [EmoWear data](https://doi.org/10.5281/zenodo.10407279)
 
+### Can a nonlinear height correction transfer to Polar?
+
+We trained two corrections on EmoWear chest recordings. One adjusts height
+when the H10 tilts away from the path measured during setup. The other
+uses the latest two seconds of movement and goes to zero
+after half a second at a steady measured tilt. The height term keeps at
+least a quarter of the direct response when the other two components stay
+fixed, and full response along the setup path. The correction stays active
+at a held level and applies no height ceiling.
+
+| Readout | r | Height error |
+| --- | ---: | ---: |
+| Vibration comparator | 0.778 | 0.438 |
+| Height correction | 0.766 | 1.370 |
+| Height, corrected rest mark | 0.766 | 0.497 |
+| Height and timing, corrected rest mark | 0.744 | 0.483 |
+| Height and timing, 48 training wearers | 0.722 | 0.531 |
+
+Height error is one-second RMSE in setup spans on 24 reserved H10 trials.
+Using the same correction at the Polar rest mark removed much of the
+transferred height error. The height and timing fit trained on 12 wearers
+reduced typical low-window height error from **0.470 to 0.374 spans**,
+while movement in those windows grew from **0.351 to 0.410 spans**. It
+reproduced **106%** of Vernier's rise and **103%** of its fall. All ten
+variants passed zero of 12 low windows for both height and steadiness.
+In simulation, the six fitted corrections preserved **0.06-span** changes
+outside the setup range and held the new levels after half a second.
+
+[Reproduce the nonlinear transfer benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-nonlinear-height-and-motion-corrections-to-polar) · [Plot the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison) · [EmoWear recordings](https://zenodo.org/records/10407279)
+
 ### How much would Polar need to move to match Vernier heights?
 
 On 24 reserved H10 trials, letting the recorded Vernier waveform guide each
