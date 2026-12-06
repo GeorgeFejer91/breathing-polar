@@ -7988,6 +7988,74 @@ markers as proxies for a deliberate recentering action. Run
 wearers’ normal-depth, fifth-repeat examples.
 [Peak, trough and uncued results](../docs/polar-tracking/control/index.md#does-changing-the-display-gain-recover-breath-depth)
 
+### Adjust the Polar packet window using earlier jitter
+
+Run `uv run analysis/benchmark_adaptive_packet_windows.py` on the two
+native pilot exports. Start with the existing vibration-corrected XYZ
+tilt. Preserve the Polar-only sign, range gain, and marked-rest offsets.
+Use the last 60 seconds of the initial Polar rest to estimate covariance
+from high-frequency residuals of the direct tilt. In feedback units, the
+estimated noise standard deviations were 0.042 and 0.148 spans. No Vernier
+or target samples enter the new adjustment at setup or tracking.
+
+At each newly available packet on the 10 Hz inference clock, fit a
+constant or a line to the 3, 5, and 8 latest consecutive packet levels
+at their actual timestamps. These histories span about 0.72, 1.44 and
+2.52 seconds at the nominal 0.36 s packet interval. Use generalized
+least squares with the setup covariance. For each nested fit, read the
+endpoint at the latest packet time. For a pair of fits, compute the
+standard deviation of the endpoint difference as
+`sqrt(variance * (w_long − w_short)ᵀ C (w_long − w_short))`, with shorter
+weights zero-padded and `C` the setup lag-correlation matrix. Choose the
+longest endpoint that agrees with all shorter endpoints within the
+chosen multiple of this spread. Compare 1, 2, and 3 standard deviations.
+This project adapts the method of comparing estimates across window
+lengths. [Pointwise adaptive estimation](https://doi.org/10.1214/aos/1030741083)
+
+For two additional variants, take the adaptive constant and adaptive
+line at 2 standard deviations. Measure evidence for a slope using the
+largest standardized constant-to-line endpoint difference on either
+the 3- or 5-packet history. Increase the line weight from zero at no
+evidence to one at evidence of 1 or 2 standard deviations. Compare
+all eight adaptive or mixed variants with the six fixed fits and
+the original. Each new packet supplies one adjustment. A missing
+packet clears the fit history. The calculation keeps the established
+scale and uses no ceiling or preset rhythm.
+
+The existing multi-metric selection rule on 20 earlier trials selected
+the adaptive line at 3 standard deviations. Compare with the recorded
+Vernier waveform on 24 reserved trials and with 12 later low, quiet
+Vernier windows. A window passes if both 5th–95th percentile width and
+mean absolute error are at most 0.10 setup spans.
+
+| Readout | Vernier r | PLV | Peak / trough MAE, spans | Rise / fall gain | Quiet width, spans | Joint quiet passes | Pace changes |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.367 / 0.323 | 0.991 / 1.006 | 0.351 | 0/12 | 2/65 |
+| Fixed 3-packet line | 0.777 | 0.931 | 0.367 / 0.325 | 0.995 / 1.011 | 0.340 | 0/12 | 3/65 |
+| Adaptive line, 3 SD | 0.771 | 0.936 | 0.369 / 0.328 | 1.057 / 1.037 | 0.385 | 0/12 | 0/65 |
+| Adaptive constant, 3 SD | 0.643 | 0.946 | 0.317 / 0.362 | 0.792 / 0.741 | 0.353 | 1/12 | 0/65 |
+| Mixed constant and line, 1 SD | 0.753 | 0.932 | 0.364 / 0.315 | 0.991 / 0.970 | 0.366 | 0/12 | 1/65 |
+
+The selected line moved in the Vernier direction for 21 of 51 small
+uncued changes, versus 19 of 51 for the original. It recovered zero
+complete pace changes. In a separate hindsight diagnostic, replace each
+quiet segment with its own median and score absolute height against
+Vernier. The original, selected line, and adaptive constant remained
+within 0.10 spans in 2, 1, and 2 of 12 windows. The median baseline
+height error with motion removed was 0.404 spans.
+
+On the clean simulated profile, all fits preserved holds at 3.0 and
+−2.0 spans in the last second, including both 0.06-span adjustments.
+With simulated jitter matching setup, the selected line reduced the
+worst final-second width from 0.111 to 0.011 spans. First-second MAE
+increased from 0.057 to 0.105 spans. When the added jitter changed
+from 0.93 to 0.64 Hz after setup, the width changed from 0.104 to
+0.093 spans. In three simulated faster cycles of 3.8–4.5 seconds,
+correlation changed from 0.921 to 0.884 with matching jitter. The
+simulation measures response to known input. The wearer-directed
+validation still needs actual Polar-driven feedback with Vernier and
+airflow recorded concurrently.
+
 ### Audit paired radar and Vernier force recordings
 
 From the [version 2 file manifest](https://api.figshare.com/v2/articles/33286755/versions/2),

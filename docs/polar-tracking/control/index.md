@@ -1524,6 +1524,33 @@ remains the stronger trial comparator.
 
 **Sources.** [Reproduce the jitter comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#learn-packet-jitter-from-earlier-polar-rest) · [Noise-weighted polynomial filters](https://arxiv.org/abs/1912.08341)
 
+### Can Polar adjust how many packets it uses?
+
+**Plain language.** We tried using more Polar readings when short and
+long fits agreed. When they differed, the estimate could follow the
+shorter history. This cuts noise without pulling the signal back toward
+a preset height. The selected version held the simulated high and low
+levels and preserved both 0.06-span adjustments on clean input. On the
+recorded trials, it scored **r = 0.771** against Vernier versus **0.778**
+for the original vibration-corrected tilt. Neither passed any of the
+12 low quiet windows for both height and steadiness.
+
+**Technical calculation.** Fit a constant or a line to the latest 3, 5,
+or 8 completed packets on their arrival clock. Use Polar-only jitter
+from the last minute of initial rest to weight each fit. Read the
+estimate at the latest packet time. The adaptive rule uses the longest
+fit whose endpoint agrees with all shorter fits within 1, 2, or 3
+estimated standard deviations of their difference. We also tested two
+mixtures of the constant and line, weighted by evidence of movement.
+Earlier trials selected the 3-SD adaptive line. On the 24 reserved trials
+it gave **0.936** phase locking and **1.057 / 1.037** rise and fall gain.
+It recovered **0 of 65** eligible uncued pace changes versus **2 of 65**
+for the original. Even replacing each original quiet segment with its
+own four-second median in hindsight matched belt height in only **2
+of 12** windows. The pilots used Vernier-driven feedback.
+
+**Sources.** [Reproduce the packet-window comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#adjust-the-polar-packet-window-using-earlier-jitter) · [Adaptive window selection](https://doi.org/10.1214/aos/1030741083)
+
 ### Can more samples make each Polar packet less noisy?
 
 **Plain language.** The live readout averages the last 12 measurements in each 36-sample H10 packet. We tried fitting a line across the whole packet and reading it at the midpoint of those same 12 measurements. This uses more samples without waiting for another packet. The fit chosen on earlier data reached **r = 0.759** against Vernier, up from **0.757**. Its feedback moved more when Vernier was steady and followed two fewer changes in uncued pace.
