@@ -1814,6 +1814,25 @@ the independent motion reference to measure shifts at that scale.
 
 [Reproduce the rotation and hold tests](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-the-lower-site-tolerance-to-posture-motion)
 
+### Does moving the sensor sideways help during a lean?
+
+I compared all 16 recorded chest locations under the same modeled
+**0.25° rotations**. The location about **4 cm below the xiphoid on
+the midline** remained the first choice on the development recordings.
+On the five reserved wearers, it reached median **r = 0.852** under
+the more disruptive rotation. Its two neighboring locations reached
+**0.750** and **0.799**.
+
+A Polar-only setup rule chose a neighbor for one of the five wearers.
+The median correlation stayed at **0.852**, and both approaches passed
+**8 of 20** generated tests that required an accurate held height and a
+visible small depth adjustment. The original measurements came from
+people lying down. The next H10–Vernier test can start at the lower
+midline and check the same outcomes while the wearer controls the
+display.
+
+[Reproduce the placement comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-nearby-placements-under-the-same-modeled-lean)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

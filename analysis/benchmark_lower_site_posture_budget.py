@@ -61,24 +61,27 @@ def waveform(model, time, stamps, packets):
     return base + lead
 
 
+def fit_array_site_scale(xyz):
+    # Use the ends of the earlier sensor range only to orient the axis toward +Y.
+    # The sign toward inhalation is determined once on the development wearers.
+    projection = xyz @ NOMINAL_AXIS / np.linalg.norm(xyz, axis=1)
+    low, high = np.quantile(projection, (0.1, 0.9))
+    return fit_lower_site_scale(
+        xyz, NOMINAL_AXIS, xyz[projection <= low], xyz[projection >= high]
+    )
+
+
 def prepare(folder, subject):
     time, held, reference, (stamps, packets) = load_recording(
         folder / f"sub{subject}.mat", terminal_only=True
     )[120]
     setup = (time >= WINDOW[0]) & (time < WINDOW[1])
-    xyz = ema(held[:, 0], 0.12)[setup]
-    # Use the ends of the earlier sensor range only to orient the axis toward +Y.
-    # The sign toward inhalation is determined once on the development wearers.
-    projection = xyz @ NOMINAL_AXIS / np.linalg.norm(xyz, axis=1)
-    low, high = np.quantile(projection, (0.1, 0.9))
-    model = fit_lower_site_scale(
-        xyz, NOMINAL_AXIS, xyz[projection <= low], xyz[projection >= high]
-    )
+    model = fit_array_site_scale(ema(held[:, 0], 0.12)[setup])
     reference, _ = fixed_scale(reference, setup)
     return model, time, reference + 0.5, stamps, packets[:, 0]
 
 
-def hold_check(model, direction, degrees, level, adjustment):
+def hold_check(model, direction, degrees, level, adjustment, *, axis=None):
     """Keep the intended level fixed through a lean, then make one small adjustment."""
     native = np.arange(15 * 200) / 200
     time = np.arange(15 * HZ) / HZ
@@ -90,7 +93,7 @@ def hold_check(model, direction, degrees, level, adjustment):
         + np.sin(angle)[:, None] * np.asarray(model.tangent)
     )
     lean = degrees * np.clip(native - 1.5, 0, 1)
-    xyz = shifted(xyz, rotation_axis(model, direction), lean)
+    xyz = shifted(xyz, rotation_axis(model, direction) if axis is None else axis, lean)
     ticks, _, (stamps, packets) = polar_rate_grid(
         xyz, 200, time, packet_samples=PACKET_SAMPLES, quantized=True, native_hz=200
     )
@@ -113,7 +116,7 @@ def hold_check(model, direction, degrees, level, adjustment):
     }
 
 
-def apply_case(rows, direction, degrees):
+def apply_case(rows, direction, degrees, *, axis=None):
     waves, holds = [], []
     for model, time, reference, stamps, packets in rows:
         evaluated = (time >= WINDOW[1]) & (time < time[-1] - 1)
@@ -121,7 +124,11 @@ def apply_case(rows, direction, degrees):
         signs = []
         for signed in (degrees, -degrees) if degrees else (0.0,):
             angles = signed * motion_profile(stamps - WINDOW[1])
-            observed = shifted(packets, rotation_axis(model, direction), angles)
+            observed = shifted(
+                packets,
+                rotation_axis(model, direction) if axis is None else axis,
+                angles,
+            )
             estimate = waveform(model, time, stamps, observed)[evaluated]
             r, plv, _, _, _, error, *_ = vernier_scores(
                 reference[evaluated], estimate[:, None]
@@ -129,7 +136,7 @@ def apply_case(rows, direction, degrees):
             change = np.quantile(abs(estimate - original), 0.95)
             signs.append((r, plv, error, change))
             holds.extend(
-                hold_check(model, direction, signed, level, step)
+                hold_check(model, direction, signed, level, step, axis=axis)
                 for level, step in ((1.35, 0.12), (-0.35, -0.12))
             )
         r, plv, error, change = np.asarray(signs).T

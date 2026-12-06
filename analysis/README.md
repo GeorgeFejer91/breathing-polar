@@ -3811,6 +3811,45 @@ measured H10 setup range to choose the independent posture reference's
 resolution and score actual false height during a lean and on return.
 [Published comparison](../docs/polar-tracking/control/index.md#how-much-tilt-can-the-lower-site-readout-tolerate)
 
+#### Compare nearby placements under the same modeled lean
+
+Run `uv run analysis/benchmark_chest_array_posture_placement.py <Munck-v2-folder>`.
+Use one site at a time from the 4-by-4 sensor array. Freeze each site's
+angular scale from its early setup and take its sign from the four
+development wearers. Apply the same positive and negative 0.25°
+rotations about each of the array's X and Y axes across all 16 sites,
+using the same packet timing, waveform scoring and generated
+four-second hold checks as the lower-site test. Rotation axes stay
+fixed across sensor locations. [Array layout and recordings](https://link.springer.com/article/10.1007/s13246-025-01657-4)
+
+Select one fixed placement in development by the weaker of its two
+axis-specific waveform results. Require at least the lower midline's
+combined hold-and-adjustment pass count and the same number of
+qualifying development wearers. This again selected the lower midline
+at row 4, column 2. Compare that fixed placement with selecting among
+the xiphoid, lower midline and its immediate neighbors using only the
+wearer's Polar setup. The personal rule selects the location with the
+smallest modeled height error at the two test angles, applied to
+generated high and low levels using its frozen scale.
+
+| Placement, five reserved wearers | No-tilt belt r | X rotation belt r | X holds and adjustment both pass | Y holds and adjustment both pass |
+| --- | ---: | ---: | ---: | ---: |
+| Xiphoid | 0.415 | 0.291 | 0/20 | 8/20 |
+| Lower row, column 1 | 0.816 | 0.750 | 2/20 | 12/20 |
+| Lower midline | 0.931 | 0.852 | 8/20 | 19/20 |
+| Lower row, column 3 | 0.885 | 0.799 | 0/20 | 15/20 |
+| Polar-only placement choice | 0.931 | 0.852 | 8/20 | 17/20 |
+
+The personal rule selected column 3 for one of five held-out wearers
+and the lower midline for the rest. Including the four source quality
+exclusions reduced median X-rotation height RMSE from 0.540 to 0.458
+spans for the personal rule, with the same waveform r and 18 of 36
+joint X-rotation passes. The source recordings capture quiet breathing
+while lying down. The imposed rotations and hold changes are simulated.
+Use the lower midline as the first placement in the paired H10, Vernier
+and airflow recording.
+[Published placement comparison](../docs/polar-tracking/control/index.md#does-moving-the-sensor-sideways-help-during-a-lean)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,
