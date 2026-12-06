@@ -2922,8 +2922,8 @@ levels overlap, the tracker can use one of the simpler alternatives.
 
 **Simulation.** With a curved posture effect and added sensor noise, the
 worst four-second hold error fell from **0.152 to 0.015** of the calibrated
-range. The smallest depth change retained **97%** of its size, up from
-**81%** with the earlier wider setup. With higher noise, the measured
+range. The weakest response captured **97%** of the imposed depth change,
+up from **81%** with the earlier wider setup. With higher noise, the measured
 depth levels overlapped and the tracker rejected the table. Use
 `--two-lean-sizes-setup` to record the four comparisons together. The
 archived pilots lack these setup marks.
