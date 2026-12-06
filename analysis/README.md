@@ -8526,6 +8526,52 @@ setup spans. Both high holds clipped on the display and the displayed
 error stayed the same. Check the wearer-visible result before attributing
 an improvement in voluntary control to a better tracker output.
 
+#### Try a robust fit when some calibration leans disagree
+
+The existing table uses the measured height at each marked lean. It
+can reject the entire table if the three height ranges overlap. The
+robust comparison fits three connected straight segments per breath
+level to all the marked leans, with bends set by the smaller leans.
+It minimizes total absolute tilt error, keeps each measured upright
+anchor fixed, and limits the spacing between fitted breath levels
+across the common sideways range. At a fixed posture the frozen map
+keeps increasing with measured breath tilt, including beyond the
+low and high anchors. It produces the same result for a steady input.
+
+```powershell
+python analysis/benchmark_robust_posture_setup.py
+```
+
+In 48 setups per condition, the benchmark uses the two archived pilot
+packet clocks and generates the tilt movements. Each affected sweep
+has one wrong, settled angle out of four lean directions at each
+depth and lean size. The error is ±0.018 radians, about one degree.
+The separate check sweep applies the same acceptance tests used for the
+existing maps. Waveforms and held levels are scored on a third sequence
+of imposed motion with four-second plateaus and new lean angles.
+
+| Simulated setup | Median worst hold error, existing → robust fallback | Median minimum depth gain, existing → robust fallback | Setups with waveform r ≥ 0.90, existing → robust fallback |
+|---|---:|---:|---:|
+| Settled | 0.018 → 0.018 | 0.983 → 0.983 | 48 → 48 |
+| Wrong angles in the fitting sweep | 0.378 → 0.261 | 0.556 → 0.740 | 16 → 37 |
+| Wrong angles in both sweeps | 0.411 → 0.411 | 0.552 → 0.552 | 0 → 1 |
+
+With errors in the fit only, the original table could be constructed in
+7 of 48 setups and the robust table in all 48. The independent check
+selected the robust table in 26 setups. On those held sequences, all
+26 improved in worst hold error. The overall median signed r rose from
+0.862 to 0.958 against the simulated level. With errors in both sweeps
+the robust map passed in only one setup.
+
+In the unrestricted comparison, the robust map took over from a
+qualified original table once in the settled case, increasing the
+worst hold error by 0.096 spans. The fallback shown above keeps the
+original table whenever that table wins the existing qualification.
+This rule was checked retrospectively on the same simulations. Treat
+both variants as benchmark candidates. The original wearer recordings
+provide packet timing, and validation against new Vernier and
+airflow recordings is still needed.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

@@ -3105,6 +3105,26 @@ visibility and agreement with the belt.
 
 [Practice command and archived comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#choose-fixed-display-headroom-from-polar-practice)
 
+### What if a few calibration leans are wrong?
+
+A fit that uses all the marked leans can tolerate an occasional bad
+angle. The new comparison keeps the upright marks fixed and fits a
+curve through the lean measurements. A separate set of marks still
+checks that the low, middle, and high levels stay ordered.
+
+With angle errors in the fitting sweep and a clean check sweep, the
+median worst four-second hold error fell from **0.378 to 0.261**
+setup spans. Median waveform correlation rose from **0.862 to 0.958**
+against imposed simulated movement. With errors in both sweeps,
+only one of 48 setups selected the robust fit.
+
+These are simulated movements with the archived Polar packet timing.
+The comparison preserves the original table when it already passes
+and wins the existing setup check. The wearer test still needs
+independently measured Vernier and airflow.
+
+[Robust fit and repeat-check benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#try-a-robust-fit-when-some-calibration-leans-disagree)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

@@ -315,6 +315,11 @@ Preserve usable display headroom separately from the signal representation.
   0.65 to 0.90 while Vernier level error increased in both pilots.
   Use the same fixed bounds for both wearer takes and check visible
   movement at the planned depth extremes before scoring.
+  The [robust posture fallback](../analysis/README.md#try-a-robust-fit-when-some-calibration-leans-disagree)
+  reduced simulated worst hold error from 0.378 to 0.261 spans with
+  bad fitting leans and clean qualification marks. With errors in
+  both sweeps, the check accepted it once in 48 setups. Qualify the
+  separate lean sweep in the wearer recording before adopting the fit.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.
