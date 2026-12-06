@@ -4944,6 +4944,31 @@ tested here reproduced the offsets needed for that last result.
 
 **Sources.** [Reproduce the turn and hold comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-baseline-updates-after-breaths-and-reversals)
 
+### Can setup identify a lean at the first confirmed turn?
+
+**Plain language.** We learned how sideways tilt and acceleration
+magnitude usually changed with chest height during setup. That let
+the Polar estimate an offset as soon as it confirmed a high or low
+point, without waiting for another breath. If a lean started during
+a steady hold, the method had to wait for the next reversal.
+
+**Technical calculation.** Learn the expected sideways tilt and
+acceleration magnitude from two Polar setup breaths. Fit the
+correction from earlier Polar rest or differences between those
+breaths. Update the estimate continuously or at confirmed turns
+using the latest measurement or the one at the extremum. On 24
+held-out trials, the best turn-based readout reached **0.7804**
+against Vernier, compared with **0.7850** for the existing sideways
+half correction. The best continuous variant reached **0.7868** with
+larger peak, trough and quiet-level errors than the sideways half
+correction. None of the new readouts passed the 12 low quiet-window
+checks. Even using hindsight access to Vernier to fit these inputs
+with freely chosen linear weights gave a best mean correlation of
+**0.847**. The earlier **0.906** timing bound allowed arbitrary
+offsets at turns.
+
+**Sources.** [Reproduce the first-turn and held-level comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#estimate-a-correction-at-the-first-confirmed-polar-turn)
+
 ### Can changing gain after a lean recover breath height?
 
 An increasing curve can make some height changes larger and others

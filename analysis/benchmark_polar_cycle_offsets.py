@@ -215,9 +215,10 @@ def report(data, replay):
         )
         eligible_ticks.clear()
         bank = np.repeat(fixed[:, None], len(NAMES), axis=1)
-        for kind, identifier, take, anchor in pose_replay_episodes(
+        for kind, identifier, take, rest in pose_replay_episodes(
             streams, timeline, fixed, axis
         ):
+            anchor = float(np.median(axis[rest]))
             wave, counts, available = episode_bank(
                 timeline.clock[take], fixed[take], axis[take], anchor, coupling
             )

@@ -560,6 +560,14 @@ Preserve usable display headroom separately from the signal representation.
   confirmed turn could update. A modeled voluntary change matching
   the Polar pattern of a lean lost height. Keep the existing live
   comparator while qualifying independent posture and airflow.
+- [x] [Fit a Polar-only correction for the first confirmed turn](../analysis/README.md#estimate-a-correction-at-the-first-confirmed-polar-turn).
+  The earlier selection changed the first-turn readout in 22/24 trials
+  and scored Vernier r = 0.7644. The best turn-based setting reached
+  0.7804 versus 0.7850 for the existing live candidate. All tested
+  settings passed 0/12 quiet windows. With hindsight the tested
+  auxiliary features and update schedules reached at most 0.847,
+  even though arbitrary offsets at turns allowed 0.906. The measured
+  Polar cues need stronger agreement or independent measurement.
 - [x] [Verify incremental sideways correction on the original clock](../analysis/README.md#check-the-single-tick-sideways-correction-against-the-replay).
   The shared rest fit and step rule matched all 33,020 finite batch
   outputs across both pilots. Gaps clear step evidence.

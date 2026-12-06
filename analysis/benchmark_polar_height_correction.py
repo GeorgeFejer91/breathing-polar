@@ -134,20 +134,27 @@ def simulation():
     }
 
 
+def setup_geometry(timeline, tracker, settings):
+    """Return original height and auxiliary axes together with their setup slices."""
+    axes = normalized_axes(timeline, tracker, settings)
+    points, _ = components(tracker, timeline.packet, timeline.xyz, timeline.clock)
+    axes[:, 0] = (points @ tracker.direction) * (tracker.pause_gain * settings["gain"])
+    start = timeline.windows[settings["gain_setup_trial"] - 1][-2]
+    setup = interval(timeline.clock, start, start + 20)
+    early_rest = interval(timeline.clock, *timeline.periods["pre_baseline"])
+    if not np.isfinite(axes[setup]).all() or len(axes[setup]) != 20 * HZ:
+        raise ValueError("Expected complete Polar setup")
+    return axes, setup, early_rest
+
+
 def report(data, replay):
     residuals, observations = {}, []
 
     def build(streams, timeline, parent, tracker, settings):
         baseline = readout(streams, timeline, parent, tracker, settings)[:, 1]
-        axes = normalized_axes(timeline, tracker, settings)
-        points, _ = components(tracker, timeline.packet, timeline.xyz, timeline.clock)
-        height = (points @ tracker.direction) * (tracker.pause_gain * settings["gain"])
-        axes[:, 0] = height
+        axes, setup, early_rest = setup_geometry(timeline, tracker, settings)
+        height = axes[:, 0]
         start = timeline.windows[settings["gain_setup_trial"] - 1][-2]
-        setup = interval(timeline.clock, start, start + 20)
-        early_rest = interval(timeline.clock, *timeline.periods["pre_baseline"])
-        if not np.isfinite(axes[setup]).all() or len(axes[setup]) != 20 * HZ:
-            raise ValueError("Expected complete Polar setup")
         residual, slope = path_residual(axes[setup], axes)
         residuals.clear()
         residuals.update(

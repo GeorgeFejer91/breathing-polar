@@ -10509,6 +10509,75 @@ constraint on the size of the offsets. They describe the original
 vibration-corrected waveform and these update times. They cannot
 establish that a Polar-only estimator can infer the required changes.
 
+### Estimate a correction at the first confirmed Polar turn
+
+```powershell
+uv run analysis/benchmark_polar_first_turn.py
+```
+
+Use the existing static Polar tilt height and compare the sideways
+tilt, acceleration magnitude, and both together. During the two
+normal setup breaths, fit an affine expectation for each auxiliary
+measurement as a function of height. Use its linear extension
+outside the setup range. Fit the height correction to deviations from
+that path using either the earlier uncued rest or differences between
+the two setup breaths. Use the existing regularized fit with penalty
+0.10. It limits the coefficient norm and keeps the settled continuous
+height gain from 0.25 to 1.75 when the auxiliary readings are fixed.
+At each marked rest, subtract the median correction for that rest
+from later correction estimates. The fit and the mark use Polar only.
+
+Compare the latest deviation and its trailing one-second mean. Take
+half or all of each proposed correction. Test three schedules. Update
+with every available estimate, or wait until a reversal of 0.15
+setup spans confirms a turn. In the latter case use the estimate from
+the extremum or from the confirmation tick, and apply it at the
+confirmation tick in both cases. Hold that correction until the next
+eligible update. Missing measurements cannot revise it. A gap longer
+than 0.15 s clears the evidence for a turn. The schedules impose no
+rhythm or clipping on the emitted feedback.
+
+Compare the 72 recipes using 20 earlier trials and score the chosen
+recipe on 24 reserved trials on the same recorded clock as Vernier.
+Report the highest reserved score for each schedule as a separate
+exploratory comparison. Count first-turn corrections of at least
+0.01 setup spans.
+
+| Polar readout | Vernier r | PLV | Peak / trough MAE | Median quiet MAE | Quiet passes | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.7777 | 0.9328 | 0.367 / 0.323 | 0.470 | 0/12 | 2/65 |
+| Existing sideways half correction | 0.7850 | 0.9320 | 0.353 / 0.307 | 0.350 | 0/12 | 1/65 |
+| Selected earlier, joint extremum estimate | 0.7644 | 0.9231 | 0.397 / 0.357 | 0.426 | 0/12 | 2/65 |
+| Highest reserved r, continuous sideways estimate | 0.7868 | 0.9328 | 0.374 / 0.356 | 0.539 | 0/12 | 0/65 |
+| Highest reserved r, sideways estimate from extremum | 0.7795 | 0.9316 | 0.386 / 0.337 | 0.488 | 0/12 | 2/65 |
+| Highest reserved r, sideways estimate from confirmation | 0.7804 | 0.9320 | 0.385 / 0.340 | 0.492 | 0/12 | 2/65 |
+
+The earlier selection took half of the joint one-second correction
+learned from setup repeat differences and applied it on the first
+confirmed turn in 22 of 24 trials. Its rise and fall gains were both
+0.975. None of the 72 recipes passed a quiet window. The lowest
+median quiet error was 0.316 spans, with r = 0.754.
+
+For a hindsight check, fit an unrestricted linear combination of
+the original waveform and both raw and trailing one-second deviations
+from the expected path. Use the same mark and update times and allow
+a separate fit to every reserved Vernier trial. The best mean signed
+r for this feature space was 0.825 with continuous updates, 0.833
+using extremum measurements and 0.847 using confirmation measurements.
+Those are bounds for these linear combinations with the scored
+Vernier available. The [0.906 timing bound](#compare-baseline-updates-after-breaths-and-reversals)
+allowed arbitrary offsets, without estimating them from these inputs.
+
+In the matched synthetic model, a lean present at the start created
+0.646 spans of height error. The full correction removed it on the
+first confirmed turn at 3.6 seconds and preserved a further 0.12-span
+rise during the high hold. If the same lean began midway through the
+hold, the turn schedules kept the pre-lean correction and the error
+persisted until an actual reversal. In a separate case with exactly
+the same sensor readings and a true deliberate height change, the
+correction removed 0.646 spans of that intended change. Keep measuring
+actual posture and airflow alongside Vernier in the wearer comparison.
+
 ### Test a Polar rotor driven by measured chest depth
 
 The [AGH depth and respiratory-belt archive](https://doi.org/10.58032/AGH/EGVPXQ)

@@ -109,10 +109,10 @@ def pose_replay_episodes(streams, timeline, fixed, axis):
         take = interval(clock, start, stop)
         if not np.isfinite(fixed[take]).any() or rest_stop > start:
             continue
-        rest_side = axis[interval(clock, rest_start, rest_stop)]
-        if not np.isfinite(rest_side).all():
+        rest = interval(clock, rest_start, rest_stop)
+        if not np.isfinite(axis[rest]).all():
             continue
-        yield kind, identifier, take, float(np.median(rest_side))
+        yield kind, identifier, take, rest
 
 
 def pilot_readout(
@@ -123,7 +123,8 @@ def pilot_readout(
     bank = np.repeat(fixed[:, None], len(NAMES), axis=1)
     episodes = []
     checked_ticks = 0
-    for kind, identifier, take, anchor in pose_replay_episodes(streams, timeline, fixed, axis):
+    for kind, identifier, take, rest in pose_replay_episodes(streams, timeline, fixed, axis):
+        anchor = float(np.median(axis[rest]))
         correction, ticks = correction_bank(axis[take], fixed[take], anchor, coupling)
         bank[take, 1:] -= correction
         episodes.append((kind, identifier, [len(t) for t in ticks]))
