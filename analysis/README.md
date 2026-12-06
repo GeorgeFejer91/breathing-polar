@@ -8670,3 +8670,51 @@ to the command, the 0.72 s weighting raised fast-breathing r from 0.468 to
 0.068 setup spans. Retain the vibration-corrected comparison for wearer
 testing and evaluate whether better measured tilt and shorter actual packet
 delivery improve held levels and timing.
+
+### Repair brief XYZ impulses before tilt and vibration
+
+```powershell
+uv run --script analysis/benchmark_native_impulse_repair.py
+```
+
+For each completed 36-sample packet at native 100 Hz, inspect one-sample
+runs or runs of up to two samples. Interpolate the three axes between the
+samples immediately outside a run. Require every candidate sample to
+deviate from that line by at least 10, 20 or 40 mg in Euclidean distance.
+The jump between the two neighbors and the single step outward on each
+side must all be at most half the cutoff. Check longer runs first and
+leave the first and last two samples alone. Every repair uses only the
+current completed packet. Receive times and the original 10 Hz score
+clock stay the same.
+
+After the existing two-breath gain setup, apply the repair in three
+ways. Add the calibrated tilt difference between the repaired and original
+120 ms means to the reference readout. Or recompute only the 5–30 Hz
+vibration features from the repaired samples before averaging the last
+five packet matrices. Or combine both adjustments. Keep the original
+orientation, setup gain, marked-rest offsets and vibration fit. These 18
+comparisons separate the direct tilt effect from the spectral effect.
+[Related transient detection research](https://ascelibrary.org/doi/10.1061/%28ASCE%290733-9429%282002%29128%3A1%28117%29)
+
+Select settings from 20 earlier trials and the first breaks, then score
+24 reserved trials and six later uncued blocks. The selected 10 mg rule
+with runs up to two samples and both adjustments repaired 149/255,636
+and 62/310,032 native readings after setup in the two pilots. Against
+Vernier, reserved r was 0.77759 versus 0.77769 for vibration-corrected
+tilt. Phase locking was 0.933, rise and fall gains were 0.992 and 1.006,
+and the typical low quiet-window width and level MAE were 0.351 and
+0.470 spans. The highest r among all reserved variants was 0.77828, from
+one-sample 40 mg repair applied only to vibration. Only one quiet window
+changed under any setting, by at most 0.014 spans at a single tick. Every
+setting passed zero of 12 quiet windows for both height and steadiness
+and recovered two of 65 uncued pace changes.
+
+At 20 mg, the two-sample rule found all 135 injected interior samples in
+the virtual native H10 packets. Compared with the corrupted signals, the
+worst absolute direct-tilt error in the fourth hold second fell from
+0.551 to 0.021 spans, and the relative vibration-matrix error fell from
+14.683 to 0.008 in Frobenius norm. No samples changed in the clean case.
+A sustained offset across entire packets during a high hold left the
+worst fourth-second error at 0.455 spans. These are imposed motion cases.
+The archived quiet windows do not identify the source of the mismatch or
+establish that a wearer can hold the feedback at a chosen level.

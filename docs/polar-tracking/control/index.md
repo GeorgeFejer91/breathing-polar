@@ -1941,6 +1941,39 @@ the quiet windows provide separate checks from a wearer-directed hold.
 
 **Sources.** [Reproduce the individual-sample comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#estimate-gravity-before-averaging-the-packet-samples) · [Accelerometer tilt and motion](https://www.nxp.com/docs/en/application-note/AN3461.pdf) · [Replay the published Polar signal](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
 
+### Can removing native packet spikes steady the Polar waveform?
+
+**Plain language.** A brief jolt can change both the angle Polar measures
+and the vibration it uses to adjust that angle. We repaired abrupt jumps
+that lasted only one or two of the 100 Hz readings and had nearly identical
+readings on either side. In simulation the 20 mg rule repaired all **135
+injected outlier samples** and cut the worst late-hold error from **0.551 to
+0.021 setup spans**.
+It left a sustained false shift at **0.455 spans**. Here mg means one
+thousandth of standard gravity.
+
+On 24 reserved trials, r against Vernier changed from **0.77769 to 0.77759**
+using the setting chosen on earlier trials. Across all settings, the largest
+change in any of the 12 low quiet windows was **0.014 setup spans**. Every
+setting passed **0 of 12** windows for both height and steadiness and
+followed **2 of 65** uncued pace changes. The spike repair removed a real
+failure mode in simulation. The pilot quiet-window errors persisted.
+
+**Technical calculation.** Search within each completed 36-sample XYZ
+packet. Test one-sample runs and runs up to two samples long. Replace a run
+with the line between its neighbors when all of its samples deviate by at
+least 10, 20 or 40 mg in three-dimensional distance and the surrounding
+differences stay within half that cutoff. Compare repairing the final
+120 ms tilt mean, the 5–30 Hz cross-axis vibration calculation over five
+packets, or both. Preserve the existing Polar setup and rest offsets, and
+evaluate against Vernier on the original output clock. The two-sample
+10 mg setting chosen on 20 earlier trials repaired 211 of 565,668 samples
+after setup. Phase locking remained 0.933. The pilots used live Vernier
+feedback. Deliberate holds and depth changes with Polar-driven feedback
+still need wearer validation.
+
+**Sources.** [Reproduce the repair, pilot comparison and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#repair-brief-xyz-impulses-before-tilt-and-vibration) · [Related work on detecting transient spikes](https://ascelibrary.org/doi/10.1061/%28ASCE%290733-9429%282002%29128%3A1%28117%29) · [Plot the vibration-corrected comparator](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### How much can timing alone improve Polar agreement?
 
 **Plain language.** We asked how closely the strongest recorded Polar
