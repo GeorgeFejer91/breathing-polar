@@ -5508,6 +5508,27 @@ needs a live session.
 
 **Sources.** [Pilot comparison and command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-waveform-agreement-and-height-on-the-reserved-pilots) · [Wearer-control scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/score_wearer_control.py)
 
+### Can a fixed gain or offset close the Vernier gap?
+
+**Plain language.** A fixed gain can make a trace taller and an offset can
+move it up or down. Both preserve the timing of its rises, falls and turns.
+On the reserved pilots, a gain fitted from earlier data raised harmonic
+tracking's agreement in height and excursion. Its Vernier correlation
+stayed at **0.864**. A fit that minimized height error for full posture
+correction reduced its breathing excursion to about **27%** of Vernier's.
+
+**Technical calculation.** Fit a constant offset, positive least-squares
+gain, or gain that matches waveform variance on earlier paired Polar and
+Vernier samples. Keep each fit fixed and score 46 readouts on the 24 later
+reserved windows. For unguarded harmonic tracking, the variance-matching
+fit raised Lin's concordance from **0.671 to 0.794**. For full posture
+correction, the least-squares fit reduced level RMSE from **0.374 to
+0.232 setup spans** and reduced rise and fall gains from **0.987/1.006
+to 0.267/0.274**. The fits use Vernier as a diagnostic so their results
+show what fixed height adjustments can achieve.
+
+**Sources.** [Fit and held-out comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-fixed-height-corrections-on-later-trials) · [Diagnostic code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_pilot_height_transfer.py)
+
 ### Does the feedback reach a held level and stay there?
 
 **Plain language.** A trace can reach the right height by the end of a

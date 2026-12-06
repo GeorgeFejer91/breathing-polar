@@ -1920,6 +1920,45 @@ was 0.193 setup spans above Vernier. The pilots viewed Vernier feedback.
 Use the paired waveform and depth measures again in the separate
 Polar-feedback wearer recording.
 
+#### Check fixed height corrections on later trials
+
+```powershell
+uv run analysis/benchmark_pilot_height_transfer.py
+```
+
+Use the 46 published readouts and the same 24 reserved test windows,
+before trial gain. Fit three diagnostic adjustments on earlier paired
+Polar and Vernier samples. The offset alone matches the mean level.
+The least-squares fit minimizes squared waveform error with a positive
+slope. The variance-matching fit uses the ratio of Vernier to Polar
+standard deviation and matches the mean level. Keep each adjustment
+fixed through the reserved trials. Repeat the test using coefficients
+from the other pilot's earlier recordings.
+
+The fits use only the common finite waveform samples before each pilot's
+first reserved trial, omitting setup. They include 11 earlier trials for
+Pilot 1 and 17 for Pilot 2. Pilot 1's earlier common set excludes deep
+breathing with feedback. Use the same equal-weight pilot-and-condition
+aggregation as the reserved height screen. These paired fits are diagnostic
+and require Vernier on the training recordings.
+
+| Readout and adjustment | Lin's CCC | Level RMSE (spans) | Rise / fall gain |
+| --- | ---: | ---: | ---: |
+| Paced harmonic · Unguarded | 0.671 | 0.190 | 0.453 / 0.471 |
+| Unguarded harmonic with earlier same-pilot variance match | 0.794 | 0.178 | 0.900 / 0.937 |
+| Posture correction · full | 0.541 | 0.374 | 0.987 / 1.006 |
+| Full posture correction with earlier same-pilot least squares | 0.425 | 0.232 | 0.267 / 0.274 |
+| Detected sideways step · half correction | 0.522 | 0.381 | 0.951 / 0.984 |
+| Sideways half correction with the other pilot's earlier offset | 0.604 | 0.315 | 0.951 / 0.984 |
+
+All three adjustments leave signed correlation unchanged for every
+readout. Least squares reduced height error for full posture correction
+while shrinking the user's observed excursion to about 27% of the belt's.
+The transferred offset retained the sideways correction's excursion, but
+changed peak/trough bias from +0.240/+0.231 to −0.099/−0.107 spans. This
+diagnostic separates level calibration from waveform timing and shape.
+The fitted parameters are outside the Polar-only tracking comparison.
+
 #### Score response timing after a hold
 
 Use `after_hold` for a transition marked as a release. The `hold_release`

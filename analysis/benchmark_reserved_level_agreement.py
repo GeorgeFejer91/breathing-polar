@@ -38,29 +38,41 @@ def metrics(reference, estimate, cycles):
     }
 
 
-def report(replay):
-    recordings = load_trials(replay, include_setup=True)
-    reserved = [trial for trial in recordings if trial.repeat in (5, 6)]
+def readouts(replay, recordings):
     catalog = json.loads((replay / "pilot-winners.json").read_bytes())["entries"]
     candidates = {tuple(entry["method"]): entry["id"] for entry in catalog}
     waveforms = {
         **harmonic_waveforms(recordings),
         **control_waveforms(replay, recordings),
     }
+    return candidates, waveforms
+
+
+def trial_levels(trial, candidates, waveforms):
+    span = trial.score_span
+    key = trial.pilot, trial.number
+    return np.column_stack(
+        (
+            *(trial.replay[name][span] for name in candidates.values()),
+            *(series[key][span] for series in waveforms.values()),
+        )
+    )
+
+
+def report(replay):
+    recordings = load_trials(replay, include_setup=True)
+    reserved = [trial for trial in recordings if trial.repeat in (5, 6)]
+    candidates, waveforms = readouts(replay, recordings)
     methods = [*candidates, *waveforms]
     outcomes, cycle_counts = [], []
     for trial in reserved:
         span = trial.score_span
         reference = trial.references[span, 1]
-        key = trial.pilot, trial.number
-        attempts = np.column_stack(
-            (
-                *(trial.replay[name][span] for name in candidates.values()),
-                *(series[key][span] for series in waveforms.values()),
-            )
-        )
+        attempts = trial_levels(trial, candidates, waveforms)
         if not np.isfinite(attempts).all() or not np.isfinite(reference).all():
-            raise ValueError(f"Incomplete paired waveform at pilot and trial {key}")
+            raise ValueError(
+                f"Incomplete paired waveform at pilot {trial.pilot}, trial {trial.number}"
+            )
         cycles = cycle_intervals(
             trial.elapsed_ms[span] / 1000, reference, MIN_EXCURSION, REFERENCE_GAP_S
         )

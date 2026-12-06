@@ -153,6 +153,11 @@ Preserve usable display headroom separately from the signal representation.
   r = 0.864 and CCC = 0.671, with rise and fall gains of 0.453/0.471.
   Full posture correction retained gains of 0.987/1.006 and ran 0.193 setup
   spans above Vernier. The pilots used Vernier feedback.
+  The [fixed height transfer diagnostic](../analysis/README.md#check-fixed-height-corrections-on-later-trials)
+  fit earlier Vernier offsets and gains separately from the Polar-only
+  candidates. The 46 readouts retained their signed r on the 24 reserved
+  trials. Full posture least squares lowered RMSE from 0.374 to 0.232
+  spans while reducing rise and fall gains to 0.267/0.274.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials
