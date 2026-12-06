@@ -210,22 +210,32 @@ class DepthDependentPostureTests(unittest.TestCase):
         self.assertEqual(args.comparison_mode, TWO_LEAN_SIZES_MODE)
         slopes = (0.18, 0.48, 0.23)
         groups = [
-            [rows for group in posture_sweep(slopes, scale) for rows in group.values()]
+            [rows for pose in zip(*(group.values() for group in posture_sweep(slopes, scale)), strict=True)
+             for rows in pose]
             for scale in (1, 2.2, 0.82, 1.82)
         ]
         rows = [*groups[0], *groups[1], *self.levels, *groups[2], *groups[3]]
         marked = [(values, (i * 3, i * 3 + 1)) for i, values in enumerate(rows)]
         windows = {}
-        with patch("builtins.input"), patch(
+        with patch("builtins.input") as prompt, patch(
             "polar_voluntary_tracker.capture_anchor", side_effect=marked
         ) as capture:
             models, report = capture_balanced_posture(
                 None, None, 1.0, windows, self.levels, two_lean_sizes=True
             )
         self.assertEqual(capture.call_count, 51)
+        self.assertEqual(windows["fit_near_middle_lean_forward"], (3, 4))
+        self.assertEqual(windows["fit_near_high_lean_forward"], (6, 7))
+        self.assertEqual(windows["fit_near_low_lean_backward"], (9, 10))
         self.assertEqual(windows["fit_far_low_lean_forward"], (36, 37))
         self.assertEqual(windows["repeat_near_low_lean_forward"], (81, 82))
         self.assertEqual(windows["repeat_far_high_lean_right"], (150, 151))
+        self.assertIn("Stay in the same lean", prompt.call_args_list[1].args[0])
+        self.assertTrue(all(call.kwargs["contiguous"] for call in capture.call_args_list))
+        self.assertEqual(report["capture_order"], "lean_then_level")
+        spans = report["side_tilt_span_rad_by_lean"]
+        self.assertEqual(set(spans), {"fit_near", "fit_far", "repeat_near", "repeat_far"})
+        self.assertAlmostEqual(spans["repeat_far"]["lean_forward"], 0.0)
         self.assertEqual(report["selected"], "two_lean_sizes")
         model = models[report["selected"]]
         self.assertGreater(model.level(orientations(0.10, 0.05)), 1.0)

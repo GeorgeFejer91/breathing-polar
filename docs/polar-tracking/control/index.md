@@ -2930,6 +2930,23 @@ archived pilots lack these setup marks.
 
 [Recording instructions and simulation details](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-both-small-and-larger-setup-leans)
 
+### Should the wearer stay in the same lean during setup?
+
+**Plain language.** The recorder now asks the wearer to take the low,
+middle and high breath measurements in the same lean, with normal
+breathing between marks. The setup file records how much the Polar's
+sideways angle changed across each group of three.
+
+**Simulation.** With moderate repositioning error, staying in the lean
+with some drift reduced the median worst four-second hold error from
+**0.286 to 0.156** of the calibrated range. The median weakest depth
+response captured **76%** of the imposed change, up from **65%** when
+recreating the lean for each mark. With larger forward repositioning,
+median hold error stayed at **0.413** and the weakest depth response at
+**55%** across all tested capture orders.
+
+[Paired simulation and setup diagnostics](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-how-well-each-setup-lean-was-repeated)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

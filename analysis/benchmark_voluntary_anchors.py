@@ -240,34 +240,80 @@ def guarded_posture_extension(model, row, blend, keep_relative_slopes):
     return 0.5 + 0.5 * (tilt - middle) / width
 
 
+def posture_range_samples(level, side, scenario, jitter=0, side_jitter=0):
+    slopes = np.array([0.18, 0.48, 0.23])
+    beta = (anchor_weights(np.asarray(level).ravel()) @ slopes).reshape(np.shape(level))
+    edge = np.clip(side, -0.03, 0.03)
+    beyond = side - edge
+    extra = {
+        "saturation": 0,
+        "common_shift": slopes[1],
+        "depth_coupling": beta,
+        "asymmetric_shift": (0.24 + 0.27 * beta) * np.where(side >= 0, 1, 0.6),
+        "curved_shift": 0.12 + (beta - 0.12) * np.exp(-abs(beyond) / 0.022),
+    }[scenario]
+    tilt = (level - 0.5) * 0.05 + edge * beta + beyond * extra + jitter
+    x, y = np.broadcast_arrays(np.tan(tilt), np.tan(side + side_jitter))
+    xyz = np.stack((x, y, np.ones_like(x)), axis=-1)
+    return xyz * (1000 / np.linalg.norm(xyz, axis=-1, keepdims=True))
+
+
+def score_posture_range_readouts(readouts, scenario, *, noise=0, rng=None):
+    """Replay the same held levels past both breath anchors using the live causal readout."""
+    rate = 100
+    packets = np.arange(0, 55, 0.30)
+    stamps = packets[:, None] + np.arange(-29, 1) / rate
+    ticks = np.arange(0, 54, 0.10)
+    heights = np.array([0.46, -0.20, 0.26, 1.15, 0.42, 1.10, 0.64, -0.15, 0.48])
+    positions = np.array([0, 0.058, 0.058, 0.058, 0.058, -0.064, -0.064, -0.064, -0.064])
+    starts = np.arange(len(heights)) * 6
+    knots = np.column_stack((starts, starts + 4)).ravel()
+    truth = np.interp(ticks, knots, np.repeat(heights, 2))
+    breath = np.interp(stamps, knots, np.repeat(heights, 2))
+    side = np.interp(stamps, knots, np.repeat(positions, 2))
+    since_hold = ticks[:, None] - starts
+    steady = (since_hold >= 1) & (since_hold < 4)
+    early = steady & (since_hold < 2)
+    late = steady & (since_hold >= 3)
+    same_lean = np.diff(positions) == 0
+    jitter, side_jitter = (
+        (0, 0) if rng is None else
+        (rng.normal(0, noise, breath.shape), rng.normal(0, noise / 2, side.shape))
+    )
+    xyz = posture_range_samples(breath, side, scenario, jitter, side_jitter)
+    scores = {}
+    for key, model in readouts.items():
+        if model is None:
+            scores[key] = None
+            continue
+        signal = stream_replay(CausalReadout(model, rate), packets, stamps, xyz, ticks, 0)
+        holds = np.array([np.mean(signal[mask]) for mask in steady.T])
+        error = holds[1:] - heights[1:]
+        gains = np.diff(holds)[same_lean] / np.diff(heights)[same_lean]
+        drift = [np.mean(signal[end]) - np.mean(signal[start])
+                 for start, end in zip(early.T[1:], late.T[1:], strict=True)]
+        scores[key] = {
+            "signed_r": float(np.corrcoef(truth, signal)[0, 1]),
+            "worst_hold_error": float(np.max(np.abs(error))),
+            "hold_rmse": float(np.sqrt(np.mean(error**2))),
+            "min_same_lean_gain": float(np.min(gains)),
+            "max_same_lean_gain": float(np.max(gains)),
+            "max_hold_drift": float(np.max(np.abs(drift))),
+        }
+    return scores
+
+
 def synthetic_posture_range_report():
     """Compare extrapolation and measured anchors on identical four-second holds."""
-    slopes = np.array([0.18, 0.48, 0.23])
     leans = dict(zip(POSTURE_PROMPTS, (0.03, -0.03, 0.017, -0.017), strict=True))
     setup_levels = (0, 0.5, 1)
     jitter = np.linspace(-0.0002, 0.0002, 31)
     rng = np.random.default_rng(6924)
 
-    def samples(level, side, scenario, jitter=0, side_jitter=0):
-        beta = (anchor_weights(np.asarray(level).ravel()) @ slopes).reshape(np.shape(level))
-        edge = np.clip(side, -0.03, 0.03)
-        beyond = side - edge
-        extra = {
-            "saturation": 0,
-            "common_shift": slopes[1],
-            "depth_coupling": beta,
-            "asymmetric_shift": (0.24 + 0.27 * beta) * np.where(side >= 0, 1, 0.6),
-            "curved_shift": 0.12 + (beta - 0.12) * np.exp(-abs(beyond) / 0.022),
-        }[scenario]
-        tilt = (level - 0.5) * 0.05 + edge * beta + beyond * extra + jitter
-        x, y = np.broadcast_arrays(np.tan(tilt), np.tan(side + side_jitter))
-        xyz = np.stack((x, y, np.ones_like(x)), axis=-1)
-        return xyz * (1000 / np.linalg.norm(xyz, axis=-1, keepdims=True))
-
     def sweep(strength, scenario, noise=0):
         return [
             {
-                cue: samples(
+                cue: posture_range_samples(
                     level, amount * strength, scenario,
                     jitter + rng.normal(0, noise, len(jitter)),
                     rng.normal(0, noise / 2, len(jitter)),
@@ -277,7 +323,7 @@ def synthetic_posture_range_report():
             for level in setup_levels
         ]
 
-    upright = [samples(level, 0, "saturation", jitter) for level in setup_levels]
+    upright = [posture_range_samples(level, 0, "saturation", jitter) for level in setup_levels]
     fitted, chosen = fit_balanced_posture(
         upright, sweep(1, "saturation"), upright, sweep(0.8, "saturation")
     )
@@ -297,22 +343,6 @@ def synthetic_posture_range_report():
             )
         },
     }
-    rate = 100
-    packets = np.arange(0, 55, 0.30)
-    stamps = packets[:, None] + np.arange(-29, 1) / rate
-    ticks = np.arange(0, 54, 0.10)
-    heights = np.array([0.46, -0.20, 0.26, 1.15, 0.42, 1.10, 0.64, -0.15, 0.48])
-    positions = np.array([0, 0.058, 0.058, 0.058, 0.058, -0.064, -0.064, -0.064, -0.064])
-    starts = np.arange(len(heights)) * 6
-    knots = np.column_stack((starts, starts + 4)).ravel()
-    truth = np.interp(ticks, knots, np.repeat(heights, 2))
-    breath = np.interp(stamps, knots, np.repeat(heights, 2))
-    side = np.interp(stamps, knots, np.repeat(positions, 2))
-    since_hold = ticks[:, None] - starts
-    steady = (since_hold >= 1) & (since_hold < 4)
-    early = steady & (since_hold < 2)
-    late = steady & (since_hold >= 3)
-    same_lean = np.diff(positions) == 0
     result = {}
     stress = {}
     for name, scenario, noise in (
@@ -328,42 +358,91 @@ def synthetic_posture_range_report():
         wide, repeat_check = fit_two_lean_sizes(
             upright, near, far, upright, near_repeat, far_repeat
         )
-        xyz = samples(
-            breath, side, scenario, rng.normal(0, noise, breath.shape),
-            rng.normal(0, noise / 2, side.shape),
-        )
-        scores = {}
         alternatives = {
             **readouts, "wider_setup": wide[repeat_check["wider_selected"]],
             "two_lean_sizes": wide["two_lean_sizes"],
         }
-        for key, model in alternatives.items():
-            if model is None:
-                scores[key] = None
-                continue
-            signal = stream_replay(CausalReadout(model, rate), packets, stamps, xyz, ticks, 0)
-            holds = np.array([np.mean(signal[mask]) for mask in steady.T])
-            error = holds[1:] - heights[1:]
-            gains = np.diff(holds)[same_lean] / np.diff(heights)[same_lean]
-            drift = [np.mean(signal[end]) - np.mean(signal[start])
-                     for start, end in zip(early.T[1:], late.T[1:], strict=True)]
-            scores[key] = {
-                "signed_r": float(np.corrcoef(truth, signal)[0, 1]),
-                "worst_hold_error": float(np.max(np.abs(error))),
-                "hold_rmse": float(np.sqrt(np.mean(error**2))),
-                "min_same_lean_gain": float(np.min(gains)),
-                "max_same_lean_gain": float(np.max(gains)),
-                "max_hold_drift": float(np.max(np.abs(drift))),
-            }
         destination = stress if noise else result
         destination[name] = {
             "wider_selected": repeat_check["wider_selected"],
             "combined_repeat_selected": repeat_check["selected"],
             "two_lean_sizes_repeat": repeat_check["validation"]["two_lean_sizes"],
             "two_lean_sizes_fit_error": repeat_check["table_setup_error"],
-            "scores": scores,
+            "scores": score_posture_range_readouts(alternatives, scenario, noise=noise, rng=rng),
         }
     return {"standard_selected": chosen["selected"], "scenarios": result, "stress_scenarios": stress}
+
+
+def synthetic_lean_repeatability_report():
+    """Change the correlation of pose errors across marks without changing their marginal size."""
+    rng = np.random.default_rng(6925)
+    drift_rng = np.random.default_rng(719)
+    levels = (0, 0.5, 1)
+    leans = dict(zip(POSTURE_PROMPTS, (0.03, -0.03, 0.017, -0.017), strict=True))
+    scales = (1, 2.2, 0.82, 1.82)
+    scenario = "curved_shift"
+    upright = [posture_range_samples(level, 0, scenario, np.linspace(-0.0004, 0.0004, 31))
+               for level in levels]
+    conditions = {}
+    pairs = 24
+    for side_sd, forward_sd in ((0.003, 0), (0.006, 0), (0.006, 0.001), (0.006, 0.0025)):
+        runs = {"reacquire_each_level": [], "stay_in_lean": [], "stay_in_lean_with_drift": []}
+        for _ in range(pairs):
+            pose_error = rng.normal(size=(4, 3, 4, 2))
+            depth_bias = rng.normal(0, 0.012, (4, 3, 4))
+            forward_noise = rng.normal(0, 0.00050, (4, 3, 4, 31))
+            side_noise = rng.normal(0, 0.00035, (4, 3, 4, 31))
+            shared = np.repeat(pose_error[:, 1:2], 3, axis=1)
+            offsets_by_mode = {
+                "reacquire_each_level": pose_error,
+                "stay_in_lean": shared,
+                "stay_in_lean_with_drift": np.sqrt(0.75) * shared
+                + np.sqrt(0.25) * drift_rng.normal(size=pose_error.shape),
+            }
+            for mode, offsets in offsets_by_mode.items():
+                sweeps = [
+                    [
+                        {
+                            cue: posture_range_samples(
+                                level + depth_bias[phase, height, i],
+                                amount * scale + side_sd * offsets[phase, height, i, 0],
+                                scenario,
+                                forward_sd * offsets[phase, height, i, 1] + forward_noise[phase, height, i],
+                                side_noise[phase, height, i],
+                            )
+                            for i, (cue, amount) in enumerate(leans.items())
+                        }
+                        for height, level in enumerate(levels)
+                    ]
+                    for phase, scale in enumerate(scales)
+                ]
+                near, far, repeat_near, repeat_far = sweeps
+                models, setup = fit_two_lean_sizes(upright, near, far, upright, repeat_near, repeat_far)
+                chosen = setup["selected"]
+                scores = score_posture_range_readouts({chosen: models[chosen]}, scenario)[chosen]
+                spans = setup["side_tilt_span_rad_by_lean"]
+                runs[mode].append({
+                    "mapping": chosen,
+                    "table_available": models["two_lean_sizes"] is not None,
+                    "max_setup_side_tilt_span_rad": max(max(mark.values()) for mark in spans.values()),
+                    **scores,
+                })
+        conditions[f"{side_sd:g},{forward_sd:g}"] = {
+            mode: {
+                "table_available": sum(row["table_available"] for row in rows),
+                "table_selected": sum(row["mapping"] == "two_lean_sizes" for row in rows),
+                "r_at_least_0_90_and_gain_at_least_0_80": sum(
+                    row["signed_r"] >= 0.90 and row["min_same_lean_gain"] >= 0.80 for row in rows
+                ),
+                "medians": {
+                    key: float(np.median([row[key] for row in rows]))
+                    for key in ("signed_r", "worst_hold_error", "min_same_lean_gain", "max_setup_side_tilt_span_rad")
+                },
+                "runs": rows,
+            }
+            for mode, rows in runs.items()
+        }
+    return {"pairs_per_condition": pairs, "by_side_and_forward_pose_sd_rad": conditions}
 
 
 def report(data, replay):
@@ -426,6 +505,7 @@ if __name__ == "__main__":
     cli.add_argument("--data", type=Path, default=ROOT / "data")
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
     cli.add_argument("--simulate-posture-setup", action="store_true")
+    cli.add_argument("--simulate-lean-repeatability", action="store_true")
     args = cli.parse_args()
     with threadpool_limits(1):
         results = report(args.data, args.replay)
@@ -438,4 +518,6 @@ if __name__ == "__main__":
                 balanced_setup=True
             )
             results["simulated_balanced_posture_range"] = synthetic_posture_range_report()
+        if args.simulate_lean_repeatability:
+            results["simulated_lean_repeatability"] = synthetic_lean_repeatability_report()
         print(json.dumps(results, indent=2, allow_nan=False))

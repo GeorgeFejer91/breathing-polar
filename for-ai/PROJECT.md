@@ -261,6 +261,12 @@ Preserve usable display headroom separately from the signal representation.
   0.015 spans and minimum gain rose from 0.805 to 0.970. With stronger
   noise the table was unavailable. Test the opt-in setup in the paired
   wearer recording before using it as a validated feedback method.
+  The recorder now [groups breath levels within a lean](../analysis/README.md#check-how-well-each-setup-lean-was-repeated)
+  and saves the measured Polar angle spread. In paired simulations with
+  moderate pose error, allowing drift while staying in a lean cut median
+  worst hold error from 0.286 to 0.156 spans and raised median minimum
+  gain from 0.647 to 0.764. Large forward repositioning reduced minimum
+  gain to 0.553 across the tested capture orders.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

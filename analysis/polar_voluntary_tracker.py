@@ -474,17 +474,24 @@ def capture_balanced_posture(inlet, clock, duration, windows, levels, *, two_lea
             name: f"make a larger comfortable lean {cue.removeprefix('slightly ')}" if larger else f"lean {cue}"
             for name, cue in POSTURE_PROMPTS.items()
         }
-        return [
-            {
-                name: mark(
-                    f"{prefix}_{height}_{name}",
-                    f"Return upright and breathe normally before this mark. When ready, "
-                    f"hold a comfortable {height} chest level and {pose}.",
-                )
-                for name, pose in poses.items()
-            }
-            for height in heights
-        ]
+        captures = {height: {} for height in heights}
+        visits = (
+            ((height, name) for name in poses for height in heights) if two_lean_sizes
+            else ((height, name) for height in heights for name in poses)
+        )
+        for height, name in visits:
+            if not two_lean_sizes:
+                prompt = ("Return upright and breathe normally before this mark. When ready, "
+                          f"hold a comfortable {height} chest level and {poses[name]}.")
+            elif height == "low":
+                prompt = ("Return upright and breathe normally before this group. When ready, "
+                          f"{poses[name]} and stay in this lean for three marks. "
+                          "Capture your comfortable low chest level.")
+            else:
+                prompt = ("Stay in the same lean and breathe normally between marks. "
+                          f"Capture your comfortable {height} chest level.")
+            captures[height][name] = mark(f"{prefix}_{height}_{name}", prompt)
+        return list(captures.values())
 
     setup = sweep("fit_near" if two_lean_sizes else "fit")
     far = sweep("fit_far", larger=True) if two_lean_sizes else None
@@ -493,9 +500,10 @@ def capture_balanced_posture(inlet, clock, duration, windows, levels, *, two_lea
         for height in heights
     ]
     if two_lean_sizes:
-        return fit_two_lean_sizes(
+        models, report = fit_two_lean_sizes(
             levels, setup, far, repeat_levels, sweep("repeat_near"), sweep("repeat_far", larger=True)
         )
+        return models, {**report, "capture_order": "lean_then_level"}
     return fit_balanced_posture(levels, setup, repeat_levels, sweep("repeat"))
 
 

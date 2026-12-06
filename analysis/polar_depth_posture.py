@@ -278,12 +278,26 @@ def fit_two_lean_sizes(levels, near, far, repeat_levels, repeat_near, repeat_far
          **{f"far_{cue}": rows for cue, rows in large.items()}}
         for small, large in zip(repeat_near, repeat_far, strict=True)
     ]
+    spans = {
+        role: {
+            cue: float(np.ptp([
+                np.median(tilt_coordinates(models["direct"], captures[cue])[1])
+                for captures in sweep
+            ]))
+            for cue in POSTURE_PROMPTS
+        }
+        for role, sweep in zip(
+            ("fit_near", "fit_far", "repeat_near", "repeat_far"),
+            (near, far, repeat_near, repeat_far), strict=True,
+        )
+    }
     return models, {
         **wider,
         **validate_posture_repeats(models, repeat_levels, repeat),
         "wider_selected": wider["selected"],
         "table_calibration": asdict(table) if table is not None else None,
         "table_setup_error": error,
+        "side_tilt_span_rad_by_lean": spans,
     }
 
 

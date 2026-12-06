@@ -8184,11 +8184,12 @@ uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-
 uv run analysis/polar_control_display.py --source-id session-polar --mapping compressed --csv .for-ai-local/session-display.csv
 ```
 
-Follow the same three comfortable upright chest levels, then capture
-small and larger comfortable leans in all four directions at each level.
-Repeat using fresh captures. This mode takes 54 marks, totaling 81 seconds
-of sampling at the default 1.5 seconds per mark, plus time to change
-posture and breathe normally. The fit interpolates each breathing anchor
+Start with the three comfortable upright chest levels. For each small or
+larger lean, stay in that position for the low, middle and high marks and
+breathe normally between them. Return upright before the next lean. The
+second sweep starts from fresh positions. This mode takes 54 marks and
+81 seconds of sampling at the default 1.5 seconds per mark, plus time to
+change posture and breathe normally. The fit interpolates each breathing anchor
 across the common range of sideways tilt. It rejects conflicting anchors
 at the same tilt and overlapping depth quartiles. The independent repeats
 must keep levels ordered and separated before the table can be selected.
@@ -8210,6 +8211,38 @@ rose from 0.805 to 0.970. These results came from a separate generated
 test sequence. With 0.009 radian RMS forward-axis noise, the depth bands
 overlapped and the fit was unavailable. The human pilots contain no
 two-size calibration sweeps.
+
+#### Check how well each setup lean was repeated
+
+The setup sidecar stores `side_tilt_span_rad_by_lean`. Each entry is the
+range of the three median Polar sideways angles, one median for each
+breath level in a named lean. It helps identify groups with more sensor
+movement across the low, middle and high marks. The Polar angle can also
+change with chest movement. Record independent orientation during the
+wearer evaluation to distinguish those effects.
+
+Run `uv run analysis/benchmark_voluntary_anchors.py --simulate-lean-repeatability`
+and read `simulated_lean_repeatability` to reproduce the capture-order
+comparison. It uses 24 paired generated setups per condition. For each
+setup the fitted mappings are selected by a fresh simulated repeat, then
+scored on the same separate test holds. The simulated repositioning error
+has the same standard deviation per mark in each case. The three capture
+orders differ in whether the posture errors across the breath levels are
+independent, fully shared, or correlated at 0.75 to represent some drift.
+
+| Generated capture order | Median worst hold error | Median minimum depth gain |
+|---|---:|---:|
+| Recreate each lean for each breath level | 0.286 | 0.647 |
+| Stay in the lean with some drift | 0.156 | 0.764 |
+| Stay in the lean with fixed posture | 0.170 | 0.781 |
+
+The table uses 0.006 radians of sideways and 0.001 radians of forward
+repositioning standard deviation. Hold errors are in calibrated breath
+spans, and depth gain is the ratio of the Polar change to the imposed
+change. With 0.0025 radians of forward repositioning standard deviation,
+all three orders had median worst hold error of 0.413 spans and median
+minimum gain of 0.553. These are modeled error levels. The sidecar helps
+compare measured setup consistency during the independent wearer test.
 
 ### Compare packet timing during live tracking
 
