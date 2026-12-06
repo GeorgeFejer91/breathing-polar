@@ -9579,3 +9579,99 @@ The one-second RMSE reported above instead averages samples within seconds
 before taking the root of the aggregated square error. The quiet-window
 replay includes all 18 eligible low windows, including the first rest.
 The later-window benchmark above reserves that first rest and scores 12.
+
+### Compare packet weighting with ordinary body movement
+
+```powershell
+uv run analysis/benchmark_gravity_weighted_packets.py <HOPE-R-folder> --pilots
+```
+
+Compare the ordinary XYZ mean with a median taken separately on each axis
+and two weighted means. They use the full completed packet. For each reading,
+the soft weight is `1 / (1 + (d / 0.025 g)^2)`. The first mean uses the
+difference between the reading's magnitude and the median magnitude during
+setup. The second uses its three-dimensional distance from the packet's
+axis-wise median. Neither weight depends on the belt, the breathing rhythm,
+or the feedback height. They alter the estimate of the packet vector.
+
+Use the existing Polar-only setup and inferred packet receipts in both H10
+pilots. For each alternative, subtract the ordinary packet's projected height
+from the alternative packet's projected height. Remove the median difference
+measured during the two setup breaths. Smooth that difference with a 0.22 s
+exponential time constant on the original 10 Hz clock and add it to the
+vibration comparator with its original rest marks. Evaluate all three
+predefined alternatives on the same 24 reserved trials and subsequent uncued
+blocks. The belt is read only after the estimate for scoring.
+
+| H10 packet calculation | Signed Vernier r | Phase locking | Peak / trough MAE | Low quiet width / MAE |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary mean comparator | 0.7777 | 0.9328 | 0.367 / 0.323 | 0.351 / 0.470 |
+| Axis-wise median | 0.7754 | 0.9312 | 0.366 / 0.321 | 0.373 / 0.469 |
+| Weight by gravity magnitude | 0.7775 | 0.9327 | 0.367 / 0.323 | 0.351 / 0.470 |
+| Weight by distance from the median | 0.7769 | 0.9324 | 0.366 / 0.323 | 0.351 / 0.471 |
+
+Height and width are in setup spans. Every row passed zero of 12 quiet-window
+checks and reproduced two of 65 eligible Vernier pace changes.
+
+For the simulated holds, set one span to the output change from rest to a 2°
+rotation. Use one-second ramps to high and low levels beyond that excursion.
+On clean input the four readouts
+converged to the chosen levels without decay. Add a mixed tangential and
+radial jolt to four samples per packet. The fourth-second high hold error
+was 0.606 spans for the ordinary mean, below 0.001 for the median, 0.019
+for gravity-magnitude weighting and 0.008 for distance weighting. In a
+separate check, rotate the entire sensor by two degrees at unchanged
+breathing level. That keeps the acceleration magnitude unchanged and
+moves every estimate by about one setup span.
+
+For the independent movement check, use the [HOPE-R archive](https://doi.org/10.5281/zenodo.17565754)
+and only its ordinary seated, standing, lying and walking segments. The
+abdomen-mounted Shimmer3 supplies XYZ at 512 Hz. Chest impedance from separate
+electrodes on the same acquisition clock supplies the respiratory comparison.
+See the [source instrumentation and activity timing](https://doi.org/10.1038/s41597-026-06703-8).
+Consume the latest 51 native samples at each 10 Hz tick, smooth vectors with
+the same 0.22 s time constant and project their unit direction. Estimate the
+axis and scale from the first 12 s after a four-second margin in the first
+eligible seated clip. Orient it toward the documented anterior axis. Hold
+the setup fixed through the rest of the session and after exercise. Evaluate
+five seconds or more per clip after excluding its first and last four
+seconds and any setup samples. The impedance trace is scaled independently
+from the same setup interval for scoring. Reject degenerate scales and
+comparisons without measurable reference excursion. A separate Shimmer-only
+diagnostic propagates tilt using gyroscope angular velocity less its setup
+median and blends it back toward mean acceleration with a 0.65 s time
+constant. That channel is absent from the H10 calculation.
+
+For a matched posture control, fit the acceleration mapping from the
+earlier standing or lying clip and apply it to the later clip in the same
+posture after exercise. Compare both mappings on exactly the same samples,
+with the same impedance normalization from seated setup. The movement report
+uses median absolute within-clip Pearson correlation because the sign between
+measured impedance and projected belt tilt can vary. The swing ratio is the
+ratio of the 5th-to-95th percentile widths of the two setup-scaled signals.
+The center shift is the absolute median difference from the acceleration
+setup center. Aggregate within participant before taking the across-participant
+median. The matched test keeps the same device site while changing setup pose.
+
+For the reported screen, use the first-session files for participants 4–7,
+9–11 and 13–15. These ten files passed the archive member CRC check before
+the analysis snapshot. Nine
+participants qualified for the matched after-exercise comparison. The table
+uses the ordinary packet mean in both setups.
+
+| After-exercise activity | Earlier setup | Median absolute r | Median swing ratio | Median center shift (setup spans) |
+| --- | --- | ---: | ---: | ---: |
+| Lying | Seated | 0.222 | 0.033 | 9.092 |
+| Lying | Lying | 0.538 | 0.135 | 0.801 |
+| Standing | Seated | 0.350 | 0.312 | 1.389 |
+| Standing | Standing | 0.358 | 0.696 | 0.746 |
+
+On the nine lying clips, the robust variants scored median absolute r of
+0.221 from seated setup and 0.537–0.542 from lying setup. The gyro
+diagnostic reached 0.219 and 0.498, respectively. Across the same lying
+clips, one positive signed r of 0.914 from seated setup had a swing ratio of
+only 0.044 and a center shift of 9.092 setup spans. This is a case where
+the signal followed the shape closely while barely moving through its
+available display range. This screen uses abdominal Shimmer motion,
+impedance, and ordinary activity segments. The prospective Polar test
+still needs independently verified, wearer-directed four-second holds.

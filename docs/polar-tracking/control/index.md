@@ -4791,6 +4791,16 @@ The nearest bin classified 78 seated holds as steady by the radar motion criteri
 
 **Sources.** [Reproduce the matched range-bin comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_movesense_radar.py) · [Radar placement and recorded protocol](https://doi.org/10.1038/s41597-026-07172-9) · [Versioned archive and reference example](https://doi.org/10.5281/zenodo.18599983)
 
+### Does downweighting jolts make breathing feedback steadier?
+
+**Plain language.** We tested three ways to keep a few unusual Polar readings from moving the feedback. They cleared brief jolts from simulated box-breathing holds. All three still moved the feedback by about a full setup span when we tipped the simulated sensor by two degrees without changing the breath. The filters preserved the chosen high and low levels during clean holds, including levels beyond the setup breaths.
+
+**Technical calculation.** Use the three axes from each completed 36-sample Polar H10 packet. Compare the median of each axis, a mean favoring samples near the setup gravity magnitude, and a mean favoring samples near the packet’s median vector. In both weighted means, 25 mg of deviation gives half weight. Smooth the difference from ordinary tilt with a 0.22 s time constant and add it to the vibration-corrected trace. Freeze the Polar setup and use only Vernier for scoring. Correlation on 24 reserved trials was **0.7754–0.7775** versus **0.7777** for the original trace. Phase locking was **0.931–0.933**. All versions passed **0 of 12** quiet-window checks and recovered **2 of 65** pace changes.
+
+In a separate Shimmer dataset with a chest impedance reference, nine people had matched lying recordings after exercise. With an earlier lying setup instead of a seated setup, median absolute correlation rose from **0.222 to 0.538** using the ordinary packet mean. One seated-setup clip had signed correlation **0.914** while the estimate moved through only **4.4%** of the reference’s setup-scaled swing. The two signals rose and fell together and the estimated swing was much smaller.
+
+**Sources.** [Reproduce the packet and posture comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-packet-weighting-with-ordinary-body-movement) · [Independent Shimmer recordings](https://doi.org/10.5281/zenodo.17565754)
+
 ### Known-input holds and independent recordings
 
 In a simulated H10 recording, five progressively higher held angles
