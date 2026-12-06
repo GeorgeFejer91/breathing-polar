@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=vernier-preview"></script>
+  <script type="module" src="replay/replay.js?v=vernier-all"></script>
 </head>
 <body>
   <main>
@@ -155,12 +155,12 @@
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
       <h2 id="feedback-benchmark-title">Real-time Polar feedback benchmark</h2>
-      <p class="note">The default ranks all replay candidates by signed correlation with Vernier on the same 24 reserved trials at 6 breaths/min. Trials also offers the earlier 70-trial comparison, the wider configuration screen, and simulations at 6, 10, and 14 breaths/min.</p>
+      <p class="note">All ranks the replay candidates by signed correlation with the measured Vernier waveform before trial gain, on the same 24 reserved trials at 6 breaths/min. Choose All in Display settings to return to this ranking. Trials offers the earlier 70-trial comparison, the wider configuration screen, and simulations at 6, 10, and 14 breaths/min.</p>
       <p class="note"><a href="?plot=harmonic#screen-box">Plot all three paced harmonic variants</a> · <a href="#control-benchmark-title">Compare hold and level fidelity</a></p>
       <div class="benchmark-controls" hidden>
         <label for="bench-group">Trials<select id="bench-group"></select></label>
         <label for="bench-mode">Tracker mode<select id="bench-mode">
-          <option value="overall">Overall</option><option value="polar">Polar only</option>
+          <option value="overall">All</option><option value="polar">Polar only</option>
           <option value="paired">Paired</option><option value="paced">Paced</option><option value="uncued">Uncued</option>
           <option value="none">No setup</option><option value="smoothed">Smoothed</option><option value="direct">Direct sample</option>
         </select></label>

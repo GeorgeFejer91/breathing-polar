@@ -84,7 +84,9 @@ Check that the numbered settings start with the 24-trial Vernier correlation
 ranking before gain and that the group starting at rank 7 opens on selection.
 Change Trials, Signal scale, and Sort table by. Check that the table's Replay
 rank continues to match the measured Vernier marker order and selected
-markers keep their waveforms. Verify Show all configurations in the 70-trial
+markers keep their waveforms. Select All and check that all replay candidates
+return in signed Vernier correlation order on the 24 reserved trials before
+gain. Verify Show all configurations in the 70-trial
 view retains the same marker numbers for its 16 selectable waveforms. Open
 a fixed-scale row from the default table and confirm its waveform appears in
 normal replay. Check that the three harmonic variants render in both plots. Verify

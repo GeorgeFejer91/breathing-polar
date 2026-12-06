@@ -180,14 +180,15 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
       group.append(new Option(trialNames[name] ?? name, name));
     }
     groupSelect.append(recorded, synthetic);
-    if (data.groups[reservedTrials] && new URLSearchParams(location.search).get('benchmark') === 'reserved') {
-      groupSelect.value = reservedTrials;
+    function selectVernierRanking() {
+      if (data.groups[reservedTrials]) groupSelect.value = reservedTrials;
       scaleSelect.value = 'raw';
       rankSelect.value = String(vernierCorrelation);
     }
+    selectVernierRanking();
     if (data.trackingModes) mountTabs();
     modeSelect.addEventListener('change', () => {
-      if (modeSelect.value === 'overall') rankSelect.value = String(vernierCorrelation);
+      if (modeSelect.value === 'overall') selectVernierRanking();
     });
     for (const control of [groupSelect, scaleSelect, rankSelect, all, modeSelect]) {
       control.addEventListener('change', () => render(data, winnerMethods, previewOrder, onRankChange));

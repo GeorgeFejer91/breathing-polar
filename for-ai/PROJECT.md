@@ -101,7 +101,9 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   table sorts, trial scopes and gain settings. Show undefined
   trial-gain scores with their usable trial counts. Open a reserved
   repetition with Vernier and the three highest-ranked Polar traces,
-  and link each ranked configuration to its waveform.
+  and link each ranked configuration to its waveform. Selecting All returns
+  the leaderboard to the 24 reserved trials, before gain, sorted by signed
+  Vernier correlation.
 - [ ] For the prospective study, qualify the frozen candidates on new
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.
