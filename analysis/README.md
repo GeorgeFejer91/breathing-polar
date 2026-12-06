@@ -8092,7 +8092,9 @@ downward past the breathing anchors. It needs independent evidence of
 sideways movement. The repeat check evaluates the median-region error
 against the instructed level, requires disjoint ordered upright repeat
 quartiles and compares each held lean to the direct map plus the
-repeat upright noise allowance. Improvements in the worst lean select
+repeat upright noise allowance. It also checks depth within each named
+lean. The upper quartile of the lower chest level must be below the
+lower quartile of the next one. Improvements in the worst lean select
 between the two corrected maps. Direct tilt remains the fallback.
 
 The comparison stream contains `polar_direct`, `polar_posture_corrected`,
@@ -8122,9 +8124,14 @@ timing and leans of 120% and 80% of setup during the later holds.
 Errors are absolute level differences in setup spans. Even the direct
 waveforms gave r from 0.969 to 0.993 in these generated sequences.
 The hold errors and results when leaning in the breathing direction
-show the differences that waveform correlation misses. Both original
-pilot archives lack the independent marked calibration sweeps. The
-pace-defined proxy captures fail setup separation in all six configurations
+show the differences that waveform correlation misses. In a separate
+generated repeat, the depth-specific correction reduced the worst
+held-level error from 0.452 to 0.324 spans and put the middle forward-lean
+level at 0.700 and the high level at 0.680. The order check retains direct
+tilt in this case. The setup sidecar stores both adjacent quartile gaps for
+each named lean. Both original pilot archives lack the independent marked
+calibration sweeps. The pace-defined proxy captures fail setup separation
+in all six configurations
 for both pilots. [Score recorded holds, changes in depth, and pace against Vernier](#score-a-wearer-directed-recording).
 
 ### Compare packet timing during live tracking

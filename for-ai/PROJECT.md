@@ -247,9 +247,12 @@ Preserve usable display headroom separately from the signal representation.
   at each setup level and uses a separate repeat to select from three
   simultaneous Polar mappings. A generated depth-dependent lean reduced
   high-hold error from 0.665 to 0.067 spans. The indistinguishable
-  same-axis simulation retained direct tilt. The pilot proxies lack the
-  required calibration captures. Next verify actual marked leans, airflow
-  and held levels in the synchronized wearer recording.
+  same-axis simulation retained direct tilt. The repeat also requires
+  separated levels within each lean. It rejects a generated correction
+  that lowered the worst hold error and reversed an increase in depth.
+  The pilot proxies lack the required calibration captures. Next verify
+  actual marked leans, airflow and held levels in the synchronized wearer
+  recording.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

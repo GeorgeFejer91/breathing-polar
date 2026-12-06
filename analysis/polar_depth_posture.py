@@ -163,7 +163,8 @@ def fit_depth_dependent_posture(levels, middle, outer):
 def fit_balanced_posture(levels, setup, repeat_levels, repeat):
     """Fit on one signed sweep and qualify the readouts on a distinct sweep."""
     heights = ("low", "middle", "high")
-    targets = (0.0, 0.5, 1.0)
+    directions = tuple(POSTURE_PROMPTS)
+    targets = np.array([0.0, 0.5, 1.0])
     if len(setup) != 3 or len(repeat) != 3 or len(repeat_levels) != 3 or any(
         set(captures) != set(POSTURE_PROMPTS) for captures in (*setup, *repeat)
     ):
@@ -191,17 +192,19 @@ def fit_balanced_posture(levels, setup, repeat_levels, repeat):
         upright = np.column_stack(
             [np.quantile(model.levels(anchor_rows(rows)), (0.25, 0.75)) for rows in repeat_levels]
         )
-        separated = bool(np.all(upright[1, :-1] < upright[0, 1:]))
-        errors = [
+        leans = np.asarray([
             [
-                float(np.max(abs(np.quantile(model.levels(anchor_rows(rows)), (0.25, 0.75)) - target)))
-                for rows in captures.values()
+                np.quantile(model.levels(anchor_rows(captures[cue])), (0.25, 0.75))
+                for cue in directions
             ]
-            for target, captures in zip(targets, repeat, strict=True)
-        ]
-        return upright, separated, np.asarray(errors)
+            for captures in repeat
+        ])
+        gaps = leans[1:, :, 0] - leans[:-1, :, 1]
+        errors = np.max(abs(leans - targets[:, None, None]), axis=-1)
+        return upright, gaps, errors
 
-    base_upright, separated, direct_errors = validation(direct)
+    base_upright, base_gaps, direct_errors = validation(direct)
+    separated = bool(np.all(base_upright[1, :-1] < base_upright[0, 1:]))
     tolerance = np.ptp(base_upright, axis=0) / 2
     allowed = direct_errors + tolerance[:, None]
     best = float(direct_errors.max())
@@ -210,17 +213,25 @@ def fit_balanced_posture(levels, setup, repeat_levels, repeat):
         if model is None:
             checks[name] = None
             continue
-        upright, ordered, errors = validation(model)
+        upright, gaps, errors = (
+            (base_upright, base_gaps, direct_errors) if model is direct else validation(model)
+        )
+        ordered = bool(np.all(upright[1, :-1] < upright[0, 1:]))
+        lean_depths_separated = bool(np.all(gaps > 0))
         worst = float(errors.max())
         within_allowance = bool(np.all(errors <= allowed + 1e-8))
-        accepted = separated and ordered and within_allowance and worst < direct_errors.max() - 1e-8
+        accepted = (
+            separated and ordered and lean_depths_separated and within_allowance
+            and worst < direct_errors.max() - 1e-8
+        )
         checks[name] = {
             "upright_quartiles": upright.T.tolist(),
             "upright_separated": ordered,
+            "lean_depths_separated": lean_depths_separated,
+            "lean_depth_gaps": dict(zip(directions, gaps.T.tolist(), strict=True)),
             "worst_lean_error": worst,
             "lean_errors_by_depth": [
-                dict(zip(captures, values.tolist(), strict=True))
-                for captures, values in zip(repeat, errors, strict=True)
+                dict(zip(directions, values.tolist(), strict=True)) for values in errors
             ],
             "within_direct_allowance": within_allowance,
             "improved_over_direct": bool(accepted),

@@ -115,6 +115,28 @@ class DepthDependentPostureTests(unittest.TestCase):
         self.assertFalse(report["repeat_upright_separated"])
         self.assertEqual(report["selected"], "direct")
 
+    def test_lower_hold_error_cannot_hide_a_reversed_breath_change(self):
+        slopes = (1, 1, 1)
+        training = posture_sweep(slopes, 1.8)
+        repeat = posture_sweep(slopes, 0.8)
+        middle = repeat[1]["lean_forward"] = captures(0.014, 0.004)
+        high = repeat[2]["lean_forward"] = captures(0.044, 0.035)
+        # Acquire the same named leans in a different order at the low level.
+        repeat = (dict(reversed(tuple(repeat[0].items()))), *repeat[1:])
+        models, report = fit_balanced_posture(self.levels, training, self.levels, repeat)
+        for name in ("single", "depth"):
+            with self.subTest(mapping=name):
+                self.assertLess(
+                    np.median(models[name].levels(high)), np.median(models[name].levels(middle))
+                )
+                self.assertLess(report["validation"][name]["worst_lean_error"],
+                                report["validation"]["direct"]["worst_lean_error"])
+                self.assertTrue(report["validation"][name]["within_direct_allowance"])
+        self.assertEqual(report["selected"], "direct")
+        for name in ("single", "depth"):
+            self.assertLess(report["validation"][name]["lean_depth_gaps"]["lean_forward"][1], 0)
+        self.assertGreater(report["validation"]["direct"]["lean_depth_gaps"]["lean_forward"][1], 0)
+
     def test_capture_marks_fit_and_repeat_separately(self):
         args = arguments(["--stream", "H10 Accelerometer", "--balanced-posture-setup", "--csv", "balanced.csv"])
         self.assertEqual(args.comparison_mode, BALANCED_POSTURE_MODE)

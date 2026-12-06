@@ -2868,10 +2868,10 @@ repeat check, the tracker defaults to direct Polar tilt.
 three accelerometer axes to fit a direct map, a single posture correction
 and a map whose low, middle and high anchors move separately with
 sideways tilt. The two corrected maps are eligible for automatic selection
-when the repeat's upright interquartile ranges remain ordered and
-disjoint and the worst held lean error drops. Each repeat-lean error must
-stay within the direct map's error plus half the repeat upright
-interquartile width at that level. Freeze the selected parameters before
+when low, middle and high repeat interquartile ranges remain ordered and
+disjoint upright and within each lean, and the worst held lean error drops.
+Each repeat-lean error must stay within the direct map's error plus half
+the repeat upright interquartile width at that level. Freeze the selected parameters before
 tracking. The output extends linearly beyond the breathing anchors and
 leaves gaps during stale input. The repeat is a setup check. Separate
 wearer-directed attempts establish agreement with Vernier and voluntary
@@ -2883,6 +2883,11 @@ error from **0.665 to 0.067** setup spans. Low-hold error rose from
 the direct map stayed selected. The two archived pilots lack the repeated
 marked leans needed to fit this setup. Start the experimental recorder
 with `--balanced-posture-setup`.
+
+In a separate generated repeat, a correction reduced the worst hold
+error from **0.452 to 0.324** setup spans while putting the high forward-lean
+level below the middle level, **0.680 versus 0.700**. The order check kept
+direct tilt for that setup.
 
 **Sources.** [Acquisition and recording instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-a-balanced-posture-and-depth-setup) · [Fitting and independent repeat check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_depth_posture.py) · [Simulation and pilot setup audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_voluntary_anchors.py)
 
