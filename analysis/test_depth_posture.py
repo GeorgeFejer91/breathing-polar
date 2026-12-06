@@ -6,10 +6,15 @@ from benchmark_voluntary_anchors import (
     guarded_posture_extension,
     synthetic_posture_report,
 )
-from polar_depth_posture import fit_balanced_posture, fit_depth_dependent_posture
+from polar_depth_posture import (
+    fit_balanced_posture,
+    fit_depth_dependent_posture,
+    fit_posture_anchor_table,
+)
 from polar_packet_readout import Packet
 from polar_voluntary_tracker import (
     BALANCED_POSTURE_MODE,
+    TWO_LEAN_SIZES_MODE,
     CausalReadout,
     ThreeLevelCalibration,
     arguments,
@@ -78,6 +83,30 @@ class DepthDependentPostureTests(unittest.TestCase):
                     self.assertGreater(estimates[-1], 1)
                     if cross == 0.015:
                         np.testing.assert_allclose(estimates, model.levels(motion))
+
+    def test_two_lean_sizes_preserve_scale_outside_the_breathing_anchors(self):
+        slopes = (0.18, 0.48, 0.23)
+        model = fit_posture_anchor_table(
+            self.levels, posture_sweep(slopes, 1), posture_sweep(slopes, 2.2)
+        )
+        side = 0.058
+        anchors = np.array([-0.025, 0, 0.025]) + side * np.array(slopes)
+        tilt = [anchors[0] - 0.01, *anchors, anchors[-1] + 0.01]
+        breathing = model.levels(orientations(tilt, side))
+        np.testing.assert_allclose(breathing[1:4], [0, 0.5, 1])
+        self.assertLess(breathing[0], 0)
+        self.assertGreater(breathing[-1], 1)
+
+    def test_two_lean_sizes_reject_overlapping_interquartile_bands(self):
+        slopes = (0.18, 0.48, 0.23)
+        far = posture_sweep(slopes, 2.2)
+        side = 0.028 * 2.2
+        for i, x in enumerate((-0.025, 0, 0.025)):
+            far[i]["lean_forward"] = orientations(
+                x + slopes[i] * side + np.linspace(-0.02, 0.02, 31), side
+            )
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            fit_posture_anchor_table(self.levels, posture_sweep(slopes, 1), far)
 
     def test_fitted_medians_respect_the_direct_error_allowance(self):
         model = fit_depth_dependent_posture(self.levels, self.middle, self.outer)
@@ -174,6 +203,32 @@ class DepthDependentPostureTests(unittest.TestCase):
         self.assertEqual(windows["repeat_low_lean_forward"], (45, 46))
         self.assertEqual(windows["repeat_high_lean_right"], (78, 79))
         self.assertEqual(report["selected"], "depth")
+
+    def test_capture_marks_both_lean_sizes_in_training_and_repeat(self):
+        args = arguments(["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "100",
+                          "--two-lean-sizes-setup", "--csv", "two-lean-sizes.csv"])
+        self.assertEqual(args.comparison_mode, TWO_LEAN_SIZES_MODE)
+        slopes = (0.18, 0.48, 0.23)
+        groups = [
+            [rows for group in posture_sweep(slopes, scale) for rows in group.values()]
+            for scale in (1, 2.2, 0.82, 1.82)
+        ]
+        rows = [*groups[0], *groups[1], *self.levels, *groups[2], *groups[3]]
+        marked = [(values, (i * 3, i * 3 + 1)) for i, values in enumerate(rows)]
+        windows = {}
+        with patch("builtins.input"), patch(
+            "polar_voluntary_tracker.capture_anchor", side_effect=marked
+        ) as capture:
+            models, report = capture_balanced_posture(
+                None, None, 1.0, windows, self.levels, two_lean_sizes=True
+            )
+        self.assertEqual(capture.call_count, 51)
+        self.assertEqual(windows["fit_far_low_lean_forward"], (36, 37))
+        self.assertEqual(windows["repeat_near_low_lean_forward"], (81, 82))
+        self.assertEqual(windows["repeat_far_high_lean_right"], (150, 151))
+        self.assertEqual(report["selected"], "two_lean_sizes")
+        model = models[report["selected"]]
+        self.assertGreater(model.level(orientations(0.10, 0.05)), 1.0)
 
     def test_native_packet_readout_shares_ticks_and_blanks_after_loss(self):
         slopes = (-0.08, 0.12, 0.30)

@@ -18,6 +18,7 @@ from polar_depth_posture import (
     anchor_weights,
     fit_balanced_posture,
     fit_depth_dependent_posture,
+    fit_two_lean_sizes,
     tilt_coordinates,
 )
 from polar_voluntary_tracker import (
@@ -240,32 +241,42 @@ def guarded_posture_extension(model, row, blend, keep_relative_slopes):
 
 
 def synthetic_posture_range_report():
-    """Compare extrapolation and wider calibration on identical four-second holds."""
+    """Compare extrapolation and measured anchors on identical four-second holds."""
     slopes = np.array([0.18, 0.48, 0.23])
     leans = dict(zip(POSTURE_PROMPTS, (0.03, -0.03, 0.017, -0.017), strict=True))
     setup_levels = (0, 0.5, 1)
+    jitter = np.linspace(-0.0002, 0.0002, 31)
+    rng = np.random.default_rng(6924)
 
-    def samples(level, side, scenario, jitter=0):
+    def samples(level, side, scenario, jitter=0, side_jitter=0):
         beta = (anchor_weights(np.asarray(level).ravel()) @ slopes).reshape(np.shape(level))
         edge = np.clip(side, -0.03, 0.03)
+        beyond = side - edge
         extra = {
             "saturation": 0,
             "common_shift": slopes[1],
             "depth_coupling": beta,
             "asymmetric_shift": (0.24 + 0.27 * beta) * np.where(side >= 0, 1, 0.6),
+            "curved_shift": 0.12 + (beta - 0.12) * np.exp(-abs(beyond) / 0.022),
         }[scenario]
-        tilt = (level - 0.5) * 0.05 + edge * beta + (side - edge) * extra + jitter
-        x, y = np.broadcast_arrays(np.tan(tilt), np.tan(side))
+        tilt = (level - 0.5) * 0.05 + edge * beta + beyond * extra + jitter
+        x, y = np.broadcast_arrays(np.tan(tilt), np.tan(side + side_jitter))
         xyz = np.stack((x, y, np.ones_like(x)), axis=-1)
         return xyz * (1000 / np.linalg.norm(xyz, axis=-1, keepdims=True))
 
-    def sweep(strength, scenario):
+    def sweep(strength, scenario, noise=0):
         return [
-            {cue: samples(level, amount * strength, scenario, jitter) for cue, amount in leans.items()}
+            {
+                cue: samples(
+                    level, amount * strength, scenario,
+                    jitter + rng.normal(0, noise, len(jitter)),
+                    rng.normal(0, noise / 2, len(jitter)),
+                )
+                for cue, amount in leans.items()
+            }
             for level in setup_levels
         ]
 
-    jitter = np.linspace(-0.0002, 0.0002, 31)
     upright = [samples(level, 0, "saturation", jitter) for level in setup_levels]
     fitted, chosen = fit_balanced_posture(
         upright, sweep(1, "saturation"), upright, sweep(0.8, "saturation")
@@ -303,13 +314,33 @@ def synthetic_posture_range_report():
     late = steady & (since_hold >= 3)
     same_lean = np.diff(positions) == 0
     result = {}
-    for scenario in ("saturation", "common_shift", "depth_coupling", "asymmetric_shift"):
-        wide, wide_choice = fit_balanced_posture(
-            upright, sweep(2.2, scenario), upright, sweep(1.82, scenario)
+    stress = {}
+    for name, scenario, noise in (
+        ("saturation", "saturation", 0),
+        ("common_shift", "common_shift", 0),
+        ("depth_coupling", "depth_coupling", 0),
+        ("asymmetric_shift", "asymmetric_shift", 0),
+        ("curved_with_noise", "curved_shift", 0.001),
+        ("coupling_with_high_noise", "depth_coupling", 0.009),
+    ):
+        near, far = sweep(1, scenario, noise), sweep(2.2, scenario, noise)
+        near_repeat, far_repeat = sweep(0.82, scenario, noise), sweep(1.82, scenario, noise)
+        wide, repeat_check = fit_two_lean_sizes(
+            upright, near, far, upright, near_repeat, far_repeat
         )
-        xyz = samples(breath, side, scenario)
+        xyz = samples(
+            breath, side, scenario, rng.normal(0, noise, breath.shape),
+            rng.normal(0, noise / 2, side.shape),
+        )
         scores = {}
-        for key, model in {**readouts, "wider_setup": wide[wide_choice["selected"]]}.items():
+        alternatives = {
+            **readouts, "wider_setup": wide[repeat_check["wider_selected"]],
+            "two_lean_sizes": wide["two_lean_sizes"],
+        }
+        for key, model in alternatives.items():
+            if model is None:
+                scores[key] = None
+                continue
             signal = stream_replay(CausalReadout(model, rate), packets, stamps, xyz, ticks, 0)
             holds = np.array([np.mean(signal[mask]) for mask in steady.T])
             error = holds[1:] - heights[1:]
@@ -324,8 +355,15 @@ def synthetic_posture_range_report():
                 "max_same_lean_gain": float(np.max(gains)),
                 "max_hold_drift": float(np.max(np.abs(drift))),
             }
-        result[scenario] = {"wider_selected": wide_choice["selected"], "scores": scores}
-    return {"standard_selected": chosen["selected"], "scenarios": result}
+        destination = stress if noise else result
+        destination[name] = {
+            "wider_selected": repeat_check["wider_selected"],
+            "combined_repeat_selected": repeat_check["selected"],
+            "two_lean_sizes_repeat": repeat_check["validation"]["two_lean_sizes"],
+            "two_lean_sizes_fit_error": repeat_check["table_setup_error"],
+            "scores": scores,
+        }
+    return {"standard_selected": chosen["selected"], "scenarios": result, "stress_scenarios": stress}
 
 
 def report(data, replay):

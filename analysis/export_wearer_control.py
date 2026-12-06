@@ -33,12 +33,13 @@ from polar_posture_correction import (
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
 from polar_voluntary_tracker import (
-    BALANCED_POSTURE_MODE,
     COMPARISON_MODES,
     COMPARISON_TYPE,
     OSC_MODES,
     OUTLET_LABELS,
     PACKET_MODES,
+    POSTURE_SETUP_MODES,
+    TWO_LEAN_SIZES_MODE,
 )
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
@@ -259,12 +260,16 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
-    if mode == BALANCED_POSTURE_MODE:
-        depth_available = setup.get("depth_calibration") is not None
-        if (chosen == labels[2] and not depth_available) or not np.array_equal(
-            np.isfinite(peer[:, 2]), expected & depth_available
-        ):
-            raise ValueError("Balanced posture comparison disagrees with its depth calibration")
+    posture_availability = {}
+    if mode in POSTURE_SETUP_MODES:
+        fitted = ("depth", "table") if mode == TWO_LEAN_SIZES_MODE else ("depth",)
+        for index, name in enumerate(fitted, start=2):
+            available = setup.get(f"{name}_calibration") is not None
+            if (chosen == labels[index] and not available) or not np.array_equal(
+                np.isfinite(peer[:, index]), expected & available
+            ):
+                raise ValueError(f"Posture comparison disagrees with its {name} calibration")
+            posture_availability[f"{name}_correction_available"] = available
     if mode in ("vibration", POSTURE_MODE, *POSE_STEP_MODES) and np.any(
         np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])
     ):
@@ -323,7 +328,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         "feedback_mapping": chosen,
         f"{mode}_corrected_available": corrected,
         "max_clock_mismatch_s": float(np.max(np.abs(peer_time - polar_time))),
-        **({"depth_correction_available": depth_available} if mode == BALANCED_POSTURE_MODE else {}),
+        **posture_availability,
     }
 
 

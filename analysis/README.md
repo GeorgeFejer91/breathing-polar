@@ -8171,6 +8171,46 @@ comparator. For a wearer test, compare setup leans that cover the
 comfortable postures used during feedback and record independent
 Vernier levels and airflow throughout the later holds.
 
+#### Record both small and larger setup leans
+
+Use the optional `--two-lean-sizes-setup` to fit separately measured
+low, middle and high chest levels across two comfortable lean magnitudes.
+It uses the same Polar-only transport and display commands as the balanced
+setup. For example, with Polar Stream Mini sending 100 Hz raw acceleration,
+run the following.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 100 --record-raw-osc --two-lean-sizes-setup --csv .for-ai-local/session-polar.csv
+uv run analysis/polar_control_display.py --source-id session-polar --mapping compressed --csv .for-ai-local/session-display.csv
+```
+
+Follow the same three comfortable upright chest levels, then capture
+small and larger comfortable leans in all four directions at each level.
+Repeat using fresh captures. This mode takes 54 marks, totaling 81 seconds
+of sampling at the default 1.5 seconds per mark, plus time to change
+posture and breathe normally. The fit interpolates each breathing anchor
+across the common range of sideways tilt. It rejects conflicting anchors
+at the same tilt and overlapping depth quartiles. The independent repeats
+must keep levels ordered and separated before the table can be selected.
+The mapping extends linearly beyond the breathing anchors at a fixed
+posture and uses the nearest supported anchor set past the posture range.
+
+The comparison stream adds `polar_posture_table` alongside the three
+balanced-posture channels on the same emission ticks. The sidecar stores
+the measured anchors and validation results. An unavailable table stays
+blank. The tracker prints the reason and uses an eligible alternative or
+direct tilt. Score each simultaneous trace against separately recorded
+Vernier and use airflow to verify actual breath holds.
+
+The fit represented the four piecewise-linear simulated responses to within
+0.001 setup spans. In a separate curved response with 0.001 radian RMS
+forward-axis sample noise and 0.0005 radian RMS sideways noise, worst
+held-level error fell from 0.152 to 0.015 setup spans and the smallest gain
+rose from 0.805 to 0.970. These results came from a separate generated
+test sequence. With 0.009 radian RMS forward-axis noise, the depth bands
+overlapped and the fit was unavailable. The human pilots contain no
+two-size calibration sweeps.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

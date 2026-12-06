@@ -255,6 +255,12 @@ Preserve usable display headroom separately from the signal representation.
   down from 0.499. A depth-dependent case retains just 34% of a change
   despite r of 0.959. Compare setup ranges with independent posture and
   hold marks before choosing how much lean correction to use.
+  The [two-size setup](../analysis/README.md#record-both-small-and-larger-setup-leans)
+  now records the table and three comparators together. With a curved
+  simulated response and moderate noise, hold error fell from 0.152 to
+  0.015 spans and minimum gain rose from 0.805 to 0.970. With stronger
+  noise the table was unavailable. Test the opt-in setup in the paired
+  wearer recording before using it as a validated feedback method.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

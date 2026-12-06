@@ -2912,6 +2912,24 @@ of the imposed depth change, even with waveform r = **0.959**.
 
 [Simulation protocol and per-scenario errors](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-wider-posture-setup-with-extrapolation)
 
+### Would measuring two lean sizes improve calibration?
+
+**Plain language.** The new setup samples both small and larger leans at
+each of the same three breath levels. The tracker estimates the levels
+between those measurements. A fresh repeat checks whether the correction
+still lets a deeper breath move the signal up. If the measured depth
+levels overlap, the tracker can use one of the simpler alternatives.
+
+**Simulation.** With a curved posture effect and added sensor noise, the
+worst four-second hold error fell from **0.152 to 0.015** of the calibrated
+range. The smallest depth change retained **97%** of its size, up from
+**81%** with the earlier wider setup. With higher noise, the measured
+depth levels overlapped and the tracker rejected the table. Use
+`--two-lean-sizes-setup` to record the four comparisons together. The
+archived pilots lack these setup marks.
+
+[Recording instructions and simulation details](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-both-small-and-larger-setup-leans)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

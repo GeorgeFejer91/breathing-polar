@@ -35,6 +35,9 @@ COMPARISON_TYPE = "PolarControlComparison"
 COMPARISON_LEVELS = ("polar_direct", "polar_posture_corrected")
 BALANCED_POSTURE_MODE = "balanced_posture"
 BALANCED_POSTURE_LEVELS = (*COMPARISON_LEVELS, "polar_depth_posture_corrected")
+TWO_LEAN_SIZES_MODE = "two_lean_sizes"
+TWO_LEAN_SIZES_LEVELS = (*BALANCED_POSTURE_LEVELS, "polar_posture_table")
+POSTURE_SETUP_MODES = (BALANCED_POSTURE_MODE, TWO_LEAN_SIZES_MODE)
 MAGNITUDE_LEVELS = ("polar_direct", "polar_magnitude_corrected")
 PACKET_LEVELS = ("polar_direct", "polar_packet_lead")
 SHORT_PACKET_LEVELS = (*PACKET_LEVELS, "polar_packet_short", "polar_packet_short_lead")
@@ -45,6 +48,7 @@ TWO_BREATH_LEVELS = TWO_BREATH_MODES["two_breath"]
 COMPARISON_MODES = {
     "posture": COMPARISON_LEVELS,
     BALANCED_POSTURE_MODE: BALANCED_POSTURE_LEVELS,
+    TWO_LEAN_SIZES_MODE: TWO_LEAN_SIZES_LEVELS,
     "magnitude": MAGNITUDE_LEVELS,
     "packet": PACKET_LEVELS,
     "packet_short": SHORT_PACKET_LEVELS,
@@ -454,9 +458,9 @@ def capture_anchor(inlet, clock, duration, *, contiguous=False):
     return rows, (start, stop)
 
 
-def capture_balanced_posture(inlet, clock, duration, windows, levels):
+def capture_balanced_posture(inlet, clock, duration, windows, levels, *, two_lean_sizes=False):
     """Capture signed posture examples and an independent repeat for selection."""
-    from polar_depth_posture import fit_balanced_posture
+    from polar_depth_posture import fit_balanced_posture, fit_two_lean_sizes
 
     heights = ("low", "middle", "high")
 
@@ -465,24 +469,33 @@ def capture_balanced_posture(inlet, clock, duration, windows, levels):
         values, windows[key] = capture_anchor(inlet, clock, duration, contiguous=True)
         return values
 
-    def sweep(prefix):
+    def sweep(prefix, larger=False):
+        poses = {
+            name: f"make a larger comfortable lean {cue.removeprefix('slightly ')}" if larger else f"lean {cue}"
+            for name, cue in POSTURE_PROMPTS.items()
+        }
         return [
             {
                 name: mark(
                     f"{prefix}_{height}_{name}",
                     f"Return upright and breathe normally before this mark. When ready, "
-                    f"hold a comfortable {height} chest level and lean {cue}.",
+                    f"hold a comfortable {height} chest level and {pose}.",
                 )
-                for name, cue in POSTURE_PROMPTS.items()
+                for name, pose in poses.items()
             }
             for height in heights
         ]
 
-    setup = sweep("fit")
+    setup = sweep("fit_near" if two_lean_sizes else "fit")
+    far = sweep("fit_far", larger=True) if two_lean_sizes else None
     repeat_levels = [
         mark(f"repeat_{height}", f"Return upright and repeat the comfortable {height} level.")
         for height in heights
     ]
+    if two_lean_sizes:
+        return fit_two_lean_sizes(
+            levels, setup, far, repeat_levels, sweep("repeat_near"), sweep("repeat_far", larger=True)
+        )
     return fit_balanced_posture(levels, setup, repeat_levels, sweep("repeat"))
 
 
@@ -694,17 +707,21 @@ def main(args):
                 pylsl.local_clock,
                 args.anchor_s,
                 contiguous=args.rotor_axis_setup
-                or mode in ("magnitude", BALANCED_POSTURE_MODE, *PACKET_MODES),
+                or mode in ("magnitude", *POSTURE_SETUP_MODES, *PACKET_MODES),
             )
             levels.append(readings)
         comparison = summary = None
-        if mode == BALANCED_POSTURE_MODE:
+        if mode in POSTURE_SETUP_MODES:
             models, summary = capture_balanced_posture(
-                inlet, pylsl.local_clock, args.anchor_s, windows, levels
+                inlet, pylsl.local_clock, args.anchor_s, windows, levels,
+                two_lean_sizes=(mode == TWO_LEAN_SIZES_MODE),
             )
-            labels = dict(zip(models, BALANCED_POSTURE_LEVELS, strict=True))
+            channels = COMPARISON_MODES[mode]
+            labels = dict(zip(models, channels, strict=True))
             default_mapping = labels[summary["selected"]]
-            summary["comparison_channels"] = list(BALANCED_POSTURE_LEVELS)
+            summary["comparison_channels"] = list(channels)
+            if summary.get("table_setup_error"):
+                print(f"Two-lean-size mapping unavailable. {summary['table_setup_error']}")
             paired_readouts = tuple(
                 CausalReadout(model, sample_rate) if model is not None else None
                 for model in models.values()
@@ -894,7 +911,7 @@ def main(args):
                 packet_log=packet_log,
                 packet_tick_log=raw_osc_id is not None,
                 sensor_calibration=sensor_calibration,
-                osc_rate=sample_rate if args.osc_acc_address is not None and mode == BALANCED_POSTURE_MODE else None,
+                osc_rate=sample_rate if args.osc_acc_address is not None and mode in POSTURE_SETUP_MODES else None,
                 output_hz=args.output_hz,
             )
     except KeyboardInterrupt:
@@ -1065,6 +1082,13 @@ def arguments(argv=None):
         help="fit signed leans at three chest levels and check the mapping on a separate repeat",
     )
     modes.add_argument(
+        "--two-lean-sizes-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const=TWO_LEAN_SIZES_MODE,
+        help="fit and check small and larger comfortable leans at three chest levels",
+    )
+    modes.add_argument(
         "--magnitude-setup",
         dest="comparison_mode",
         action="store_const",
@@ -1093,9 +1117,9 @@ def arguments(argv=None):
     )
     args = cli.parse_args(argv)
     if args.osc_acc_address is not None:
-        if args.osc_acc_rate is None or args.comparison_mode not in (None, BALANCED_POSTURE_MODE, *OSC_MODES):
+        if args.osc_acc_rate is None or args.comparison_mode not in (None, *POSTURE_SETUP_MODES, *OSC_MODES):
             cli.error(
-                "OSC input needs --osc-acc-rate and a packet, two-breath, or balanced posture setup"
+                "OSC input needs --osc-acc-rate and a packet, two-breath, or posture comparison setup"
             )
         if (
             not args.osc_acc_address.startswith("/")

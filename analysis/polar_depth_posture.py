@@ -32,6 +32,11 @@ def anchor_weights(level):
     return np.column_stack((lower, 1 - lower - upper, upper))
 
 
+def level_at_posture(tilt, low, middle, high):
+    span = np.where(tilt >= middle, high - middle, middle - low)
+    return 0.5 + 0.5 * (tilt - middle) / span
+
+
 @dataclass(frozen=True)
 class DepthDependentPostureMap:
     """Interpolate between three ordered tilt anchors at the measured cross tilt."""
@@ -51,8 +56,7 @@ class DepthDependentPostureMap:
             -1,
             0,
         )
-        span = np.where(x >= middle, high - middle, middle - low)
-        return 0.5 + 0.5 * (x - middle) / span
+        return level_at_posture(x, low, middle, high)
 
     def level(self, xyz):
         return float(self.levels(xyz))
@@ -60,6 +64,71 @@ class DepthDependentPostureMap:
     @property
     def anchor_gaps_degrees(self):
         return self.calibration.anchor_gaps_degrees
+
+
+@dataclass(frozen=True)
+class PostureAnchorTable:
+    """Interpolate measured breathing anchors along the common sideways tilt range."""
+
+    calibration: ThreeLevelCalibration
+    side_tilts: tuple[float, ...]
+    anchor_tilts: tuple[tuple[float, ...], ...]
+
+    def levels(self, xyz):
+        tilt, side = tilt_coordinates(self.calibration, xyz)
+        low, middle, high = (
+            np.interp(side, self.side_tilts, anchor) for anchor in self.anchor_tilts
+        )
+        return level_at_posture(tilt, low, middle, high)
+
+    def level(self, xyz):
+        return float(self.levels(xyz))
+
+    @property
+    def anchor_gaps_degrees(self):
+        return self.calibration.anchor_gaps_degrees
+
+
+def fit_posture_anchor_table(levels, near, far):
+    """Use near and far setup captures where measured low, middle and high levels stay distinct."""
+    calibration = ThreeLevelCalibration.fit(*levels)
+    profiles = []
+    upright_sides = []
+    for level, small, large in zip(levels, near, far, strict=True):
+        if set(small) != set(POSTURE_PROMPTS) or set(large) != set(POSTURE_PROMPTS):
+            raise ValueError("Both lean sizes need four signed captures at each level")
+        marks = []
+        for rows in (level, *small.values(), *large.values()):
+            tilt, side = tilt_coordinates(calibration, anchor_rows(rows))
+            marks.append((np.median(side), *np.quantile(tilt, (0.25, 0.5, 0.75))))
+        upright_sides.append(marks[0][0])
+        ordered = np.asarray(sorted(marks))
+        groups = np.split(ordered, np.flatnonzero(np.diff(ordered[:, 0]) >= ANGLE_SEPARATION) + 1)
+        merged = []
+        for group in groups:
+            if group[:, 1].max() > group[:, 3].min():
+                raise ValueError("The same sideways tilt produced conflicting posture anchors")
+            side, _, tilt, _ = np.median(group, axis=0)
+            merged.append((side, group[:, 1].min(), tilt, group[:, 3].max()))
+        profiles.append(np.asarray(merged))
+
+    lower = max(profile[0, 0] for profile in profiles)
+    upper = min(profile[-1, 0] for profile in profiles)
+    if lower >= min(upright_sides) or upper <= max(upright_sides):
+        raise ValueError("The lean captures need a common sideways tilt range on both sides of upright")
+    knots = np.unique(np.concatenate(([lower, upper], *[p[:, 0] for p in profiles])))
+    knots = knots[(knots >= lower) & (knots <= upper)]
+    # Interpolated gaps are affine between successive knots, so checking the knots
+    # proves that the stored anchors stay ordered throughout the supported range.
+    bands = np.array([
+        [np.interp(knots, profile[:, 0], profile[:, band]) for band in (1, 2, 3)]
+        for profile in profiles
+    ])
+    if np.any(bands[1:, 0] <= bands[:-1, 2]) or np.any(np.diff(bands[:, 1], axis=0) < ANGLE_SEPARATION):
+        raise ValueError("Breathing levels overlap or their tilt gap is too small across the lean range")
+    return PostureAnchorTable(
+        calibration, tuple(knots.tolist()), tuple(tuple(row) for row in bands[:, 1].tolist())
+    )
 
 
 def fit_depth_dependent_posture(levels, middle, outer):
@@ -163,8 +232,6 @@ def fit_depth_dependent_posture(levels, middle, outer):
 def fit_balanced_posture(levels, setup, repeat_levels, repeat):
     """Fit on one signed sweep and qualify the readouts on a distinct sweep."""
     heights = ("low", "middle", "high")
-    directions = tuple(POSTURE_PROMPTS)
-    targets = np.array([0.0, 0.5, 1.0])
     if len(setup) != 3 or len(repeat) != 3 or len(repeat_levels) != 3 or any(
         set(captures) != set(POSTURE_PROMPTS) for captures in (*setup, *repeat)
     ):
@@ -187,6 +254,44 @@ def fit_balanced_posture(levels, setup, repeat_levels, repeat):
     except ValueError as error:
         models["depth"] = None
         depth_error = str(error)
+    return models, {
+        **validate_posture_repeats(models, repeat_levels, repeat),
+        "baseline_calibration": single["baseline_calibration"],
+        "corrected_calibration": corrected,
+        "depth_calibration": asdict(models["depth"]) if models["depth"] is not None else None,
+        "depth_setup_error": depth_error,
+        "single_setup_error": single["corrected_setup_error"],
+    }
+
+
+def fit_two_lean_sizes(levels, near, far, repeat_levels, repeat_near, repeat_far):
+    """Qualify the table and the wider-setup alternatives on both repeated lean sizes."""
+    models, wider = fit_balanced_posture(levels, far, repeat_levels, repeat_far)
+    try:
+        table = fit_posture_anchor_table(levels, near, far)
+        error = None
+    except ValueError as exc:
+        table, error = None, str(exc)
+    models["two_lean_sizes"] = table
+    repeat = [
+        {**{f"near_{cue}": rows for cue, rows in small.items()},
+         **{f"far_{cue}": rows for cue, rows in large.items()}}
+        for small, large in zip(repeat_near, repeat_far, strict=True)
+    ]
+    return models, {
+        **wider,
+        **validate_posture_repeats(models, repeat_levels, repeat),
+        "wider_selected": wider["selected"],
+        "table_calibration": asdict(table) if table is not None else None,
+        "table_setup_error": error,
+    }
+
+
+def validate_posture_repeats(models, repeat_levels, repeat):
+    """Choose a fitted model using upright and matched-lean capture errors on fresh marks."""
+    direct = models["direct"]
+    directions = tuple(repeat[0])
+    targets = np.array([0.0, 0.5, 1.0])
 
     def validation(model):
         upright = np.column_stack(
@@ -238,14 +343,9 @@ def fit_balanced_posture(levels, setup, repeat_levels, repeat):
         }
         if accepted and worst < best - 1e-8:
             selected, best = name, worst
-    return models, {
+    return {
         "selected": selected,
         "repeat_upright_separated": separated,
         "repeat_upright_noise_allowance": tolerance.tolist(),
-        "baseline_calibration": single["baseline_calibration"],
-        "corrected_calibration": corrected,
-        "depth_calibration": asdict(models["depth"]) if models["depth"] is not None else None,
-        "depth_setup_error": depth_error,
-        "single_setup_error": single["corrected_setup_error"],
         "validation": checks,
     }
