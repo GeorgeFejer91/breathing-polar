@@ -365,6 +365,32 @@ wearer-directed holds under live Polar feedback.
 
 **Sources.** [Reproduce the EmoWear comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-frozen-accelerometer-readouts-to-emowear) · [EmoWear data](https://doi.org/10.5281/zenodo.10407279) · [Study protocol and sensor placement](https://doi.org/10.1038/s41597-024-03429-3)
 
+### Does training on more wearers preserve depth control?
+
+We trained on 12 EmoWear recordings and froze the correction before
+testing it on Polar H10. The Polar wearers' own setup and tracking used
+accelerometry alone. The table shows signed correlation and one-second
+height error against Vernier on 24 reserved H10 trials.
+
+| Readout | r | Height error |
+| --- | ---: | ---: |
+| Vibration comparator | 0.778 | 0.438 |
+| Comparator with half gain | 0.778 | 0.278 |
+| Transferred fit on changes | 0.757 | 0.303 |
+| Restored gain, 12 wearers | 0.775 | 0.450 |
+| Restored gain, 48 wearers | 0.777 | 0.436 |
+
+Halving the feedback improved the height error while cutting each
+measured rise and fall in half. The transferred fit that gave the lowest
+height error reproduced **42%** of Vernier's rise and fall size. Restoring
+full gain in that fit brought the rises and falls back to **91% and 92%**
+of Vernier's. With 48 training wearers and restored gain, those values
+were **98% and 99%**. That fit recovered **0 of 65** uncued pace changes,
+compared with **2 of 65** for the vibration comparator. The transferred
+fits on that comparator passed **0 of 12** low quiet windows.
+
+**Sources.** [Reproduce the training and transfer analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#train-on-emowear-and-transfer-the-fitted-correction-to-polar) · [EmoWear data](https://doi.org/10.5281/zenodo.10407279)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.

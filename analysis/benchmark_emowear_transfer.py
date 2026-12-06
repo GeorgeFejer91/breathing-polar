@@ -312,7 +312,7 @@ def simulated_holds():
     return report
 
 
-def report(folder):
+def load_records(folder):
     meta = pd.read_csv(folder / "meta.csv")
     bad = meta[meta["Zephyr BioHarness 3"] == "missing"]
     missing = {int(code): set(rows.Sequence) for code, rows in bad.groupby("Code")}
@@ -321,15 +321,20 @@ def report(folder):
         for p in folder.iterdir()
         if p.is_dir() and (p / "signals-bh3-acc.csv").is_file()
     )
-    developed, withheld, unavailable = [], [], []
+    records, unavailable = [], []
     for person in participants:
         record = read_record(person, missing)
         if record is None:
             unavailable.append(person.name.split("-")[0])
-        elif record[0] <= MAX_TRAINING_ID:
-            developed.append(record)
         else:
-            withheld.append(record)
+            records.append(record)
+    return records, unavailable
+
+
+def report(folder):
+    records, unavailable = load_records(folder)
+    developed = [record for record in records if record[0] <= MAX_TRAINING_ID]
+    withheld = [record for record in records if record[0] > MAX_TRAINING_ID]
     if not developed or not withheld:
         raise ValueError("Need separate development and reserved wearers")
     shared = choose_population_axis(developed)
@@ -340,7 +345,7 @@ def report(folder):
         for name in GROUPS:
             scored[name].append(score_group(clock, belt, bank, periods[name]))
     return {
-        "recordings_found": len(participants),
+        "recordings_found": len(records) + len(unavailable),
         "unavailable_setup": unavailable,
         "development_wearers": len(developed),
         "reserved_wearers": len(withheld),

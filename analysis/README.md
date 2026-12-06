@@ -9166,3 +9166,87 @@ In a known-angle simulation, both the native and packetized tilt readouts
 held levels beyond setup and retained a 0.069-span adjustment at each end.
 The maximum height error from one second into a four-second hold was
 0.001 spans for the native readout and 0.003 spans for packetized tilt.
+
+### Train on EmoWear and transfer the fitted correction to Polar
+
+```powershell
+uv run --script analysis/benchmark_emowear_to_polar.py <EmoWear-csv-directory>
+```
+
+Use the same [EmoWear v1.0.0 records](https://doi.org/10.5281/zenodo.10407279)
+and participant split as the [within-archive comparison](#transfer-frozen-accelerometer-readouts-to-emowear).
+Train on eight development wearers, choose the history length and penalty
+on four others, and refit on all 12. Within that group, use each wearer's
+later seated baseline and seated clips. Test the frozen weights on the 36
+reserved EmoWear wearers and on the 24 reserved trials and later uncued
+periods from the two Polar H10 pilots. Neither H10 wearer contributes
+Vernier data to training, setting selection or setup.
+
+For a separate H10 transfer test, refit the coefficients on all 48
+EmoWear wearers with the same direction, history choices and penalties.
+Report these expanded fits on H10 only, since they use the reserved
+EmoWear wearers for training.
+
+Use the packetized tilt readout as the starting waveform in EmoWear. In
+the H10 pilots, test both the usual vibration-corrected readout and the
+latest packet tilt. Preserve the existing Polar setup and marked-rest
+adjustments. Express each receiver's auxiliary axes in its learned
+breathing frame and scale them using its own accelerometer setup. Take
+two or eight seconds of causal history, summarized in short recent and
+longer past bins. Multiply the history terms by a bound from the spread
+in the latest six readings. Limit the history correction to 0.45 spans
+and at most 75% of that spread. Identical recent primary readings remove
+the history correction while a fixed sideways adjustment can remain.
+
+The steady part is an offset, a bounded sideways adjustment, and separate
+linear slopes below and above the setup center. Compare fixing both
+slopes at 1 with learning them over 0.50–1.75. The two segments meet at
+the setup center and continue outside the setup range. The loss on changes
+compares each clip after subtracting its individual mean, and compares
+the exact two-second changes. The loss on both height and changes also
+includes uncentered error. A third loss gives 60% of the weight to signed
+gains at reference rises and falls and constrains steady slopes to
+0.80–1.40. With no usable turn pair, that interval uses the loss on
+changes. Average intervals within wearer and then across wearers.
+
+Compare a fixed half-gain rescaling and a version of the transferred
+change fit with its two slopes restored to one. The second comparison keeps
+the fitted sideways and history terms. These comparisons show what the
+learned correction contributes beyond reducing output movement.
+
+| H10 readout | Vernier r | PLV | One-second RMSE | Rise / fall gain | Peak / trough MAE | Low quiet median MAE | Pace changes recovered |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.778 | 0.933 | 0.438 | 0.99 / 1.01 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Changes, unit gain | 0.716 | 0.913 | 0.485 | 0.71 / 0.73 | 0.352 / 0.468 | 0.576 | 0/65 |
+| Changes, fitted gain | 0.757 | 0.938 | 0.303 | 0.42 / 0.42 | 0.194 / 0.416 | 0.557 | 0/65 |
+| Height and changes, unit gain | 0.754 | 0.928 | 0.606 | 1.06 / 1.11 | 0.502 / 0.426 | 0.412 | 0/65 |
+| Height and changes, fitted gain | 0.750 | 0.921 | 0.449 | 0.51 / 0.54 | 0.213 / 0.556 | 0.621 | 0/65 |
+| Reference rises and falls, guarded gain | 0.724 | 0.925 | 0.535 | 0.71 / 0.73 | 0.350 / 0.528 | 0.619 | 0/65 |
+| Comparator with half gain | 0.778 | 0.933 | 0.278 | 0.50 / 0.50 | 0.190 / 0.350 | 0.465 | 3/65 |
+| Changes, unit gain restored after fitting | 0.775 | 0.937 | 0.450 | 0.91 / 0.92 | 0.358 / 0.357 | 0.450 | 0/65 |
+
+With latest packet tilt as the starting readout, the changes fit with
+monotone gain raised r from 0.568 to 0.597 while reducing rise and fall
+gains from 0.62 and 0.59 to 0.24 and 0.24. Across both H10 starting
+readouts every method passed zero of 12 low quiet windows.
+
+On the 1,375 later seated periods of the 36 reserved EmoWear wearers,
+the changes fit with learned gain reduced median level RMSE from 2.109
+to 1.785 spans. The half-gain comparison gave 1.861 spans. The fitted gain
+dropped the median rise and fall gains to 0.095 each and median r from
+0.306 to 0.291. Giving more weight to reference turns selected the 0.80
+lower slope limit and produced gains of 0.155 and 0.144 on EmoWear.
+
+In simulation every fitted map stayed flat after half a second of constant
+tilt. A 0.06-span input change above or below the setup range produced a
+0.06-span display change with unit gain, 0.048 with the guarded gain, and
+0.030 with the fitted half gain. These controlled steps demonstrate how a
+lower height RMSE can accompany a weaker response to voluntary movement.
+
+Using all 48 donors still selected 0.50 for both slopes in the flexible
+fits. The changes fit with learned gain gave r = 0.774, one-second RMSE
+0.279 spans and rise and fall gains of 0.49 each. Restoring unit gain
+gave r = 0.77705, RMSE 0.436 spans and gains of 0.98 and 0.99. It recovered
+zero of 65 uncued pace changes and passed zero of 12 low quiet windows.
+The guarded depth fit on latest packet tilt passed one low quiet window
+with r = 0.539 on reserved paced trials.
