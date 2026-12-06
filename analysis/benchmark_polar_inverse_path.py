@@ -126,7 +126,7 @@ def build_levels(streams, timeline, parent, tracker, settings, diagnostics):
     return np.column_stack(selected)
 
 
-def simulation():
+def simulation(extra_cases=()):
     """Compare exact model recovery with wrong coupling, path reversal and noise."""
     periods = [9.5, 7.3, 5, 3.1, 4, 2.4, 1.8, 2.1]
     ends = PROFILE_S[-1] + np.r_[0, np.cumsum(periods)]
@@ -150,7 +150,7 @@ def simulation():
         ("matched path with noise", 1, coupling, 1),
     )
     results = {}
-    for name, direction, fitted_coupling, noise in cases:
+    for name, direction, fitted_coupling, noise in (*cases, *extra_cases):
         height = reference + coupling * motion + noise * jitter[0]
         side = (
             path.expected(reference, direction * directions)

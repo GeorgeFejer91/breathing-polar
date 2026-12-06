@@ -2577,6 +2577,36 @@ Reproduce with `uv run analysis/benchmark_polar_inverse_path.py`.
 
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_inverse_path.py) · [Earlier direction-aware comparison](#does-the-polar-tilt-follow-a-different-path-on-the-rise-and-fall)
 
+### Would a better sideways calibration close the Vernier gap?
+
+**Plain language.** We compared how much sideways motion appeared to affect
+breath height during Polar rest and during two repeated setup breaths. The two
+estimates pointed in opposite directions for Pilot 2. Applying only the amount
+both estimates supported kept the rise and fall gains close to one, with Vernier
+correlation of **0.789**. Using the full rest estimate gave **0.801** with more
+height error at the peaks and troughs. None of these versions passed any of
+the **12** low quiet windows.
+
+**Technical calculation.** Keep the three-axis Polar setup and the 0.24-span
+rising/falling path. Fit the sideways coupling from ten-second rest medians or
+one-second medians of differences between the two setup breaths at matched
+times. Also fit each rest half separately. When comparing two or three fits,
+retain the smallest magnitude with a shared sign and use zero when the signs
+disagree. Freeze one coupling and rest anchor before tracking. The strictest rule
+had rise and fall gains of **0.986 and 0.994**, compared with **0.940 and 0.946**
+from pooled rest. Vernier was used to score 24 reserved trials on their original
+clock before gain.
+
+For a hindsight check, test **121** fixed coupling values for each wearer and
+choose using the reserved Vernier data. One choice per wearer reached **0.802**.
+Choosing again for each trial reached **0.815** overall, with **4 of 24** trials at
+or above 0.90. Even choosing separately for each quiet window gave **0 of 12**
+passes. This checks how much better a sideways weight could make this particular
+model on the recorded data. Reproduce with
+`uv run analysis/benchmark_polar_coupling_transfer.py`.
+
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_coupling_transfer.py) · [Joint breath-height and motion model](#can-polar-solve-for-breath-height-and-sideways-motion-together)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

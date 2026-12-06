@@ -188,6 +188,12 @@ Preserve usable display headroom separately from the signal representation.
   the known coupling and reversed one when coupling was set to 0.65 instead
   of 0.50. No setting passed a recorded quiet window. Use the matched posture
   and depth block to check whether the coupling transfers to measured leans.
+  The [coupling calibration comparison](../docs/polar-tracking/control/index.md#would-a-better-sideways-calibration-close-the-vernier-gap)
+  found opposing rest and setup estimates for Pilot 2. Requiring agreement gave
+  r = 0.789 and gains of 0.986/0.994. With 121 tested couplings, choosing from
+  reserved Vernier reached r = 0.802 per wearer or 0.815 per trial and passed
+  no quiet windows even with individual fitting. This limits the payoff of
+  improving the coupling alone in the measured geometry.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

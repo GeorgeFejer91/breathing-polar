@@ -1118,6 +1118,60 @@ and flat plateaus with up to 0.110 spans of height error. The matched case
 verifies the estimator against its model. Prospective posture-only and combined
 posture-and-breath trials are needed to check the model against wearer motion.
 
+### Compare independent Polar calibration periods for sideways motion
+
+Run `uv run analysis/benchmark_polar_coupling_transfer.py`. Keep the 0.24-span
+directional path and the joint height calculation. Reuse its fixed pre-setup
+Polar rest anchor for each candidate coupling. Estimate the coupling from all
+initial rest, either half of that rest, or the two normal setup breaths. For
+rest, use paired ten-second medians of forward height and sideways path
+residual. For the setup comparison, subtract the first ten-second breath from
+the second at each corresponding tick and use one-second medians of those
+paired differences. Both fits use the same ridge and slope bound. A repeated
+setup can contain genuine differences in effort, so the paired fit is a
+comparison of calibration evidence.
+
+To combine estimates, take the smallest absolute value among estimates with a
+common nonzero sign. Use zero if either fit says zero or if signs disagree.
+The two rest halves gave 0.930 and 2.151 for Pilot 1 and −1.377 and −0.357 for
+Pilot 2. The repeated-breath estimate was +0.257 for Pilot 1 and +0.700 for
+Pilot 2. This gave a correction of +0.257 for Pilot 1 and zero for Pilot 2
+under the rule requiring agreement across both rest halves and setup. All
+couplings are fixed after Polar-only setup.
+
+| Readout | Vernier r | PLV | Peak / trough MAE, spans | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Published sideways half correction | 0.7850 | 0.932 | 0.353 / 0.307 | 0.989 / 1.000 |
+| Joint correction from pooled rest | 0.8008 | 0.933 | 0.383 / 0.405 | 0.940 / 0.946 |
+| Joint correction from repeated setup only | 0.7584 | 0.931 | 0.687 / 0.545 | 1.101 / 1.102 |
+| Both rest halves agree | 0.7972 | 0.933 | 0.369 / 0.383 | 0.945 / 0.950 |
+| Both rest halves and setup agree | 0.7885 | 0.932 | 0.360 / 0.318 | 0.986 / 0.994 |
+
+Scores use the same 24 reserved trials on the original clock before gain. The
+two-rest-halves rule reduced median low quiet-window MAE from 0.350 to 0.279
+spans against the published baseline. Median movement increased from 0.351 to
+0.417 spans. All settings passed zero of 12 low windows with both height and
+motion within 0.10 spans. Each followed one of 65 measured uncued pace changes.
+
+For a retrospective check, replay 121 equally spaced signed couplings spanning
+the allowed range from `-limit` to `+limit`, where
+`limit = min(3, 0.75 / path_slope_bound)`. Use a fixed Polar rest anchor per
+coupling. Choose the grid entry that maximizes average signed r on each wearer's
+12 reserved trials. Then give each of the 24 trials its own best grid entry.
+The two diagnostics reached r of 0.8022 and 0.8152. Four of 24 trials reached
+r ≥ 0.90 under trial-by-trial selection. A separate check could choose a
+different weight for each quiet window and still passed zero of 12. These
+figures describe the tested grid and model, with the reserved Vernier trace
+available for selection. They do not measure transfer to a held-out wearer.
+
+In the matched generated profile with true coupling 0.50, agreement between
+estimates of 0.35 and 0.65 used 0.35. This exaggerated the two 0.06-span
+adjustments to 1.41 and 2.79 times their intended size. Agreement between 0.65
+and 0.80 used 0.65 and reversed the low adjustment. The same-sign rule reduces
+how much one calibration can pull the correction, but correlated errors in both
+calibrations can still move the display the wrong way. Verify measured posture,
+depth changes and holds in the proposed matched wearer block.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.
