@@ -3768,6 +3768,49 @@ lower placement with actual 200 Hz packets and independent airflow
 and Vernier to establish hold and depth control there.
 [Published comparison](../docs/polar-tracking/control/index.md#does-the-lower-site-calculation-transfer-to-the-original-pilots)
 
+#### Measure the lower-site tolerance to posture motion
+
+Run `uv run analysis/benchmark_lower_site_posture_budget.py <Munck-v2-folder>`.
+Use the already selected 120 ms average with bounded lead, the lower
+midline array site, and the same setup and held-out split. Freeze the
+angular scale from the earlier chest recording. The development
+wearers set one polarity before evaluating the held-out wearers.
+
+On the later recorded breathing, impose repeated positive and negative
+tilts on the modeled packet averages. Each tilt ramps for a second,
+stays displaced for five seconds and returns over one second. Apply the
+rotations in the breathing direction, at 45° to it and perpendicular to it
+without changing the original belt reference. Take the worse of the
+two signs per wearer, then take the median across wearers.
+The zero-tilt result reproduces the previous waveform comparison.
+
+Use the same fitted scales for generated high and low levels of 1.35
+and −0.35 with an imposed input change of ±0.12 after the first hold.
+Apply the modeled lean to the native acceleration before 1 mg rounding
+and packet averaging. Score separate four-second holds before and after
+the small adjustment, both during the displaced posture. A joint pass
+requires both holds within 0.10 spans for height error and movement
+width, plus signed adjustment gain between 0.80 and 1.20.
+
+| Modeled tilt | Reserved belt r | PLV | Median worst hold error | Holds and adjustment both pass |
+| --- | ---: | ---: | ---: | ---: |
+| None | 0.931 | 0.996 | 0.009 | 10/10 |
+| 0.10° along breathing tilt | 0.918 | 0.995 | 0.050 | 13/20 |
+| 0.25° along breathing tilt | 0.852 | 0.990 | 0.128 | 8/20 |
+| 0.50° along breathing tilt | 0.700 | 0.971 | 0.248 | 0/20 |
+| 0.50° at 45° | 0.790 | 0.984 | 0.162 | 4/20 |
+| 0.50° perpendicular to breathing tilt | 0.931 | 0.996 | 0.009 | 18/20 |
+
+At 0.50° along the breathing direction, the generated adjustment still
+passed in 16 of 20 cases. The tilt shifted both held heights. For an
+ideal tilt in the same plane, rotating through one tenth of the setup
+angle range shifts output by 0.10 setup spans. That angle was
+0.082°–0.420° for the five reserved calibrations, with a median of
+0.211°. These are modeled geometry and quantization results. Use the
+measured H10 setup range to choose the independent posture reference's
+resolution and score actual false height during a lean and on return.
+[Published comparison](../docs/polar-tracking/control/index.md#how-much-tilt-can-the-lower-site-readout-tolerate)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,

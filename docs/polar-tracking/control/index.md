@@ -1792,6 +1792,28 @@ array carries over to the H10 and Vernier.
 
 [Reproduce the original-pilot comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-the-live-calculation-on-the-original-h10-pilots)
 
+### How much tilt can the lower-site readout tolerate?
+
+I added slow modeled torso tilts to the recorded lower-chest signal
+while keeping the belt reference fixed. Just **0.25° in the direction
+the sensor moves with breathing** lowered median waveform correlation
+from **0.931 to 0.852**. At **0.50°** it fell to **0.700**. The same
+0.50° perpendicular to breathing had little effect.
+
+At 0.50° in the breathing direction, the tracker reproduced the
+small deliberate adjustment in **16 of 20** generated tests. It passed
+the absolute height and steadiness check in **0 of 20**. The modeled
+tilt shifted both held levels even when the change between them was
+visible on the feedback trace.
+
+The five reserved setups had a median ideal tolerance of **0.211°**
+for a height error of one tenth of the setup range. The tolerable
+angle varied with the measured setup range. In the wearer test, compare
+the H10 trace with Vernier during the lean and after returning, and use
+the independent motion reference to measure shifts at that scale.
+
+[Reproduce the rotation and hold tests](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-the-lower-site-tolerance-to-posture-motion)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two
