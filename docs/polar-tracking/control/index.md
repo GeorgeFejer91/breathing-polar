@@ -391,6 +391,35 @@ fits on that comparator passed **0 of 12** low quiet windows.
 
 **Sources.** [Reproduce the training and transfer analysis](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#train-on-emowear-and-transfer-the-fitted-correction-to-polar) · [EmoWear data](https://doi.org/10.5281/zenodo.10407279)
 
+### How much would Polar need to move to match Vernier heights?
+
+On 24 reserved H10 trials, letting the recorded Vernier waveform guide each
+Polar correction in hindsight raised mean correlation from **0.778** to
+**0.900** with adjustments of at most **0.098 setup spans**. A setup span
+is the distance between the low and high levels measured during setup.
+Phase locking reached **0.976**. Even with this advantage, none of the
+24 trials could also match every peak, trough, and breath swing within
+the tolerances below.
+
+| Requirement | Correction needed |
+| --- | ---: |
+| Mean correlation of 0.90 | 0.098 spans |
+| Match peaks, troughs, and swings in the median trial | 0.526 spans |
+| Mean correlation and matching turns across all 24 trials | 1.505 spans |
+| Meet both quiet-window limits in the median low window | 0.398–0.485 spans |
+
+We allowed a **0.10-span** height error at each Vernier peak or trough
+and **80–120%** of Vernier's rise or fall. In half the trials, meeting the
+height and swing limits required the correction itself to change faster
+than **0.10 spans per second**. Across all trials, the minimum speed limit
+that worked was **0.905 spans per second** at the shared correction budget.
+A steady baseline shift cannot make those changes. The 12 four-second low
+windows also needed corrections for both steady height and limited movement.
+These are bounds calculated with Vernier in hindsight. Live Polar-only
+tracking still has to infer those changes from its own measurements.
+
+[Reproduce the joint correction bounds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#bound-the-correction-needed-to-match-vernier-heights) · [Plot the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.

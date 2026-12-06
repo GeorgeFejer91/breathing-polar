@@ -9250,3 +9250,60 @@ gave r = 0.77705, RMSE 0.436 spans and gains of 0.98 and 0.99. It recovered
 zero of 65 uncued pace changes and passed zero of 12 low quiet windows.
 The guarded depth fit on latest packet tilt passed one low quiet window
 with r = 0.539 on reserved paced trials.
+
+### Bound the correction needed to match Vernier heights
+
+```powershell
+uv run --script analysis/benchmark_joint_correction.py
+```
+
+Start with vibration-corrected tilt on the original 10 Hz clock, with the
+existing Polar-only setup and marked rests. Use repeats 5–6 from both H10
+pilots, for 24 reserved paced trials. Average trial scores within each pilot
+and give the two pilot means equal weight. Keep the existing fixed scale and
+the same Vernier time samples throughout. Corrections here can see the full
+Vernier waveform. These estimates bound the changes needed in this Polar
+readout and provide numerical checks for future causal estimators.
+
+First find the minimum shared correction radius for a mean signed r of 0.90
+using the [per-tick band projection](#can-the-latest-packet-support-a-quiet-hold-or-090-correlation).
+Then use the original Vernier turning-point detector, with prominence of 10%
+of the within-trial 5th–95th percentile span. Use the same threshold for the
+eligible paired rise and fall sizes. Require corrected height within 0.10
+setup spans at all 101 peaks and 101 troughs, and require each eligible
+excursion to retain 80–120% of the actual signed Vernier excursion. These
+tolerances define this retrospective stress test.
+
+Solve a linear program in each trial for the smallest maximum absolute
+correction that can satisfy the turn constraints. The larger of the
+correlation-only radius and the worst trial's turn radius is a lower bound
+for the joint target. At that common budget, minimize absolute error to
+Vernier under the turn constraints and measure the resulting correlation.
+Repeat with a bound on the absolute change in correction between adjacent
+ticks. The largest of the per-trial minimum changes gives a speed lower
+bound. Scoring a feasible waveform at that limit checks whether it can also
+meet the mean correlation target.
+
+| Paced readout | Vernier r | PLV | Peak / trough MAE | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.367 / 0.323 | 0.99 / 1.01 |
+| Correlation-only, radius 0.098 | 0.900 | 0.976 | 0.390 / 0.280 | 1.15 / 1.15 |
+| Joint constraints, radius 1.505 and speed limit 0.905 | 0.998 | 0.9999 | 0.008 / 0.0004 | 1.00 / 1.00 |
+
+No trial can meet the turn constraints at the correlation-only radius. The
+median turn radius is 0.526 spans, the same as the median for height alone.
+The shared joint radius is 1.505197 spans. At that radius the shared joint
+speed limit is 0.905069 spans per second. The lower and feasible upper bounds
+for these two values agree within the displayed precision. Twelve trials
+require a correction speed above 0.10 spans per second even at the common
+radius. The all-trial bounds are governed by the hardest trials.
+
+For the 12 four-second low windows in the later uncued periods, require
+mean absolute error and the 5th–95th percentile width both to be at most
+0.10 spans. Lower-bound the correction radius by solving independently
+for the height and motion limits and taking the larger minimum. For a
+feasible upper bound, minimize the radius subject to the same height limit
+and a stronger 0.10-span limit on the full output range. The median bounds
+are 0.398 and 0.485 spans. The largest bounds across windows are 1.218 and
+1.918 spans. These are periods of measured low Vernier movement. The pilot
+protocol did not record independent airflow or confirm deliberate holds.
