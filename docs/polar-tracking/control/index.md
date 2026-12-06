@@ -4810,6 +4810,30 @@ It reproduced about 42% of the belt's rises and 43% of its falls.
 
 **Sources.** [Original Equivital vest recordings and protocol](https://doi.org/10.5281/zenodo.21964815) · [Reproduce the standing and H10 comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-frozen-chest-axis-across-repeated-standstill-and-walking)
 
+### Does acceleration history recover spontaneous breathing height?
+
+**Plain language.** We tested whether following the last few seconds
+of chest motion could recover how far someone inhaled or exhaled.
+The new fit followed some of the changes, but the rise and fall were
+much smaller than they were on the independently recorded belt.
+
+**Technical calculation.** Read the three normalized Equivital
+acceleration axes and the original acceleration magnitude. Compare
+each current reading with readings from up to three seconds earlier.
+Freeze the weights after training on four participants, then use
+only acceleration for setup and tracking on 12 reserved wearers.
+The selected three-second model gave median signed r **0.142** and
+phase locking **0.370** across 619 later standstill minutes. It
+recovered about **5%** of typical rise and fall height and passed
+**0 of 140** quiet-window checks. Fitting the same causal inputs to
+each minute's belt waveform in hindsight reached median r **0.746**,
+with **55 of 619** minutes at or above **0.90**. Using the first half of
+each minute to fit the weights and testing only on its later segment
+gave median r **0.559**. The archive records
+spontaneous breathing in an Equivital vest with its own thoracic belt.
+
+**Sources.** [Reproduce the acceleration history benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-whether-past-acceleration-improves-the-standing-breathing-waveform) · [Original Equivital recordings](https://doi.org/10.5281/zenodo.21964815)
+
 ### Does breathing tilt stay calibrated after a posture change?
 
 **Plain language.** A torso sensor can keep time with breathing while its trace

@@ -200,7 +200,8 @@ def quiet_levels(belt, waves):
     ticks = 4 * HZ
     n = len(belt) // ticks
     y = belt[: n * ticks].reshape(n, ticks)
-    x = waves[: n * ticks].reshape(n, ticks, len(METHODS))
+    count = waves.shape[1]
+    x = waves[: n * ticks].reshape(n, ticks, count)
     complete = np.isfinite(y).all(axis=1) & np.isfinite(x).all(axis=(1, 2))
     y, x = y[complete], x[complete]
     quiet = (
@@ -212,7 +213,7 @@ def quiet_levels(belt, waves):
     motion = (
         np.ptp(np.quantile(x[quiet], [0.05, 0.95], axis=1), axis=0)
         if quiet.any()
-        else np.empty((0, len(METHODS)))
+        else np.empty((0, count))
     )
     error = np.mean(abs(x[quiet] - y[quiet, :, None]), axis=1)
     return levels, motion, error
@@ -223,7 +224,7 @@ def median_or_none(values):
     return float(np.median(valid)) if valid else None
 
 
-def score_group(belt, waves, intervals):
+def score_group(belt, waves, intervals, methods=METHODS):
     windows = []
     quiet = []
     total = 0
@@ -238,7 +239,7 @@ def score_group(belt, waves, intervals):
         np.concatenate(parts) for parts in zip(*quiet, strict=True)
     )
     results = {}
-    for i, method in enumerate(METHODS):
+    for i, method in enumerate(methods):
         scores = [row[i] for row in windows]
         results[method] = {
             "waveform": {k: median_or_none(d[k] for d in scores) for k in scores[0]}
@@ -270,7 +271,7 @@ def score_group(belt, waves, intervals):
     }
 
 
-def summarize(wearers):
+def summarize(wearers, methods=METHODS):
     output = {}
     for group in GROUPS:
         blocks = [scores[group] for scores in wearers]
@@ -279,7 +280,7 @@ def summarize(wearers):
             for key in ("scored_windows", "available_windows")
         }
         summary["methods"] = {}
-        for name in METHODS:
+        for name in methods:
             rows = [b["methods"][name] for b in blocks]
             keys = {key for row in rows for key in row["waveform"]}
             summary["methods"][name] = {

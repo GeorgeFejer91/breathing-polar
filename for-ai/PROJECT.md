@@ -462,6 +462,15 @@ Preserve usable display headroom separately from the signal representation.
 - [x] [Pair magnitude correction live](../analysis/README.md#compare-magnitude-correction-during-live-tracking) with synthetic LSL and XDF checks.
 - [x] Plot [fast fixed smoothing](../analysis/README.md#bio-responsiveness-view-in-the-replay) against Vernier. On 24 reserved trials r = 0.700, PLV = 0.905 and rise/fall gains were 0.417/0.436.
 - [x] Test [packet cadence and voluntary movement](../analysis/README.md#faster-packet-delivery-and-voluntary-breathing). At the lower site modeled 200 Hz reached median r = 0.931 in five supine wearers. In WESAD seated guided breathing the 360 ms timing variant reached 0.267. The lower optical proxy recovered 46% of hold entry and 71% of release. In [repeated standstill and walking](../analysis/README.md#test-a-frozen-chest-axis-across-repeated-standstill-and-walking), none of the 60-second windows from 12 reserved Equivital wearers reached absolute r = 0.90. The shared axis preserved both steadiness and height in 3/140 later quiet windows. The new axis based on relative breathing-band power reached r = 0.461 and rise/fall gains 0.422/0.430 on the 24 reserved H10–Vernier trials. Retain a clearly marked low-to-high setup when testing the physical H10 mount.
+- [x] [Compare acceleration histories during spontaneous standing](../analysis/README.md#test-whether-past-acceleration-improves-the-standing-breathing-waveform).
+  The selected history reached Equivital belt r = 0.142, rise and
+  fall gains near 0.05, and 0/140 quiet passes on 12 reserved wearers.
+  Fitting the current and past coordinates within each minute in
+  hindsight reached median r = 0.746. Adding future inputs raised it
+  to 0.812. Even a belt-assisted fit from the preceding 30 seconds
+  reached median r = 0.559 on the next segment. Retain the
+  Polar–Vernier comparator and seek new measured
+  height through the paired wearer and physical mount tests.
 - [x] Compare [direct and timing-adjusted feedback live](../analysis/README.md#compare-packet-timing-during-live-tracking) using Polar Stream Mini OSC notifications, a shared three-level setup and paired emissions. Software loopbacks verified four-second over-range holds and dropout.
 - [x] [Compare repeated attempts at the same cue](../analysis/README.md#does-polar-follow-differences-between-two-attempts-at-the-same-cue). Magnitude correction gave difference r = 0.196 and gain = 0.214 in 12 pairs. Training on the other wearer gave r = 0.087. [Live reversal detection](../docs/polar-tracking/control/index.md#can-a-live-detector-confirm-a-turn) recovered 9/21 depth changes with packet history and produced 434 extra turns in six uncued breaks. Matched timing recovered [4/79 spontaneous changes in breath duration](../docs/polar-tracking/control/index.md#did-polar-follow-changes-in-breathing-pace-without-a-cue) using independently marked complete cycles.
 - [x] [Plot both final three-minute baselines](../analysis/README.md#three-minute-relaxation-baselines) with the previously frozen fast settings. Vernier r was 0.570 and 0.630 and mean level error was +0.927 and +0.105 setup units.

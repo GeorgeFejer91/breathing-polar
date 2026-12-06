@@ -3374,6 +3374,73 @@ gains of 0.422/0.430. Band PCA with the same H10 range setup scored
 0.463. The ratio-based fit recovered slightly more of the difference
 between repeat attempts at the same cue, r = 0.154 versus 0.144.
 
+### Test whether past acceleration improves the standing breathing waveform
+
+```powershell
+uv run analysis/benchmark_stillness_history.py Stillness2025.zip
+```
+
+Use the [Stillness 2025 archive, version 1.0.4](https://doi.org/10.5281/zenodo.21964815)
+and the same bout boundaries, 120 ms trailing acceleration means,
+10 Hz comparison clock, and validity rules as the frozen-axis test.
+Normalize acceleration to a direction and read the three axes of
+that direction plus the magnitude of the original averaged vector.
+Set each channel's zero to its own median and its scale to its
+5th–95th percentile width during the first 60 seconds of standstill.
+Keep the positive lateral axis from the earlier study as the first
+coordinate and baseline. Scale the reference belt separately.
+
+Fit signed weights to 60-second windows in later standstill bouts
+from the four development participants. Give each participant equal
+weight, add a 0.01 ridge penalty, and require a minimum gain of 0.35
+on the lateral coordinate. Compare the four current channel values
+and expansions with past-minus-current values at 0.3, 0.8, and 1.5 s,
+with a fourth tap at 3.0 s in the longest model. No term reads across
+a missing acceleration interval. Select by signed waveform r with
+one development wearer left out of each fit. Refit on all four and
+freeze the weights before comparing the 12 reserved wearers. Their
+own setup and tracking use only acceleration. Score the same 619
+later standstill minutes out of 624 planned, taking medians first
+within wearer and then across wearers.
+
+| Held-out readout | Signed r | PLV | Rise / fall gain | Quiet windows steady at the right height |
+| --- | ---: | ---: | ---: | ---: |
+| Shared vest axis | −0.083 | 0.524 | −0.101 / −0.111 | 3 / 140 |
+| Current XYZ and magnitude | −0.182 | 0.444 | −0.113 / −0.121 | 3 / 140 |
+| Past 1.5 s | 0.165 | 0.396 | 0.071 / 0.079 | 0 / 140 |
+| Past 3 s, selected on development wearers | 0.142 | 0.370 | 0.054 / 0.049 | 0 / 140 |
+
+The selected model moved less than 6% as far as the belt at the
+median rise and fall. Its mean absolute errors at the belt's breath
+turns, summarized within and across wearers, were 0.788 spans at the
+peak and 0.294 at the trough. On the 216 complete walking minutes,
+it reached signed r = −0.015 and phase locking of 0.161. No frozen
+readout reached 0.90 in any scored minute.
+
+Fit independent hindsight weights to the reference belt within each
+minute to test what these inputs can represent. Current levels alone
+gave median r = 0.505 in later standstill and 0/619 at or above 0.90.
+Current and past levels gave 0.746 and 55/619. Also allowing readings
+up to 3 s ahead gave 0.812 and 138/619. These are in-window fits and
+the weights can change every minute. They measure the best waveform
+shape in each linear feature set. They do not measure performance
+after a frozen wearer setup or show correct absolute breathing heights.
+In a separate timing check, fit the current and past coordinates to
+the first 30 seconds of a minute, leave a 3 s gap for the longest lag,
+and test the last 27 seconds. Even with this belt-assisted fit on the
+same wearer, signed r was 0.559 with 7/619 reaching 0.90.
+
+On simulated high and low levels beyond the setup range, every
+fitted readout passed 35% of a small lateral movement with the other
+channels fixed. The held outputs had zero drift after the last lag
+elapsed and returned to their previous heights when the same inputs
+recurred. The selected model was up to 0.279 spans from its eventual
+held height in the first second and exactly at that height in the
+fourth second. In this archive the 140 quiet windows are selected from a
+measured Equivital belt during spontaneous breathing. They do not show
+controlled breath holds with Polar-driven feedback or an independent
+airflow measurement.
+
 ### Screen strap placement with optical chest motion
 
 Run `uv run analysis/benchmark_optical_placement.py "Breath Hold.zip"`
