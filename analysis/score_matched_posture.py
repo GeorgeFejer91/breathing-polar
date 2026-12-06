@@ -2,13 +2,14 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy==2.4.2", "scipy==1.17.0", "pyxdf==1.17.5"]
 # ///
-"""Score paired depth and posture-only attempts from one audited wearer recording."""
+"""Score matched depth, posture and combined attempts from one wearer recording."""
 
 import argparse
 import csv
 import json
 from collections import defaultdict
 from dataclasses import asdict, dataclass, fields
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -22,11 +23,12 @@ from score_wearer_control import (
     reference_complete,
 )
 from wearer_control_identity import sha256_file, verify_scoring_recording
-from wearer_control_markers import MATCH_ROLES, POSTURE_LABELS
+from wearer_control_markers import ISOLATED_MATCH_ROLES, MATCH_ROLES, POSTURE_LABELS
 
 ENDPOINT_S = 0.5
 QUIET_STEP_MAX = 0.05
 QUIET_PEAK_MAX = 0.10
+VERNIER_MATCH_TOLERANCE = 0.05
 
 
 @dataclass(frozen=True)
@@ -97,6 +99,7 @@ def output_measures(raw, bounds, belt, belt_anchor, belt_step, role, max_age):
         "clipped_frames": int(rows[:, 2].sum()),
         "continuous": False,
         "settled_step": None,
+        "settled_height_error": None,
         "control_gain": None,
         "direction_correct": None,
         "settled_false_step": None,
@@ -111,8 +114,12 @@ def output_measures(raw, bounds, belt, belt_anchor, belt_step, role, max_age):
         return result
     initial, settled = (float(level[0]) for level in anchors)
     step = settled - initial
-    result.update(continuous=True, settled_step=step)
-    if role == "depth":
+    result.update(
+        continuous=True,
+        settled_step=step,
+        settled_height_error=settled - (belt_anchor + belt_step),
+    )
+    if role != "posture":
         result.update(
             control_gain=step / belt_step, direction_correct=step * belt_step > 0
         )
@@ -177,7 +184,8 @@ def score_attempt(samples, block, posture, limits):
         return {**result, "reference_status": "vernier_coverage_missing"}
 
     orientation_before, orientation_after = angle_anchors
-    posture_step = float(np.linalg.norm(orientation_after - orientation_before))
+    angle_step = orientation_after - orientation_before
+    posture_step = float(np.linalg.norm(angle_step))
     posture_peak = float(
         np.max(np.linalg.norm(angle[:, 1:] - orientation_before, axis=1))
     )
@@ -185,20 +193,28 @@ def score_attempt(samples, block, posture, limits):
     belt_step = belt_after - belt_before
     belt_peak = float(np.max(abs(belt[:, 1] - belt_before)))
     result.update(
+        initial_posture_deg=orientation_before.tolist(),
+        posture_step_vector_deg=angle_step.tolist(),
         posture_step_deg=posture_step,
         posture_peak_deg=posture_peak,
+        initial_vernier=belt_before,
         vernier_step=belt_step,
         vernier_peak_from_entry=belt_peak,
     )
     role = block["matched_posture"]["role"]
-    confirmed = (
-        posture_peak <= limits.stable_posture_deg
-        and abs(belt_step) >= limits.min_depth_change
-        if role == "depth"
-        else posture_step >= limits.min_posture_change_deg
-        and abs(belt_step) <= QUIET_STEP_MAX
-        and belt_peak <= QUIET_PEAK_MAX
-    )
+    if role == "posture":
+        confirmed = (
+            posture_step >= limits.min_posture_change_deg
+            and abs(belt_step) <= QUIET_STEP_MAX
+            and belt_peak <= QUIET_PEAK_MAX
+        )
+    else:
+        posture_as_planned = (
+            posture_peak <= limits.stable_posture_deg
+            if role == "depth"
+            else posture_step >= limits.min_posture_change_deg
+        )
+        confirmed = posture_as_planned and abs(belt_step) >= limits.min_depth_change
     result["reference_status"] = "confirmed" if confirmed else "mixed_or_unachieved"
     if confirmed:
         result["outputs"] = {
@@ -216,6 +232,67 @@ def score_attempt(samples, block, posture, limits):
     return result
 
 
+def reference_status(attempts, roles):
+    if any(role not in attempts for role in roles):
+        return "missing_comparison"
+    selected = [attempts[role] for role in roles]
+    if any(attempt["reference_status"] != "confirmed" for attempt in selected):
+        return "reference_incomplete"
+    revisions = {attempt["rest_gain_revision"] for attempt in selected}
+    return (
+        "reference_confirmed"
+        if len(revisions) == 1 and 0 not in revisions
+        else "calibration_changed"
+    )
+
+
+def mixed_comparison(attempts, limits):
+    status = reference_status(attempts, MATCH_ROLES)
+    report = {"status": status, "reference_mismatches": [], "outputs": {}}
+    if status != "reference_confirmed":
+        return report
+
+    depth, lean, mixed = (attempts[role] for role in MATCH_ROLES)
+    posture_tolerance = limits.stable_posture_deg + FLOAT_TOLERANCE
+    height_tolerance = VERNIER_MATCH_TOLERANCE + FLOAT_TOLERANCE
+    initial_postures = [a["initial_posture_deg"] for a in (depth, lean, mixed)]
+    initial_heights = [a["initial_vernier"] for a in (depth, lean, mixed)]
+    posture_delta = (
+        np.asarray(mixed["posture_step_vector_deg"]) - lean["posture_step_vector_deg"]
+    )
+    comparisons = {
+        "initial_posture": max(
+            np.linalg.norm(np.subtract(a, b))
+            for a, b in combinations(initial_postures, 2)
+        )
+        <= posture_tolerance,
+        "initial_vernier": max(initial_heights) - min(initial_heights)
+        <= height_tolerance,
+        "posture_step": np.linalg.norm(posture_delta) <= posture_tolerance,
+        "vernier_step": abs(mixed["vernier_step"] - depth["vernier_step"])
+        <= height_tolerance,
+    }
+    report["reference_mismatches"] = [
+        name for name, match in comparisons.items() if not match
+    ]
+    if report["reference_mismatches"]:
+        report["status"] = "reference_mismatch"
+        return report
+
+    vernier_net_step = mixed["vernier_step"] - lean["vernier_step"]
+    for name in SOURCES[1:]:
+        outputs = [a["outputs"][name] for a in (depth, lean, mixed)]
+        if all(output["continuous"] for output in outputs):
+            depth_step, lean_step, mixed_step = (out["settled_step"] for out in outputs)
+            net_step = mixed_step - lean_step
+            report["outputs"][name] = {
+                "posture_adjusted_control_gain": net_step / vernier_net_step,
+                "interaction_error": (net_step - vernier_net_step)
+                - (depth_step - depth["vernier_step"]),
+            }
+    return report
+
+
 def matched_reports(samples, blocks, posture, limits):
     grouped = defaultdict(list)
     for block in blocks:
@@ -225,7 +302,7 @@ def matched_reports(samples, blocks, posture, limits):
         pair, role = match["pair_id"], match["role"]
         if not isinstance(pair, str) or not pair.strip() or role not in MATCH_ROLES:
             raise ValueError(
-                "Each posture comparison needs a pair ID and a depth or posture role"
+                "Each posture comparison needs a pair ID and a depth, posture or mixed role"
             )
         grouped[pair].append((role, score_attempt(samples, block, posture, limits)))
     results = []
@@ -242,30 +319,24 @@ def matched_reports(samples, blocks, posture, limits):
                 }
             )
             continue
-        if attempts.keys() != set(MATCH_ROLES):
-            status = "missing_comparison"
-        elif any(a["reference_status"] != "confirmed" for a in attempts.values()):
-            status = "reference_incomplete"
-        else:
-            revisions = {attempt["rest_gain_revision"] for attempt in attempts.values()}
-            status = (
-                "reference_confirmed"
-                if len(revisions) == 1 and 0 not in revisions
-                else "calibration_changed"
-            )
+        status = reference_status(attempts, ISOLATED_MATCH_ROLES)
         continuous = {
             name: status == "reference_confirmed"
-            and all(a["outputs"][name]["continuous"] for a in attempts.values())
+            and all(
+                attempts[role]["outputs"][name]["continuous"]
+                for role in ISOLATED_MATCH_ROLES
+            )
             for name in SOURCES[1:]
         }
-        results.append(
-            {
-                "pair_id": pair,
-                "status": status,
-                "attempts": attempts,
-                "continuous_in_both": continuous,
-            }
-        )
+        report = {
+            "pair_id": pair,
+            "status": status,
+            "attempts": attempts,
+            "continuous_in_both": continuous,
+        }
+        if "mixed" in attempts:
+            report["mixed_comparison"] = mixed_comparison(attempts, limits)
+        results.append(report)
     return results
 
 
@@ -300,6 +371,7 @@ def score_files(samples, annotations, audit, reference, limits):
             **asdict(limits),
             "quiet_vernier_step_max": QUIET_STEP_MAX,
             "quiet_vernier_peak_max": QUIET_PEAK_MAX,
+            "mixed_vernier_match_tolerance": VERNIER_MATCH_TOLERANCE,
         },
         "matched_posture_depth_pairs": pairs,
     }

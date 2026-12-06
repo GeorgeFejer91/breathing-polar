@@ -4862,6 +4862,24 @@ In simulation, the full correction restored the intended height within a four-se
 
 **Sources.** [Replay the half correction](../../?plot=control&readout=control_packet_coupling&readout=control_pose_step_half&pilot=1&condition=deep_no_feedback&repeat=5#waveform-comparison) · [Full comparison and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-height-after-a-detected-sideways-step) · [Independent chest recording archive](https://doi.org/10.24432/C53890) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
 
+### Does a breath change still show up during a lean?
+
+A bigger breath and a small lean can move the Polar trace at the same
+time. The wearer test compares three attempts from the same starting
+level and posture. The wearer changes breath depth alone, leans while
+holding steady, and combines the two movements. The order is scheduled
+before recording.
+Vernier measures the change in breath level, a separate orientation sensor
+measures the lean, and airflow helps check what the wearer did.
+
+In a generated recording, the displayed rise during the combined
+attempt was the same size as the Vernier rise. The display also rose
+during the lean-only control. Subtracting that step from both signals revealed that
+the display retained **50%** of the breath change. The scorer reports both
+gains and checks that the lean and starting levels match across attempts.
+This result comes from a software test. A recording of a wearer using
+Polar feedback is still needed. [Wearer procedure and scoring](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-and-score-a-matched-posture-and-depth-pair)
+
 ### Known-input holds and independent recordings
 
 In a simulated H10 recording, five progressively higher held angles

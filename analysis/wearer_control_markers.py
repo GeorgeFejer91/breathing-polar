@@ -22,13 +22,14 @@ from wearer_control_identity import recording_fingerprint, sha256_file
 REVIEW_SCHEMA = "wearer-control-review-v1"
 POSTURE_TYPE = "WearerPostureReference"
 POSTURE_LABELS = ("posture_forward_deg", "posture_lateral_deg")
-MATCH_ROLES = ("depth", "posture")
+ISOLATED_MATCH_ROLES = ("depth", "posture")
+MATCH_ROLES = (*ISOLATED_MATCH_ROLES, "mixed")
 REMOUNT_POSES = ("primary", "forward", "side")
 REMOUNT_HOLDS = ("high", "low")
 REMOUNT_MOUNTS = ("before", "after")
 COMMANDS = (
     "block <condition> <name> | cycles <condition> <name> | "
-    "box-start <pair-id> <smaller|larger> | match-start <pair-id> <depth|posture> | "
+    "box-start <pair-id> <smaller|larger> | match-start <pair-id> <depth|posture|mixed> | "
     "cue <label> | hold <label> | "
     "transition <label> | end | quit"
 )
@@ -145,7 +146,9 @@ class MarkerProtocol:
         elif command == "match-start":
             fields = text.split()
             if len(fields) != 2 or fields[1] not in MATCH_ROLES:
-                raise ValueError("Supply the matched pair ID and depth or posture")
+                raise ValueError(
+                    "Supply the matched pair ID and depth, posture or mixed"
+                )
             pair, role = fields
             self.start_block(stamp, "matched-posture", f"{pair} {role}")
             self.block["matched_posture"] = {"pair_id": pair, "role": role}

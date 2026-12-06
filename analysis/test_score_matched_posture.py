@@ -25,17 +25,35 @@ LIMITS = MatchLimits(0.15, 0.06, 0.5, 2.0, 0.10)
 
 
 def scenarios():
-    t = np.arange(221) / 10
+    t = np.arange(281) / 10
     depth = np.interp(
         t,
-        [0, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 18, 22],
-        [0, 0, 0.5, 0.5, 1, 1, 0.35, 0.35, 0.60, 0.60, 0.4, 0.41, 0.41],
+        [0, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18, 20, 21, 22, 28],
+        [
+            0,
+            0,
+            0.5,
+            0.5,
+            1,
+            1,
+            0.35,
+            0.35,
+            0.60,
+            0.60,
+            0.35,
+            0.35,
+            0.36,
+            0.36,
+            0.35,
+            0.35,
+            0.60,
+            0.60,
+        ],
     )
-    p = depth + np.interp(t, [0, 15, 16, 22], [0, 0, 0.12, 0.12])
-    pose_t = np.arange(1101) / 50
-    pose = np.column_stack(
-        (pose_t, np.interp(pose_t, [0, 15, 16, 22], [0, 0, 4, 4]), 0 * pose_t)
-    )
+    p = depth + np.interp(t, [0, 15, 16, 18, 20, 28], [0, 0, 0.12, 0.12, 0, 0])
+    pose_t = np.arange(1401) / 50
+    angle = np.interp(pose_t, [0, 15, 16, 18, 20, 21, 22, 28], [0, 0, 4, 4, 0, 0, 4, 4])
+    pose = np.column_stack((pose_t, angle, 0 * pose_t))
     return t, depth, p, pose
 
 
@@ -105,7 +123,69 @@ class MatchedPostureTest(unittest.TestCase):
         self.assertGreater(output["peak_false_movement"], 0.50)
         self.assertAlmostEqual(output["settled_false_step"], 0.12)
 
-    def test_blinded_xdf_export_and_scoring_preserve_both_effects(self):
+    def test_mixed_comparison_requires_matching_inputs_and_continuous_output(self):
+        t, ref, p, pose = scenarios()
+        sources = {
+            key: np.column_stack((t, levels, 0 * t))
+            for key, levels in zip(SOURCES, (ref, p, p), strict=True)
+        }
+        recorder = MarkerProtocol()
+        for role, start in (("depth", 8), ("posture", 14), ("mixed", 20)):
+            recorder.accept(start, f"match-start q {role}")
+            recorder.accept(start + 4, "end")
+        recorder.accept(26, "complete")
+        blocks = recorder.finished()
+        for block in blocks:
+            block["events"] = [
+                {
+                    "kind": "posture_match",
+                    "start_s": block["start_s"],
+                    "end_s": block["end_s"],
+                    "airflow_verified": True,
+                }
+            ]
+
+        mixed = pose[:, 0] >= 20
+        opposite = pose.copy()
+        opposite[mixed, 1:] *= -1
+        shifted = pose.copy()
+        shifted[mixed, 2] += 1
+        larger_breath = sources["vernier"].copy()
+        larger_breath[t >= 20, 1] += 0.4 * (ref[t >= 20] - 0.35)
+        different_height = sources["vernier"].copy()
+        different_height[t >= 20, 1] += 0.08
+        for angles, replacement, failure in (
+            (opposite, {}, "posture_step"),
+            (shifted, {}, "initial_posture"),
+            (pose, {"vernier": larger_breath}, "vernier_step"),
+            (pose, {"vernier": different_height}, "initial_vernier"),
+        ):
+            with self.subTest(failure=failure):
+                report = matched_reports(sources | replacement, blocks, angles, LIMITS)[
+                    0
+                ]
+                self.assertEqual(report["status"], "reference_confirmed")
+                comparison = report["mixed_comparison"]
+                self.assertEqual(comparison["status"], "reference_mismatch")
+                self.assertIn(failure, comparison["reference_mismatches"])
+                self.assertFalse(comparison["outputs"])
+
+        revisions = np.array([[0, 1, 0], [19, 2, 0]])
+        report = matched_reports(
+            sources | {REST_GAIN_EPOCH: revisions}, blocks, pose, LIMITS
+        )[0]
+        self.assertEqual(report["mixed_comparison"]["status"], "calibration_changed")
+
+        display = sources["display"].copy()
+        display[t == 22.1, 1] = np.nan
+        report = matched_reports(sources | {"display": display}, blocks, pose, LIMITS)[
+            0
+        ]
+        self.assertTrue(report["continuous_in_both"]["display"])
+        self.assertEqual(report["mixed_comparison"]["status"], "reference_confirmed")
+        self.assertNotIn("display", report["mixed_comparison"]["outputs"])
+
+    def test_blinded_xdf_export_and_scoring_separate_the_three_effects(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             t, ref, polar, posture = scenarios()
@@ -117,7 +197,9 @@ class MatchedPostureTest(unittest.TestCase):
                 (12, "end"),
                 (14, "match-start q posture"),
                 (18, "end"),
-                (20, "complete"),
+                (20, "match-start q mixed"),
+                (24, "end"),
+                (26, "complete"),
             ]
             payload = [
                 [json.dumps(markers.accept(stamp, command))]
@@ -165,7 +247,9 @@ class MatchedPostureTest(unittest.TestCase):
                     "flow",
                     ("L/s",),
                     posture[:, 0],
-                    (0.32 * ((posture[:, 0] > 9) & (posture[:, 0] < 10)))[:, None],
+                    (0.32 * ((posture[:, 0] % 12 > 9) & (posture[:, 0] % 12 < 10)))[
+                        :, None
+                    ],
                 )
                 + xdf_stream(
                     6,
@@ -250,6 +334,14 @@ class MatchedPostureTest(unittest.TestCase):
                 0.12,
                 places=2,
             )
+            self.assertAlmostEqual(
+                pair["attempts"]["mixed"]["outputs"]["display"]["control_gain"], 1.0
+            )
+            comparison = pair["mixed_comparison"]
+            self.assertEqual(comparison["status"], "reference_confirmed")
+            mixed_output = comparison["outputs"]["display"]
+            self.assertAlmostEqual(mixed_output["posture_adjusted_control_gain"], 0.5)
+            self.assertAlmostEqual(mixed_output["interaction_error"], -0.12)
             reference.write_text(reference.read_text() + "\n")
             with self.assertRaisesRegex(ValueError, "reference CSV differs"):
                 score_files(samples, annotated, audit, reference, LIMITS)

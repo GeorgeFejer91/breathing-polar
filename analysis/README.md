@@ -8829,12 +8829,17 @@ example uses a 60 ms posture gap limit. The Windows loopback recognized
 eight synthetic outlets and flagged a blank lateral-angle channel while
 the other outlets continued streaming.
 
-Use the existing marker logger. Begin the two blocks with
+Use the existing marker logger. Begin the isolated blocks with
 `match-start P01 depth` and `match-start P01 posture` in the scheduled order.
+For a combined attempt, use `match-start P01 mixed`. Start from the same
+chest level and posture and ask the wearer to repeat the depth change
+while leaning in the same direction and by the same amount as in the
+posture control.
 Use `end` once to close each block and its review opportunity, then `quit`
 when the session is finished. Include a steady half-second on either side
 of the movement. Use the same Polar setup and display assignment for both
-attempts. A new rest-gain revision invalidates the paired comparison.
+isolated attempts and the combined attempt. A new rest-gain revision
+invalidates comparisons across that revision.
 
 Add the posture ID to the existing blinded XDF review command:
 
@@ -8845,10 +8850,10 @@ uv run analysis/wearer_control_markers.py draft session.xdf session-markers revi
 In `review/review.json`, record an explicit acceptance or rejection for
 each opportunity. For an accepted one, enter its observed `start_s` and
 `end_s` including the two half-second endpoints. Set `airflow_verified` to
-`true` for a depth attempt only when airflow confirms a respiratory change,
-and for a posture attempt only when airflow confirms the held breath during
-the observed event. The review CSV contains airflow, Vernier force and
-orientation. Finalize it with the qualified `--max-airflow-gap-s` and
+`true` for a depth or combined attempt only when airflow confirms a
+respiratory change, and for a posture attempt only when airflow confirms
+the held breath during the observed event. The review CSV contains airflow,
+Vernier force and orientation. Finalize it with the qualified `--max-airflow-gap-s` and
 export the scored samples and audit with the [existing XDF export](#prepare-a-wearer-control-xdf-for-scoring).
 
 ```powershell
@@ -8866,16 +8871,31 @@ settled orientation change, at most 0.05 spans of settled Vernier movement,
 and at most 0.10 spans of Vernier movement from the initial level at any
 sample. The scorer checks hashes for the recording, exported samples and
 blinded reference CSV. It keeps missing, mixed, rejected and recalibrated
-attempts in the report. Gain and direction are separate for the emitted
-signal and the screen. The posture control gives the signed settled error
-and largest false movement on each native output clock. An intersample
-blank invalidates continuous scoring, and clipped frames are counted.
+attempts in the report. Gain, direction and signed settled height error
+are separate for the emitted signal and the screen. The posture control
+gives the signed error in the settled step and the largest false movement
+on each native output clock. An intersample blank invalidates continuous
+scoring, and clipped frames are counted.
+
+The optional mixed comparison requires the starting posture and Vernier
+level to agree across the three attempts within the stable posture
+tolerance and 0.05 Vernier setup spans, respectively. It uses the same
+tolerances to match the signed two-axis lean to the posture-only control
+and the signed Vernier step to the depth-only attempt. For each
+continuously logged output, compare the gain the wearer would see in the
+combined attempt with the gain after subtracting the posture-only step
+from both the output and Vernier measurements. The interaction error is
+the remaining signed step error after that subtraction minus the signed
+step error in the depth-only attempt. An interaction error of zero means
+the isolated errors account for the combined error at these endpoints.
 
 The generated XDF round trip recovered a 4° posture-only step and measured
-0.12 spans of false settled movement on the display. The depth attempt had
-displayed gain 1.0. Tests also caught a brief posture excursion on a depth
-attempt, an intersample display blank and a calibration revision between
-attempts. Physical wearer evidence remains pending.
+0.12 spans of false settled movement on the display. The depth-only and
+combined attempts both had displayed gain 1.0. Subtracting the posture-only
+step reduced the combined gain to 0.50 and exposed an interaction error of
+−0.12 spans. Tests rejected an opposite lean of the same size, changed
+starting levels, mismatched depth, display dropout and a new calibration.
+Physical wearer evidence remains pending.
 
 ### Separate fast and sustained Polar errors
 

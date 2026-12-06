@@ -284,6 +284,18 @@ to link the two attempts by ID and record independent two-axis posture on
 the same clock. Qualify the posture gap, stable-angle and moved-angle
 thresholds with the actual instruments before scoring.
 
+Add a combined depth-and-posture attempt to test whether a deliberate
+breath change remains visible during the lean. Schedule it under the same
+comparison ID. Match starting levels, the signed two-axis posture change
+and the signed Vernier depth change to the isolated observations. Review
+airflow for a deliberate breath during the combined attempt. Report the
+raw gain, direction and settled height against Vernier. Also subtract the
+posture-only step from each source before comparing how much of the
+deliberate change remains. Compare the resulting step error to the
+depth-only step error. Keep unmatched, unreviewed and unavailable
+attempts in the accounting. Use the separate airflow-verified hold scoring
+for claims about four uninterrupted seconds.
+
 ### Wearer-directed scoring
 
 Evaluate signed Pearson correlation and phase locking against the original
