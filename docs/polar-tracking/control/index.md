@@ -4282,6 +4282,29 @@ In a software test, Polar retained the full separation (gain 1.00), while
 clipping at the screen edges reduced the displayed gain to 0.714.
 [Score a wearer-directed recording](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-a-wearer-directed-recording)
 
+### Can Polar keep up with recorded fast breaths and holds?
+
+**Plain language.** We drove a virtual Polar mount with chest-belt
+recordings from 12 people. The best prediction reached **r = 0.698**
+during fast breathing, even with exact transfer from belt to mount. A
+short average's typical error in the fourth annotated second was
+**0.009 setup spans**. A band-pass filter's error was **0.594 spans**
+even with phase locking of **0.921** during fast breaths.
+
+**Technical calculation.** At modeled 200 Hz with variable packet delay,
+the last-30-ms average gave r = 0.580 and phase locking of 0.958. Fixed
+20 ms delivery delay raised r to 0.712, and a shorter modeled packet
+raised it to 0.798 at the same delay. A confirmed 150 ms lead with
+variable delay recovered 71% of rises and 75% of falls. In the actual
+Polar–Vernier pilots at 100 Hz, that lead reached
+**r = 0.462** on the reserved trials and vibration-corrected tilt reached
+**r = 0.778**. The virtual test uses 23 annotated fast bouts and 24
+annotated holds. The external archive's hold times were derived from the
+belt rate, and it includes no measured Polar acceleration or independent
+airflow.
+
+**Sources.** [Original chest-belt recordings](https://doi.org/10.58032/AGH/EGVPXQ) · [Benchmark methods and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-recorded-fast-breathing-and-holds-through-the-h10-tracker)
+
 ### Can airflow alone verify that a held level stayed steady?
 
 **Plain language.** Most of the four-second windows with quiet airflow

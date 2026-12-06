@@ -8369,3 +8369,64 @@ zero qualifying windows on its assigned-side four-second grid. The
 archive supplies no independent airflow or confirmed voluntary holds.
 Keep the physical test on a verified shared clock with independent airflow
 and recorded H10 motion. [Study recording protocol](../preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+
+### Replay recorded fast breathing and holds through the H10 tracker
+
+Get the 24 `RR_Belt_*.csv` files and `03_protocol-phases.csv` from the
+[AGH contactless respiration archive](https://doi.org/10.58032/AGH/EGVPXQ).
+Use the raw resistance column on its 15.625 Hz clock. The study inferred
+fast-breathing and apnea intervals from the belt’s derived respiratory
+rate. One session had no qualifying fast bout and contributes only to
+the hold comparison. The archive has no accelerometer or independent
+airflow recording and cannot establish the physiological onset of a hold.
+
+```powershell
+uv run --script analysis/benchmark_archived_belt_holds.py <archive-folder>
+```
+
+Fix each input's scale with the 5th and 95th percentiles of resistance
+in the first 30 seconds. Drive an ideal 15 mm radius rotor so one setup
+span represents 2 mm of travel. Interpolate the known mechanical input
+onto the simulation clock and quantize gravity to 1 mg. Run the existing
+Polar tracker at 10 Hz with 36 samples per packet at modeled 100 and 200 Hz
+and three packet starting offsets. Impose repeatable receipt delays of
+20, 70, 160, 60 and 30 ms. Use only packets available when the tracker
+emits a level. Score at the original belt times with no shift. This tests
+packet timing and processing with exact mechanical transfer. It leaves
+out mount error, electronic noise and user interaction. The resistance
+normalization defines the simulated movement and does not change how a
+physical H10 is calibrated.
+
+For fast breathing report signed Pearson r, phase locking and absolute
+phase lag, depth agreement, rise and fall gain, and peak and trough error.
+For holds report the 95th-percentile absolute height error in the first
+and fourth annotated seconds and seconds 10–14. Take the median within
+each wearer across packet starting offsets and sessions, then across wearers.
+One of 12 wearers had no complete eligible cycles in the fast segment,
+so 11 contribute to cycle metrics. All 12 contribute to correlation and
+hold height. Later hold levels were outside the setup range in 8 of 24
+sessions. Their raw belt signal had a median 5th–95th range of 0.014 setup
+spans in seconds 10–14.
+
+| Virtual 200 Hz readout | Fast breathing r | Phase locking | Rise / fall gain | Fourth-second error, spans | Seconds 10–14 error, spans |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Last 30 ms mean | 0.580 | 0.958 | 0.432 / 0.430 | 0.009 | 0.009 |
+| Short lead | 0.698 | 0.913 | 0.650 / 0.642 | 0.009 | 0.010 |
+| Confirmed 150 ms lead | 0.697 | 0.941 | 0.708 / 0.750 | 0.009 | 0.011 |
+| Causal 0.05–1.5 Hz band-pass of 60 ms mean | −0.089 | 0.921 | −0.041 / −0.066 | 0.594 | 0.520 |
+
+The fast reference median was 37.7 breaths/min. In the 30 ms average,
+fixed 20 ms delivery delay with the same 36-sample packets raised r from
+0.580 to 0.712. With the delay held at 20 ms, shortening the packet to
+20 samples raised r to 0.798. These are transport controls. They do not
+establish that physical H10 firmware can shorten its packets. With the
+original delay variation, the short lead reduced the median absolute
+phase offset from 44.6° to 33.8°, while the confirmed 150 ms lead reduced
+it to 24.5°.
+
+In the original two Polar–Vernier pilots, the confirmed 150 ms lead reached
+r = 0.462 on the 24 reserved trials. The 60 ms average scored 0.537 and
+vibration-corrected tilt 0.778. The external replay uses an ideal virtual
+rotor at a higher sample rate and the raw belt as input. Keep the primary
+comparison on a shared Polar–Vernier clock with the wearer seeing Polar
+feedback and airflow recorded separately.
