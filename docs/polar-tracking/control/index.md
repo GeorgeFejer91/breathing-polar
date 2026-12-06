@@ -2094,6 +2094,28 @@ recordings.
 
 **Sources.** [Record and score the matched pair](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-and-score-a-matched-posture-and-depth-pair) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#matched-posture-and-depth-check)
 
+### How precisely must the test measure a return to posture?
+
+**Plain language.** A tiny lean can change the lower-chest Polar
+reading while the wearer keeps breathing height steady. Before using
+an independent angle sensor to judge a return, check that it can
+resolve shifts smaller than the ones that would move the feedback.
+In a generated example with a **0.10°** true posture allowance,
+the angle check left **0.07°** as the largest acceptable measured
+difference. A sensor rounded to **1°** failed even though it appeared
+steady through all the small fixture shifts.
+
+**Technical calculation.** Set the modeled angular allowance to one
+tenth of the Polar setup tilt span. Check four-second stationary
+periods with known forward and sideways angles in both directions.
+Bound the relative error from the native sample residuals and the
+fixture's angle uncertainty. Subtract this bound from the allowance
+and require coverage through both edges of each window. This check
+uses the independent angle stream for evaluation. The feedback
+continues to use Polar alone. The examples use generated recordings.
+
+**Sources.** [Fixture procedure and example](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#qualify-the-independent-angle-reference-for-lower-chest-holds) · [Lower-site posture sensitivity](#how-much-tilt-can-the-lower-site-readout-tolerate)
+
 ### Can smoothing steady the trace and preserve voluntary changes?
 
 **Plain language.** We tried smoothing the incoming Polar readings, smoothing the displayed height, and reducing the timing correction when two successive tilt changes pointed in different directions. Each method still lets a maintained tilt settle at its own level. On the later pilot intervals, none of the alternatives below made Polar steady when Vernier was low and steady. Stronger smoothing also made a small commanded change appear later in simulation.

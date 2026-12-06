@@ -11780,6 +11780,59 @@ generated display logged clipping and recovered about 86% of that
 separation. The physical comparison awaits synchronized wearer recordings.
 [Replay documentation](../docs/polar-tracking/control/index.md#does-polar-return-to-the-same-height-after-a-lean)
 
+### Qualify the independent angle reference for lower-chest holds
+
+Before scoring a return to the setup posture, attach the independent
+angle sensor to a rigid fixture with separately measured angles. Use
+the posture reference's actual acquisition settings, axis orientation
+and stream source ID. Record the two native degree channels under
+`WearerPostureReference` in LabRecorder. Capture at least four seconds
+at each settled angle, starting and ending at neutral. Check both
+directions on each axis at least as far as the allowed true angle
+change. Include the larger angles and combined directions planned for
+the wearer block. Keep the fixture readings and limits independent of
+the measured output.
+
+Use the lower-site `calibrations["120"]` entry in the Polar setup JSON.
+Subtract `low_angle` from `high_angle` and convert radians to degrees
+for the setup tilt span. A rotation in the breathing plane equal to
+one tenth of that span would move the ideal lower-site output by
+0.10 setup spans even if breathing height stayed constant. Use that
+modeled angular allowance as the starting budget.
+
+Create a JSON object with a `dwells` list. For each pose give
+`start_s`, `end_s`, `forward_deg` and `lateral_deg`. Times are
+on the corrected LabRecorder clock, and angles are expressed relative
+to the fixture's initial neutral orientation. The first and last
+fixture angles are both `[0, 0]`. Supply the independently established
+maximum two-axis fixture angle error per pose in degrees. The values in
+this command illustrate a generated recording.
+
+```powershell
+python analysis/check_posture_reference.py fixture.xdf fixture-dwells.json --posture-source-id angle --setup-tilt-span-deg 1.0 --fixture-angle-error-deg 0.005 --max-gap-s 0.06 --clock-tolerance-s 0.005
+```
+
+For each covered dwell subtract the fixture angle from each native
+reading. Take each axis's range across all residuals and use the
+diagonal of that bounding rectangle. This covers the observed error
+between any two angles and cancels a fixed origin offset. Add twice
+the fixture's per-pose uncertainty. The resulting bound consumes part
+of the posture budget. Use the reported `max_measured_stable_posture_deg`
+or a stricter value as `--stable-posture-deg` for the lower-site return
+block. Record the actual fixture report with the session. For an
+excursion claim, verify the planned movement is within the fixture's
+tested angles and exceeds the minimum true movement by that error
+bound. The check concerns steady angles on a rigid fixture and leaves
+attachment motion and timing during a real excursion to separate
+wearer evidence.
+
+The generated XDF with 0.02° of observed relative error and 0.005°
+fixture uncertainty per pose left a measured allowance of **0.07°**
+from a **0.10°** budget. The check rejected 1° rounding on ±0.25° poses
+and dwells with gaps at the start, inside or at the end. No physical
+angle instrument was qualified by these generated recordings.
+[Published verification summary](../docs/polar-tracking/control/index.md#how-precisely-must-the-test-measure-a-return-to-posture)
+
 ### Separate fast and sustained Polar errors
 
 ```powershell

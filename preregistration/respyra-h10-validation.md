@@ -309,6 +309,13 @@ levels while blinded to Polar. Score absolute height, steadiness and the
 recovery of high-to-low separation on the emitted and displayed outputs.
 [Return marker, review and scoring procedure](../analysis/README.md#score-holds-after-returning-to-the-starting-posture)
 
+For the lower-chest tilt comparison, derive the angular allowance
+from each wearer's frozen Polar setup span. Reserve part of it for
+the independent reference's measured relative-angle error. Use the
+[fixture procedure](../analysis/README.md#qualify-the-independent-angle-reference-for-lower-chest-holds)
+to document coverage and determine which return attempts the angle
+reference can resolve.
+
 ### Wearer-directed scoring
 
 Evaluate signed Pearson correlation and phase locking against the original
