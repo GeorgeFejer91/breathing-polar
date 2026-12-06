@@ -1821,14 +1821,15 @@ The per-block `signed_plateau_contrast` compares how far apart the user
 held the display after inhaling and after exhaling. Mark hold events
 `high` and `low`, optionally numbered as `high-1` and `low-2`. For each
 airflow-verified hold lasting at least four seconds, use the median level
-from the chosen settling time to the four-second mark. Each bout counts
-once toward its state’s median. Subtract the low median from the high
-median, then divide each output’s separation by the concurrent Vernier
-separation. Inspect each state’s 5th–95th percentile motion range and
-coverage alongside that gain. An absent state, incomplete continuous
-coverage, overlapping windows or inadequate positive belt separation
-leaves the gain undefined with a reason. The report scores the actual
-display separately from the emitted Polar level so clipping stays visible.
+from the chosen settling time until just before the four-second mark.
+Each bout counts once toward its state’s median. Subtract the low median
+from the high median, then divide each output’s separation by the
+concurrent Vernier separation. Inspect each state’s 5th–95th percentile
+motion range and coverage alongside that gain. An absent state,
+incomplete continuous coverage, overlapping windows or inadequate
+positive belt separation leaves the gain undefined with a reason. The
+report scores the actual display separately from the emitted Polar level
+so clipping stays visible.
 
 Set `score_cycles` for free or otherwise cyclic segments. The scorer
 interpolates phase from trough to peak to trough independently in each
@@ -1838,6 +1839,34 @@ locking and mean phase difference together, phase support, peak and
 trough error, cycle count and median pace. Compare successive
 wearer-chosen pace blocks directly. This scoring needs no metronome
 template. [Respiratory phase from waveform landmarks](https://journals.plos.org/ploscompbiol/article?id=10.1371%2Fjournal.pcbi.1014672)
+
+`cycle_depth` scores how much each output moved between the Vernier
+troughs and peak. It reports complete-cycle count, signed depth
+association, depth error, direction counts and median gain for rises
+and falls. A blank or stale native output breaks phase and depth
+coverage even if it falls entirely between two Vernier ticks. In a
+six-cycle test with identical input waveforms, a single blank display
+frame reduced complete depth coverage to five cycles. The sampled
+waveform correlation stayed at r = 1.000.
+
+#### Score movement beyond the setup anchors
+
+Mark a rise or fall that starts with the wearer already past a setup
+anchor as its own transition. The `beyond_setup` result requires
+continuous Vernier coverage. It considers runs of at least three
+observations at or above the high anchor (1) or at or below the low
+anchor (0), with a net change of at least `--min-excursion`. For each
+run it reports signed gain from first to last observation, output level
+at the more extreme endpoint, and the number of clipped display frames.
+Missing or stale native output leaves the gain undefined. The scorer
+reports emitted Polar level and screen position separately on the same clock.
+
+In a known-input test using the live meter mapping with bounds of
+−0.2 and 1.2 setup spans, the clipped display reached r = 0.987 for the
+whole trace. It showed zero gain for each additional 0.40-span change
+starting at the bounds. With a 1.5-span compression margin, the same
+changes had **79% displayed gain** in both directions. The input to
+both meters followed the simulated Vernier exactly.
 
 #### Score changes in uncued pace
 

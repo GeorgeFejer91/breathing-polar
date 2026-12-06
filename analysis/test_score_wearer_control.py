@@ -1,5 +1,5 @@
-import csv
 import copy
+import csv
 import json
 import subprocess
 import sys
@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from polar_control_display import DisplayScale
 from score_wearer_control import cycle_score, observed_at, score, transition, waveform
 
 
@@ -239,6 +240,146 @@ class WearerControlTest(unittest.TestCase):
         )
         self.assertEqual(
             transition(time, reference, np.zeros(len(time)), 0.1)["outcome"], "missed"
+        )
+
+    def test_beyond_setup_distinguishes_a_cap_from_reduced_visual_motion(self):
+        time = np.arange(121) / 10
+        reference = np.interp(
+            time, [0, 2, 4, 8, 10, 12], [0.4, 1.2, 1.6, 0.6, -0.2, -0.6]
+        )
+        linear = DisplayScale(-0.2, 1.2, 0.2, mapping="clip")
+        soft = DisplayScale(
+            -0.2, 1.2, 0.2, mapping="compressed", outer_margin_spans=1.5
+        )
+        block = {
+            "name": "outer attempts",
+            "condition": "synthetic",
+            "start_s": 0.0,
+            "end_s": 12.0,
+            "events": [
+                {"kind": "transition", "label": "rise", "start_s": 2, "end_s": 4},
+                {"kind": "transition", "label": "fall", "start_s": 10, "end_s": 12},
+            ],
+        }
+
+        def result(scale):
+            frames = [
+                scale.frame(value, tick, tick)
+                for value, tick in zip(reference, time, strict=True)
+            ]
+            samples = {
+                "vernier": stream(time, reference),
+                "polar": stream(time, reference),
+                "display": stream(
+                    time,
+                    [frame.level for frame in frames],
+                    [frame.clipped for frame in frames],
+                ),
+            }
+            return score(samples, [block], settle=0.5, max_age=0.2, min_excursion=0.10)[
+                "blocks"
+            ][0]
+
+        capped = result(linear)
+        compressed = result(soft)
+        self.assertGreater(capped["waveforms"]["display"]["signed_r"], 0.9)
+        for i, side in enumerate(("high", "low")):
+            phase = capped["events"][i]["beyond_setup"]
+            self.assertTrue(phase["reference_complete"])
+            (change,) = phase["changes"]
+            self.assertEqual(change["side"], side)
+            self.assertAlmostEqual(change["outputs"]["polar"]["signed_gain"], 1)
+            self.assertAlmostEqual(change["outputs"]["display"]["signed_gain"], 0)
+            self.assertTrue(
+                change["outputs"]["display"]["crossed_anchor_at_reference_extreme"]
+            )
+            self.assertGreater(change["outputs"]["display"]["logged_clipped_frames"], 0)
+            outer_display = compressed["events"][i]["beyond_setup"]["changes"][0][
+                "outputs"
+            ]["display"]
+            self.assertAlmostEqual(outer_display["signed_gain"], 1 / (1 + 0.4 / 1.5))
+            self.assertTrue(outer_display["crossed_anchor_at_reference_extreme"])
+            self.assertEqual(outer_display["logged_clipped_frames"], 0)
+
+    def test_phase_and_depth_use_native_continuity_even_between_reference_ticks(self):
+        def breath(time):
+            return 0.5 - 0.4 * np.cos(2 * np.pi * time / 5)
+
+        time = np.arange(401) / 10
+        native_time = np.arange(2001) / 50
+        reference = breath(time)
+        polar = breath(native_time)
+        display = polar.copy()
+        display[603] = np.nan  # 12.06 s, between the Vernier observations
+        samples = {
+            "vernier": stream(time, reference),
+            "polar": stream(native_time, polar),
+            "display": stream(native_time, display),
+        }
+        block = {
+            "name": "cycles",
+            "condition": "synthetic",
+            "start_s": 0,
+            "end_s": 40,
+            "score_cycles": True,
+        }
+        report = score(samples, [block], settle=0.5, max_age=0.2, min_excursion=0.1)[
+            "blocks"
+        ][0]["waveforms"]
+        continuous, with_blank = report["polar"], report["display"]
+        self.assertEqual(continuous["matched_samples"], with_blank["matched_samples"])
+        self.assertEqual(
+            continuous["cycle_scoring"]["reference_cycles"],
+            with_blank["cycle_scoring"]["reference_cycles"],
+        )
+        self.assertLess(
+            with_blank["cycle_scoring"]["phase_coverage"],
+            continuous["cycle_scoring"]["phase_coverage"],
+        )
+        self.assertEqual(
+            continuous["cycle_depth"]["complete_cycles"]
+            - with_blank["cycle_depth"]["complete_cycles"],
+            1,
+        )
+        self.assertAlmostEqual(with_blank["cycle_depth"]["median_rise_gain"], 1)
+
+    def test_release_sample_at_four_seconds_does_not_invalidate_the_hold(self):
+        time = np.arange(151) / 10
+        values = np.where(time < 5, 1.0, 0.0)
+        scored = values.copy()
+        scored[50] = np.nan
+        samples = {
+            "vernier": stream(time, values),
+            "polar": stream(time, scored),
+            "display": stream(time, scored),
+        }
+        events = [
+            {
+                "kind": "hold",
+                "label": state,
+                "start_s": start,
+                "end_s": start + 4,
+                "airflow_verified": True,
+            }
+            for state, start in (("high", 1), ("low", 6))
+        ]
+        block = {
+            "name": "deliberate holds",
+            "condition": "synthetic",
+            "start_s": 0,
+            "end_s": 15,
+            "events": events,
+        }
+        result = score(samples, [block], settle=0.5, max_age=0.2, min_excursion=0.10)[
+            "blocks"
+        ][0]
+        self.assertEqual(
+            result["signed_plateau_contrast"]["sources"]["display"]["signed_gain"], 1
+        )
+        self.assertTrue(
+            result["events"][0]["four_second_windows"]["last_second"]["outputs"][
+                "display"
+            ]["complete"]
         )
 
     def test_phase_and_pace_cover_only_observed_cycles_and_keep_reference_support(self):

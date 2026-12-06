@@ -99,11 +99,14 @@ def waveform(reference, estimate):
     }
 
 
-def cycle_intervals(time, waveform, min_excursion, max_gap):
+def cycle_intervals(time, waveform, min_excursion, max_gap, *, between=None):
     """Find complete trough–peak–trough cycles within continuous observations."""
     cycles = []
     good = np.flatnonzero(np.isfinite(waveform))
-    cuts = np.flatnonzero((np.diff(good) != 1) | (np.diff(time[good]) > max_gap)) + 1
+    broken = (np.diff(good) != 1) | (np.diff(time[good]) > max_gap)
+    if between is not None:
+        broken |= ~between[good[1:] - 1]
+    cuts = np.flatnonzero(broken) + 1
     for region in np.split(good, cuts):
         if len(region) < 3:
             continue
@@ -117,10 +120,12 @@ def cycle_intervals(time, waveform, min_excursion, max_gap):
     return np.asarray(cycles, dtype=int).reshape(-1, 3)
 
 
-def cycle_landmarks(time, waveform, min_excursion, max_gap):
+def cycle_landmarks(time, waveform, min_excursion, max_gap, *, between=None):
     """Derive phase only inside full trough–peak–trough cycles."""
     phase = np.full(len(time), np.nan)
-    troughs, peaks, ends = cycle_intervals(time, waveform, min_excursion, max_gap).T
+    troughs, peaks, ends = cycle_intervals(
+        time, waveform, min_excursion, max_gap, between=between
+    ).T
     for left, peak, right in zip(troughs, peaks, ends, strict=True):
         phase[left : right + 1] = np.interp(
             time[left : right + 1], time[[left, peak, right]], [0, np.pi, 2 * np.pi]
@@ -128,12 +133,16 @@ def cycle_landmarks(time, waveform, min_excursion, max_gap):
     return phase, (time[ends] - time[troughs]).tolist(), peaks, troughs
 
 
-def cycle_score(time, reference, estimate, min_excursion, *, max_gap=REFERENCE_GAP_S):
+def cycle_score(
+    time, reference, estimate, min_excursion, *, max_gap=REFERENCE_GAP_S, between=None
+):
     """Pair independent phase estimates on the original clock without filling gaps."""
     ref_phase, ref_periods, peaks, troughs = cycle_landmarks(
         time, reference, min_excursion, max_gap
     )
-    phase, periods, _, _ = cycle_landmarks(time, estimate, min_excursion, max_gap)
+    phase, periods, _, _ = cycle_landmarks(
+        time, estimate, min_excursion, max_gap, between=between
+    )
     valid_ref = np.isfinite(ref_phase)
     common = valid_ref & np.isfinite(phase)
     mean_angle = (
@@ -164,7 +173,7 @@ def cycle_score(time, reference, estimate, min_excursion, *, max_gap=REFERENCE_G
     }
 
 
-def cycle_depth_agreement(reference, estimate, cycles, min_excursion):
+def cycle_depth_agreement(reference, estimate, cycles, min_excursion, *, between=None):
     """Measure signed rises and falls between Vernier turns with complete coverage."""
     left, peak, right = cycles.T
     expected = np.column_stack(
@@ -174,6 +183,7 @@ def cycle_depth_agreement(reference, estimate, cycles, min_excursion):
     covered = np.array(
         [
             np.isfinite(estimate[a : b + 1]).all()
+            and (between is None or between[a:b].all())
             for a, b in zip(left, right, strict=True)
         ],
         dtype=bool,
@@ -192,6 +202,8 @@ def cycle_depth_agreement(reference, estimate, cycles, min_excursion):
         "complete_cycles": int(matched.sum()),
         "signed_depth_r": depth["signed_r"],
         "depth_rmse": depth["level_rmse"],
+        "rises_same_direction": int((level[:, 0] > 0).sum()),
+        "falls_same_direction": int((level[:, 1] > 0).sum()),
         "median_rise_gain": median_gain[0],
         "median_fall_gain": median_gain[1],
     }
@@ -413,6 +425,66 @@ def reference_complete(time, reference, start, end):
     )
 
 
+def beyond_setup(time, reference, samples, output, start, end, max_age, min_excursion):
+    complete = reference_complete(time, reference, start, end)
+    changes = []
+    if not complete:
+        return {"reference_complete": False, "changes": changes}
+
+    for side, anchor, sign in (("low", 0.0, -1), ("high", 1.0, 1)):
+        outside = np.flatnonzero(sign * (reference - anchor) >= -FLOAT_TOLERANCE)
+        cuts = np.flatnonzero(np.diff(outside) != 1) + 1
+        for region in np.split(outside, cuts):
+            if len(region) < 3:
+                continue
+            first, last = region[[0, -1]]
+            change = reference[last] - reference[first]
+            if abs(change) < min_excursion - FLOAT_TOLERANCE:
+                continue
+            begin, finish = float(time[first]), float(time[last])
+            extreme = last if sign * change > 0 else first
+            responses = {}
+            for name, estimate in output.items():
+                raw = samples[name]
+                available = continuous_output(raw, begin, finish, max_age) and bool(
+                    np.isfinite(estimate[region]).all()
+                )
+                response = {
+                    "continuous": available,
+                    "signed_gain": float((estimate[last] - estimate[first]) / change)
+                    if available
+                    else None,
+                    "level_at_reference_extreme": float(estimate[extreme])
+                    if available
+                    else None,
+                    "crossed_anchor_at_reference_extreme": bool(
+                        sign * (estimate[extreme] - anchor) > FLOAT_TOLERANCE
+                    )
+                    if available
+                    else None,
+                }
+                if name == "display":
+                    before, stop = np.searchsorted(
+                        raw[:, 0], (begin, finish), side="right"
+                    )
+                    response["logged_clipped_frames"] = int(
+                        np.count_nonzero(raw[max(0, before - 1) : stop, 2])
+                    )
+                responses[name] = response
+            changes.append(
+                {
+                    "side": side,
+                    "direction": "rise" if change > 0 else "fall",
+                    "start_s": begin,
+                    "end_s": finish,
+                    "reference_change": float(change),
+                    "reference_extreme": float(reference[extreme]),
+                    "outputs": responses,
+                }
+            )
+    return {"reference_complete": True, "changes": changes}
+
+
 def hold_seconds(start, time, reference, output, samples, max_age):
     """Score the first and fourth seconds without including the following movement."""
     windows = {}
@@ -500,7 +572,8 @@ def signed_plateau_contrast(
         end = begin + SIGNED_HOLD_S
         start = min(begin + settle, end)
         row.update(window_start_s=start, window_end_s=end)
-        selected = (time >= start - FLOAT_TOLERANCE) & (time <= end + FLOAT_TOLERANCE)
+        first, stop = np.searchsorted(time, (start, end))
+        selected = slice(first, stop)
         clock, ref = time[selected], reference[selected]
         complete = reference_complete(clock, ref, start, end)
         row["status"] = "eligible"
@@ -511,7 +584,9 @@ def signed_plateau_contrast(
             covered = bool(
                 complete
                 and np.isfinite(values).all()
-                and continuous_output(samples[name], start, end, max_age)
+                and continuous_output(
+                    samples[name], start, end, max_age, include_end=False
+                )
             )
             row[name] = plateau_reading(values, covered)
 
@@ -844,9 +919,11 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             result["rest_gain_calibration_revision"] = int(revision[first])
         score_cycles = block.get("score_cycles", False)
         if score_cycles:
+            cycle_time = time[within]
             reference_cycles = cycle_intervals(
-                time[within], reference[within], min_excursion, REFERENCE_GAP_S
+                cycle_time, reference[within], min_excursion, REFERENCE_GAP_S
             )
+            native_support = {}
         for source, estimate in output.items():
             values = estimate[within]
             summary = waveform(reference[within], values)
@@ -863,11 +940,30 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             if source == "display":
                 summary["logged_clipped_frames"] = int(np.count_nonzero(logged[:, 2]))
             if score_cycles:
+                # A blank or stale native output between Vernier ticks also breaks the cycle.
+                between = native_support[source] = np.array(
+                    [
+                        continuous_output(raw, start, end, max_age)
+                        for start, end in pairwise(cycle_time)
+                    ],
+                    dtype=bool,
+                )
                 cycles = summary["cycle_scoring"] = cycle_score(
-                    time[within], reference[within], values, min_excursion
+                    cycle_time,
+                    reference[within],
+                    values,
+                    min_excursion,
+                    between=between,
+                )
+                summary["cycle_depth"] = cycle_depth_agreement(
+                    reference[within],
+                    values,
+                    reference_cycles,
+                    min_excursion,
+                    between=between,
                 )
                 cycles["pace_changes"] = native_pace_changes(
-                    time[within], reference_cycles, logged, min_excursion, max_age
+                    cycle_time, reference_cycles, logged, min_excursion, max_age
                 )
             result["waveforms"][source] = summary
         if rotor_sources:
@@ -875,6 +971,10 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 source: output[source][within] for source in ("polar", *rotor_sources)
             }
             common = np.isfinite(list(levels.values())).all(axis=0)
+            if score_cycles:
+                shared_support = np.all(
+                    [native_support[source] for source in levels], axis=0
+                )
             paired_reference = reference[within]
             matched = result["common_rotor_waveforms"] = {}
             for source, values in levels.items():
@@ -882,13 +982,18 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                 matched[source] = waveform(paired_reference, on_shared_ticks)
                 if score_cycles:
                     matched[source]["cycle_scoring"] = cycle_score(
-                        time[within], paired_reference, on_shared_ticks, min_excursion
+                        cycle_time,
+                        paired_reference,
+                        on_shared_ticks,
+                        min_excursion,
+                        between=shared_support,
                     )
                     matched[source]["cycle_depth"] = cycle_depth_agreement(
                         paired_reference,
                         on_shared_ticks,
                         reference_cycles,
                         min_excursion,
+                        between=shared_support,
                     )
         for event in block.get("events", []):
             event_bounds, selected = interval(event, time, bounds)
@@ -914,6 +1019,15 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             elif kind == "transition":
                 detail["after_hold"] = event.get("after_hold", False)
                 summarize = partial(transition, min_excursion=min_excursion)
+                detail["beyond_setup"] = beyond_setup(
+                    time[selected],
+                    reference[selected],
+                    samples,
+                    {name: values[selected] for name, values in output.items()},
+                    *event_bounds,
+                    max_age,
+                    min_excursion,
+                )
             else:
                 raise ValueError(f"Unknown event kind {kind!r}")
             detail["outputs"] = {

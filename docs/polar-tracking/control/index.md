@@ -837,6 +837,27 @@ and the original sensor output separately.
 
 **Sources.** [Meter mapping and participant display](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_control_display.py) · [Archived signals on both meter scales](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_display_range.py) · [Plotted samples](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/plot_display_range.py)
 
+### Does feedback keep moving beyond the setup levels?
+
+**Plain language.** Suppose someone is already above their setup level
+and breathes in a little more. The dot should still rise. We tested the
+live meter with a simulated input that copied Vernier exactly. A clipped
+dot followed the overall waveform with **r = 0.987**, yet stayed still
+during both extra movements near the limits. The compressed dot showed
+**79%** of each extra movement. This test isolates what the screen does
+with the signal it receives.
+
+**Technical calculation.** Start each extra change at a simulated
+meter bound of −0.2 or 1.2 and move another 0.40 setup spans. Divide the
+emitted or displayed change by the measured Vernier change at the same
+times. The mapper with a 1.5-span outer margin moved another 0.316 spans
+in each direction. The scorer also checks native output continuity. One
+blank frame between Vernier ticks reduced complete depth coverage from
+six cycles to five in a separate simulation with r = 1.000. Wearer tests
+with concurrent Vernier and independent airflow are still pending.
+
+**Sources.** [Scoring instructions and test inputs](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-movement-beyond-the-setup-anchors) · [Wearer-control scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/score_wearer_control.py)
+
 ### Can finer motion history improve feedback?
 
 **Plain language.** The H10 delivers many measurements together. By the
