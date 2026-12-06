@@ -8430,3 +8430,47 @@ vibration-corrected tilt 0.778. The external replay uses an ideal virtual
 rotor at a higher sample rate and the raw belt as input. Keep the primary
 comparison on a shared Polar–Vernier clock with the wearer seeing Polar
 feedback and airflow recorded separately.
+
+### Test a timing advance that preserves held height
+
+```powershell
+uv run --script analysis/benchmark_bounded_timing_filter.py
+```
+
+On each 10 Hz tick, add a weighted sum of differences between the
+newest level and levels 0.1, 0.2, 0.4, 0.8 and 1.2 seconds earlier.
+Choose the weights in advance by least squares over 0–0.65 Hz with
+a penalty for corrections in 1.2–4.8 Hz. Fit target advances of
+120 and 240 ms while keeping weights nonnegative and their sum at
+or below 0.10 or 0.25. For an isolated input step, the weight sum
+limits temporary overshoot to the same fraction of the step size.
+The output can continue past the setup range. A steady input gives
+zero correction after the finite history fills. Restart with the
+next available level after a blank. The achieved low-frequency
+advances were 40–73 ms. No subject data enter the filter design.
+[Finite-history predictor design](https://eurasip.org/Proceedings/Eusipco/2002/articles/paper118.pdf)
+
+The predictor test used the original Polar-only setup and applied
+the new correction to either vibration-corrected tilt or a 60 ms
+terminal average. Score against Vernier at recorded times. The 20
+chronologically earlier trials selected the unmodified vibration
+readout under the existing development criteria. Across the 24
+reserved trials, the timing variants gave the following results.
+
+| Readout | Signed r | PLV | Peak / trough MAE, spans | Recovered uncued pace changes |
+| --- | ---: | ---: | ---: | ---: |
+| Vibration-corrected tilt | 0.7777 | 0.9328 | 0.367 / 0.323 | 2 of 65 |
+| Vibration-corrected tilt with 10% step allowance | 0.7768 | 0.9314 | 0.371 / 0.321 | 2 of 65 |
+| Vibration-corrected tilt with 25% allowance, 240 ms design | 0.7753 | 0.9305 | 0.375 / 0.320 | 2 of 65 |
+| 60 ms terminal average | 0.5371 | 0.8847 | 0.296 / 0.426 | 2 of 65 |
+| 60 ms terminal average with 25% allowance, 240 ms design | 0.5271 | 0.8802 | 0.303 / 0.419 | 0 of 65 |
+
+No variant passed both height and motion limits in the 12 low,
+quiet Vernier windows. In a separate known-input simulation of 360 ms
+packets with variable receipt delay, the 240 ms design with 25% allowed
+overshoot raised fast-breathing r from 0.619 to 0.714. PLV changed from
+0.977 to 0.922. Every design retained the full simulated high and low
+levels and both 0.06-span adjustments by the fourth second in the clean
+case. With 0.02-span Gaussian noise, the worst fourth-second absolute
+error rose from 0.034 to 0.040 spans with this design. Preserve the
+uncorrected readout for the physical wearer comparison.

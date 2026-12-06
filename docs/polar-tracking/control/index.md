@@ -1865,6 +1865,29 @@ Voluntary holds still need a wearer-directed recording.
 
 **Sources.** [Reproduce the timing and height limits](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-how-much-timing-can-repair-with-fixed-polar-heights) · [See the measured quiet windows in Data Replay](../../?plot=control&quiet=control_packet_coupling&quietZoom=1#quiet-window-replay)
 
+### Can a short timing correction preserve breath holds?
+
+**Plain language.** A small boost based on recent movement made the
+simulated feedback follow fast breaths more closely. Once the sensor
+level settled, the correction returned to zero and the display stayed
+at the measured height. On the real Polar recordings, the best
+corrected version went from **r = 0.778**
+to **r = 0.777** against Vernier and recovered the same two uncued pace
+changes out of 65. The original readout remains the comparator.
+
+**Technical calculation.** At 10 Hz, add weighted differences from up
+to 1.2 seconds of prior measurement. The weights limit overshoot after
+an isolated step to 10% or 25% of the step size. The steady gain stays
+at one. With modeled packet jitter and no sensor noise, the design with
+a 73 ms low-frequency advance raised fast-breathing r from
+**0.619 to 0.714**. Phase locking fell from 0.977 to 0.922. It recovered
+both 0.06-span adjustments on the
+simulated held levels by the fourth second. In the 24 reserved pilot
+trials, no tested setting improved r, and no setting passed both height
+and motion limits in the 12 low, quiet Vernier windows.
+
+**Sources.** [Reproduce the timing comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-timing-advance-that-preserves-held-height) · [Predictive finite-history filters](https://eurasip.org/Proceedings/Eusipco/2002/articles/paper118.pdf)
+
 ### Does sideways tilt need different timing from breath height?
 
 **Plain language.** We split Polar tilt into motion along the fitted
