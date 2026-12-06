@@ -1,8 +1,8 @@
 import unittest
 
 import numpy as np
-from benchmark_order_balanced_calibration import fit_anchors
 from benchmark_voluntary_anchors import posture_range_samples
+from polar_upright_calibration import fit_anchors
 
 
 def capture(level, forward=0, sideways=0):

@@ -1,0 +1,120 @@
+"""Frozen upright depth fits and optional Polar-only endpoint qualification."""
+
+import numpy as np
+from polar_voluntary_tracker import ThreeLevelCalibration, anchor_rows, direction
+
+LEVELS = (0, 0.5, 1)
+ORDERS = {
+    "same_order": (*LEVELS, *LEVELS),
+    "reversed_order": (*LEVELS, *reversed(LEVELS)),
+}
+DRIFT_TOLERANCE = 0.065
+ENDPOINT_FITS = ("drift", "pooled", "first", "second")
+
+
+def unit_capture(capture):
+    rows = anchor_rows(capture)
+    norms = np.linalg.norm(rows, axis=1, keepdims=True)
+    if np.any(norms <= 1e-8):
+        raise ValueError("An upright mark needs a valid gravity direction")
+    return rows / norms
+
+
+def endpoint_error(calibration, rows):
+    levels = [np.median(calibration.levels(capture)) for capture in rows]
+    return float(np.max(np.abs(levels - np.array([0, 1]))))
+
+
+def choose_endpoint_fit(checks, attempts, final_time, drift):
+    times, captures = zip(*checks, strict=True)
+    try:
+        rows = [unit_capture(capture) for capture in captures]
+    except ValueError:
+        return "unqualified"
+    errors = {}
+    for name, calibration in attempts.items():
+        observations = (
+            [
+                capture + (final_time - time) * drift
+                for time, capture in zip(times, rows, strict=True)
+            ]
+            if name == "drift"
+            else rows
+        )
+        error = endpoint_error(calibration, observations)
+        if error <= DRIFT_TOLERANCE:
+            errors[name] = error
+    return min(errors, key=errors.get) if errors else "unqualified"
+
+
+def fit_anchors(
+    order, times, captures, final_time, final_middle, *, endpoint_checks=None
+):
+    pairs = [np.flatnonzero(np.asarray(order) == level) for level in LEVELS]
+    unit_rows = [unit_capture(rows) for rows in captures]
+    points = np.array([np.median(rows, axis=0) for rows in unit_rows])
+    final_middle = anchor_rows(final_middle)
+    times = np.asarray(times)
+
+    def fitted(correction, take=slice(None)):
+        low, high = (
+            np.vstack([unit_rows[i] + correction[i] for i in pair[take]])
+            for pair in (pairs[0], pairs[2])
+        )
+        try:
+            return ThreeLevelCalibration.fit(low, final_middle, high)
+        except ValueError:
+            return None
+
+    no_correction = np.zeros_like(points)
+    pooled = fitted(no_correction)
+    first, last = np.asarray(pairs).T
+    elapsed = times[last] - times[first]
+    moved = points[last] - points[first]
+    drift = elapsed @ moved / (elapsed @ elapsed)
+    residual = np.linalg.norm(moved - elapsed[:, None] * drift, axis=1)
+    breath_span = np.linalg.norm(
+        points[pairs[2]].mean(axis=0) - points[pairs[0]].mean(axis=0)
+    )
+    tolerance = DRIFT_TOLERANCE * breath_span
+    checked = pooled
+    pairs_agree = bool(residual.max() <= tolerance)
+    adjustment = (final_time - times)[:, None] * drift
+    if pairs_agree:
+        corrected = fitted(adjustment)
+        if corrected is None:
+            pairs_agree = False
+        else:
+            checked = corrected
+
+    neutral = direction(np.median(final_middle, axis=0))
+    middle_pair = points[pairs[1]]
+    predicted = (middle_pair + adjustment[pairs[1]]).mean(axis=0)
+    final_agrees = pairs_agree and bool(
+        np.linalg.norm(predicted - neutral) <= tolerance
+    )
+    final_check = checked if final_agrees else pooled
+    fallback = "pooled" if not final_agrees and pooled is not None else None
+    distances = np.linalg.norm(middle_pair - neutral, axis=1)
+    if not final_agrees:
+        closest = int(distances.argmin())
+        if distances[closest] <= tolerance and np.ptp(distances) > tolerance:
+            candidate = fitted(no_correction, slice(closest, closest + 1))
+            if candidate is not None:
+                final_check = candidate
+                fallback = ("first", "second")[closest]
+    fits = {"pooled": pooled, "checked": checked, "final_check": final_check}
+    outcomes = {"pairs": pairs_agree, "final": final_agrees, "fallback": fallback}
+    if endpoint_checks is not None:
+        attempts = {"drift": checked} if final_agrees else {}
+        if pooled is not None and max(distances) <= tolerance:
+            attempts["pooled"] = pooled
+        for i, name in enumerate(("first", "second")):
+            if distances[i] <= tolerance:
+                candidate = fitted(no_correction, slice(i, i + 1))
+                if candidate is not None:
+                    attempts[name] = candidate
+        choice = choose_endpoint_fit(endpoint_checks, attempts, final_time, drift)
+        fits["endpoint_check"] = attempts.get(choice, final_check)
+        outcomes["endpoints"] = choice
+    return fits, outcomes

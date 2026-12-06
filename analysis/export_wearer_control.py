@@ -32,9 +32,11 @@ from polar_posture_correction import (
 )
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
+from polar_upright_calibration import ENDPOINT_FITS
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
     COMPARISON_TYPE,
+    ORDER_BALANCED_MODE,
     OSC_MODES,
     OUTLET_LABELS,
     PACKET_MODES,
@@ -251,6 +253,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             "packet_averages",
             "packet_hold",
             UPRIGHT_COMPARISON_MODE,
+            ORDER_BALANCED_MODE,
         )
         or "comparison_channels" in setup
     )
@@ -261,6 +264,30 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     chosen = setup["feedback_mapping"]
     # Packet comparison modes publish all branches or mark the same tick missing in all.
     corrected = mode in OSC_MODES or setup["corrected_calibration"] is not None
+    baseline_available = True
+    posture_availability = {}
+    if mode == ORDER_BALANCED_MODE:
+        baseline = setup.get("baseline_calibration")
+        selection = setup.get("endpoint_selection")
+        if (
+            "baseline_calibration" not in setup
+            or baseline is not None
+            and not isinstance(baseline, dict)
+            or corrected
+            and (
+                selection not in ENDPOINT_FITS
+                or not isinstance(setup["corrected_calibration"], dict)
+            )
+            or not corrected
+            and selection != "unqualified"
+        ):
+            raise ValueError(
+                "Upright range qualification disagrees with its recorded calibration"
+            )
+        baseline_available = baseline is not None
+        posture_availability.update(
+            endpoint_selection=selection, middle_checked_available=baseline_available
+        )
     expected = np.isfinite(polar)
     if (
         chosen not in labels
@@ -269,10 +296,13 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         or (
             mode not in REST_GAIN_MODES
             and (
-                not np.array_equal(np.isfinite(peer[:, 0]), expected)
+                not np.array_equal(
+                    np.isfinite(peer[:, 0]), expected & baseline_available
+                )
                 or not np.array_equal(np.isfinite(peer[:, 1]), expected & corrected)
             )
         )
+        or (not baseline_available and chosen == labels[0])
         or (not corrected and (mode == "magnitude" or chosen == labels[1]))
         or (
             mode in PACKET_MODES
@@ -283,7 +313,6 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
-    posture_availability = {}
     if mode in POSTURE_SETUP_MODES:
         fitted = ("depth", "table") if mode in TWO_LEAN_MODES else ("depth",)
         for index, name in enumerate(fitted, start=2):

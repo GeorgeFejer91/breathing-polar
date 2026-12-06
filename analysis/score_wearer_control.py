@@ -21,6 +21,7 @@ from polar_posture_correction import POSTURE_MODE, check_posture_levels
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
+    ORDER_BALANCED_MODE,
     PACKET_MODES,
     UPRIGHT_COMPARISON_MODE,
 )
@@ -1219,6 +1220,7 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                         "packet_averages": "packet_60ms_minus_30ms_mae",
                         "packet_hold": "packet_120ms_minus_60ms_mae",
                         UPRIGHT_COMPARISON_MODE: "repeated_minus_first_upright_hold_mae",
+                        ORDER_BALANCED_MODE: "endpoint_minus_middle_checked_hold_mae",
                     }.get(mode, f"{mode}_corrected_minus_direct_mae")
                     detail[key] = float(
                         np.mean(

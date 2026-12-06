@@ -43,6 +43,11 @@ UPRIGHT_COMPARISON_MODE = "upright_comparison"
 UPRIGHT_COMPARISON_LEVELS = (
     *TWO_LEAN_SIZES_LEVELS, "polar_posture_first_upright", "polar_posture_repeated_upright",
 )
+ORDER_BALANCED_MODE = "order_balanced"
+ORDER_BALANCED_LEVELS = (
+    "polar_upright_middle_checked",
+    "polar_upright_endpoint_checked",
+)
 TWO_LEAN_MODES = (TWO_LEAN_SIZES_MODE, UPRIGHT_COMPARISON_MODE)
 POSTURE_SETUP_MODES = (BALANCED_POSTURE_MODE, *TWO_LEAN_MODES)
 MAGNITUDE_LEVELS = ("polar_direct", "polar_magnitude_corrected")
@@ -57,6 +62,7 @@ COMPARISON_MODES = {
     BALANCED_POSTURE_MODE: BALANCED_POSTURE_LEVELS,
     TWO_LEAN_SIZES_MODE: TWO_LEAN_SIZES_LEVELS,
     UPRIGHT_COMPARISON_MODE: UPRIGHT_COMPARISON_LEVELS,
+    ORDER_BALANCED_MODE: ORDER_BALANCED_LEVELS,
     "magnitude": MAGNITUDE_LEVELS,
     "packet": PACKET_LEVELS,
     "packet_short": SHORT_PACKET_LEVELS,
@@ -543,7 +549,18 @@ def capture_anchor(inlet, clock, duration, *, contiguous=False, quiet_window=Non
     if quiet_window is not None:
         shift = anchor_tilt_shift(rows, seen, receipts, start, stop)
         rows, chosen = quieter_anchor_window(rows, seen, receipts, start, stop)
-        quiet_window.update(window_s=chosen, samples=len(rows), tilt_shift=shift)
+        stamps = np.asarray(seen)
+        lo, hi = chosen
+        if chosen != (start, stop):
+            stamps = stamps[
+                (stamps >= lo) & (stamps <= hi) & (np.asarray(receipts) <= hi)
+            ]
+        quiet_window.update(
+            window_s=chosen,
+            samples=len(rows),
+            tilt_shift=shift,
+            median_sample_lsl_s=float(np.median(stamps)) if len(stamps) else None,
+        )
     return rows, (start, stop)
 
 
@@ -600,6 +617,64 @@ def capture_upright_mark(
         quiet_windows[key] = quiet_windows[chosen]
     repeated_upright[key] = chosen
     return readings[selected]
+
+
+def capture_order_balanced(
+    inlet, clock, duration, windows, quiet_windows, *, repeat_shifted=False
+):
+    from polar_upright_calibration import ORDERS, fit_anchors
+
+    keys = (
+        "low",
+        "middle",
+        "high",
+        "reverse_high",
+        "reverse_middle",
+        "reverse_low",
+        "check_low",
+        "check_high",
+        "check_middle",
+    )
+    captures, times = [], []
+    for index, key in enumerate(keys, 1):
+        level = key.split("_")[-1]
+        details = quiet_windows.setdefault(key, {})
+        readings, windows[key] = capture_setup_anchor(
+            inlet,
+            clock,
+            duration,
+            f"Upright mark {index} of {len(keys)}. Breathe comfortably between marks. "
+            f"At the settled {level} chest level, press Enter to sample.",
+            contiguous=True,
+            quiet_window=details,
+            repeat_shifted=repeat_shifted,
+        )
+        if details["median_sample_lsl_s"] is None:
+            raise SystemExit(f"No dated Polar samples for {key}. Repeat the setup.")
+        times.append(details["median_sample_lsl_s"])
+        captures.append(readings)
+    try:
+        fits, outcome = fit_anchors(
+            ORDERS["reversed_order"],
+            times[:6],
+            captures[:6],
+            times[-1],
+            captures[-1],
+            endpoint_checks=tuple(zip(times[6:8], captures[6:8], strict=True)),
+        )
+    except ValueError as exc:
+        raise SystemExit(f"Upright setup failed. {exc}") from exc
+    baseline = fits["final_check"]
+    qualified = (
+        fits["endpoint_check"] if outcome["endpoints"] != "unqualified" else None
+    )
+    return (baseline, qualified), {
+        "comparison_channels": list(ORDER_BALANCED_LEVELS),
+        "baseline_calibration": asdict(baseline) if baseline is not None else None,
+        "corrected_calibration": asdict(qualified) if qualified is not None else None,
+        "endpoint_selection": outcome["endpoints"],
+        "middle_check": {key: outcome[key] for key in ("pairs", "final", "fallback")},
+    }
 
 
 def capture_balanced_posture(
@@ -878,7 +953,9 @@ def main(args):
         else None
     )
     levels, windows = [], {}
-    quiet_windows = {} if args.quieter_anchor_window else None
+    quiet_windows = (
+        {} if args.quieter_anchor_window or mode == ORDER_BALANCED_MODE else None
+    )
     repeated_upright = {} if args.repeat_upright_anchors else None
     first_upright = {} if mode == UPRIGHT_COMPARISON_MODE else None
     try:
@@ -907,7 +984,7 @@ def main(args):
             magnitude_rows, windows["magnitude"] = capture_anchor(
                 inlet, pylsl.local_clock, MAGNITUDE_CAPTURE_S, contiguous=True
             )
-        for label in ("low", "middle", "high"):
+        for label in () if mode == ORDER_BALANCED_MODE else ("low", "middle", "high"):
             prompt = (
                 f"At the marked {label} drum position, press Enter to sample."
                 if args.rotor_axis_setup
@@ -929,7 +1006,29 @@ def main(args):
             )
             levels.append(readings)
         comparison = summary = None
-        if mode in POSTURE_SETUP_MODES:
+        if mode == ORDER_BALANCED_MODE:
+            models, summary = capture_order_balanced(
+                inlet,
+                pylsl.local_clock,
+                args.anchor_s,
+                windows,
+                quiet_windows,
+                repeat_shifted=args.repeat_shifted_anchors,
+            )
+            if summary["endpoint_selection"] == "unqualified":
+                print(
+                    "The fresh upright marks did not qualify an endpoint-checked calibration."
+                )
+            if all(model is None for model in models):
+                raise SystemExit(
+                    "The upright setup did not produce a valid mapping. Repeat the setup."
+                )
+            default_mapping = ORDER_BALANCED_LEVELS[int(models[0] is None)]
+            paired_readouts = tuple(
+                CausalReadout(model, sample_rate) if model is not None else None
+                for model in models
+            )
+        elif mode in POSTURE_SETUP_MODES:
             models, summary = capture_balanced_posture(
                 inlet, pylsl.local_clock, args.anchor_s, windows, levels,
                 two_lean_sizes=mode in TWO_LEAN_MODES,
@@ -1076,6 +1175,8 @@ def main(args):
             if readout is None:
                 raise SystemExit(
                     "The marked setup did not produce a valid corrected mapping"
+                    if mode != ORDER_BALANCED_MODE
+                    else f"The marked setup did not qualify {chosen}."
                 )
             summary["feedback_mapping"] = chosen
             comparison = comparison_outlet, paired_readouts
@@ -1141,7 +1242,10 @@ def main(args):
                 packet_log=packet_log,
                 packet_tick_log=raw_osc_id is not None,
                 sensor_calibration=sensor_calibration,
-                osc_rate=sample_rate if args.osc_acc_address is not None and mode in POSTURE_SETUP_MODES else None,
+                osc_rate=sample_rate
+                if args.osc_acc_address is not None
+                and mode in (*POSTURE_SETUP_MODES, ORDER_BALANCED_MODE)
+                else None,
                 output_hz=args.output_hz,
             )
     except KeyboardInterrupt:
@@ -1325,6 +1429,13 @@ def arguments(argv=None):
         const="magnitude",
         help="fit Polar-only acceleration magnitude correction before the three level anchors",
     )
+    modes.add_argument(
+        "--order-balanced-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const=ORDER_BALANCED_MODE,
+        help="compare upright calibration with and without fresh low and high checks",
+    )
     cli.add_argument(
         "--posture-depth-check",
         action="store_true",
@@ -1382,7 +1493,12 @@ def arguments(argv=None):
         args.comparison_mode = UPRIGHT_COMPARISON_MODE
         args.repeat_upright_anchors = True
     if args.osc_acc_address is not None:
-        if args.osc_acc_rate is None or args.comparison_mode not in (None, *POSTURE_SETUP_MODES, *OSC_MODES):
+        if args.osc_acc_rate is None or args.comparison_mode not in (
+            None,
+            *POSTURE_SETUP_MODES,
+            ORDER_BALANCED_MODE,
+            *OSC_MODES,
+        ):
             cli.error(
                 "OSC input needs --osc-acc-rate and a packet, two-breath, or posture comparison setup"
             )
@@ -1438,11 +1554,21 @@ def arguments(argv=None):
         )
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:
         cli.error("--anchor-s must be positive")
-    if args.quieter_anchor_window and (
-        args.comparison_mode not in TWO_LEAN_MODES or args.anchor_s <= QUIET_ANCHOR_WINDOW_S
+    if (
+        args.comparison_mode == ORDER_BALANCED_MODE
+        and args.anchor_s <= QUIET_ANCHOR_WINDOW_S
     ):
-        cli.error("--quieter-anchor-window requires --two-lean-sizes-setup and --anchor-s above 1 second")
-    if args.repeat_shifted_anchors and not args.quieter_anchor_window:
+        cli.error("--order-balanced-setup requires --anchor-s above 1 second")
+    if args.quieter_anchor_window and (
+        args.comparison_mode not in (*TWO_LEAN_MODES, ORDER_BALANCED_MODE)
+        or args.anchor_s <= QUIET_ANCHOR_WINDOW_S
+    ):
+        cli.error(
+            "--quieter-anchor-window requires a supported marked setup and --anchor-s above 1 second"
+        )
+    if args.repeat_shifted_anchors and not (
+        args.quieter_anchor_window or args.comparison_mode == ORDER_BALANCED_MODE
+    ):
         cli.error("--repeat-shifted-anchors requires --quieter-anchor-window")
     if args.repeat_upright_anchors and args.comparison_mode not in TWO_LEAN_MODES:
         cli.error("--repeat-upright-anchors requires --two-lean-sizes-setup")

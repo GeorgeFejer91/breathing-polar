@@ -8791,6 +8791,47 @@ These are simulated levels. Use Vernier and independent airflow during
 every setup mark and later held level in the wearer comparison. The fit
 and its qualification can remain Polar-only.
 
+#### Record the upright range check live
+
+Run the nine-mark setup with Polar Stream Mini sending raw acceleration.
+The recorder prompts for low, middle, high, high, middle, low, then
+fresh low, high, and middle. Remain in the intended feedback posture
+and return to comfortable breathing between marks.
+
+```powershell
+python analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 100 --order-balanced-setup --record-raw-osc --csv .for-ai-local/session-polar.csv
+```
+
+By default the display uses `polar_upright_middle_checked` when that
+scale is available. To assign the endpoint-checked feedback in a
+counterbalanced take, add
+`--feedback-mapping polar_upright_endpoint_checked`. This assignment
+requires both fresh endpoints to qualify. The comparison outlet streams
+both traces on every emission tick. An unavailable estimate appears as
+a missing value. The setup sidecar stores all nine capture windows, the
+median sample times used for the fit, the two calibration records, and
+the endpoint decision. A failed repeat check leaves the endpoint output
+blank throughout the take.
+
+Capture the comparison outlet with the raw Polar stream, displayed
+feedback, Vernier, and independent airflow. Use the existing
+[synchronized export and scoring procedure](#prepare-a-wearer-control-xdf-for-scoring).
+The export preserves the endpoint decision, and the scorer compares
+held heights on the shared Vernier samples. Assign the other mapping
+in a separate take to test how seeing it changes voluntary breathing.
+Keep the reference scale fixed across assignments. Independent Vernier
+and airflow can also evaluate whether each of the nine requested levels
+was actually repeated.
+
+A software loopback sent native-rate generated OSC packets and recorded
+40 shared ticks on each of two four-second plateaus. The endpoint-checked
+readout held 1.380 and −0.340 spans with less than 0.003 spans of movement.
+The middle-checked readout held 1.108 and −0.080 when the middle check
+alone left the two calibration ranges ambiguous. Both readings went
+missing during packet loss and recovered on new packets. An XDF fixture
+verified the shared timestamps, held-height score, and the missing output
+when endpoint qualification fails. Wearer validation remains pending.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

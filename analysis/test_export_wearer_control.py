@@ -33,6 +33,7 @@ from polar_voluntary_tracker import (
     COMPARISON_LEVELS,
     COMPARISON_MODES,
     COMPARISON_TYPE,
+    ORDER_BALANCED_MODE,
     OSC_MODES,
     OUTLET_LABELS,
     POSTURE_SETUP_MODES,
@@ -174,6 +175,8 @@ class WearerExportTest(unittest.TestCase):
                 if corrected_available
                 else np.full(len(polar), np.nan)
             )
+            if mode == ORDER_BALANCED_MODE and source_fault == "middle unavailable":
+                baseline[:] = np.nan
             if mode == "normal_midpoint":
                 corrected = baseline - 0.125
             if mode in REST_GAIN_MODES:
@@ -289,6 +292,16 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
+            if mode == ORDER_BALANCED_MODE:
+                setup[f"{mode}_check"].update(
+                    comparison_channels=list(labels),
+                    baseline_calibration=None
+                    if source_fault == "middle unavailable"
+                    else {},
+                    endpoint_selection="first"
+                    if corrected_available
+                    else "unqualified",
+                )
             if mode in POSTURE_SETUP_MODES:
                 setup[f"{mode}_check"].update(
                     comparison_channels=list(labels),
@@ -969,6 +982,57 @@ class WearerExportTest(unittest.TestCase):
                 "session-polar-comparison",
                 COMPARISON_LEVELS[1],
             )
+
+    def test_reverse_order_exports_and_scores_qualified_and_missing_estimates(self):
+        mode = ORDER_BALANCED_MODE
+        middle, endpoint = COMPARISON_MODES[mode]
+        self.make_recording(feedback=endpoint, mode=mode)
+        report = self.export()[f"{mode}_comparison"]
+        self.assertEqual(report["endpoint_selection"], "first")
+        samples = load_samples(self.samples)
+        np.testing.assert_array_equal(samples[middle][:, 0], samples[endpoint][:, 0])
+        np.testing.assert_array_equal(samples[endpoint], samples["polar"])
+        blocks = [
+            {
+                "name": "one take",
+                "condition": "upright",
+                "start_s": 8,
+                "end_s": 12,
+                "events": [
+                    {
+                        "kind": "hold",
+                        "label": "high",
+                        "start_s": 8,
+                        "end_s": 12,
+                        "airflow_verified": True,
+                    }
+                ],
+            }
+        ]
+        comparison = score(samples, blocks, settle=0.25, max_age=0.3, min_excursion=0.1)
+        hold = comparison["blocks"][0]["events"][0]
+        self.assertAlmostEqual(hold["endpoint_minus_middle_checked_hold_mae"], -0.2)
+
+        self.make_recording(feedback=middle, mode=mode, corrected_available=False)
+        self.samples = self.samples.with_name("unqualified-endpoints.csv")
+        self.assertEqual(
+            self.export()[f"{mode}_comparison"]["endpoint_selection"], "unqualified"
+        )
+        self.assertTrue(np.isnan(load_samples(self.samples)[endpoint][:, 1]).all())
+        setup = json.loads(self.setup.read_bytes())
+        setup[f"{mode}_check"]["endpoint_selection"] = "second"
+        self.setup.write_text(json.dumps(setup), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Upright range qualification"):
+            self.export()
+
+        self.make_recording(
+            feedback=endpoint, mode=mode, source_fault="middle unavailable"
+        )
+        self.samples = self.samples.with_name("unavailable-middle.csv")
+        self.assertFalse(
+            self.export()[f"{mode}_comparison"]["middle_checked_available"]
+        )
+        self.assertTrue(np.isnan(load_samples(self.samples)[middle][:, 1]).all())
 
     def add_review_streams(
         self, *, incomplete=False, sequence_gap=False, flow_gap=None, box=False

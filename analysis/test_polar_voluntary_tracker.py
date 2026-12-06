@@ -10,6 +10,7 @@ from polar_voluntary_tracker import (
     CausalReadout,
     ThreeLevelCalibration,
     arguments,
+    capture_order_balanced,
     fit_magnitude_calibration,
     fit_posture_calibration,
     live,
@@ -26,6 +27,66 @@ def anchor(angle):
 
 
 class OutputCadenceTest(unittest.TestCase):
+    def test_selects_live_reverse_order_comparison_for_both_polar_inputs(self):
+        for source in (
+            ["--stream", "Polar"],
+            ["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "100"],
+        ):
+            args = arguments(
+                [
+                    *source,
+                    "--order-balanced-setup",
+                    "--feedback-mapping",
+                    "polar_upright_endpoint_checked",
+                    "--csv",
+                    "test.csv",
+                ]
+            )
+            self.assertEqual(args.comparison_mode, "order_balanced")
+            self.assertEqual(args.feedback_mapping, "polar_upright_endpoint_checked")
+
+    def test_reverse_order_uses_fresh_endpoints_and_leaves_failed_fit_missing(self):
+        for checks, expected in (((0, 1), "first"), ((-0.1125, 1.225), "unqualified")):
+            with self.subTest(checks=checks):
+                captures = iter((0, 0.5, 1, 1.225, 0.5, -0.225, *checks, 0.5))
+                windows, quieter, prompts = {}, {}, []
+
+                def mark(
+                    inlet,
+                    clock,
+                    duration,
+                    prompt,
+                    *,
+                    contiguous,
+                    quiet_window,
+                    repeat_shifted,
+                    prompts=prompts,
+                    captures=captures,
+                ):
+                    i = len(prompts)
+                    prompts.append(prompt)
+                    quiet_window["median_sample_lsl_s"] = 3.0 * i + 0.5
+                    return anchor((next(captures) - 0.5) * 0.05), (
+                        3.0 * i,
+                        3.0 * i + 1.5,
+                    )
+
+                with patch(
+                    "polar_voluntary_tracker.capture_setup_anchor", side_effect=mark
+                ):
+                    models, result = capture_order_balanced(
+                        None, None, 1.5, windows, quieter
+                    )
+                self.assertEqual(len(prompts), 9)
+                self.assertEqual(windows["low"], (0, 1.5))
+                self.assertEqual(windows["check_high"], (21, 22.5))
+                self.assertEqual(result["endpoint_selection"], expected)
+                self.assertIsNotNone(models[0])
+                if expected == "first":
+                    self.assertAlmostEqual(models[1].level(axes(0.045)[0]), 1.4)
+                else:
+                    self.assertIsNone(models[1])
+
     def test_selects_frozen_sensor_correction_for_the_osc_rotor(self):
         preset = ["--rotor-sensor-calibration", "sensor.json", "--csv", "test.csv"]
         osc = ["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "200"]

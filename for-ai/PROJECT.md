@@ -345,6 +345,12 @@ Preserve usable display headroom separately from the signal representation.
   repeated it. They selected the wider pass in all 48 when both marks
   repeated that error. Conflicting marks left 45 of 48 setups
   unqualified. Check every setup mark with independent wearer references.
+  The [live nine-mark comparison](../analysis/README.md#record-the-upright-range-check-live)
+  records the middle-checked and qualified endpoint-checked scales on
+  the same Polar ticks. The software OSC loopback tracked two over-range
+  four-second holds and recovered after packet loss. Use the synchronized
+  export to score both mappings. Counterbalance which mapping drives the
+  wearer display and preserve the independent reference scale across takes.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

@@ -3217,7 +3217,12 @@ check repeatability. A wearer recording with synchronized Vernier and
 independent airflow is needed to tell whether the repeated depths were
 accurate and whether the feedback follows later holds and depth changes.
 
-[Upright range check and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-both-ends-of-the-upright-calibration-range)
+The Polar recorder offers the nine-mark setup as `--order-balanced-setup`.
+It records both scales on the same ticks so their held heights can be
+scored against the same Vernier recording. A failed endpoint check
+leaves its trace blank.
+
+[Record both upright calibrations live](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-the-upright-range-check-live) · [Upright range check and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-both-ends-of-the-upright-calibration-range)
 
 ### Does earlier sideways tilt help correct a shift?
 
