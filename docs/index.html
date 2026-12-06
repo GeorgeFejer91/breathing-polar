@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=reserved-replay"></script>
+  <script type="module" src="replay/replay.js?v=vernier-preview"></script>
 </head>
 <body>
   <main>
@@ -100,7 +100,7 @@
               <div id="tracker-tabs" class="tracker-tabs" role="tablist" aria-label="Polar tracker modes" hidden></div>
               <div id="tracker-panel" class="tracker-panel">
                 <fieldset id="polar-waveforms">
-                  <legend>Polar waveforms by benchmark rank</legend>
+                  <legend>Polar waveforms by Vernier rank</legend>
                 </fieldset>
                 <details id="other-winners" hidden>
                   <summary>More ranked waveforms</summary>
@@ -150,7 +150,7 @@
         <summary>Values at the replay time</summary>
         <ul id="comparison-values"></ul>
       </details>
-      <p class="note" id="default-view-note">The replay opens on a reserved trial with Vernier and all three paced harmonic variants. Choose other ranked waveforms in Display settings or open them from the leaderboard. Checked traces stay plotted across tabs.</p>
+      <p class="note" id="default-view-note">The replay opens on a reserved trial with Vernier and the three closest Polar waveforms. Choose other ranked waveforms in Display settings or open them from the leaderboard. Checked traces stay plotted across tabs.</p>
       <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
@@ -165,7 +165,7 @@
           <option value="none">No setup</option><option value="smoothed">Smoothed</option><option value="direct">Direct sample</option>
         </select></label>
         <label for="bench-scale">Signal scale<select id="bench-scale"><option value="display">Trial display gain</option><option value="raw" selected>Before trial gain</option></select></label>
-        <label for="bench-rank">Rank by<select id="bench-rank">
+        <label for="bench-rank">Sort table by<select id="bench-rank">
           <option value="8">Joint rank</option>
           <option value="2">Target correlation</option><option value="3">Target PLV</option><option value="4">Target rate error</option>
           <option value="5" selected>Vernier correlation</option><option value="6">Vernier PLV</option><option value="7">Vernier rate error</option>
@@ -187,7 +187,7 @@
       </div>
       <p class="note">The default gives both pilots and all six conditions equal weight. Joint rank averages the ranks of all six measures within the selected tracker mode. Lower joint rank and rate error are better.</p>
       <p class="note">Rate error is absolute breaths/min. Pearson r measures signed waveform similarity. Phase-locking value (PLV) measures consistency of phase difference and can be high with a fixed delay. Each trial uses the same contiguous span for all candidates, with at least 30 seconds of usable overlap. <a href="#ref-lachaux">Phase-locking method</a></p>
-      <p class="note">The Replay rank column matches the marker numbers in Display settings. <strong>Polar only</strong> includes paced, uncued, and no-setup trackers. <strong>Direct sample</strong> uses the latest native sample in each packet with a recent baseline. The scores are exploratory and evaluate recorded movement. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a></p>
+      <p class="note">Replay rank gives the marker number in Display settings. Within each tracker mode, marker numbers follow signed Vernier correlation before gain on the 24 reserved trials. <strong>Polar only</strong> includes paced, uncued, and no-setup trackers. <strong>Direct sample</strong> uses the latest native sample in each packet with a recent baseline. <a href="replay/pilot-feedback-agreement.json" download>Download the aggregate scores</a></p>
       <h3 id="control-benchmark-title">Bio-responsiveness against Vernier</h3>
       <p class="note">A rise or fall gain of 1 means the estimate moves as far as the belt. Level error is RMSE in setup spans. Plot the two-breath setup against Vernier with <a href="?plot=control&amp;readout=control_repeat_setup#waveform-comparison">fixed gain</a>, <a href="?plot=control&amp;readout=control_repeat_setup_gain#waveform-comparison">calibrated gain</a> or <a href="?plot=control&amp;readout=control_projection_matched#waveform-comparison">matched timing</a>. <a href="#uncued-breath-depth">See how it tracked individual breaths without a cue.</a></p>
       <p class="note">Adding quiet rest to the setup raised reserved-trial correlation to 0.752, with larger errors in absolute height. Plot <a href="?plot=control&amp;readout=control_stage_range#waveform-comparison">rest-adjusted tilt with the range midpoint</a>, <a href="?plot=control&amp;readout=control_stage_cue#waveform-comparison">the paced midpoint</a> or <a href="?plot=control&amp;readout=control_repeated_axis#waveform-comparison">the repeated tilt direction</a>. <a href="#quiet-vernier-levels">See what happened when Vernier stayed steady for four seconds.</a></p>

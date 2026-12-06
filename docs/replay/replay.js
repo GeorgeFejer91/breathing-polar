@@ -1,8 +1,8 @@
-import {ADDITIONAL_RANKED_TRACKERS, createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=reserved-replay';
+import {ADDITIONAL_RANKED_TRACKERS, createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=vernier-preview';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
-import {loadFeedbackAgreement} from './feedback-agreement.js?v=reserved-replay';
+import {loadFeedbackAgreement} from './feedback-agreement.js?v=vernier-preview';
 
 const get = id => document.getElementById(id);
 function openLinkedPlot() {
@@ -536,6 +536,9 @@ async function loadPublished() {
     } else {
       if (published && params.has('readout')) {
         comparison.selectRanked(params.get('readout'));
+        render();
+      } else if (published && plot === 'harmonic') {
+        comparison.select('harmonic');
         render();
       }
       if (shouldPlay) start();

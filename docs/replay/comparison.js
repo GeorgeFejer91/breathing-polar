@@ -108,6 +108,7 @@ const REPEAT_CHANNELS = [...CONTROL_CHANNELS,
   CUE_CONTROL,
 ];
 const VISIBLE_WINNERS = 6;
+const DEFAULT_WINNERS = 3;
 const TARGET = {id: 'target', label: 'Target', color: '#595f63', shape: 'M6 1A5 5 0 1 1 6 11A5 5 0 1 1 6 1Z',
   maxAge: MAX_FRAME_AGE_MS};
 const BELT_COLUMN = COLUMNS.indexOf('vernier_calibrated') + 1;
@@ -410,7 +411,7 @@ export function createComparison(onChange) {
   const winnerTracks = new Map();
   const pending = new Set();
   const failures = new Set();
-  let winnerCount = 0;
+  let winnerCount = ADDITIONAL_RANKED_TRACKERS.length;
   let winnerRanks = new Map();
   let filtered = false;
 
@@ -477,7 +478,6 @@ export function createComparison(onChange) {
         addField({id, group: topWinners.id, label, color, shape, source, column, wins});
       }
     }
-    setWinnerRanks(new Map(entries.map(({id, rank}) => [id, rank])));
   }
 
   function setWinnerRanks(ranks, visibleOnly = false) {
@@ -676,10 +676,16 @@ export function createComparison(onChange) {
 
   function select(selection) {
     for (const field of fields) {
-      const {box, channel, label} = field;
+      const {box, channel, label, bio} = field;
       if (selection !== 'default' && !inView(field)) continue;
       if (selection === 'all' && label.hidden) continue;
-      box.checked = selection === 'default' ? Boolean(channel.initial) : selection === 'all';
+      if (selection === 'default') {
+        const keepInitial = bio || channel.id === CHANNELS[0].id || !winnerRanks.size;
+        box.checked = keepInitial ? Boolean(channel.initial) : winnerRanks.get(channel.id) <= DEFAULT_WINNERS;
+      } else {
+        box.checked = selection === 'all'
+          || (selection === 'harmonic' && (channel.source === 'harmonic' || channel.id === CHANNELS[0].id));
+      }
     }
     showOtherSummary();
     loadSelectedWinners();

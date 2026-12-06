@@ -25,6 +25,7 @@ const trialNames = {
 const methodKey = method => JSON.stringify(method);
 const lowerIsBetter = new Set([4, 7, 8]);
 const compareScores = metric => (a, b) => b[1] - a[1] || (a[metric] - b[metric]) * (lowerIsBetter.has(metric) ? 1 : -1);
+const vernierCorrelation = 5;
 
 function rankSubset(rows) {
   const total = new Map(rows.map(([id]) => [id, 0]));
@@ -114,7 +115,7 @@ function renderRow(method, scores, winner, rank) {
   return row;
 }
 
-function render(data, winners, onRankChange) {
+function render(data, winners, previewOrder, onRankChange) {
   const group = data.groups[groupSelect.value];
   const scored = group[scaleSelect.value];
   const reference = scored.find(([id]) => data.methods[id][0] === 'Reference');
@@ -135,7 +136,9 @@ function render(data, winners, onRankChange) {
       return {method, scores, winner: winners.get(methodKey(method))};
     });
   const shortlist = candidates.filter(({winner}) => winner);
-  const ranks = new Map(shortlist.filter(({scores}) => scores[8] !== null).map(({winner}, index) => [winner.id, index + 1]));
+  const preview = mode === 'overall' ? previewOrder
+    : previewOrder.filter(([id]) => matchesMode(data.trackingModes[id], mode));
+  const ranks = new Map(preview.map(([, id], index) => [id, index + 1]));
   const visible = reserved || all.checked || !winners.size ? candidates : shortlist;
   const rows = visible.map(({method, scores, winner}) => renderRow(method, scores, winner, ranks.get(winner?.id)));
   if (reference) rows.unshift(renderRow(data.methods[reference[0]], reference));
@@ -145,7 +148,17 @@ function render(data, winners, onRankChange) {
   scroll.hidden = !rows.length;
   status.textContent = `${visible.length} of ${candidates.length} Polar configurations shown · ${group.scored} of ${group.trials} trial windows scored.`
     + (visible.some(({scores}) => scores[8] === null)
-      ? ' Display gain flattened some waveforms. Those rows show how many trials remained scorable and carry no rank.' : '');
+      ? ' Display gain flattened some waveforms. Those rows show how many trials remained scorable.' : '');
+}
+
+function vernierPreviewOrder(data, winners) {
+  const raw = data.groups[reservedTrials]?.raw ?? [];
+  return raw.filter(row => Number.isFinite(row[vernierCorrelation]))
+    .sort(compareScores(vernierCorrelation))
+    .flatMap(([method]) => {
+      const winner = winners.get(methodKey(data.methods[method]));
+      return winner ? [[method, winner.id]] : [];
+    });
 }
 
 export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
@@ -157,6 +170,7 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
     const data = await response.json();
     if (data.format !== 'respyra-feedback-agreement-v1') throw new Error('Unexpected score format');
     const winnerMethods = new Map(winners.map(entry => [methodKey(entry.method), entry]));
+    const previewOrder = vernierPreviewOrder(data, winnerMethods);
     const recorded = document.createElement('optgroup');
     const synthetic = document.createElement('optgroup');
     recorded.label = 'Recorded pilot trials';
@@ -169,14 +183,17 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
     if (data.groups[reservedTrials] && new URLSearchParams(location.search).get('benchmark') === 'reserved') {
       groupSelect.value = reservedTrials;
       scaleSelect.value = 'raw';
-      rankSelect.value = '2';
+      rankSelect.value = String(vernierCorrelation);
     }
     if (data.trackingModes) mountTabs();
+    modeSelect.addEventListener('change', () => {
+      if (modeSelect.value === 'overall') rankSelect.value = String(vernierCorrelation);
+    });
     for (const control of [groupSelect, scaleSelect, rankSelect, all, modeSelect]) {
-      control.addEventListener('change', () => render(data, winnerMethods, onRankChange));
+      control.addEventListener('change', () => render(data, winnerMethods, previewOrder, onRankChange));
     }
     controls.hidden = false;
-    render(data, winnerMethods, onRankChange);
+    render(data, winnerMethods, previewOrder, onRankChange);
     await document.fonts.ready;
     const selectStyle = getComputedStyle(groupSelect);
     const selectFont = `${selectStyle.fontWeight} ${selectStyle.fontSize} Arial`;

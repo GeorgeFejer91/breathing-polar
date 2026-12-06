@@ -97,10 +97,11 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   Polar–Vernier correlation of 0.077 on the reserved repetitions.
 - [x] Rank all 46 plotted Polar candidates in the standard replay and
   leaderboard using signed Vernier correlation before gain on the same
-  24 reserved trials. Retain the 70-trial view and trial-gain scores.
-  Keep gain-flattened estimates unranked when a trial has undefined
-  metrics. Open a reserved repetition with Vernier and the three
-  harmonic traces, and link each ranked configuration to its waveform.
+  24 reserved trials. Use these measured scores for marker order across
+  table sorts, trial scopes and gain settings. Show undefined
+  trial-gain scores with their usable trial counts. Open a reserved
+  repetition with Vernier and the three highest-ranked Polar traces,
+  and link each ranked configuration to its waveform.
 - [ ] For the prospective study, qualify the frozen candidates on new
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.
@@ -827,9 +828,8 @@ Preserve usable display headroom separately from the signal representation.
   Number and order all 16 by the condition-balanced display-scale joint rank.
   Start with Vernier and ranks 1–6 selected. Load ranks 7–16 when selected, and
   apply the trial gain through the same controls as the Vernier comparison.
-- [x] Use the active benchmark ranking for the replay marker numbers and
-  selection order. The table shows the same Replay rank for all 16 shortlisted
-  markers, including when all configurations are visible. Local Chrome checked
+- [x] Verify the original 16-marker preview and the Replay rank column
+  across benchmark selections, including when all configurations are visible. Local Chrome checked
   all 182 trial, scale, and metric combinations, plus selection retention,
   lazy loading, waveform values, keyboard focus, and reflow at 1440 and 320
   CSS pixels.
