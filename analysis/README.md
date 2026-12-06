@@ -8205,6 +8205,71 @@ and applies known force directly, so a separate test still
 needs to measure what a moving wearer's strap transmits.
 [Cable-routing bench check](../experiment/polar-linkage-bench/README.md#check-cable-routing-under-low-and-high-tension)
 
+### Measure force on both sides of the Polar cable
+
+Run `uv run analysis/benchmark_tension_route.py` on the native pilot
+exports. Start with the spring rotor on a fixed support. Let `b`
+denote the product of friction coefficient and total sheath bend in
+radians. For every prescribed input force `F`, the idealized static
+capstan band is `[F exp(−b), F exp(b)]`. The output stays at its last
+value while that force is inside the band, and follows the nearest bound
+otherwise. This is a stress model for movement and reversal in the cable.
+No measured friction coefficient or bend profile was available for
+the proposed fixture. [Wire and sheath force model](https://doi.org/10.1155/2022/5552166)
+
+Apply the same four-second high and low holds and 0.20 N reversals
+as in the [fixed-stand model](#replay-recorded-strap-tension-through-a-polar-rotor).
+Use the tighter 0.03 mm play case, 0.6 N/mm spring, existing 200 Hz
+packet clock and independently defined force anchors. The cable uses
+past and current force in the model. The real-time readout receives
+only the resulting virtual Polar packets. Drive a separate waveform
+test with the 24 archived Vernier force recordings and compare
+against the same known input at the original score times.
+
+| Friction × bend | High cable gain | High Polar gain | Low Polar gain | Median force r at 200 Hz |
+|---|---:|---:|---:|---:|
+| 0 | 1.000 | 0.927 | 0.933 | 0.986 |
+| 0.0005 | 0.906 | 0.822 | 0.927 | 0.985 |
+| 0.001 | 0.811 | 0.737 | 0.927 | 0.985 |
+| 0.002 | 0.622 | 0.550 | 0.915 | 0.985 |
+| 0.005 | 0.055 | 0.022 | 0.894 | 0.984 |
+| 0.01 | 0.000 | 0.013 | 0.821 | 0.982 |
+
+Every model reached r ≥0.90 in all 24 waveforms across the three
+packet phases. At 19 N, allowing the cable to use the entire 20%
+loss budget for a 0.20 N downward step gives a maximum modeled
+`b` of 0.001058. Reserve 0.018 N for the modeled rotor play and the
+remaining budget gives `b` = 0.000582. This calculation assumes a
+preceding rise, so the cable starts the reversal at its lower bound.
+When the load stays fixed and the modeled bend product decreases
+from 0.01 to 0.001, the force at the drum changes by 0.009 N at
+1 N and 0.170 N at 19 N. The upstream force stays the same.
+
+The [two-gauge bench procedure](../experiment/polar-linkage-bench/README.md#record-both-ends-of-the-tension-cable)
+records input tension, drum tension and emitted Polar force on
+the common XDF clock. Pair gauge values to each Polar emission
+using the latest observed sample within the declared age. Use
+the native gauge readings to qualify the applied loads and the
+matched late medians to measure the cable error, local readout error,
+and their sum. Report range and drift for all three stages. A
+signed change is scored only when the measured input is within
+80–120% of the commanded step. Subtract the measured input change
+from the drum change, then subtract the drum change from the
+Polar change. With a recorded change marker, also report each
+stage's first sustained crossing of 80% of the real input step
+for 0.20 s within the first second. Timing requires coverage of
+that complete second.
+
+A live serial-to-LSL rehearsal with generated gauge replies
+recorded 31 frames. The outlet and the audit CSV agreed on all
+timestamps and preserved one missing drum reading. A generated
+XDF separated a cable that passed only a quarter of the high
+reversal from a Polar readout that passed only a quarter of the
+low reversal after the drum received it in full. An injected
+first-second gauge gap left the early timing unqualified while
+preserving the measurable late step. The bench tests still need
+actual calibrated force sensors on the assembled fixture.
+
 ### Audit paired radar and Vernier force recordings
 
 From the [version 2 file manifest](https://api.figshare.com/v2/articles/33286755/versions/2),

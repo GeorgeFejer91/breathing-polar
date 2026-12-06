@@ -17,6 +17,7 @@ from time import sleep
 
 TRAVEL_TYPE = "PolarLinkageTravel"
 TRAVEL_LABELS = ("input_a_mm", "input_b_mm", "carriage_mm")
+TRAVEL_CHANNEL_COUNT = len(TRAVEL_LABELS)
 CAPSTAN_LABELS = (*TRAVEL_LABELS, "raw_chest_mm", "raw_waist_mm")
 ANGLE_TYPE = "PolarSupportTilt"
 ANGLE_LABELS = ("support_projected_deg",)
@@ -26,6 +27,8 @@ SLIDE_TYPE = "PolarBenchSlide"
 SLIDE_LABELS = ("slide_mm",)
 CONTACT_TYPE = "PolarSetupContact"
 CONTACT_LABELS = ("contact",)
+TENSION_TYPE = "PolarBenchTension"
+TENSION_LABELS = ("input_force_n", "drum_force_n")
 MAX_REPLY_BYTES = 96
 AUDIT_LABELS = (
     "sequence",
@@ -68,7 +71,7 @@ class Poll:
         )
 
 
-def parse_reply(line, channel_count=len(TRAVEL_LABELS)):
+def parse_reply(line, channel_count=TRAVEL_CHANNEL_COUNT):
     sequence, *fields = line.decode("ascii").rstrip("\r\n").split(",")
     if not sequence.isdecimal() or len(fields) != channel_count:
         raise ValueError(
@@ -86,7 +89,7 @@ def parse_reply(line, channel_count=len(TRAVEL_LABELS)):
     return int(sequence), tuple(values)
 
 
-def poll_frame(port, sequence, clock, budget_s, channel_count=len(TRAVEL_LABELS)):
+def poll_frame(port, sequence, clock, budget_s, channel_count=TRAVEL_CHANNEL_COUNT):
     command = f"READ,{sequence}\n".encode("ascii")
     start = clock()
     if port.write(command) != len(command):
@@ -183,6 +186,8 @@ def stream_format(labels):
         return "polar_bench_slide", SLIDE_TYPE, ("mm",)
     if labels == CONTACT_LABELS:
         return "polar_setup_contact", CONTACT_TYPE, ("1",)
+    if labels == TENSION_LABELS:
+        return "polar_bench_tension", TENSION_TYPE, ("N", "N")
     return "polar_linkage_gauges", TRAVEL_TYPE, ("mm",) * len(labels)
 
 
@@ -237,6 +242,11 @@ def main():
     gauge_mode.add_argument(
         "--setup-contact", action="store_true", help="Read one binary timing switch"
     )
+    gauge_mode.add_argument(
+        "--tension-forces",
+        action="store_true",
+        help="Read the input and drum cord tensions in newtons",
+    )
     cli.add_argument("--duration-s", type=float)
     args = cli.parse_args()
     numbers = (
@@ -268,6 +278,8 @@ def main():
         labels = SLIDE_LABELS
     if args.setup_contact:
         labels = CONTACT_LABELS
+    if args.tension_forces:
+        labels = TENSION_LABELS
     _, stream_type, _ = stream_format(labels)
     outlet = lsl_outlet(pylsl, args.source_id, args.max_roundtrip_ms, labels)
     with (

@@ -2352,6 +2352,29 @@ The motion was recorded. The loads, support, and H10 were modeled.
 
 **Sources.** [Original torso-motion recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Reproduce the tension and movement comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-tension-reversals-during-recorded-torso-motion) · [Bench check for the cable and pivot](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#check-cable-routing-under-low-and-high-tension)
 
+### Can cable friction hide a small breath change?
+
+**Plain language.** A cable can move freely during a large breath and
+stick when the wearer makes a small adjustment. In the fixed-stand
+simulation, the cable fully absorbed a **0.20 N** change at high
+tension while the broader waveform still matched its input at
+**median r = 0.982**. I added two bench measurements, one where
+the strap pulls and one where the cable turns the Polar drum, so
+we can tell where a real change is lost.
+
+**Technical calculation.** Set the force range on either side of
+the cable from the capstan model, using friction times total bend
+angle. The transmitted force stays where it was until one of these
+bounds moves past it. At a modeled friction-by-bend product of
+0.01, the 19 N downward reversal delivered zero change at the
+drum. Straightening the modeled path at fixed 19 N produced a
+**0.170 N** step at the drum. For the waveform comparison, the
+same 24 archived Vernier loads drove and scored a virtual 200 Hz
+Polar. The bench scorer now uses independent input and drum force
+measurements on the recorded clock alongside emitted Polar levels.
+
+**Sources.** [Bowden cable force measurements](https://doi.org/10.1155/2022/5552166) · [Reproduce the cable transfer test](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-force-on-both-sides-of-the-polar-cable) · [Record the two bench gauges](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#record-both-ends-of-the-tension-cable)
+
 ### Can archived radar independently verify Vernier holds?
 
 **Plain language.** A public archive pairs contactless chest-motion radar

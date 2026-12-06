@@ -299,7 +299,7 @@ def pilot_force_profiles(data, replay):
     return profiles, np.concatenate(all_trial_loads)
 
 
-def archived_load_benchmark(profiles, stiffness):
+def archived_load_benchmark(profiles, stiffness, *, play=FIXED_PLAY_MM):
     result = {}
     for rate in (100, 200):
         rows = []
@@ -311,7 +311,7 @@ def archived_load_benchmark(profiles, stiffness):
                     stiffness,
                     rate=rate,
                     phase=phase,
-                    play=FIXED_PLAY_MM,
+                    play=play,
                     ringdown=RINGDOWN_S,
                 )
                 ticks = np.rint(score_time * DISPLAY_HZ).astype(int)

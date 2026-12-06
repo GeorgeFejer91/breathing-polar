@@ -8,6 +8,8 @@ from stream_combiner_gauges import (
     PIVOT_LOAD_TYPE,
     SLIDE_LABELS,
     SLIDE_TYPE,
+    TENSION_LABELS,
+    TENSION_TYPE,
     capture,
     poll_frame,
     stream_format,
@@ -38,6 +40,16 @@ class Port:
 
 
 class GaugeBridgeTests(unittest.TestCase):
+    def test_two_force_mode_keeps_the_input_and_drum_channels_distinct(self):
+        port = Port([(0.001, b"5,19,18.95\n")])
+        sample = poll_frame(port, 5, port.clock, 0.01, len(TENSION_LABELS))
+        self.assertEqual(sample.values, (19.0, 18.95))
+        self.assertEqual(TENSION_LABELS, ("input_force_n", "drum_force_n"))
+        self.assertEqual(
+            stream_format(TENSION_LABELS),
+            ("polar_bench_tension", TENSION_TYPE, ("N", "N")),
+        )
+
     def test_only_the_matching_request_supplies_measurements(self):
         port = Port([(0.001, b"4,8,8,8\n"), (0.001, b"5,-3.0,NA,2.1\r\n")])
         sample = poll_frame(port, 5, port.clock, 0.01)

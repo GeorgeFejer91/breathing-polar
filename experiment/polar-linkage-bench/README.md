@@ -1183,3 +1183,36 @@ emissions. The known loads provide the calibration and bench
 reference. The separately worn Vernier and airflow channels provide
 references for the later wearer test.
 [Recorded-motion stress test](../../analysis/README.md#check-tension-reversals-during-recorded-torso-motion)
+
+### Record both ends of the tension cable
+
+Put one calibrated tension gauge on the input side of the cable
+and one on the drum side. Sample both in newtons during each
+fresh serial request. The reader replies with
+`request_id,input_force_n,drum_force_n`, using `NA` when a measurement
+is missing. Start LabRecorder and select the new
+`PolarBenchTension` outlet along with the emitted Polar stream.
+The host timestamps the pair at the request-to-reply midpoint
+and saves the round-trip audit.
+
+```powershell
+uv run analysis/stream_combiner_gauges.py COM7 tension-gauges.csv --source-id tension-gauges --tension-forces --hz 100 --max-roundtrip-ms 8
+uv run analysis/check_polar_tension.py tension.xdf tension-polar.setup.json tension-loads.json --settle-s 0.5 --height-tolerance-n 0.10 --max-gap-s 0.10 --clock-tolerance-s 0.005 --gauge-source-id tension-gauges --gauge-max-gap-s 0.035
+```
+
+Set the port and polling limits to the actual fixture. Record
+the straightest usable path as the first comparison, then repeat
+the low and high reversals with the cable in the chosen curved path.
+Apply matched route motion at a fixed upstream load to check for
+false changes at the drum. The gauges are bench references.
+The Polar readout keeps its fixed calibration from the known
+setup loads.
+
+In the existing load JSON, add `change_start_s` to a marked
+reversal if the change onset was recorded on the common clock.
+Place that marker between the prior hold's end and the destination
+hold's start. Review the signed step and confirmation time at the
+input, drum and Polar output. A change that reaches the drum and
+is lost afterward calls for a different correction from one
+already missing at the drum.
+[Cable model and recording rehearsal](../../analysis/README.md#measure-force-on-both-sides-of-the-polar-cable)

@@ -184,8 +184,8 @@ def slide_motion(encoder, move, control, slide):
     return diagnostics, None
 
 
-def first_sustained(time, steps, max_gap):
-    qualified = np.flatnonzero(np.isfinite(steps) & (steps >= DETECTION_MM))
+def first_sustained(time, steps, max_gap, *, threshold=DETECTION_MM):
+    qualified = np.flatnonzero(np.isfinite(steps) & (steps >= threshold))
     if len(qualified) < 2:
         return None
     breaks = (
