@@ -17,22 +17,12 @@ from benchmark_calibration_mark_duration import (
 )
 from benchmark_setup_packet_coverage import pilot_packet_clock
 from benchmark_voluntary_anchors import posture_range_samples
-from polar_voluntary_tracker import quieter_anchor_window
+from polar_voluntary_tracker import central_capture_index, quieter_anchor_window
 from reconstruct_pilot_feedback import ROOT, read_recording
 from threadpoolctl import threadpool_limits
 
 METHODS = {"single_capture": 54, "repeat_upright": 66, "repeat_every_pose": 162}
 METRICS = ("signed_r", "worst_hold_error", "min_same_lean_gain")
-
-
-def central_capture(captures):
-    """Keep the original rows of the mark closest to the other two marks."""
-    medians = np.array([np.median(rows, axis=0) for rows in captures])
-    unit_directions = medians / np.linalg.norm(medians, axis=1, keepdims=True)
-    distances = np.linalg.norm(
-        unit_directions[:, None] - unit_directions[None, :], axis=2
-    )
-    return captures[int(distances.sum(axis=1).argmin())]
 
 
 def simulate_setup(clock, condition, rng):
@@ -57,7 +47,7 @@ def simulate_setup(clock, condition, rng):
             actual_side = side + rng.normal(0, 0.0007)
             xyz = posture_range_samples(actual_level, actual_side, SCENARIO, dx, dy)
             captures.append(quieter_anchor_window(xyz, t, arrival, 0, 1.5)[0])
-        selected = central_capture(captures)
+        selected = captures[central_capture_index(captures)]
         single[key] = captures[0]
         repeat_upright[key] = selected if is_upright else captures[0]
         repeat_every_pose[key] = selected

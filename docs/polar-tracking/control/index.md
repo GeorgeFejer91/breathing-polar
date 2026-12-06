@@ -3039,6 +3039,15 @@ The comparison uses archived Polar packet timing and generated movement.
 The next wearer comparison needs independent Vernier and airflow during
 high and low holds and freely chosen changes of depth and pace.
 
+`--repeat-upright-anchors` enables this setup in the live recorder's
+two-lean-size mode. The setup file lists the three attempts at each
+upright level for fitting and qualification and identifies the six
+captures used by the tracker.
+
+A software loopback with generated Polar packets verified the six
+capture choices and sustained four-second holds at **1.380** and
+**−0.340** on the setup scale.
+
 [Setup procedure and reproducible benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-repeating-just-the-upright-calibration-marks)
 
 ### Does earlier sideways tilt help correct a shift?

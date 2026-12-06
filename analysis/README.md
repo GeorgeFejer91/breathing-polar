@@ -8386,6 +8386,31 @@ A later lean sweep can help when sideways tilt gives the Polar a distinct
 posture signal. If breathing and posture produce the same sensor angle,
 the H10 alone cannot tell which changed during feedback.
 
+For the [live two-lean-size comparison](#record-both-small-and-larger-setup-leans),
+add `--repeat-upright-anchors`. This example also chooses the quieter part
+of each mark and records the raw Polar stream.
+
+```powershell
+python analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 100 --two-lean-sizes-setup --repeat-upright-anchors --quieter-anchor-window --record-raw-osc --csv .for-ai-local/session-polar.csv
+```
+
+Use the address and native rate from Polar Stream Mini. The setup prompts
+for three attempts at each upright level in the fitting sweep and again
+in the independent qualification sweep. The lean groups keep one capture
+per mark. The setup JSON's `upright_repeat_selection` identifies the six
+chosen attempts. `windows_lsl_s` logs all 18 upright attempt intervals
+and points each original upright mark name to its selected interval. The
+recorder also retains each attempt's sampling details when the quieter
+window is enabled. Record the raw stream in LabRecorder if you want to
+inspect the accelerometer samples from individual attempts.
+
+A software loopback drove all 66 setup marks through the native OSC
+receiver. It selected the expected capture at all six upright marks
+after an angle offset was injected into one attempt per mark. The
+selected readout sustained generated four-second plateaus at 1.380 and
+−0.340 on the setup scale, with 40 output ticks and less than 0.0005
+span of variation per plateau.
+
 Run `python analysis/benchmark_repeated_calibration.py` with the analysis
 dependencies and both archived pilot exports. The script compares a
 single capture per mark with three captures of just the upright marks or
@@ -8420,12 +8445,14 @@ correlation in that case reached 0.827, 0.829 and 0.840 against the simulated
 level, while the minimum depth gain was 0.528, 0.548 and 0.554.
 
 The upright-only repeat adds 12 marks or 18 seconds of sample time, plus
-time to reposition. The repeated-capture procedure is a benchmark
-candidate. A first wearer comparison can use the same mounting and
-supported seated posture for all captures and score a separate box sequence,
-several chosen breath depths and freely chosen pace against synchronized
-Vernier. Airflow verifies the holds. Record the setup conditions so an
-offset repeated across attempts can be distinguished from isolated shifts.
+time to reposition. For a wearer comparison, use the same mounting and
+supported seated posture in both setup versions. Score a separate box
+sequence, chosen breath depths and freely chosen pace against synchronized
+Vernier. Use [separate Vernier reference marks](#prepare-a-wearer-control-xdf-for-scoring)
+with `--reference-marker-id` to fix its scale independently of the Polar
+attempt selection. Airflow verifies the holds. Record the setup conditions
+so an offset repeated across attempts can be distinguished from isolated
+shifts.
 
 ### Compare packet timing during live tracking
 

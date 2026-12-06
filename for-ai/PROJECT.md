@@ -297,8 +297,10 @@ Preserve usable display headroom separately from the signal representation.
   added 12 marks and lowered the 90th percentile of worst hold error from
   0.383 to 0.144 spans with occasional simulated upright offsets. When a
   wrong upright offset persisted across all attempts, it rose from 0.574
-  to 1.463. Test supported upright capture and fresh repositioning before
-  adding repeated leans in the wearer comparison.
+  to 1.463. The live tracker now offers this setup with
+  `--repeat-upright-anchors` and logs the attempts and six selected
+  intervals. Compare supported upright capture with the standard two-size
+  setup using separate Vernier reference marks in the wearer recording.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

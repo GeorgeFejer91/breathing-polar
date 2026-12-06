@@ -23,6 +23,7 @@ from polar_voluntary_tracker import (
     arguments,
     capture_balanced_posture,
     capture_setup_anchor,
+    capture_upright_mark,
     live,
     quieter_anchor_window,
     upright_level_variation,
@@ -305,6 +306,48 @@ class DepthDependentPostureTests(unittest.TestCase):
         self.assertEqual(report["selected"], "two_lean_sizes")
         model = models[report["selected"]]
         self.assertGreater(model.level(orientations(0.10, 0.05)), 1.0)
+
+    def test_repeated_upright_marks_preserve_fit_and_qualification_attempts(self):
+        args = arguments(["--stream", "Polar", "--two-lean-sizes-setup",
+                          "--repeat-upright-anchors", "--csv", "polar.csv"])
+        self.assertTrue(args.repeat_upright_anchors)
+        with patch("sys.stderr"), self.assertRaises(SystemExit):
+            arguments(["--stream", "Polar", "--repeat-upright-anchors", "--csv", "polar.csv"])
+        slopes = (0.18, 0.48, 0.23)
+        near, far, repeat_near, repeat_far = (
+            group_lean_marks(posture_sweep(slopes, scale)) for scale in (1, 2.2, 0.82, 1.82)
+        )
+        fitting, qualification = [], []
+        for height in (-0.05, 0, 0.05):
+            fitting.extend((captures(height + 0.02, 0), captures(height, 0), captures(height - 0.001, 0)))
+            qualification.extend((captures(height - 0.004, 0), captures(height - 0.024, 0),
+                                  captures(height - 0.003, 0)))
+        rows = [*fitting, *near, *far, *qualification, *repeat_near, *repeat_far]
+        marked = [(values, (i * 3, i * 3 + 1)) for i, values in enumerate(rows)]
+        windows, repeats = {}, {}
+
+        with patch("builtins.input") as prompt, patch(
+            "polar_voluntary_tracker.capture_anchor", side_effect=marked
+        ) as capture:
+            levels = [
+                capture_upright_mark(None, None, 1.5, windows, level, "Capture a chest level.",
+                                     contiguous=True, repeated_upright=repeats)
+                for level in ("low", "middle", "high")
+            ]
+            _, report = capture_balanced_posture(
+                None, None, 1.5, windows, levels, two_lean_sizes=True, repeated_upright=repeats
+            )
+
+        self.assertEqual(capture.call_count, 66)
+        self.assertEqual(len(repeats), 6)
+        for level in ("low", "middle", "high"):
+            self.assertEqual(repeats[level], f"{level}_attempt_2")
+            self.assertEqual(repeats[f"repeat_{level}"], f"repeat_{level}_attempt_1")
+            self.assertEqual(windows[level], windows[repeats[level]])
+            self.assertEqual(windows[f"repeat_{level}"], windows[repeats[f"repeat_{level}"]])
+        self.assertLess(windows["high"][1], windows["repeat_low"][0])
+        self.assertIn("breathe normally", prompt.call_args_list[1].args[0])
+        self.assertTrue(report["repeat_upright_separated"])
 
     def test_short_repeat_skips_smaller_leans_only_after_all_corrections_fail(self):
         slopes = (0.18, 0.48, 0.23)

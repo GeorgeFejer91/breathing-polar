@@ -91,6 +91,13 @@ def anchor_rows(samples):
     return rows
 
 
+def central_capture_index(captures):
+    """Choose the capture whose gravity direction is closest overall to the others."""
+    directions = np.array([direction(np.median(anchor_rows(rows), axis=0)) for rows in captures])
+    distances = np.linalg.norm(directions[:, None] - directions[None, :], axis=2)
+    return int(distances.sum(axis=1).argmin())
+
+
 def rotor_basis(low, middle, high):
     chord = high - low
     length = np.linalg.norm(chord)
@@ -552,9 +559,44 @@ def capture_setup_anchor(
     return rows, interval
 
 
+def capture_upright_mark(
+    inlet, clock, duration, windows, key, prompt, *, contiguous=False,
+    quiet_windows=None, repeat_shifted=False, repeated_upright=None,
+):
+    def capture(label, message):
+        readings, windows[label] = capture_setup_anchor(
+            inlet, clock, duration, message, contiguous=contiguous,
+            quiet_window=None if quiet_windows is None else quiet_windows.setdefault(label, {}),
+            repeat_shifted=repeat_shifted,
+        )
+        return readings
+
+    if repeated_upright is None:
+        return capture(key, prompt)
+    attempts = [f"{key}_attempt_{number}" for number in (1, 2, 3)]
+    readings = [
+        capture(
+            label,
+            f"Upright attempt {number} of 3. Return to the same supported position and "
+            f"breathe normally first. {prompt}",
+        )
+        for number, label in enumerate(attempts, 1)
+    ]
+    try:
+        selected = central_capture_index(readings)
+    except ValueError as exc:
+        raise SystemExit(f"Could not compare the three {key} marks. {exc}") from exc
+    chosen = attempts[selected]
+    windows[key] = windows[chosen]
+    if quiet_windows is not None:
+        quiet_windows[key] = quiet_windows[chosen]
+    repeated_upright[key] = chosen
+    return readings[selected]
+
+
 def capture_balanced_posture(
     inlet, clock, duration, windows, levels, *, two_lean_sizes=False, stop_failed_repeat=False,
-    quiet_windows=None, repeat_shifted=False,
+    quiet_windows=None, repeat_shifted=False, repeated_upright=None,
 ):
     """Capture signed posture examples and an independent repeat for selection."""
     from polar_depth_posture import (
@@ -600,7 +642,12 @@ def capture_balanced_posture(
     setup = sweep("fit_near" if two_lean_sizes else "fit")
     far = sweep("fit_far", larger=True) if two_lean_sizes else None
     repeat_levels = [
-        mark(f"repeat_{height}", f"Return upright and repeat the comfortable {height} level.")
+        capture_upright_mark(
+            inlet, clock, duration, windows, f"repeat_{height}",
+            f"Return upright and repeat the comfortable {height} level. When settled, press Enter to sample.",
+            contiguous=True, quiet_windows=quiet_windows, repeat_shifted=repeat_shifted,
+            repeated_upright=repeated_upright,
+        )
         for height in heights
     ]
     if two_lean_sizes:
@@ -790,6 +837,7 @@ def main(args):
     )
     levels, windows = [], {}
     quiet_windows = {} if args.quieter_anchor_window else None
+    repeated_upright = {} if args.repeat_upright_anchors else None
     try:
         print(f"LSL output ready: {OUTLET_NAME}.")
         if comparison_outlet is not None:
@@ -822,15 +870,18 @@ def main(args):
                 if args.rotor_axis_setup
                 else f"At the comfortable {label} chest level, press Enter to sample."
             )
-            readings, windows[label] = capture_setup_anchor(
+            readings = capture_upright_mark(
                 inlet,
                 pylsl.local_clock,
                 args.anchor_s,
+                windows,
+                label,
                 prompt,
                 contiguous=args.rotor_axis_setup
                 or mode in ("magnitude", *POSTURE_SETUP_MODES, *PACKET_MODES),
-                quiet_window=None if quiet_windows is None else quiet_windows.setdefault(label, {}),
+                quiet_windows=quiet_windows,
                 repeat_shifted=args.repeat_shifted_anchors,
+                repeated_upright=repeated_upright,
             )
             levels.append(readings)
         comparison = summary = None
@@ -841,6 +892,7 @@ def main(args):
                 stop_failed_repeat=args.stop_failed_repeat,
                 quiet_windows=quiet_windows,
                 repeat_shifted=args.repeat_shifted_anchors,
+                repeated_upright=repeated_upright,
             )
             channels = COMPARISON_MODES[mode]
             labels = dict(zip(models, channels, strict=True))
@@ -997,6 +1049,8 @@ def main(args):
         }
         if quiet_windows is not None:
             setup["quiet_anchor_windows_lsl_s"] = quiet_windows
+        if repeated_upright is not None:
+            setup["upright_repeat_selection"] = repeated_upright
         if raw_osc_id is not None:
             setup["raw_osc_source_id"] = raw_osc_id
         if args.rotor_axis_setup:
@@ -1243,6 +1297,11 @@ def arguments(argv=None):
         action="store_true",
         help="prompt for one repeat if a setup mark separates into two distinct tilt levels",
     )
+    cli.add_argument(
+        "--repeat-upright-anchors",
+        action="store_true",
+        help="take three independent captures for each upright fitting and qualification mark",
+    )
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
@@ -1322,6 +1381,8 @@ def arguments(argv=None):
         cli.error("--quieter-anchor-window requires --two-lean-sizes-setup and --anchor-s above 1 second")
     if args.repeat_shifted_anchors and not args.quieter_anchor_window:
         cli.error("--repeat-shifted-anchors requires --quieter-anchor-window")
+    if args.repeat_upright_anchors and args.comparison_mode != TWO_LEAN_SIZES_MODE:
+        cli.error("--repeat-upright-anchors requires --two-lean-sizes-setup")
     if (
         not np.isfinite(args.min_anchor_gap_deg)
         or not 0 <= args.min_anchor_gap_deg < 90
