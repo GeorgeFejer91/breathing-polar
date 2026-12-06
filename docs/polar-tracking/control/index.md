@@ -1814,6 +1814,41 @@ limiter to the direct level. Score the same 24 reserved paced trials and
 
 **Sources.** [Native stillness benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_native_stillness.py) · [Independent study of respiratory volume and chest vibration](https://pubmed.ncbi.nlm.nih.gov/31946963/) · [Plot the vibration-corrected comparison](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
 
+### Does motion agree inside and between Polar packets?
+
+**Plain language.** A series of Polar packet averages can slope upward while
+the samples inside each packet stay nearly flat. We tested whether that
+difference helps distinguish a small breath from motion during a quiet
+interval. Adding this check recognized **8 of 9** quiet windows and mistook
+**19 of 51** small movements for quiet. Using packet averages and their
+recent movement alone gave **6 of 9** and **10 of 51**. At the same false
+quiet allowance, both recognized **4 of 9**.
+
+**Technical calculation.** Project the 100 Hz XYZ samples onto the Polar
+setup breathing and sideways axes, with acceleration magnitude as a third
+coordinate. Normalize by each coordinate's 5th–95th percentile spread during
+the two normal setup breaths. Fit slopes inside and between groups of three
+and five completed 36-sample packets. Use the disagreement in slopes,
+movement not explained by the within-packet trend, and residual variation.
+Train the classifiers on one wearer's first uncued break using Vernier
+labels. Test them on the other wearer's later breaks. For feedback, use
+quiet evidence to reduce the timing correction. Bound each step by both
+input traces' observed changes. On **24** reserved paced trials the added
+check gave Vernier **r = 0.778** and **PLV = 0.930**. The fixed-midpoint
+baseline gave **0.785** and **0.932**. Both passed **0 of 12** separate
+four-second low quiet windows.
+
+With the same generated packet means, the within-packet rate was
+**0.060** setup spans per second for a smooth change and nearly zero
+when the levels jumped only between packets. A smooth lean matched
+to the breathing motion produced the same signal as the simulated breath.
+In the recorded uncued data, static tilt followed **33 of 51** small
+changes in the right direction, versus **19 of 51** for the baseline.
+Static tilt scored **r = 0.576** on the paced waveform. Reproduce with
+`uv run analysis/benchmark_polar_packet_continuity.py`.
+
+**Sources.** [Packet-continuity benchmark and generated comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_packet_continuity.py) · [Held-window and movement labels](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_quiet_discrimination.py)
+
 ### Why does Polar move while Vernier is steady?
 
 **Plain language.** In Pilot 1, the direct tilt estimate moved during all eight low, steady Vernier intervals. In Pilot 2, the tilt alone would have stayed within the steadiness threshold in six of ten intervals. The timing correction carried some earlier movement into those intervals. At 108–112 seconds of Pilot 2’s final rest, movement fell from 0.302 setup spans to 0.047 when we removed that correction. Open the comparison to see the measured belt, the usual Polar feedback, and a dotted green line showing what Polar would have displayed using tilt alone. The linked examples zoom the vertical axis to the displayed traces. Clear “Zoom to interval” to restore the scale shared by all windows. These were naturally quiet intervals during rest. [Plot Pilot 1](../../?plot=control&quiet=control_stage_normal_center&direct=1&quietZoom=1&quietWindow=1-18-60#quiet-window-replay) · [Plot Pilot 2](../../?plot=control&quiet=control_stage_normal_center&direct=1&quietZoom=1&quietWindow=2-final-108#quiet-window-replay)
@@ -2773,6 +2808,52 @@ Reproduce with `uv run analysis/benchmark_polar_range_transfer.py`.
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_range_transfer.py) · [Original Polar timing and setup](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_stage_centers.py) · [Vernier calibration reconstruction](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/reconstruct_pilot_feedback.py)
 
 [Plot the fixed midpoint shift with Vernier](../../?readout=control_pose_step_midpoint#waveform-comparison) · [Find it on the standard leaderboard](../../#feedback-benchmark)
+
+### Which Polar setup should we test next?
+
+Keep the fixed midpoint shift from two comfortable normal setup breaths as
+the comparison. Its additive shift was −0.102 spans in Pilot 1 and −0.276 in
+Pilot 2. Derive a new shift for each mounting and keep the gain of that
+shift at one. This improved measured height error while retaining each
+movement. A positive fixed gain and offset leave Pearson correlation
+unchanged. Raising waveform agreement requires a better estimate of which
+strap movements come from breathing. Fitting the sideways interaction from
+early rest increased correlation to 0.801 in the [pilot comparison](#would-a-better-sideways-calibration-close-the-vernier-gap).
+It also increased peak and trough error and passed zero of 12 low quiet
+windows.
+
+The next Polar-only test is a marked posture-and-depth setup. With the strap
+in its intended position, repeat comfortable low and high holds and a middle
+level. At the low and high levels, record separate small left–right and
+forward–back leans while trying to maintain the same breath. Use these
+captures to estimate how those two posture movements influence the breath
+axis, and test that the correction still preserves a clear low-to-high
+change. Collect actual shallow and deeper breaths and separate four-second
+holds at both heights. Use a short sequence at a different pace to check
+the setup before freezing it. During feedback, use the measured Polar signal,
+with linear response beyond the setup anchors and timing set by the
+wearer's movements.
+
+Compare repeated captures at the same held level against the separation
+between the low and high levels. If that separation is comparable to the
+variation between repeats, check strap position and fit before adjusting
+gain. Use separate breaths and leans to check the fitted mapping.
+
+The [marked-lean tracker](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#live-setup-with-marked-posture-changes)
+offers a separate comparison with a depth check. In simulation, a
+depth-dependent posture map reduced high-hold error from 0.665 to 0.015
+spans in one modeled case. Low-hold error rose from 0.033 to 0.067 spans.
+The simulated sensor driven by measured optical chest motion showed
+little benefit from that fit. The
+two Polar pilots have no matching low/high lean calibration, so there is
+no observed correlation gain for this proposed setup.
+
+Keep a second torso-orientation sensor and an airflow channel for validation,
+and compare the resulting waveform with synchronized Vernier on separate
+breaths, pace changes and holds. Multi-IMU experiments support separating
+whole-body orientation from local chest movement. Their breathing-rate
+results are a different endpoint from absolute height or held level.
+[Multi-IMU breathing study](https://doi.org/10.1007/s13239-023-00657-3) · [Matched wearer comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
 
 ### Does earlier sideways tilt help correct a shift?
 

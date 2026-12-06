@@ -1497,6 +1497,72 @@ with both 0.06-span adjustments intact and zero drift. A later sensor
 offset adds 0.071 spans of height error while leaving both depth changes
 and waveform correlation intact.
 
+### Compare movement within and between completed Polar packets
+
+Run `uv run analysis/benchmark_polar_packet_continuity.py` using the
+original native acceleration exports and replay. Resolve each 100 Hz
+sample into the frozen Polar breathing and sideways axes, plus acceleration
+magnitude. Divide each coordinate by the 5th–95th percentile spread of
+packet means from the completed 20-second normal gain setup, with a
+0.001 floor in unit-direction or g units. At the final sample of each
+36-sample packet, fit one slope to its group of three and five means on
+their original timestamps. Fit the within-packet trends separately and
+average them over each group. A missing interval over 0.75 seconds resets
+both cadence histories. Preserve the signed slopes for diagnostics and
+classify from movement magnitudes, slope compatibility, unexplained
+inter-packet steps and within-packet residuals in the trailing two seconds.
+
+Use the first uncued break as the donor development block, with 75 highly
+overlapping windows per wearer and 10/22 examples of quiet. Fit a
+standardized, class-weighted logistic model and freeze its threshold to
+protect at least 90% of small donor movements. Transfer from the other
+wearer to the later non-overlapping windows. In a separate diagnostic
+set the same error allowance directly from the reserved labels. These
+labels also define a same-wearer transfer diagnostic trained on that
+wearer's earlier break.
+
+| Classifier input | Quiet recognized / 9 | Small movements treated as quiet / 51 | Quiet recognized at matched error allowance |
+|---|---:|---:|---:|
+| Packet means | 6 | 10 | 4 |
+| Means and native magnitudes | 4 | 15 | 4 |
+| Means and packet continuity | 8 | 19 | 4 |
+| Means, native magnitudes and packet continuity | 6 | 14 | 4 |
+
+The continuity detector's AUCs were 0.793 and 0.900 in Pilots 1 and 2,
+compared with 0.845 and 0.891 for packet means. Using each wearer's own
+earlier Vernier fit gave continuity AUCs of 0.948 and 0.755. It still
+recognized four quiet windows at the matched error allowance. The
+same-wearer diagnosis is separate from the Polar-only wearer setup.
+
+For feedback, attenuate up to 80% of the difference from static tilt
+according to the frozen quiet classifier. Keep both versions on the
+midpoint-shifted sideways correction's scale. Bound each step by both
+input estimates' observed changes. Compare the direct static reading
+and fixed blends before adapting by classifier. The paced scores use
+24 reserved trials on the same recorded clock. Quiet height error is
+the median of the 12 four-second low quiet windows.
+
+| Feedback | Vernier r | PLV | Height RMSE, spans | Correct small changes / 51 | Matched pace changes / 65 |
+|---|---:|---:|---:|---:|---:|
+| Midpoint-shifted sideways half correction | 0.785 | 0.932 | 0.337 | 19 | 1 |
+| Same correction with static tilt | 0.576 | 0.911 | 0.353 | 33 | 1 |
+| One-quarter static tilt | 0.775 | 0.933 | 0.325 | 22 | 0 |
+| Half static tilt | 0.750 | 0.932 | 0.323 | 29 | 0 |
+| Packet means gate | 0.781 | 0.931 | 0.336 | 19 | 1 |
+| Means and native magnitudes gate | 0.764 | 0.928 | 0.331 | 18 | 1 |
+| Means and continuity gate | 0.778 | 0.930 | 0.336 | 20 | 1 |
+| Means, native magnitudes and continuity gate | 0.764 | 0.928 | 0.332 | 19 | 1 |
+
+Among the 51 small uncued changes, 18 were signed correctly by both
+sources, one by timed tilt alone and 15 by static tilt alone. Seventeen
+were missed by both. All feedback options passed zero joint quiet
+checks. Even with hindsight and arbitrary tick-to-tick mixing of the
+two sources, at most one quiet window could simultaneously meet the
+height and steadiness thresholds. The synthetic packet series separated
+smooth motion from discontinuous offsets with identical packet means.
+A breath and a smooth same-direction perturbation with identical native
+samples gave identical features.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.

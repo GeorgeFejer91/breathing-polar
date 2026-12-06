@@ -235,6 +235,14 @@ Preserve usable display headroom separately from the signal representation.
   midpoint recorder emits both sideways readouts together and the XDF
   exporter verifies their fixed relation. Run the preflight with the
   physical sensors before using either selection for scored blocks.
+  The [packet-continuity screen](../docs/polar-tracking/control/index.md#does-motion-agree-inside-and-between-polar-packets)
+  matched 4/9 quiet windows at the same allowance as packet means.
+  Gating timing with this evidence gave r = 0.778 and zero of 12
+  joint quiet passes. Static tilt followed 33/51 small changes, versus
+  19/51 with timing, while paced r fell to 0.576. The next
+  [marked setup comparison](../docs/polar-tracking/control/index.md#which-polar-setup-should-we-test-next)
+  isolates posture at comfortable low and high levels and then checks
+  breath depth, pace and holds using independent reference recordings.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials
