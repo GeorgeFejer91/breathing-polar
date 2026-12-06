@@ -9675,3 +9675,86 @@ the signal followed the shape closely while barely moving through its
 available display range. This screen uses abdominal Shimmer motion,
 impedance, and ordinary activity segments. The prospective Polar test
 still needs independently verified, wearer-directed four-second holds.
+
+### Compare paired chest tilt against the recorded strain belt
+
+```powershell
+uv run analysis/benchmark_optical_paired_tilt.py "Breath Hold.zip"
+```
+
+Use the [Shafiq and Veluvolu archive](https://doi.org/10.6084/m9.figshare.c.3258022).
+The recorded BIOPAC strain belt is the primary reference. Independently
+score the mean height of the two optical belt markers. Exclude trial 4 as
+the source study did because of unreliable belt tension. The benchmark
+also requires the standard marker layout and a setup hold plus a later
+candidate. Detect candidate intervals from the hand switch and the nasal
+temperature trace. The original paper describes these measurements and
+the already synchronized file format. [Recording study](https://doi.org/10.1038/sdata.2017.52)
+
+For each four-marker patch, read the gravity direction in the patch frame.
+Use the recorded supine direction and separately model upright gravity
+with the same chest motion. Align pairs at least 60 mm apart using the
+neutral setup posture and modeled ±5° leans about two axes while the patch
+shape is fixed. For the Polar model, round to 1 mg at 100 Hz, use the
+last 12 samples of a completed 36-sample packet, then smooth the available
+vector on the 10 Hz clock with a 0.22 s exponential time constant. Use
+the same smoothing and completed 100 ms blocks for the separate scoring
+channels. Scale every signal independently from the first hold and the
+preceding neutral interval.
+
+Compare direct tilt, subtracting half or all of the aligned second
+vector, and the signed relative angle after projecting both unit vectors
+onto the plane of the setup breathing motion. Fit the breathing direction
+and plane from the marked setup only. Each mapping uses fixed center and
+scale. It can hold either level indefinitely if its inputs stay steady.
+The angle reports no measurement when a vector's in-plane component is
+below 0.2 g. Impose separate ±2° leans around each axis after setup, and
+measure the maximum false height change within each hold. A separate
+challenge varies lean on both axes with simultaneous packets or an added
+120 ms delay on one stream. Compare combining the newest received values
+with waiting until both readings from the same acquisition time have arrived.
+These model shared rotation and packet timing.
+
+Across the seven compatible wearers, withhold one wearer at a time for
+site selection. Require support from all but one training wearer and
+maximize training median signed correlation plus phase locking minus
+half the sum of hold MAE and imposed lean error. Score all methods on
+the same held-out hold intervals. Each result aggregates within wearer,
+then across wearers. The fixed middle and lower center pair gives a
+separate check without changing the sites across people.
+
+| Held-out sites, upright gravity model | Recorded belt r | PLV | Hold MAE | Entry / release gain | Imposed lean error | Late passes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single patch | 0.659 | 0.841 | 0.722 | 0.39 / 0.55 | 0.755 | 1/5 |
+| Subtract half | 0.709 | 0.872 | 0.593 | 0.43 / 0.27 | 0.825 | 2/5 |
+| Vector difference | 0.755 | 0.879 | 0.738 | 0.28 / 0.62 | 0.084 | 3/5 |
+| Signed relative angle | 0.755 | 0.880 | 0.739 | 0.28 / 0.62 | 0.082 | 3/5 |
+
+The table uses 19 holds and setup spans as the unit of height. In the
+recorded supine orientation, the held-out comparison retained 17 holds
+from six people and the signed angle reached r = 0.676 versus 0.631
+for one patch. The fixed middle/lower pair under upright gravity reached
+r = 0.726 versus 0.597 on 19 matched holds. Its modeled lean error was
+0.044 versus 0.813 spans. For the held-out upright angle, mean absolute
+hold error under time-varying lean rose from 0.023 to 0.143 spans when
+120 ms of delay on the second device went uncorrected. Using values from
+the same acquisition time restored mean error from lean to 0.023 spans
+relative to the equally delayed no-lean trace. This delayed, moving
+condition reached r = 0.693 against the real-time belt waveform. The same late-qualification
+threshold applies to all methods. No early strain-belt window qualified,
+while 12 of the 19 optical midpoint windows did. The later four seconds,
+ending 1.5 s before the release mark, gave two high and three low
+qualifying belt windows. Require a 5th-to-95th percentile range ≤0.10 spans
+and a median at least 0.15 spans from the setup midpoint. A pass requires
+output range and level MAE ≤0.10 spans. Early MAE in the table covers all
+candidate windows, including ones whose reference level was still moving.
+
+On 12 matched holds from four people, separately drive an ideal paired
+15 mm drum with each outer longitudinal strip, the adjacent strip, and
+their equal average, using the previously modeled 0.10 mm of play.
+The first strip reached r = 0.978 versus optical marker height and r =
+0.232 versus the recorded strain belt. The two references themselves had
+median r = 0.312 there. With upright gravity the paired skin angle gave
+recorded belt r = 0.791 on the same 12 holds. This is a virtual-accelerometer
+screen on a different physical belt. It measures the effect of posture,
+reference choice and timing before the live Polar and Vernier comparison.

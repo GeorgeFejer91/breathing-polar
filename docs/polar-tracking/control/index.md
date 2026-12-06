@@ -4801,6 +4801,16 @@ In a separate Shimmer dataset with a chest impedance reference, nine people had 
 
 **Sources.** [Reproduce the packet and posture comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-packet-weighting-with-ordinary-body-movement) · [Independent Shimmer recordings](https://doi.org/10.5281/zenodo.17565754)
 
+### Can two chest sensors separate a lean from a breath hold?
+
+**Plain language.** Two virtual chest sensors made the feedback less sensitive to a shared lean. In the upright gravity model, a two-degree lean moved the paired estimate by **0.082 setup spans**, compared with **0.755** for one sensor. The paired estimate still reproduced only **28%** of the typical rise into a hold measured by the strain belt. It matched height and steadiness in **3 of 5** qualifying late hold windows, compared with **1 of 5** for one sensor.
+
+**Technical calculation.** Model two three-axis accelerometers from markers on the front of the chest while participants lay on their backs. Align their gravity measurements from five setup poses, then take the signed angle between the two vectors in the breathing plane. Use the last 120 ms of each completed 100 Hz packet, a 0.22 s smoothing time constant, and a fixed scale from the first marked hold. With placement selected on other people, the paired method reached **0.755** signed correlation and **0.880** phase locking against the recorded strain belt on 19 later holds from seven people. In a separate simulated lean, using the newest available reading from each sensor while one was delayed by 120 ms increased the mean hold error from **0.023 to 0.143 setup spans**. Pairing readings from the same time restored lean rejection to **0.023 spans**, with belt correlation of **0.693** in that delayed, moving condition.
+
+The reference changed the result. Across the same 12 holds where all mounts had usable setup, one modeled expansion strip reached **0.978 correlation with the optical belt markers** and **0.232 with the simultaneously recorded strain belt**. The cameras and belt tracked different aspects of chest movement in these recordings. The recorded holds used a nasal temperature sensor, a strain belt from a different manufacturer, and virtual accelerometers.
+
+**Sources.** [Measurements, setup and held-out comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-paired-chest-tilt-against-the-recorded-strain-belt) · [Original recordings](https://doi.org/10.1038/sdata.2017.52)
+
 ### Known-input holds and independent recordings
 
 In a simulated H10 recording, five progressively higher held angles
