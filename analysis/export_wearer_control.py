@@ -19,6 +19,13 @@ from polar_paired_readout import (
     PAIRED_ROLES,
     paired_packet_logs,
 )
+from polar_posture_correction import (
+    POSTURE_MODE,
+    POSTURE_MODEL,
+    REPLAY_CHEST_WEIGHTS,
+    SMOOTH_S,
+    check_posture_levels,
+)
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
 from polar_voluntary_tracker import (
@@ -247,12 +254,22 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
-    if mode == "vibration" and np.any(
+    if mode in ("vibration", POSTURE_MODE) and np.any(
         np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])
     ):
         raise ValueError(
             "Vibration feedback requires a current, armed rest-gain estimate"
         )
+    if mode == POSTURE_MODE:
+        calibration = setup.get("posture_correction")
+        if (
+            not isinstance(calibration, dict)
+            or calibration.get("model") != POSTURE_MODEL
+            or calibration.get("weights") != list(REPLAY_CHEST_WEIGHTS)
+            or calibration.get("smoothing_s") != SMOOTH_S
+        ):
+            raise ValueError("The recorded posture calibration does not identify the frozen model")
+        check_posture_levels(*peer[:, 2:5].T)
     if mode == "normal_midpoint":
         shift = setup.get("parameters", {}).get("normal_output_shift")
         if (

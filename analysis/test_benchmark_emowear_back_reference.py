@@ -7,6 +7,7 @@ from benchmark_emowear_back_reference import (
     chest_adjustment,
     trailing_rows,
 )
+from polar_posture_correction import PostureCorrection
 
 
 class BackReferenceTests(unittest.TestCase):
@@ -58,3 +59,20 @@ class BackReferenceTests(unittest.TestCase):
         grid = np.column_stack((height, np.ones((len(height), 2))))
         wave = height - chest_adjustment(grid, setup, weights)
         self.assertTrue(np.all(np.diff(wave) >= 0.25 * np.diff(height) - 1e-12))
+
+    def test_live_holds_keep_unclipped_levels_after_reacquiring_input(self):
+        angles = np.linspace(-0.15, 0.15, 200)
+        xyz = np.column_stack((np.sin(angles), 0.01 * angles**2, np.cos(angles)))
+        model = PostureCorrection()
+        model.fit(xyz, np.linspace(0, 1, len(xyz)), [1, 0, 0])
+        reading = np.array([0.03, -0.003, 1.0])
+        target = np.array([-0.50, -0.44, 1.60, 1.66])
+        waves = []
+        for level in target:
+            self.assertTrue(np.isnan(model.step(None, np.nan)))
+            waves.append([level - model.step(reading, level) for _ in range(40)])
+        levels = np.array(waves)
+        np.testing.assert_array_equal(np.ptp(levels, axis=1), 0)
+        self.assertLess(levels[0, 0], 0)
+        self.assertGreater(levels[-1, 0], 1)
+        self.assertTrue(np.all(levels[[1, 3], 0] - levels[[0, 2], 0] >= 0.015 - 1e-12))

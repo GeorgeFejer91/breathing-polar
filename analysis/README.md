@@ -625,6 +625,44 @@ and zero of 12 later low, quiet windows. Testing the physical tracker and
 wearer-directed holds, depth and pace under this mode still requires a
 new synchronized recording.
 
+### Record either posture correction as live feedback
+
+Use the same 100 Hz Polar Stream Mini OSC input, rest and gain setup, and
+shared-clock recording as in the vibration comparison. Choose a new name
+for each take and specify the display assignment before the take begins.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --posture-correction-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --record-raw-osc --feedback-mapping polar_posture_half --csv .for-ai-local/session-polar.csv
+uv run analysis/polar_control_display.py --source-id session-polar --csv .for-ai-local/session-display.csv
+```
+
+Use `polar_posture_full` for full strength or `polar_vibration_corrected`
+for the comparator. All three are recorded regardless of display assignment.
+Only Polar data enters the live estimator. During the completed two-breath
+gain capture, use the same normalized auxiliary orientations and setup path
+as in the [pilot replay](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=control_packet_coupling&readout=control_posture_half&readout=control_posture_full&pilot=1&condition=normal&repeat=5#waveform-comparison).
+The model applies the frozen EmoWear weights at 10 Hz. The posture
+correction stays constant once smoothing settles on a steady input. It applies no
+ceiling to the emitted level. A stale input clears the smoothing state,
+and both posture readouts share the vibration estimate's availability. A
+marked rest can update the common height anchor without changing the model.
+
+Retain the setup JSON, the rest-action journal, and both Polar streams.
+The [wearer XDF export](#prepare-a-wearer-control-xdf-for-scoring) verifies
+the display assignment, shared ticks, the frozen model, and the half-strength
+relation. The scorer excludes intervals crossing a rest-calibration revision.
+The next wearer-directed recording still needs concurrent Vernier and
+independent airflow. Use the paired posture and depth protocol to separate
+voluntary chest-level changes from changes in orientation.
+
+On both archived H10 pilots, the streaming posture state reproduced the
+replayed corrections on matched available ticks within numerical tolerance.
+Synthetic OSC packet and XDF fixtures verified both display assignments,
+dropouts, and the exported comparisons. A local software LSL check received
+nine paired ticks per assignment with exact agreement between the selected
+comparison channel and the primary outlet. A prospective wearer-controlled
+recording remains pending.
+
 ### Compare vibration bands and timing between axes
 
 `uv run analysis/benchmark_vibration_bands.py` compares 112 settings

@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 from polar_box_cues import BOX_PHASE_S, BOX_PHASES
 from polar_paired_readout import ROTOR_COMPARISON_SOURCES
+from polar_posture_correction import POSTURE_MODE, check_posture_levels
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import COMPARISON_MODES
 from respiratory_turns import ordered_pairs
@@ -974,12 +975,14 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             raise ValueError(
                 "Rest-gain calibration revisions disagree with paired output coverage"
             )
-        if mode == "vibration" and np.any(
+        if mode in ("vibration", POSTURE_MODE) and np.any(
             np.isfinite(samples[comparisons[2]][:, 1]) & ~np.isfinite(adjusted)
         ):
             raise ValueError(
                 "Vibration feedback requires a current, armed rest-gain estimate"
             )
+        if mode == POSTURE_MODE:
+            check_posture_levels(*(samples[name][:, 1] for name in comparisons[2:]))
     elif epochs is not None:
         raise ValueError(
             "Unexpected rest-gain calibration revisions without the paired readouts"

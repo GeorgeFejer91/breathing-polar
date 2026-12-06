@@ -17,6 +17,7 @@ from polar_repeat_live import (
     MATCHED_LEVELS,
     NORMAL_LEVELS,
     PAUSE_LEVELS,
+    POSTURE_CORRECTION_LEVELS,
     REST_GAIN_LEVELS,
     STAGE_LEVELS,
     VIBRATION_LEVELS,
@@ -104,6 +105,8 @@ class RepeatLiveTests(unittest.TestCase):
             ("--rest-gain-setup", "rest_gain", REST_GAIN_LEVELS, 0, "setup-choice"),
             ("--rest-gain-setup", "rest_gain", REST_GAIN_LEVELS, 1, REST_GAIN_LEVELS[1]),
             ("--vibration-setup", "vibration", VIBRATION_LEVELS, 2, VIBRATION_LEVELS[2]),
+            ("--posture-correction-setup", "posture_correction", POSTURE_CORRECTION_LEVELS, 3, "polar_posture_half"),
+            ("--posture-correction-setup", "posture_correction", POSTURE_CORRECTION_LEVELS, 4, "polar_posture_full"),
         )
         for flag, mode, labels, chosen, request in cases:
             with self.subTest(mode=mode, mapping=request), tempfile.TemporaryDirectory() as folder:
@@ -123,7 +126,7 @@ class RepeatLiveTests(unittest.TestCase):
                     ]
                 )
                 feed = SimulatedMini({})
-                feed.add_vibration = mode == "vibration"
+                feed.add_vibration = mode in ("vibration", "posture_correction")
                 primary, peer = Mock(), Mock()
 
                 def setup(inlet, source, clock, windows, cues, **options):
@@ -138,8 +141,9 @@ class RepeatLiveTests(unittest.TestCase):
                         **kw,
                     )
 
+                same_normal = labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS) and chosen == 0
                 with (
-                    patch("builtins.input", side_effect=lambda prompt: "same" if labels in (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS) and chosen == 0 and prompt.startswith("If the original") else ""),
+                    patch("builtins.input", side_effect=lambda prompt, same=same_normal: "same" if same and prompt.startswith("If the original") else ""),
                     patch("polar_repeat_live.listen_for_rests", return_value=SimpleQueue()),
                     redirect_stdout(io.StringIO()),
                     patch("polar_repeat_live.capture_setup", side_effect=setup),
@@ -175,8 +179,8 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertGreater(details["parameters"]["pause_gain"], 0)
                     self.assertEqual(len(details["parameters"]["pause_coefficients"]), 10)
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
-                normal_modes = (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS, VIBRATION_LEVELS)
-                recenter = labels in (REST_GAIN_LEVELS, VIBRATION_LEVELS)
+                normal_modes = (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS, VIBRATION_LEVELS, POSTURE_CORRECTION_LEVELS)
+                recenter = mode in ("rest_gain", "vibration", "posture_correction")
                 new_pair = labels in normal_modes and chosen > 0
                 if labels in normal_modes:
                     self.assertEqual(w["normal_paced_setup"] == w["paced_setup"], not new_pair)
@@ -233,6 +237,10 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertEqual(model["setup_tilt_lead_s"], 0.3)
                     waves = np.array([call.args[0] for call in peer.push_sample.call_args_list])
                     self.assertTrue(np.any(abs(waves[:, 2] - waves[:, 1]) > 1e-5))
+                    if mode == "posture_correction":
+                        self.assertEqual(details["posture_correction"]["model"], "emowear-back-reference-v1")
+                        np.testing.assert_allclose(waves[:, 3], (waves[:, 2] + waves[:, 4]) / 2, atol=1e-12)
+                        self.assertTrue(np.any(abs(waves[:, 4] - waves[:, 2]) > 1e-5))
 
     def test_operator_rest_blanks_only_adjustment_and_rearms_after_a_rejected_mark(self):
         state = RestGainAdjustment()

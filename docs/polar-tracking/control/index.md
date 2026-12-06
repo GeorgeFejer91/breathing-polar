@@ -450,6 +450,11 @@ tracks the belt without establishing how well a wearer can control it.
 
 [Reproduce the back-motion comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-measured-back-motion-reference-and-chest-only-transfer) · [Plot both Polar corrections and the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&readout=control_posture_half&readout=control_posture_full&pilot=1&condition=normal&repeat=5#waveform-comparison) · [EmoWear study](https://doi.org/10.1038/s41597-024-03429-3)
 
+Both strengths can be selected in the live recorder. The tracker matched
+the pilot replay on the available samples in a software test. A generated
+recording also verified the display assignment and the export of both traces.
+[Live setup and recording guide](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-either-posture-correction-as-live-feedback)
+
 ### How much would Polar need to move to match Vernier heights?
 
 On 24 reserved H10 trials, letting the recorded Vernier waveform guide each

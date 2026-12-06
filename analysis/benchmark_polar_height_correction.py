@@ -28,6 +28,7 @@ from benchmark_polar_error_timescales import block_selection
 from benchmark_polar_only import spans
 from benchmark_quiet_discrimination import normalized_axes
 from benchmark_quiet_levels import PRIMARY
+from polar_posture_correction import fit_path
 from polar_repeat_setup import HZ
 from polar_stage_centers import components
 from reconstruct_pilot_feedback import ROOT
@@ -50,10 +51,7 @@ NAMES = (
 
 def path_residual(setup, measured):
     """Use a fixed affine path, including beyond the setup heights."""
-    center = setup.mean(axis=0)
-    centered_height = setup[:, 0] - center[0]
-    energy = centered_height @ centered_height
-    slope = centered_height @ (setup[:, 1:] - center[1:]) / max(energy, 1e-12)
+    center, slope = fit_path(setup)
     expected = center[1:] + (measured[:, :1] - center[0]) * slope
     return measured[:, 1:] - expected, slope
 

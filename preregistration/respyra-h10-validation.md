@@ -101,6 +101,11 @@ control-gain tolerances before recording the confirmation cohort.
    specify which average drives the display before the take and retain
    the raw packets and inference journal. Score voluntary control for
    the average actually shown to the wearer.
+   For a [posture-correction comparison](../analysis/README.md#record-either-posture-correction-as-live-feedback),
+   preassign vibration-corrected tilt, half correction, or full correction.
+   Record all three on the same Polar ticks and score the actual displayed
+   mapping separately. Keep the model and display mapping fixed during the
+   matched posture and depth attempts.
    Run the [paired live outlet check](../analysis/README.md#check-both-polar-inputs-before-a-paired-wearer-take)
    with both raw Polar streams, Vernier, airflow, and the planned marker
    outlets. Before scoring holds, verify that the display can sustain a

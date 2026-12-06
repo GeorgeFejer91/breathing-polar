@@ -10,6 +10,12 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
+from polar_posture_correction import (
+    POSTURE_MODE,
+    POSTURE_MODEL,
+    REPLAY_CHEST_WEIGHTS,
+    SMOOTH_S,
+)
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import (
     COMPARISON_LEVELS,
@@ -203,10 +209,14 @@ class WearerExportTest(unittest.TestCase):
                 )
                 if source_fault == "short dropout":
                     estimates[10, 2] = np.nan
-            if mode == "vibration":
+            if mode in ("vibration", POSTURE_MODE):
                 vibration = corrected + 0.04
                 vibration[10] = np.nan
                 estimates = np.column_stack((estimates, vibration))
+            if mode == POSTURE_MODE:
+                estimates = np.column_stack((estimates, vibration - 0.03, vibration - 0.06))
+                if source_fault == "posture half mismatch":
+                    estimates[12, 3] -= 0.02
             polar = estimates[:, labels.index(feedback)].copy()
             comparison = xdf_stream(
                 4,
@@ -235,6 +245,12 @@ class WearerExportTest(unittest.TestCase):
                         "pending_start_s": None,
                     },
                 )
+            if mode == POSTURE_MODE:
+                setup[f"{mode}_check"]["posture_correction"] = {
+                    "model": POSTURE_MODEL,
+                    "weights": list(REPLAY_CHEST_WEIGHTS),
+                    "smoothing_s": SMOOTH_S,
+                }
             if mode in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint", "hold_stable"):
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
             if mode == "normal_midpoint":
@@ -533,6 +549,27 @@ class WearerExportTest(unittest.TestCase):
         result = score(samples, blocks, settle=0, max_age=0.25, min_excursion=0.1)["blocks"][0]
         self.assertEqual(result["rest_gain_calibration_revision"], 2)
         self.assertIn(labels[2], result["waveforms"])
+
+    def test_posture_export_exports_both_strengths_and_scores_the_displayed_mapping(self):
+        labels = COMPARISON_MODES[POSTURE_MODE]
+        self.make_recording(feedback=labels[3], mode=POSTURE_MODE)
+        report = self.export()[f"{POSTURE_MODE}_comparison"]
+        self.assertEqual(report["feedback_mapping"], labels[3])
+        samples = load_samples(self.samples)
+        np.testing.assert_array_equal(samples[labels[3]][:, 1], samples["polar"][:, 1])
+        np.testing.assert_array_equal(samples[REST_GAIN_EPOCH][:, 1], [1, 0, 2])
+        self.assertTrue(np.isnan(samples[labels[4]][10, 1]))
+        self.assertTrue(np.isnan(samples[labels[4]][25, 1]))
+        test = [{"name": "hold", "condition": "synthetic", "start_s": 20, "end_s": 21}]
+        result = score(samples, test, settle=0, max_age=0.25, min_excursion=0.1)["blocks"][0]
+        self.assertEqual(result["rest_gain_calibration_revision"], 2)
+        self.assertTrue(set(labels).issubset(result["waveforms"]))
+
+    def test_posture_export_rejects_mismatched_correction_strengths(self):
+        labels = COMPARISON_MODES[POSTURE_MODE]
+        self.make_recording(feedback=labels[4], mode=POSTURE_MODE, source_fault="posture half mismatch")
+        with self.assertRaisesRegex(ValueError, "half-strength output"):
+            self.export()
 
     def test_rest_gain_export_rejects_unlogged_or_changed_adjustments(self):
         self.make_recording(feedback="polar_stage_normal_center", mode="rest_gain")

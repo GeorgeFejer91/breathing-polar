@@ -15,10 +15,12 @@ from benchmark_packet_coupling import (
 )
 from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import load_trials
+from benchmark_polar_only import packet_grid
 from benchmark_vibration_motion import build as guarded_motion
 from benchmark_vibration_motion import simulation as motion_simulation
 from export_control_replay import COUPLING_COLUMN, POSTURE_COLUMNS
 from polar_packet_readout import Packet
+from polar_posture_correction import PostureCorrection
 from polar_repeat_setup import MAX_AGE
 from polar_vibration import VibrationCorrection
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT, read_recording
@@ -121,6 +123,22 @@ class PacketCouplingTests(unittest.TestCase):
                     settings["gain"] * streamed[after], full[after, 1],
                     atol=1e-10, rtol=0, equal_nan=True,
                 )
+                # The live posture state advances on the same received-only
+                # acceleration grid and freezes on the completed gain breaths.
+                grid, fresh, _ = packet_grid(timeline.packet, timeline.xyz, timeline.clock, max_age=MAX_AGE)
+                first, last = np.searchsorted(timeline.clock, [start, start + 20])
+                gaps = np.flatnonzero(~fresh[:first])
+                begin = gaps[-1] + 1 if len(gaps) else 0
+                live = PostureCorrection()
+                live.fit(grid[begin:last], full[first:last, 1], tracker.tangent @ tracker.direction)
+                delta = np.array([
+                    live.step(grid[i] if fresh[i] else None, full[i, 1])
+                    for i in range(last, len(grid))
+                ])
+                use = np.isfinite(expected[last:]) & np.isfinite(delta)
+                self.assertGreater(use.sum(), 9000)
+                predicted = expected[last:, None] - np.column_stack((0.5 * delta, delta))
+                np.testing.assert_allclose(predicted[use], posture[last:][use], atol=1e-10, rtol=0)
                 prior = levels(
                     short,
                     changed,

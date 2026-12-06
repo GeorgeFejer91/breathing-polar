@@ -7,6 +7,7 @@ from contextlib import nullcontext
 
 import numpy as np
 from polar_packet_readout import AVERAGE_S, MAX_AGE_S, PacketCadence
+from polar_posture_correction import POSTURE_CHANNELS, POSTURE_MODE, PostureCorrection
 from polar_rest_adjustment import (
     REST_GAIN_LEVELS,
     REST_GAIN_MODES,
@@ -28,6 +29,7 @@ from polar_vibration import VIBRATION_CHANNEL, VibrationCorrection
 TWO_BREATH_LEVELS = ("polar_repeat_setup", "polar_repeat_setup_gain")
 MATCHED_LEVELS = ("polar_repeat_setup_gain", "polar_projection_matched")
 VIBRATION_LEVELS = (*REST_GAIN_LEVELS, VIBRATION_CHANNEL)
+POSTURE_CORRECTION_LEVELS = (*VIBRATION_LEVELS, *POSTURE_CHANNELS)
 TWO_BREATH_MODES = {
     "two_breath": TWO_BREATH_LEVELS,
     "projection_matched": MATCHED_LEVELS,
@@ -37,6 +39,7 @@ TWO_BREATH_MODES = {
     "hold_stable": HOLD_STABLE_LEVELS,
     "rest_gain": REST_GAIN_LEVELS,
     "vibration": VIBRATION_LEVELS,
+    POSTURE_MODE: POSTURE_CORRECTION_LEVELS,
 }
 HZ = 10
 PERIOD_S = 1 / HZ
@@ -304,7 +307,7 @@ def capture_normal_midpoint(
     return ticks[-1]
 
 
-def capture_rest_gain(inlet, source, tracker, clock, windows, announcements):
+def capture_rest_gain(inlet, source, tracker, clock, windows, announcements, *, posture=None):
     """Freeze first the resting reference, then the gain of two additional normal breaths."""
     adjustment = RestGainAdjustment()
     captures = (
@@ -334,9 +337,11 @@ def capture_rest_gain(inlet, source, tracker, clock, windows, announcements):
             adjustment.begin_rest(begin)
             adjustment.finish_rest(ticks, parent, clock())
         else:
-            adjustment.fit_gain(ticks, parent, begin)
+            gain = adjustment.fit_gain(ticks, parent, begin)
             if spectral_ticks is not None:
                 source.vibration.fit(spectral_ticks[-duration * HZ:], parent)
+            if posture is not None:
+                posture.fit(xyz[idx], gain * parent, tracker.tangent @ tracker.direction)
     return adjustment, ticks[-1]
 
 
@@ -375,6 +380,7 @@ def track(
     hold_stable=False,
     operator_rests=None,
     vibration_gain=None,
+    posture=None,
 ):
     """Emit once per scheduled tick. A missed tick breaks the estimator's finite history."""
     start = clock()
@@ -398,10 +404,15 @@ def track(
             normal = levels[1]
             levels = (normal, limit_timing_to_packet(normal, packet_static_level(tracker, reading)))
         elif operator_rests is not None:
-            levels = operator_rests.step(levels[1], inference)
+            normal = levels[1]
+            levels = operator_rests.step(normal, inference)
             if vibration_gain is not None:
-                corrected = levels[1] + vibration_gain * source.vibration.correction()
+                delta = source.vibration.correction()
+                corrected = levels[1] + vibration_gain * delta
                 levels = (*levels, corrected)
+                if posture is not None:
+                    offset = posture.step(reading, vibration_gain * (normal + delta))
+                    levels = (*levels, corrected - 0.5 * offset, corrected - offset)
         emit(levels, chosen, source.received, inference, outlet, peer, clock, writer, partial=operator_rests is not None)
         previous = inference
         # Never backdate a sample or emit bursts to catch up with the old schedule.
@@ -420,11 +431,12 @@ def run_two_breath(
     matched = mode == "projection_matched"
     hold_stable = mode == "hold_stable"
     rest_gain = mode in REST_GAIN_MODES
-    vibration = mode == "vibration"
+    posture = PostureCorrection() if mode == POSTURE_MODE else None
+    vibration = mode in ("vibration", POSTURE_MODE)
     normal_midpoint = mode == "normal_midpoint" or hold_stable or rest_gain
     pause_augmented = mode == "pause_augmented" or normal_midpoint
     rest_adjusted = mode == "stage_centers" or pause_augmented
-    second_by_default = ("projection_matched", "pause_augmented", "normal_midpoint", "vibration")
+    second_by_default = ("projection_matched", "pause_augmented", "normal_midpoint", "vibration", POSTURE_MODE)
     default = labels[1 if mode in second_by_default else 0]
     active = default if args.feedback_mapping == "setup-choice" else args.feedback_mapping
     chosen = labels.index(active)
@@ -492,7 +504,8 @@ def run_two_breath(
             summary["midpoint_rules"][labels[0]] = summary["midpoint_rules"][labels[1]]
             summary["midpoint_rules"][labels[1]] = "first marked resting level, with explicit ten-second recentering"
         if vibration:
-            summary["midpoint_rules"][labels[2]] = summary["midpoint_rules"][labels[1]]
+            for label in labels[2:]:
+                summary["midpoint_rules"][label] = summary["midpoint_rules"][labels[1]]
         meta = {
             "axis_stream": args.osc_acc_address,
             "sample_rate_hz": args.osc_acc_rate,
@@ -530,11 +543,15 @@ def run_two_breath(
                 )
                 summary["setup_duration_s"]["normal_paced_setup"] = CUE_S
             if rest_gain:
-                adjustment, previous = capture_rest_gain(inlet, source, tracker, clock, windows, announcements)
+                adjustment, previous = capture_rest_gain(
+                    inlet, source, tracker, clock, windows, announcements, posture=posture,
+                )
                 summary["adjustment"] = adjustment.parameters()
                 summary["setup_duration_s"].update(first_rest=REST_SECONDS, gain_setup=CUE_S)
             if vibration:
                 summary["vibration_correction"] = source.vibration.parameters()
+            if posture is not None:
+                summary["posture_correction"] = posture.parameters()
         except (ValueError, SystemExit, OSError, EOFError) as exc:
             emit(
                 (np.nan,) * len(labels), chosen, None, clock(), outlet, peer, clock, writer
@@ -562,11 +579,12 @@ def run_two_breath(
                 "ordering": normal_marks["ordering"],
             }
         if vibration:
-            ordering[labels[2]] = {
-                "levels": None,
-                "steps": None,
-                "ordering": "unmeasured during the pre-fit anchors",
-            }
+            for label in labels[2:]:
+                ordering[label] = {
+                    "levels": None,
+                    "steps": None,
+                    "ordering": "unmeasured during the pre-fit anchors",
+                }
         anchor_keys = (
             labels
             if rest_adjusted
@@ -608,4 +626,5 @@ def run_two_breath(
             hold_stable=hold_stable,
             operator_rests=operator,
             vibration_gain=summary["adjustment"]["gain"] if vibration else None,
+            posture=posture,
         )

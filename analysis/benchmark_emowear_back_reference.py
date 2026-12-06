@@ -27,6 +27,7 @@ from benchmark_polar_height_correction import path_residual, trailing_features
 from benchmark_polar_only import spans
 from benchmark_quiet_levels import PRIMARY
 from benchmark_volitional_feedback import OUTCOMES as H10_OUTCOMES
+from polar_posture_correction import REPLAY_CHEST_WEIGHTS, posture_adjustment
 from polar_repeat_setup import HZ, unit
 from reconstruct_pilot_feedback import ROOT
 from scipy.spatial.transform import Rotation
@@ -47,8 +48,6 @@ SINGLE = (
     "chest-only correction at rest mark",
 )
 EXTERNAL = (CHEST, *BACK, SINGLE[0])
-# Eight paired EmoWear development wearers, with the original 0.03 penalty.
-REPLAY_CHEST_WEIGHTS = (-0.29787089644194981, 0.17109558427491067)
 
 
 class Person(NamedTuple):
@@ -145,8 +144,7 @@ def chest_fields(signals, setup):
 
 def chest_adjustment(signals, setup, weights):
     features, slope = chest_fields(signals, setup)
-    scale = 0.75 / max(0.75, np.abs(weights) @ abs(slope))
-    return scale * (features @ weights)
+    return posture_adjustment(features, slope, weights)
 
 
 def learn_chest_only(development):
