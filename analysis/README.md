@@ -8339,6 +8339,43 @@ mark. The setup file records the selected windows and sample counts in
 still uses Polar alone. The fixed mapping is then evaluated against
 independent Vernier and airflow during the wearer recording.
 
+#### Repeat a calibration mark after a detected tilt shift
+
+Add `--repeat-shifted-anchors` alongside `--quieter-anchor-window` and
+`--two-lean-sizes-setup`. A quiet window can contain a stable chest angle
+after the sensor has shifted. The recorder compares the sensor's middle
+direction on both sides of 21 possible split points within the mark.
+It uses rows from packets available by the mark deadline. Each side
+must have at least 12 samples, and the difference must exceed both the
+setup angle resolution and twice the combined within-segment spread.
+
+A flagged mark gets one fresh prompt at the same intended position and
+chest level. The second capture supplies the calibration rows. The setup
+JSON keeps the first attempt and both shift checks. If the second capture
+also shows a shift, the console reports it for review. A steady wrong
+position throughout the whole mark can give one consistent Polar signal.
+Use the independent posture and airflow recordings to evaluate those
+cases during wearer validation.
+
+Run `uv run analysis/benchmark_calibration_mark_duration.py --rechecks`
+for the paired check. Shift onset is randomized within each full mark,
+and the simulated replacement uses fresh packet timing and sample noise
+at the intended position. The result describes what a settled second
+attempt can recover. In a real session, review repeated shifts in the
+recorded setup before interpreting the fitted mapping.
+
+| Simulated shift timing | Detected / inserted | Median worst hold error before → after recheck |
+|---|---:|---:|
+| Shift into a wrong position during the mark | 792 / 864 | 0.498 → 0.029 spans |
+| Start at a wrong position and then settle into the intended one | 806 / 864 | 0.598 → 0.398 spans |
+| Same wrong position throughout the mark | 0 / 864 | 0.749 → 0.749 spans |
+
+Each case uses 24 simulated setups. The detector also flagged one of
+1,296 marks with gradual late drift and zero marks in the settled and
+finishing-movement cases. It flagged zero of the 88 archived rest
+windows selected by quiet Vernier readings. Those windows were ordinary
+rests without independent posture labels.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

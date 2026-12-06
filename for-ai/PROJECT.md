@@ -285,6 +285,14 @@ Preserve usable display headroom separately from the signal representation.
   pilot rest windows selected by Vernier quietness, first-second versus
   full-window Polar direction differed by a median 0.127°. Compare the
   option in the synchronized wearer recording before adopting it.
+  The [optional tilt-shift recheck](../analysis/README.md#repeat-a-calibration-mark-after-a-detected-tilt-shift)
+  compares compact groups on either side of candidate splits and records
+  both attempts when a mark is repeated. It detected 1,598 of 1,728
+  injected steps. A settled replacement reduced simulated worst hold
+  error from 0.498 to 0.029 spans for shifts into the wrong position.
+  A steady offset throughout a mark remains ambiguous with Polar alone.
+  Compare accepted and replaced marks against independent posture in the
+  wearer recording.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

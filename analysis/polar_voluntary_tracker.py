@@ -453,12 +453,57 @@ def quieter_anchor_window(rows, stamps, arrivals, start, stop):
         if not np.isfinite(norms).all() or np.any(norms <= 1e-8):
             continue
         unit = candidate / norms
-        distances = np.linalg.norm(unit - np.median(unit, axis=0), axis=1)
-        options.append((np.quantile(distances, 0.90), candidate, (lo, hi)))
+        _, spread = anchor_tilt_distribution(unit)
+        options.append((spread, candidate, (lo, hi)))
     if not options:
         return xyz, (start, stop)
     _, selected, interval = min(options, key=lambda option: option[0])
     return selected, interval
+
+
+def anchor_tilt_distribution(unit):
+    middle = np.median(unit, axis=0)
+    spread = np.quantile(np.linalg.norm(unit - middle, axis=1), 0.90)
+    return middle, spread
+
+
+def anchor_tilt_shift(rows, stamps, arrivals, start, stop):
+    """Look for two compact groups of sensor directions within a calibration mark."""
+    xyz, stamps, arrivals = np.asarray(rows, dtype=float), np.asarray(stamps), np.asarray(arrivals)
+    use = (stamps >= start) & (stamps <= stop) & (arrivals <= stop)
+    xyz, stamps = xyz[use], stamps[use]
+    if len(xyz) < 2 * MIN_ANCHOR_SAMPLES:
+        return None
+    norms = np.linalg.norm(xyz, axis=1, keepdims=True)
+    if not np.isfinite(norms).all() or np.any(norms <= 1e-8):
+        return None
+    unit = xyz / norms
+    margin = (stop - start) / 6
+    minimum = 2 * np.sin(ANGLE_SEPARATION / 2)
+    best = None
+    for split in np.linspace(start + margin, stop - margin, 21):
+        before = stamps < split
+        count = np.count_nonzero(before)
+        if min(count, len(unit) - count) < MIN_ANCHOR_SAMPLES:
+            continue
+        early, early_spread = anchor_tilt_distribution(unit[before])
+        late, late_spread = anchor_tilt_distribution(unit[~before])
+        if min(np.linalg.norm(early), np.linalg.norm(late)) <= 1e-8:
+            continue
+        distance = np.linalg.norm(direction(late) - direction(early))
+        allowance = max(minimum, 2 * (early_spread + late_spread))
+        excess = distance - allowance
+        if best is None or excess > best[0]:
+            best = (excess, split, distance, allowance)
+    if best is None:
+        return None
+    excess, split, distance, allowance = best
+    return {
+        "flagged": bool(excess > 0),
+        "split_s": float(split),
+        "angle_deg": float(np.degrees(2 * np.arcsin(min(1, distance / 2)))),
+        "allowance_deg": float(np.degrees(2 * np.arcsin(min(1, allowance / 2)))),
+    }
 
 
 def capture_anchor(inlet, clock, duration, *, contiguous=False, quiet_window=None):
@@ -483,14 +528,33 @@ def capture_anchor(inlet, clock, duration, *, contiguous=False, quiet_window=Non
     ):
         raise SystemExit("Polar setup lost its input stream. Repeat the setup.")
     if quiet_window is not None:
+        shift = anchor_tilt_shift(rows, seen, receipts, start, stop)
         rows, chosen = quieter_anchor_window(rows, seen, receipts, start, stop)
-        quiet_window.update(window_s=chosen, samples=len(rows))
+        quiet_window.update(window_s=chosen, samples=len(rows), tilt_shift=shift)
     return rows, (start, stop)
+
+
+def capture_setup_anchor(
+    inlet, clock, duration, prompt, *, contiguous=False, quiet_window=None, repeat_shifted=False
+):
+    input(prompt)
+    rows, interval = capture_anchor(inlet, clock, duration, contiguous=contiguous, quiet_window=quiet_window)
+    shift = (quiet_window or {}).get("tilt_shift")
+    if repeat_shifted and shift is not None and shift["flagged"]:
+        first = {"capture_window_s": interval, **quiet_window}
+        input("Polar detected a tilt shift during this mark. Regain the same position and breath level. "
+              "When settled, press Enter to repeat this mark once.")
+        rows, interval = capture_anchor(inlet, clock, duration, contiguous=contiguous, quiet_window=quiet_window)
+        quiet_window["first_attempt"] = first
+        second = quiet_window["tilt_shift"]
+        if second is not None and second["flagged"]:
+            print("Polar detected another tilt shift. The setup file records both attempts for review.")
+    return rows, interval
 
 
 def capture_balanced_posture(
     inlet, clock, duration, windows, levels, *, two_lean_sizes=False, stop_failed_repeat=False,
-    quiet_windows=None,
+    quiet_windows=None, repeat_shifted=False,
 ):
     """Capture signed posture examples and an independent repeat for selection."""
     from polar_depth_posture import (
@@ -502,10 +566,10 @@ def capture_balanced_posture(
     heights = ("low", "middle", "high")
 
     def mark(key, prompt):
-        input(f"{prompt} When settled, press Enter to sample.")
-        values, windows[key] = capture_anchor(
-            inlet, clock, duration, contiguous=True,
+        values, windows[key] = capture_setup_anchor(
+            inlet, clock, duration, f"{prompt} When settled, press Enter to sample.", contiguous=True,
             quiet_window=None if quiet_windows is None else quiet_windows.setdefault(key, {}),
+            repeat_shifted=repeat_shifted,
         )
         return values
 
@@ -758,14 +822,15 @@ def main(args):
                 if args.rotor_axis_setup
                 else f"At the comfortable {label} chest level, press Enter to sample."
             )
-            input(prompt)
-            readings, windows[label] = capture_anchor(
+            readings, windows[label] = capture_setup_anchor(
                 inlet,
                 pylsl.local_clock,
                 args.anchor_s,
+                prompt,
                 contiguous=args.rotor_axis_setup
                 or mode in ("magnitude", *POSTURE_SETUP_MODES, *PACKET_MODES),
                 quiet_window=None if quiet_windows is None else quiet_windows.setdefault(label, {}),
+                repeat_shifted=args.repeat_shifted_anchors,
             )
             levels.append(readings)
         comparison = summary = None
@@ -775,6 +840,7 @@ def main(args):
                 two_lean_sizes=(mode == TWO_LEAN_SIZES_MODE),
                 stop_failed_repeat=args.stop_failed_repeat,
                 quiet_windows=quiet_windows,
+                repeat_shifted=args.repeat_shifted_anchors,
             )
             channels = COMPARISON_MODES[mode]
             labels = dict(zip(models, channels, strict=True))
@@ -1172,6 +1238,11 @@ def arguments(argv=None):
         action="store_true",
         help="fit each two-lean-size mark from the quieter of its first and last one-second windows",
     )
+    cli.add_argument(
+        "--repeat-shifted-anchors",
+        action="store_true",
+        help="prompt for one repeat if a setup mark separates into two distinct tilt levels",
+    )
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
@@ -1249,6 +1320,8 @@ def arguments(argv=None):
         args.comparison_mode != TWO_LEAN_SIZES_MODE or args.anchor_s <= QUIET_ANCHOR_WINDOW_S
     ):
         cli.error("--quieter-anchor-window requires --two-lean-sizes-setup and --anchor-s above 1 second")
+    if args.repeat_shifted_anchors and not args.quieter_anchor_window:
+        cli.error("--repeat-shifted-anchors requires --quieter-anchor-window")
     if (
         not np.isfinite(args.min_anchor_gap_deg)
         or not 0 <= args.min_anchor_gap_deg < 90

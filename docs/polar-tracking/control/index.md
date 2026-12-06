@@ -3000,6 +3000,24 @@ test is needed to compare accuracy during marked setup and later holds.
 
 [Paired duration benchmark and recording option](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-from-the-quieter-part-of-a-calibration-mark)
 
+### Can a quiet calibration mark still be wrong?
+
+**Plain language.** A wearer can shift position and then hold it steady.
+The recorder checks whether the mark contains two clearly separated
+tilt levels. With `--repeat-shifted-anchors`, it asks for one fresh
+capture at the same intended breath level and keeps both records for
+review. A wrong position held throughout the mark can look steady to
+the sensor.
+
+**Simulation.** The check found **92.5%** of the inserted shifts. When a
+mark shifted into a wrong position after starting correctly, a settled
+second attempt reduced median worst four-second hold error from **0.498
+to 0.029** setup spans. When the mark began at a wrong position and moved
+into the intended one, error fell from **0.598 to 0.398**. An offset held
+throughout a mark escaped the check.
+
+[Recording instructions and simulated rechecks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#repeat-a-calibration-mark-after-a-detected-tilt-shift)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

@@ -19,8 +19,10 @@ from polar_voluntary_tracker import (
     TWO_LEAN_SIZES_MODE,
     CausalReadout,
     ThreeLevelCalibration,
+    anchor_tilt_shift,
     arguments,
     capture_balanced_posture,
+    capture_setup_anchor,
     live,
     quieter_anchor_window,
     upright_level_variation,
@@ -80,6 +82,47 @@ class DepthDependentPostureTests(unittest.TestCase):
                 self.assertEqual(used, expected)
                 mask = (stamps >= expected[0]) & (receipts <= expected[1])
                 np.testing.assert_array_equal(accepted, rows[mask])
+
+    def test_setup_shift_finds_two_quiet_positions_without_flagging_steady_tilt(self):
+        stamps = np.arange(150) / 100
+        noise = 0.0004 * np.sin(stamps * 70)
+        for split in (0.42, 1.04):
+            with self.subTest(split=split):
+                rows = orientations(noise + 0.012 * (stamps >= split), 0)
+                result = anchor_tilt_shift(rows, stamps, stamps + 0.04, 0, 1.5)
+                self.assertTrue(result["flagged"])
+                self.assertAlmostEqual(result["split_s"], split, delta=0.11)
+        rows = orientations(0.012 + noise, 0)
+        rows[-10:] = orientations(0.05, 0)
+        receipts = stamps + 0.15
+        self.assertFalse(anchor_tilt_shift(rows, stamps, receipts, 0, 1.5)["flagged"])
+
+    def test_flagged_anchor_gets_one_repeat_and_preserves_audit_information(self):
+        args = arguments(["--stream", "H10 Accelerometer", "--two-lean-sizes-setup",
+                          "--quieter-anchor-window", "--repeat-shifted-anchors", "--csv", "quiet.csv"])
+        self.assertTrue(args.repeat_shifted_anchors)
+        quiet = {}
+        first, replacement = self.levels[:2]
+
+        def fake_capture(inlet, clock, duration, *, contiguous, quiet_window):
+            self.assertTrue(contiguous)
+            repeated = bool(quiet_window)
+            interval = (4, 5.5) if repeated else (1, 2.5)
+            quiet_window.update(window_s=interval, samples=30, tilt_shift={"flagged": True})
+            return (replacement if repeated else first), interval
+
+        with patch("builtins.input") as prompt, patch("builtins.print"), patch(
+            "polar_voluntary_tracker.capture_anchor", side_effect=fake_capture,
+        ):
+            rows, bounds = capture_setup_anchor(
+                None, None, 1.5, "Sample low.", contiguous=True,
+                quiet_window=quiet, repeat_shifted=True,
+            )
+        self.assertEqual(prompt.call_count, 2)
+        np.testing.assert_array_equal(rows, replacement)
+        self.assertEqual(bounds, (4, 5.5))
+        self.assertEqual(quiet["first_attempt"]["capture_window_s"], (1, 2.5))
+        self.assertTrue(quiet["tilt_shift"]["flagged"])
 
     def test_gain_stays_positive_beyond_both_sets_of_anchors(self):
         model = fit_depth_dependent_posture(self.levels, self.middle, self.outer)
