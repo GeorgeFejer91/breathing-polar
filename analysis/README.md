@@ -993,6 +993,71 @@ breathing, the learned sideways difference could leave the false
 change in place. The simulation tests a known geometry. The pilots
 used Vernier-driven feedback with no independently verified holds.
 
+### Compare rising and falling Polar setup paths
+
+Run `uv run analysis/benchmark_polar_directional_path.py`. Take forward height
+`h` and sideways tilt `s` from the calibrated Polar XYZ coordinates at 10 Hz.
+From the first valid height, retain a remembered height `p`. At each tick
+constrain `p` to the interval `[h-d, h+d]` using the previous value. The blend
+`b = (h-p)/d` spans −1 to +1. It is zero at the first valid tick after a gap,
+evolves with measured travel and remains constant during an unchanged hold.
+Try `d` of 0.06, 0.12 and 0.24 setup spans. Only the blend has a fixed range.
+
+During the two normal setup breaths fit either a shared straight sideways path
+or `s_path = A + B*(h-c) + b*(C + D*u)`, where `c` is the midpoint between the
+5th and 95th percentiles of setup height and `u` is distance from that midpoint
+divided by the half-range, bounded to [−1, 1]. Use 0.01 spans as the minimum
+half-range. Fit `C` alone or both `C` and `D`, with a ridge penalty equal to
+0.02 times the setup sample count on those terms. These terms describe different
+sideways readings at the same measured height on a rise and fall. A single
+height measurement does not determine the recent direction.
+
+Estimate a coupling `w` from the covariance of height and sideways residual
+`s-s_path` across complete ten-second rest medians, with 0.03 of their total
+variance added to the denominator. Bound `|w|` by 3 and by 0.75 divided by a
+bound on the slope of `s_path` with respect to height. The latter is
+`|B| + |D|/half_range + (|C|+|D|)/d`. This keeps the static level response
+between 0.25 and 1.75 when sideways tilt is fixed, including during a branch
+change. It leaves steady levels beyond the setup range representable.
+
+Add `-w*(s-s_path)` to the published sideways half correction or add only
+`w*b*(C+D*u)` to isolate what using the direction contributes. Try full and
+half strength. As an additional sensitivity check, keep the full path correction
+only for wearers whose model predicts sideways tilt in the other setup breath
+better than the shared path. Hold the same initial Polar axes fixed and train
+the path on each 10 s half in turn for this test. For the selected 0.24-span path,
+this reduced held-out setup sideways RMSE from 0.0158 to 0.0099 spans in Pilot 1
+and increased it from 0.0518 to 0.0625 in Pilot 2. That version only activated for
+Pilot 1. This calibration comparison uses Polar alone.
+
+Select each family by correlation on 20 earlier trials. Score the frozen settings
+on the 24 reserved trials on the original Vernier clock before display gain.
+
+| Earlier-selected readout | Vernier r | PLV | Peak / trough MAE, spans | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Published sideways half correction | 0.7850 | 0.932 | 0.353 / 0.307 | 0.989 / 1.000 |
+| Shared straight path | 0.7944 | 0.933 | 0.390 / 0.416 | 0.949 / 0.954 |
+| Directional path, 0.24-span width | 0.8008 | 0.933 | 0.426 / 0.474 | 0.932 / 0.938 |
+| Direction term only, 0.24-span width | 0.7868 | 0.933 | 0.359 / 0.299 | 1.011 / 1.022 |
+| Directional path only if confirmed by repeat setup | 0.7992 | 0.933 | 0.436 / 0.444 | 0.967 / 0.975 |
+
+All 38 corrections failed the joint limit on all 12 low quiet windows. The
+check requires both the Polar 5th–95th range and the mean absolute Vernier
+error to be at most 0.10 spans over four seconds. The selected methods each
+followed one of 65 measured pace changes in the uncued rest blocks, the same
+count as the published comparator. The pilots used live Vernier feedback.
+
+The generated comparison includes over-range four-second holds, 0.06-span
+adjustments, varying periods and sideways disturbance. When the test loop kept
+the training direction, the selected full path correction raised r during
+varying pace from 0.899 to 0.987. Reversing the loop reduced that result to 0.964.
+With clean input the simulated plateaus stayed flat but the full path moved the
+high adjustment in the wrong direction, with gain −0.112. Using just the direction
+term gave positive gain of 1.236 for both clean adjustments and a worst late hold
+height error of 0.057 spans. The simulation tests the defined geometry and its
+failure modes. It does not show that the learned path represents a wearer's
+voluntary breathing at a new pace or after a change of posture.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.

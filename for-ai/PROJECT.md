@@ -177,6 +177,11 @@ Preserve usable display headroom separately from the signal representation.
   A varying simulated acceleration made 58 of 59 full corrections worse despite
   the packet magnitude check. Prefer independent motion measurements in the
   matched posture and depth block.
+  The [rising and falling path comparison](../docs/polar-tracking/control/index.md#does-the-polar-tilt-follow-a-different-path-on-the-rise-and-fall)
+  reached reserved r = 0.801 versus 0.785, with larger peak and trough errors
+  and zero of 12 low quiet passes. Applying the correction only when the two
+  Polar setup breaths supported it gave r = 0.799. The selected full path also
+  reversed a small simulated adjustment during an otherwise flat hold.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

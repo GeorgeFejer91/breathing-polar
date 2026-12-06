@@ -2517,6 +2517,34 @@ residual to each trial's Vernier reached mean r of 0.812.
 
 **Sources.** [Reproduce the sideways-tilt comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-sideways-tilt-relative-to-the-setup-breathing-path) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
 
+### Does the Polar tilt follow a different path on the rise and fall?
+
+**Plain language.** We let the Polar learn separate sideways positions for
+rising and falling breaths. On 24 later trials that raised waveform correlation
+with the measured Vernier belt from **0.785 to 0.801**. It also made peak and
+trough heights less accurate. Using just the direction-dependent part gave
+**0.787**. None of the 38 variants passed any of the **12** low quiet windows
+for both height and steadiness.
+
+**Technical calculation.** Project the three Polar accelerometer axes onto the
+breathing and sideways directions from the existing setup. At 10 Hz, blend
+between the rising and falling paths according to recent measured travel over
+0.06, 0.12 or 0.24 setup spans. This blend stays fixed during a steady input.
+Estimate the sideways-to-height coupling from earlier Polar rest. Apply the
+whole correction or its direction term to the fixed-scale sideways half
+correction. The 0.24-span, full-strength setting chosen on the 20 earlier trials
+gave phase locking of **0.933**, with rise and fall gains of **0.932 and 0.938**.
+Vernier was used for scoring on the original clock before gain.
+
+Fit each of the two setup breaths in turn and check the other. The directional
+path reduced sideways prediction error for Pilot 1 and increased it for Pilot 2.
+Enabling the correction only when this prediction improved gave later r of
+**0.799**. It kept the simulated high and low plateaus steady without interference,
+but turned a 0.06-span downward adjustment at the high hold into a small upward
+change. Reproduce with `uv run analysis/benchmark_polar_directional_path.py`.
+
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_directional_path.py) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before
