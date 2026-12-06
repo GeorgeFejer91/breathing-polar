@@ -3132,6 +3132,29 @@ on the same clock for the wearer test.
 
 [Robust fit and repeat-check benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#try-a-robust-fit-when-some-calibration-leans-disagree)
 
+### Can extra calibration marks improve high and low holds?
+
+Start with comfortable low, middle, and high breath levels. Then mark a
+little beyond the comfortable low and high levels while upright, leaning
+left, and leaning right. Repeat those six marks independently. Polar uses
+the upright movement as the scale and checks whether the extra marks help
+it recover the same reach from the two leans.
+
+In 48 simulated setups where lean changed the response beyond the
+original marks, median low-hold error fell from **0.147 to 0.115** setup
+spans and high-hold error fell from **0.085 to 0.045**. The correction
+changes how much the output moves past the setup guides. It keeps
+responding past the extra marks and keeps its height when tilt is steady.
+
+When simulated breath depth changed with lean in the same way during both
+setup sweeps, the repeat check still accepted corrections. Low-hold error
+rose from **0.055 to 0.129** spans and high-hold error rose from
+**0.068 to 0.125**. Check matched breath depth with Vernier and independent
+airflow before adopting this version. The original pilots supply packet
+timing for the simulation. The fit itself uses Polar alone.
+
+[Extra-mark benchmark and repeat checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-breath-gain-beyond-the-setup-marks)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

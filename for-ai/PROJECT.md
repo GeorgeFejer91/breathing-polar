@@ -323,6 +323,12 @@ Preserve usable display headroom separately from the signal representation.
   readout improved two high simulated holds and worsened two low
   holds. Compare both directions and both hold heights on the same
   wearer ticks before adopting the fit.
+  The [extra-mark check](../analysis/README.md#check-breath-gain-beyond-the-setup-marks)
+  reduced simulated low/high hold errors from 0.147/0.085 to 0.115/0.045
+  spans when lean altered gain beyond the guides. With a repeatable
+  posture-linked difference in true calibration depth, every accepted
+  correction made its end worse. Keep it as a benchmark candidate and
+  check matched depth with synchronized Vernier and airflow.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

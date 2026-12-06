@@ -63,7 +63,7 @@ def simulated_setup(clock, condition, rng):
     return marks
 
 
-def score_setup(marks):
+def unpack_setup_marks(marks):
     def stage(role):
         return [
             {
@@ -80,6 +80,13 @@ def score_setup(marks):
     )
     near, far, repeat_near, repeat_far = (
         stage(role) for role in ("fit_near", "fit_far", "repeat_near", "repeat_far")
+    )
+    return levels, near, far, repeat_levels, repeat_near, repeat_far
+
+
+def score_setup(marks):
+    levels, near, far, repeat_levels, repeat_near, repeat_far = unpack_setup_marks(
+        marks
     )
     models, original = fit_two_lean_sizes(
         levels, near, far, repeat_levels, repeat_near, repeat_far

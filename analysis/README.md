@@ -8599,6 +8599,54 @@ setup limits. Over 40 shared ticks per hold, the two high holds at
 versus less than 0.001 for direct tilt. The setup check uses the marked
 levels. Independently test high and low excursions in both directions.
 
+#### Check breath gain beyond the setup marks
+
+Fit the usual posture table first. Capture six additional settled marks
+just beyond the comfortable low and high guides, once while upright and
+once in each lean direction. Repeat all six in a separate sweep. For each
+end of the range, estimate how much the response in each lean must change
+to match its upright reach. Accept the correction for that end if it
+reduces the largest lean error on the fresh repeat and neither lean gets
+worse beyond the estimated upright noise. Within the guides, the output
+equals the original table. Beyond them, the extra displacement is
+multiplied by a fixed positive gain for the measured lean. This preserves
+continuous movement past the extra marks and a steady output at steady
+tilt. All setup captures use Polar alone.
+
+```powershell
+python analysis/benchmark_overrange_posture_setup.py
+```
+
+Each condition uses 48 simulated setups with the two pilot packet clocks,
+bad lean angles in the original fitting sweep, and clean original repeat
+marks. Thirty qualify for an ordinary or robust posture table. Other
+setups keep the selected simpler readout and still count in the medians.
+The scored sequence has ten new four-second holds, five breath heights at
+each of two leans, streamed at 10 Hz from 100 Hz packets. An error of 0.1
+spans means a tenth of the distance from the comfortable low to the high
+mark. Minimum gain compares the smallest measured depth change beyond
+either guide with the imposed change. A gain of 1 reproduces the change.
+
+| Simulated setup | Accepted low / high | Median low-hold error, existing → checked | Median high-hold error, existing → checked | Median minimum gain, existing → checked | Median waveform r, existing → checked |
+|---|---:|---:|---:|---:|---:|
+| Ordinary response beyond the marks | 28 / 27 | 0.055 → 0.030 | 0.068 → 0.022 | 0.601 → 0.840 | 0.987 → 0.994 |
+| Lean changes response beyond the marks | 19 / 29 | 0.147 → 0.115 | 0.085 → 0.045 | 0.465 → 0.532 | 0.974 → 0.985 |
+| Same change with one bad low repeat mark | 0 / 29 | 0.147 → 0.147 | 0.085 → 0.045 | 0.465 → 0.512 | 0.974 → 0.980 |
+| Ordinary response, repeated posture-linked difference in breath depth | 22 / 26 | 0.055 → 0.129 | 0.068 → 0.125 | 0.601 → 0.647 | 0.987 → 0.980 |
+
+The two ends are checked separately, so a marked angle that disagrees at
+the low end can leave a useful correction at the high end. In the last
+condition, true depth shifts by ±0.125 spans in opposing leans in both
+sweeps. Every accepted correction in that condition increases the error
+for its end. Agreement between repeat marks can reflect a repeatable
+difference in how the wearer breathes as they lean.
+
+Scores are against imposed simulated movements. The existing pilot
+recordings lack the new setup marks. Keep this as a benchmark candidate.
+A wearer comparison can use the belt and airflow to check whether the
+leaned marks actually reached equivalent depths while keeping the fit
+and its repeat check Polar-only.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it
