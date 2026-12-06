@@ -147,6 +147,12 @@ candidate. Reset scale or offset only for a defined setup or repositioning.
 Preserve usable display headroom separately from the signal representation.
 
 - [x] Audit the guarded harmonic tracker on 24 reserved trials. Vernier r = 0.860, PLV = 0.969 and robust excursion was 53% of the belt’s.
+- [x] [Compare absolute height and depth on the reserved pilots](../analysis/README.md#compare-waveform-agreement-and-height-on-the-reserved-pilots).
+  The wearer scorer now includes concordance, bias, and peak and trough error
+  on complete breaths. Across 46 replay readouts, unguarded harmonic led at
+  r = 0.864 and CCC = 0.671, with rise and fall gains of 0.453/0.471.
+  Full posture correction retained gains of 0.987/1.006 and ran 0.193 setup
+  spans above Vernier. The pilots used Vernier feedback.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

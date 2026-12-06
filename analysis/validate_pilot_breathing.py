@@ -31,6 +31,7 @@ from sklearn.utils.class_weight import compute_sample_weight
 from threadpoolctl import threadpool_limits
 
 import reconstruct_pilot_feedback as replay
+from waveform_agreement import wave_metrics
 
 
 HZ = 10
@@ -184,18 +185,6 @@ def load_recording(directory, info, *, streams=None, polar_clock=False):
     return Recording(info["recording_id"], time - origin, trial, condition, reference, phase, threshold,
                      (trial > 0) & good_belt, available, features,
                      {"cal_pca": pca, "cal_dt": detrend}, cue, refinements)
-
-
-def wave_metrics(actual, estimate):
-    am, em = actual - actual.mean(), estimate - estimate.mean()
-    variance = np.mean(am ** 2) + np.mean(em ** 2)
-    covariance = np.mean(am * em)
-    scale = np.std(actual) * np.std(estimate)
-    concordance = variance + (actual.mean() - estimate.mean()) ** 2
-    return {"rmse": float(np.sqrt(np.mean((actual - estimate) ** 2))),
-            "bias": float(np.mean(estimate - actual)),
-            "pearson_r": float(covariance / scale) if scale > 1e-14 else np.nan,
-            "ccc": float(2 * covariance / concordance) if concordance > 1e-14 else np.nan}
 
 
 def phase_metrics(actual, predictions):

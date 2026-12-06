@@ -5486,6 +5486,28 @@ different accelerometer and belt. It has no independently verified holds.
 
 **Sources.** [Reproduce the filtering and duplicate-file checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-whether-filtering-erases-the-measured-chest-level) · [CEBSDB acquisition and protocol](https://physionet.org/content/cebsdb/1.0.0/) · [Published checksum manifest](https://physionet.org/files/cebsdb/1.0.0/SHA256SUMS.txt)
 
+### Do the highest correlations also preserve breathing depth?
+
+**Plain language.** On the 24 reserved pilot trials, unguarded paced
+harmonic tracking ranked highest in correlation with Vernier at **0.864**.
+It reproduced roughly half the belt's breath excursion. Full posture
+correction reproduced the size of the rises and falls more closely, with
+gains of **0.987 and 1.006**, while its mean height was **0.193 setup spans
+above Vernier**.
+
+**Technical calculation.** Compare 46 readouts on the leaderboard's
+shared ticks before trial gain. Compute Lin's concordance, which includes
+mean and scale agreement as well as correlation. For 85 complete Vernier
+cycles across the 24 windows, compare the emitted level at the same peak
+and trough times and divide each Polar excursion by the measured belt
+excursion. Unguarded harmonic tracking had concordance **0.671** and its
+peaks were **0.245 spans low** on average. Full posture correction had
+concordance **0.541** and its peaks were **0.183 spans high**. The pilots
+viewed Vernier feedback, so wearer control with Polar feedback still
+needs a live session.
+
+**Sources.** [Pilot comparison and command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-waveform-agreement-and-height-on-the-reserved-pilots) · [Wearer-control scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/score_wearer_control.py)
+
 ### Does the feedback reach a held level and stay there?
 
 **Plain language.** A trace can reach the right height by the end of a

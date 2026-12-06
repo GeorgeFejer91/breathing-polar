@@ -22,6 +22,7 @@ from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import COMPARISON_MODES, PACKET_MODES
 from respiratory_turns import ordered_pairs
 from scipy.signal import find_peaks
+from waveform_agreement import wave_metrics
 from wearer_control_identity import verify_scoring_recording
 
 SOURCES = ("vernier", "polar", "display")
@@ -96,6 +97,7 @@ def waveform(reference, estimate):
     usable = np.isfinite(reference)
     paired = usable & np.isfinite(estimate)
     ref, pred = reference[paired], estimate[paired]
+    agreement = wave_metrics(ref, pred) if len(ref) else None
     r = None
     if len(ref) >= 3 and np.ptp(ref) > 1e-10 and np.ptp(pred) > 1e-10:
         r = float(np.corrcoef(ref, pred)[0, 1])
@@ -104,7 +106,11 @@ def waveform(reference, estimate):
         "matched_samples": int(paired.sum()),
         "coverage": float(paired.sum() / usable.sum()) if usable.any() else None,
         "signed_r": r,
-        "level_rmse": float(np.sqrt(np.mean((pred - ref) ** 2))) if len(ref) else None,
+        "level_rmse": agreement["rmse"] if agreement else None,
+        "level_bias": agreement["bias"] if agreement else None,
+        "ccc": agreement["ccc"]
+        if len(ref) >= 2 and np.isfinite(agreement["ccc"])
+        else None,
     }
 
 
@@ -182,6 +188,15 @@ def cycle_score(
     }
 
 
+def turn_level_errors(reference, estimate, indices):
+    error = estimate[indices] - reference[indices]
+    return {
+        "matched_turns": len(error),
+        "mean_signed_error": float(error.mean()) if len(error) else None,
+        "mean_absolute_error": float(np.abs(error).mean()) if len(error) else None,
+    }
+
+
 def cycle_depth_agreement(reference, estimate, cycles, min_excursion, *, between=None):
     """Measure signed rises and falls between Vernier turns with complete coverage."""
     left, peak, right = cycles.T
@@ -215,6 +230,10 @@ def cycle_depth_agreement(reference, estimate, cycles, min_excursion, *, between
         "falls_same_direction": int((level[:, 1] > 0).sum()),
         "median_rise_gain": median_gain[0],
         "median_fall_gain": median_gain[1],
+        "peak_levels": turn_level_errors(reference, estimate, peak[matched]),
+        "trough_levels": turn_level_errors(
+            reference, estimate, np.unique(cycles[matched][:, (0, 2)])
+        ),
     }
 
 

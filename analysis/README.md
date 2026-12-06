@@ -1827,8 +1827,9 @@ reference streams while blinded to Polar. The cue can locate a block.
 ```
 
 For each Polar or display output, the report includes signed correlation,
-level error, sample coverage, observed levels beyond the setup range,
-and display clipping. Transitions record the same-time gain, a failure
+Lin's concordance (`ccc`), mean signed height error (`level_bias`),
+root-mean-square level error, sample coverage, observed levels beyond the
+setup range, and display clipping. Transitions record the same-time gain, a failure
 status and the delay to reaching 25% of the measured Vernier movement.
 The 25% cutoff defines a missed change for the development report.
 Report the full gains and prespecify acceptable gain before
@@ -1880,11 +1881,44 @@ template. [Respiratory phase from waveform landmarks](https://journals.plos.org/
 `cycle_depth` scores how much each output moved between the Vernier
 troughs and peak. It reports complete-cycle count, signed depth
 association, depth error, direction counts and median gain for rises
-and falls. A blank or stale native output breaks phase and depth
+and falls. `peak_levels` and `trough_levels` report the number of unique
+reference turns, signed bias, and mean absolute height error on the same
+complete cycles. A shared trough between two consecutive breaths counts
+once. A blank or stale native output breaks phase and depth
 coverage even if it falls entirely between two Vernier ticks. In a
 six-cycle test with identical input waveforms, a single blank display
 frame reduced complete depth coverage to five cycles. The sampled
 waveform correlation stayed at r = 1.000.
+
+#### Compare waveform agreement and height on the reserved pilots
+
+```powershell
+uv run analysis/benchmark_reserved_level_agreement.py
+```
+
+Score 46 published readouts before trial gain against the same Vernier
+samples as the 24-reserved-trial leaderboard. Use recorded 10 Hz ticks
+and the existing matched trial windows. Detect complete
+trough–peak–trough cycles with a minimum excursion of 0.10 setup spans.
+All 24 windows contributed at least one of the 85 complete reference
+cycles. Summarize each method by taking the median across repeats 5 and
+6 within each pilot and condition, then the equal-weight mean across all
+12 cells. The table shows selected rows from this exploratory diagnostic.
+
+| Readout | Signed r | Lin's CCC | Peak / trough bias (setup spans) | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Paced harmonic · Unguarded | 0.864 | 0.671 | −0.245 / +0.237 | 0.453 / 0.471 |
+| Detected sideways step · half correction | 0.785 | 0.522 | +0.240 / +0.231 | 0.951 / 0.984 |
+| Multiple Polar setups · median gain | 0.778 | 0.551 | +0.121 / +0.261 | 0.774 / 0.799 |
+| Posture correction · full | 0.764 | 0.541 | +0.183 / +0.149 | 0.987 / 1.006 |
+
+The unguarded harmonic readout ranked highest by both signed correlation
+and concordance. Its peaks were too low and its troughs too high, with
+roughly half of the Vernier excursion. Full posture correction preserved
+approximately the measured excursion in both directions. Its mean height
+was 0.193 setup spans above Vernier. The pilots viewed Vernier feedback.
+Use the paired waveform and depth measures again in the separate
+Polar-feedback wearer recording.
 
 #### Score response timing after a hold
 

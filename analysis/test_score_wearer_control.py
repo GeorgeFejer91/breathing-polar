@@ -72,6 +72,43 @@ def paired_box_samples():
 
 
 class WearerControlTest(unittest.TestCase):
+    def test_waveform_agreement_and_complete_turns_detect_a_height_offset(self):
+        time = np.arange(401) / 10
+        reference = 0.5 - 0.4 * np.cos(2 * np.pi * time / 5)
+        samples = {
+            "vernier": stream(time, reference),
+            "polar": stream(time, reference + 0.25),
+            "display": stream(time, reference),
+        }
+        block = {
+            "name": "cycles",
+            "condition": "synthetic",
+            "start_s": 0,
+            "end_s": 40,
+            "score_cycles": True,
+        }
+        report = score(samples, [block], settle=0.5, max_age=0.2, min_excursion=0.1)[
+            "blocks"
+        ][0]["waveforms"]
+        polar, display = report["polar"], report["display"]
+        self.assertAlmostEqual(polar["signed_r"], 1)
+        self.assertAlmostEqual(polar["cycle_scoring"]["phase_locking"], 1)
+        self.assertAlmostEqual(polar["level_bias"], 0.25)
+        self.assertLess(polar["ccc"], 0.75)
+        self.assertAlmostEqual(display["ccc"], 1)
+        depth = polar["cycle_depth"]
+        self.assertAlmostEqual(depth["median_rise_gain"], 1)
+        self.assertAlmostEqual(depth["median_fall_gain"], 1)
+        for key in ("peak_levels", "trough_levels"):
+            self.assertAlmostEqual(depth[key]["mean_signed_error"], 0.25)
+            self.assertAlmostEqual(depth[key]["mean_absolute_error"], 0.25)
+        self.assertEqual(
+            depth["peak_levels"]["matched_turns"], depth["complete_cycles"]
+        )
+        self.assertEqual(
+            depth["trough_levels"]["matched_turns"], depth["complete_cycles"] + 1
+        )
+
     def test_sensor_calibration_uses_shared_vernier_ticks_and_complete_breaths(self):
         samples = changing_pace_samples()
         for label in PACKET_HOLD_LEVELS:
@@ -521,6 +558,10 @@ class WearerControlTest(unittest.TestCase):
             1,
         )
         self.assertAlmostEqual(with_blank["cycle_depth"]["median_rise_gain"], 1)
+        self.assertEqual(
+            with_blank["cycle_depth"]["peak_levels"]["matched_turns"],
+            continuous["cycle_depth"]["peak_levels"]["matched_turns"] - 1,
+        )
 
     def test_release_sample_at_four_seconds_does_not_invalidate_the_hold(self):
         time = np.arange(151) / 10
