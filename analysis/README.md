@@ -9758,3 +9758,91 @@ median r = 0.312 there. With upright gravity the paired skin angle gave
 recorded belt r = 0.791 on the same 12 holds. This is a virtual-accelerometer
 screen on a different physical belt. It measures the effect of posture,
 reference choice and timing before the live Polar and Vernier comparison.
+
+### Test a motion-weighted height estimate
+
+```powershell
+uv run analysis/benchmark_polar_level_filter.py <PPG-DaLiA-folder> --pilots
+```
+
+At 10 Hz, update a two-state Kalman estimate of current level and speed.
+Between ticks, speed decreases with a 0.35 s time constant and its integral
+advances the level. Correct both states from the measured height. Use process
+acceleration standard deviation of 4 or 8 setup spans per second squared.
+The fixed-noise comparison uses a measurement standard deviation of 0.08
+setup spans. For the motion-weighted versions, compute root mean square XYZ
+scatter after removing a straight trend in the last 12 samples of a completed
+100 Hz packet. Divide by the median jitter during Polar setup, with a 1 mg
+denominator floor. Multiply observation variance by half of one plus the
+squared ratio and limit this multiplier to 16. The limit applies to the
+observation weight. The level remains free to rise and fall, and converges to
+any constant measured height. Compare with direct measurement and a 0.22 s
+exponential smoother. This follows the idea of tracking respiratory position
+and speed with a local motion model. [Related respiratory estimator](https://doi.org/10.3390/rs8090773)
+
+In both H10 pilots, filter the existing vibration-corrected trace with its
+original Polar-only gain setup and marked rest offsets. Infer jitter only
+from received native packets. Use the setup median jitter when the current
+jitter measurement is unavailable. Freeze settings before scoring the
+24 reserved trials and later uncued blocks. The belt enters only the scores.
+
+| H10 estimate | Signed Vernier r | Phase locking | Peak / trough MAE | Quiet height MAE | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vibration comparator | 0.7777 | 0.9328 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Exponential smoother | 0.7678 | 0.9360 | 0.348 / 0.333 | 0.448 | 1/65 |
+| Fixed-weight Kalman estimate | 0.7750 | 0.9319 | 0.364 / 0.326 | 0.467 | 0/65 |
+| Motion-weighted Kalman estimate | 0.7737 | 0.9313 | 0.363 / 0.327 | 0.449 | 0/65 |
+| Faster motion-weighted estimate | 0.7754 | 0.9319 | 0.366 / 0.325 | 0.460 | 0/65 |
+
+Height errors are in setup spans. All rows passed zero of 12 quiet-window
+checks. In a separate simulation, the motion-weighted estimate reduced
+steady error during a noisy hold from 0.171 to 0.105 spans. A sustained
+bias of 0.11 spans remained in the noisy measurement. The fourth-second
+height error after a real 0.35-span adjustment made during that noise
+was 0.109 spans. After interference ended, the clean high and low levels
+settled without drifting back toward the setup midpoint. These are imposed
+inputs at fixed scale and demonstrate the response to known level changes.
+
+For the independent [PPG-DaLiA recordings](https://doi.org/10.24432/C53890),
+use the original `SX_RespiBAN.h5` and `SX_activity.csv` pairs. Each chest
+device supplies XYZ and inductive belt readings on the common 700 Hz clock.
+Match HDF5 channels 5–7 (XYZ) and 8 (belt) against the published synchronized
+export. The raw unsigned sample counter saturates after 93.6 s. Use the
+recorded common row clock with the published activity starts. [Acquisition and labeling](https://doi.org/10.3390/s19143079)
+
+Model 100 Hz Polar delivery by averaging each completed block of seven native
+rows, rounding acceleration to 1 mg, and releasing 36-sample packets. Smooth
+the available 120 ms means at 10 Hz with a 0.12 s time constant before
+projecting gravity. Compare negative X from the independent WESAD screen
+with the dominant 0.06–0.55 Hz movement axis learned from setup, oriented
+toward negative X. Use seconds 5–35 of the initial seated period to fix
+each accelerometer readout's scale. Use the belt's own scale from the
+same period for scoring. Score the next 90 s at baseline and seconds 5–95
+of later activities. Use 5th–95th percentile width ≤0.10 spans and a
+median at least 0.15 spans from setup to qualify a four-second steady belt
+window. These are observed low-motion intervals without hold instructions.
+
+Across all 15 wearers the faster motion-weighted housing projection gave
+median signed r = 0.448 during the later seated activity, 0.016 during desk
+work and 0.059 during walking. The corresponding unfiltered projection
+gave 0.442, 0.015 and 0.078. Across the activities, 39 four-second belt
+windows qualified and zero passed both height and steadiness with any filter.
+
+Also compare two setup timings on the same later seated samples. Score
+seconds 35–95 and use either the original accelerometer setup or seconds
+5–35 of the later seated activity. Keep the scoring belt scale from the
+original setup in both cases. This separates a change in the accelerometer's
+setup from changes in the reference or evaluation interval.
+
+| Faster motion-weighted estimate | Wearers | Original setup r | Later setup r | Original rise / fall gain | Later rise / fall gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed housing axis | 13 | 0.643 | 0.643 | 0.468 / 0.368 | 0.663 / 0.730 |
+| Setup respiratory axis | 15 | 0.266 | 0.535 | 0.067 / 0.049 | 0.616 / 0.592 |
+
+One matched fixed-axis recording reached r = 0.941 with the original
+setup and r = 0.938 with the later setup. Rise/fall gains changed from
+0.279/0.291 to 0.824/0.863. This comparison uses real chest acceleration
+and inductive belt data on the same clock, with accelerometer-only setup.
+It shows why breath-depth agreement should be reported alongside signed
+correlation in the Polar–Vernier test. The acquisition used a RespiBAN
+and provides ordinary activity segments and no wearer-directed hold labels.

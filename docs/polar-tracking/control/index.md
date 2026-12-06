@@ -4811,6 +4811,16 @@ The reference changed the result. Across the same 12 holds where all mounts had 
 
 **Sources.** [Measurements, setup and held-out comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-paired-chest-tilt-against-the-recorded-strain-belt) · [Original recordings](https://doi.org/10.1038/sdata.2017.52)
 
+### Does a motion-weighted height filter preserve control?
+
+**Plain language.** Giving shaky Polar packets less weight reduced typical quiet-window height error from **0.470 to 0.449** setup spans. Signed correlation with Vernier fell from **0.7777 to 0.7737**, and pace-change recovery fell from **2 of 65 to 0 of 65**. Every version passed **0 of 12** windows for both quiet height and steadiness.
+
+**Technical calculation.** At each 10 Hz tick, advance an estimate of height and its speed, then correct both with the observed Polar height. Estimate jitter from the residual XYZ motion after removing a straight trend in the last 120 ms of a completed packet. Set the observation weight using the two Polar setup breaths. The speed estimate slows when supported by steady readings. The output retains the measured height and can settle beyond the setup range. The filter uses the existing 10 Hz vibration-corrected H10 trace. Vernier supplies the scores.
+
+In independent PPG-DaLiA recordings, trunk acceleration and an inductive belt share one chest device and clock. On 13 matched late seated segments, the fixed-axis correlation was **0.633** and the faster motion-weighted version was **0.643**. A fresh accelerometer-only setup in the later sitting period raised the median rise gain from **0.468 to 0.663** on those same samples. In one recording, correlation stayed near **0.94** while the recovered rise rose from **28% to 82%** of the belt’s change. The archive contains daily activities recorded with a RespiBAN device. None of the 39 steady belt windows passed both height and steadiness.
+
+**Sources.** [Reproduce the H10 and independent chest-belt comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-motion-weighted-height-estimate) · [PPG-DaLiA archive](https://doi.org/10.24432/C53890) · [Constant-velocity respiratory estimator](https://doi.org/10.3390/rs8090773)
+
 ### Known-input holds and independent recordings
 
 In a simulated H10 recording, five progressively higher held angles
