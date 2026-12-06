@@ -242,6 +242,87 @@ class WearerControlTest(unittest.TestCase):
             transition(time, reference, np.zeros(len(time)), 0.1)["outcome"], "missed"
         )
 
+    def test_release_timing_uses_native_frames_and_rejects_an_invisible_output_gap(
+        self,
+    ):
+        def breath(time):
+            return 1 - np.clip((time - 4.0) / 2, 0, 1)
+
+        time = np.arange(81) / 10
+        frame_time = np.arange(401) / 50
+        frames = breath(frame_time - 0.06)
+        samples = {
+            "vernier": stream(time, breath(time)),
+            "polar": stream(frame_time, breath(frame_time - 0.02)),
+            "display": stream(frame_time, frames),
+        }
+        hold = {
+            "kind": "hold",
+            "label": "high",
+            "start_s": 0,
+            "end_s": 4,
+            "airflow_verified": True,
+        }
+        release = {
+            "kind": "transition",
+            "label": "exhale",
+            "start_s": 4,
+            "end_s": 6,
+            "after_hold": True,
+        }
+        block = {
+            "name": "hold and release",
+            "condition": "synthetic",
+            "start_s": 0,
+            "end_s": 8,
+            "events": [release, hold],
+        }
+
+        def release_result():
+            result = score(
+                samples, [block], settle=0.25, max_age=0.20, min_excursion=0.1
+            )
+            return result["blocks"][0]["events"][0]
+
+        confirmed = release_result()
+        self.assertEqual(confirmed["hold_release"]["status"], "after_verified_hold")
+        self.assertEqual(confirmed["hold_release"]["gap_s"], 0)
+        display = confirmed["outputs"]["display"]
+        self.assertEqual(display["arrival_status"], "measured")
+        self.assertAlmostEqual(display["reference_arrival_s"], 4.5)
+        self.assertAlmostEqual(display["output_arrival_s"], 4.56)
+        self.assertAlmostEqual(display["arrival_delay_s"], 0.06)
+        self.assertAlmostEqual(confirmed["outputs"]["polar"]["arrival_delay_s"], 0.02)
+
+        frames[227] = np.nan  # 4.54 s, before the crossing and between Vernier ticks.
+        samples["display"] = stream(frame_time, frames)
+        blank = release_result()["outputs"]["display"]
+        self.assertEqual(blank["matched_samples"], display["matched_samples"])
+        self.assertEqual(blank["control_gain"], display["control_gain"])
+        self.assertEqual(blank["outcome"], "same_direction")
+        self.assertEqual(blank["arrival_status"], "output_discontinuous")
+        self.assertIsNone(blank["arrival_delay_s"])
+        self.assertAlmostEqual(blank["reference_arrival_s"], 4.5)
+
+        missing_frames = samples["display"].copy()
+        missing_frames[300, 1] = np.nan
+        samples["display"] = missing_frames
+        missing = release_result()["outputs"]["display"]
+        self.assertEqual(missing["arrival_status"], "output_unavailable")
+        self.assertAlmostEqual(missing["reference_arrival_s"], 4.5)
+
+        hold["airflow_verified"] = False
+        self.assertEqual(
+            release_result()["hold_release"]["status"], "preceding_hold_unverified"
+        )
+        hold["airflow_verified"] = True
+        hold["end_s"] = 3.5
+        block["rejected_opportunities"] = [{"start_mark_s": 3.75}]
+        self.assertEqual(
+            release_result()["hold_release"]["status"],
+            "intervening_rejected_opportunity",
+        )
+
     def test_beyond_setup_distinguishes_a_cap_from_reduced_visual_motion(self):
         time = np.arange(121) / 10
         reference = np.interp(

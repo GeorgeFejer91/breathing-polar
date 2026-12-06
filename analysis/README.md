@@ -1792,11 +1792,10 @@ For each Polar or display output, the report includes signed correlation,
 level error, sample coverage, observed levels beyond the setup range,
 and display clipping. Transitions record the same-time gain, a failure
 status and the delay to reaching 25% of the measured Vernier movement.
-Use `after_hold` to identify release transitions. The 25% cutoff
-defines a missed change for the development report. A larger gain is
-required for comparable control. Report the full gains and prespecify
-acceptable gain before confirmation. Depth ordering counts whether
-larger measured moves produced larger output in each direction.
+The 25% cutoff defines a missed change for the development report.
+Report the full gains and prespecify acceptable gain before
+confirmation. Depth ordering counts whether larger measured moves
+produced larger output in each direction.
 Holds report error against the belt, signed drift, variability and
 coverage after the chosen settling time. Treat a hold as physiologically
 confirmed only when the independent airflow review verified it.
@@ -1848,6 +1847,35 @@ coverage even if it falls entirely between two Vernier ticks. In a
 six-cycle test with identical input waveforms, a single blank display
 frame reduced complete depth coverage to five cycles. The sampled
 waveform correlation stayed at r = 1.000.
+
+#### Score response timing after a hold
+
+Use `after_hold` for a transition marked as a release. The `hold_release`
+result identifies the previous reviewed hold in the same block, its
+airflow verification, and the time between the end of the hold and
+the start of the transition. It flags overlap and any rejected
+opportunity between them. Keep these cases separate from releases
+after a verified hold when reviewing response delays.
+
+Use the first and last Vernier samples in the reviewed transition to
+set the direction and size of the reference movement. Find the first
+Vernier sample that reaches 25% of that change. Find the first native
+Polar emission or display frame that travels the same amount from its
+own value at the first Vernier sample. Subtract the recorded Vernier
+timestamp from the recorded output timestamp. This retains the sampling
+resolution of each stream. A blank or stale output inside the comparison
+window leaves the delay undefined, even if the endpoints and waveform
+pairs are available. `arrival_status` explains the missing timing. An
+available `reference_arrival_s` remains in the report when output fails.
+
+In a generated, audited XDF with 50 Hz output and 10 Hz Vernier, the
+emitted signal reached the threshold **25 ms** after Vernier. The
+clipped display reached it **342 ms** after Vernier and the compressed
+display **82 ms** after Vernier. Both display logs used the same
+generated **17 ms** delay from Polar emission to screen swap. The
+generated ramp started at 2.2, with a linear meter bound of 2 and a
+1.5-span compression margin. The additional delay at the clipped edge
+reflects how much the dot can move during the release.
 
 #### Score movement beyond the setup anchors
 

@@ -9,7 +9,6 @@ import csv
 import json
 import re
 from collections import defaultdict
-from functools import partial
 from itertools import combinations, pairwise
 from pathlib import Path
 
@@ -290,23 +289,35 @@ def native_pace_changes(time, reference_cycles, raw, min_excursion, max_age):
     }
 
 
-def transition(time, reference, estimate, min_excursion):
+def transition(time, reference, estimate, min_excursion, *, raw=None, max_age=None):
     """Measure same-time endpoint gain and arrival at 25% of the measured Vernier movement."""
     result = waveform(reference, estimate)
+    result.update(arrival_delay_s=None, reference_arrival_s=None, output_arrival_s=None)
     if len(time) < 3 or not np.isfinite(reference[[0, -1]]).all():
-        return {**result, "outcome": "reference_unavailable"}
+        return dict(
+            result,
+            outcome="reference_unavailable",
+            arrival_status="reference_unavailable",
+        )
     delta = reference[-1] - reference[0]
     if abs(delta) < min_excursion:
-        return {
-            **result,
-            "outcome": "reference_change_below_minimum",
-            "reference_change": float(delta),
-        }
+        return dict(
+            result,
+            outcome="reference_change_below_minimum",
+            arrival_status="reference_change_below_minimum",
+            reference_change=float(delta),
+        )
     result.update(
         direction="rise" if delta > 0 else "fall", reference_change=float(delta)
     )
+    fraction = ARRIVAL_FRACTION - FLOAT_TOLERANCE
+    if reference_complete(time, reference, time[0], time[-1]):
+        ref_cross = np.flatnonzero((reference - reference[0]) / delta >= fraction)
+        result["reference_arrival_s"] = float(time[ref_cross[0]])
     if not np.isfinite(estimate[[0, -1]]).all():
-        return {**result, "outcome": "output_unavailable"}
+        return dict(
+            result, outcome="output_unavailable", arrival_status="output_unavailable"
+        )
 
     gain = (estimate[-1] - estimate[0]) / delta
     status = (
@@ -316,22 +327,63 @@ def transition(time, reference, estimate, min_excursion):
         if gain < ARRIVAL_FRACTION - FLOAT_TOLERANCE
         else "same_direction"
     )
-    delay = None
-    if (
-        np.isfinite(reference).all()
-        and np.isfinite(estimate).all()
-        and np.max(np.diff(time)) <= REFERENCE_GAP_S
+    result.update(outcome=status, control_gain=float(gain))
+    if result["reference_arrival_s"] is None:
+        return dict(result, arrival_status="reference_discontinuous")
+
+    output_time, output_levels = time, estimate
+    if raw is not None:
+        if not continuous_output(raw, time[0], time[-1], max_age):
+            return dict(result, arrival_status="output_discontinuous")
+        first, stop = np.searchsorted(raw[:, 0], (time[0], time[-1]), side="right")
+        output_time, output_levels, _ = raw[first:stop].T
+    elif not np.isfinite(estimate).all():
+        return dict(result, arrival_status="output_discontinuous")
+
+    crossings = np.flatnonzero((output_levels - estimate[0]) / delta >= fraction)
+    if not len(crossings):
+        return dict(result, arrival_status="threshold_not_reached")
+    arrival = float(output_time[crossings[0]])
+    return dict(
+        result,
+        arrival_status="measured",
+        output_arrival_s=arrival,
+        arrival_delay_s=arrival - result["reference_arrival_s"],
+    )
+
+
+def preceding_hold(events, rejected, release):
+    """Link an operator-marked release to the previous reviewed opportunity."""
+    release_start = float(release["start_s"])
+    prior = max(
+        (
+            event
+            for event in events
+            if event is not release and float(event["start_s"]) <= release_start
+        ),
+        key=lambda event: float(event["start_s"]),
+        default=None,
+    )
+    if prior is None or prior["kind"] != "hold":
+        return {"status": "no_preceding_hold"}
+    hold_end = float(prior["end_s"])
+    gap = release_start - hold_end
+    if gap < -FLOAT_TOLERANCE:
+        status = "hold_overlaps_release"
+    elif any(
+        hold_end <= float(row.get("start_mark_s", release_start)) < release_start
+        for row in rejected
     ):
-        fraction = ARRIVAL_FRACTION - FLOAT_TOLERANCE
-        ref_cross = np.flatnonzero((reference - reference[0]) / delta >= fraction)
-        pred_cross = np.flatnonzero((estimate - estimate[0]) / delta >= fraction)
-        if len(pred_cross):
-            delay = float(time[pred_cross[0]] - time[ref_cross[0]])
+        status = "intervening_rejected_opportunity"
+    elif prior["airflow_verified"] is not True:
+        status = "preceding_hold_unverified"
+    else:
+        status = "after_verified_hold"
     return {
-        **result,
-        "outcome": status,
-        "control_gain": float(gain),
-        "arrival_delay_s": delay,
+        "status": status,
+        "hold_label": prior["label"],
+        "hold_end_s": hold_end,
+        "gap_s": gap,
     }
 
 
@@ -995,7 +1047,8 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                         min_excursion,
                         between=shared_support,
                     )
-        for event in block.get("events", []):
+        events = block.get("events", [])
+        for event in events:
             event_bounds, selected = interval(event, time, bounds)
             kind = event["kind"]
             detail = {
@@ -1015,10 +1068,16 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                         event_bounds[0], time, reference, output, samples, max_age
                     )
                 selected &= time >= event_bounds[0] + settle
-                summarize = hold
+                detail["outputs"] = {
+                    name: hold(time[selected], reference[selected], values[selected])
+                    for name, values in output.items()
+                }
             elif kind == "transition":
                 detail["after_hold"] = event.get("after_hold", False)
-                summarize = partial(transition, min_excursion=min_excursion)
+                if detail["after_hold"]:
+                    detail["hold_release"] = preceding_hold(
+                        events, block.get("rejected_opportunities", []), event
+                    )
                 detail["beyond_setup"] = beyond_setup(
                     time[selected],
                     reference[selected],
@@ -1028,12 +1087,19 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                     max_age,
                     min_excursion,
                 )
+                detail["outputs"] = {
+                    name: transition(
+                        time[selected],
+                        reference[selected],
+                        values[selected],
+                        min_excursion,
+                        raw=samples[name],
+                        max_age=max_age,
+                    )
+                    for name, values in output.items()
+                }
             else:
                 raise ValueError(f"Unknown event kind {kind!r}")
-            detail["outputs"] = {
-                name: summarize(time[selected], reference[selected], values[selected])
-                for name, values in output.items()
-            }
             if kind == "hold" and comparisons:
                 direct, corrected = (output[name] for name in comparisons[-2:])
                 common = (

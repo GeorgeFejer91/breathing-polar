@@ -858,6 +858,22 @@ with concurrent Vernier and independent airflow are still pending.
 
 **Sources.** [Scoring instructions and test inputs](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-movement-beyond-the-setup-anchors) · [Wearer-control scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/score_wearer_control.py)
 
+### How soon does the dot respond after a hold?
+
+After a high hold, a dot that is pinned to the edge can stay there
+while the Polar signal has already begun to fall.
+In a generated recording, Polar reached the release threshold **25 ms**
+after Vernier. The clipped dot took **342 ms** and the compressed dot
+took **82 ms** to reach the same threshold.
+
+The scorer times the first quarter of the measured Vernier movement
+using the original belt, emission, and display clocks.
+Both versions used a generated 17 ms emission-to-swap delay. The
+scorer links a marked release to the preceding reviewed hold and keeps
+track of airflow verification. In a separate simulation, inserting one
+blank frame between two Vernier samples left the measured endpoint
+movement intact and made the arrival time unavailable. [Hold-release measurement and test results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-response-timing-after-a-hold) · [Wearer-control scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/score_wearer_control.py)
+
 ### Can finer motion history improve feedback?
 
 **Plain language.** The H10 delivers many measurements together. By the
