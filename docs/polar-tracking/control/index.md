@@ -1892,6 +1892,30 @@ afterward brought the vibration-corrected signal to median
 
 **Sources.** [Paired calibration and timing methods](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-lower-chest-height-error-from-timing) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
 
+### Can a low breathing point recover the trace's height?
+
+**Plain language.** Before a new block, compare a low point in the
+wearer's breathing with a low point recorded during Polar setup.
+Apply the difference once and keep it fixed through the block.
+In five reserved lower-chest recordings, a single low brought
+peak and trough errors from **0.263 and 0.306** to **0.201 and 0.225
+setup spans**. It improved overall height for **3 of 5** wearers.
+In the two original H10 pilots, using the median of the whole
+rest gave the smallest height error. Only one of 12 later quiet
+windows was both accurate and steady with that method.
+
+**Technical calculation.** The replay compared the rest median,
+one Polar trough, and two troughs agreeing within **0.10 setup
+spans**. All three are constant offsets. They preserve the size
+and timing of each change within a scored block. In simulation,
+the repeat check caught one misplaced low. It accepted two lows
+that were both **0.18 spans** higher than intended and carried
+that error into the next hold. The archives supply troughs as
+proxies. The wearer test can record deliberate low marks with
+independent airflow and posture to see how repeatable they are.
+
+**Sources.** [Zero-check methods and comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-a-low-breathing-height-before-the-next-block) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

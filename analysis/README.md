@@ -3968,6 +3968,63 @@ recording, with an independent check of actual starting and held
 height.
 [Published calibration and timing comparison](../docs/polar-tracking/control/index.md#where-does-the-lower-chest-height-error-come-from)
 
+#### Check a low breathing height before the next block
+
+Run `python analysis/benchmark_lower_site_zero_check.py <Munck-v2-folder> --pilots`.
+Keep the signed setup, 120 ms average, lead and gain. Compare each
+completed Polar capture with the matching statistic from the earlier
+setup. Add the difference as a constant to the following tracking
+block. This changes absolute height and preserves the size and timing
+of each movement within the block. The comparison uses the rest
+median, the most recent low, or the average of the two most recent
+lows if they agree within 0.10 setup spans. If a method lacks a
+valid setup or fresh capture, keep the original scale for that block.
+
+The archive uses smoothed local troughs detected from the completed
+capture as proxies for marked exhalations. Require 0.08 setup spans
+of prominence, at least two seconds between troughs, and two
+neighboring samples on each side. The proxy height is the median
+of the five samples centered on the trough. Smooth only the copied
+capture when locating troughs. On the array, use the original 30
+setup seconds for the initial levels and compare 15 seconds of
+recorded breathing followed by 25 scored seconds in disjoint
+intervals. On the native 100 Hz H10 pilots, use the first eligible
+pretrial marks completed by the end of the earlier setup trial to
+set the initial levels. Use each later scheduled pretrial rest
+and the first ten seconds of an uncued break as the corresponding
+captures. The belts enter only when scoring.
+
+| Polar height check | Lower chest RMSE | Lower chest peak / trough MAE | Lower chest wearers improved | Original H10 RMSE | Original H10 joint quiet passes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Current scale | 0.356 | 0.263 / 0.306 | — | 1.293 | 0/12 |
+| Rest median | 0.361 | 0.229 / 0.312 | 2/5 | 0.632 | 1/12 |
+| One low | 0.277 | 0.201 / 0.225 | 3/5 | 0.923 | 0/12 |
+| Two agreeing lows | 0.326 | 0.251 / 0.276 | 2/5 | 1.242 | 0/12 |
+
+Use the median across five reserved array wearers, with blocks
+weighted equally within wearer, and the equally weighted pilot means
+across 24 reserved trials. All four variants have the same r within
+each block. On this 19-block lower-chest subset the median wearer
+mean r was 0.960. The single low changed all 19 blocks and the repeat
+rule changed 7. Restoring the four source exclusions, a single low
+reduced RMSE for 7 of 9 wearers and the median from 0.536 to 0.426
+spans. The rest median had a smaller group median of 0.377 and
+improved RMSE for 4 of 9 wearers.
+
+In the generated cases, all three offsets recovered known held
+heights after a 0.25-span reading shift with unchanged low levels.
+With a single 0.18-span change in the wearer's last low and no
+sensor shift, the single-low method introduced 0.18 spans of
+height error. The repeat rule kept the original height. When both
+later lows were actually 0.18 spans higher during the check, the
+repeat rule accepted them and left 0.18 spans of height error.
+All methods kept the 0.12-span adjustments after the check.
+Use explicitly marked comfortable low exhalations, independent
+airflow and posture, and subsequent held levels to test the
+alternative prospectively. Retain the current scale for the
+first live wearer comparison.
+[Published zero-check comparison](../docs/polar-tracking/control/index.md#can-a-low-breathing-point-recover-the-traces-height)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,
