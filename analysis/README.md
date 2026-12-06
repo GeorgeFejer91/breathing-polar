@@ -8838,3 +8838,61 @@ The generated XDF round trip recovered a 4° posture-only step and measured
 displayed gain 1.0. Tests also caught a brief posture excursion on a depth
 attempt, an intersample display blank and a calibration revision between
 attempts. Physical wearer evidence remains pending.
+
+### Separate fast and sustained Polar errors
+
+```powershell
+uv run --script analysis/benchmark_polar_error_timescales.py
+```
+
+Rebuild vibration-corrected tilt on the original 10 Hz clock using the
+frozen Polar-only and marked-rest setup. Reserve 24 paced trials and the
+later uncued breaks and rests. Partition the scored ticks into disjoint
+four-second blocks from each trial's first scored tick. Exclude incomplete
+blocks and gaps. The primary paced comparison kept 8,800 of 9,579 paired
+ticks, with recorded signed r = 0.78451 on the same samples. Repeat with
+block starts delayed by one, two or three seconds to check phase alignment.
+
+Let `P_w` replace every tick by its own `w`-second block mean. On each
+four-second block, the nested means at 0.1, 0.2, 1, 2 and 4 s give an
+orthogonal decomposition of the error `e = Polar - Vernier`. Add the
+mean square of `P_4 e` and of the differences between adjacent scales.
+Average within trial, then within wearer, and weight the two wearers
+equally. Four-second block means account for 85.6% of paced squared error,
+or 84.5–85.7% across the four tested choices of start. Only 3.0% of paced
+squared error disappears at the primary alignment when averaging over
+one second.
+
+For a signed Pearson bound, center both waveforms. Let `p` be the centered
+component of Polar held fixed, `v` the corresponding component of Vernier,
+and `u` the part of Vernier in the component allowed to change. With the
+block means fixed, `p = P_w Polar`, `v = P_w Vernier`, and `u = Vernier - v`,
+all after centering. With only block offsets allowed, swap the fixed and
+free components. Pearson normalization maps feasible changes into the sum
+of a nonnegative ray through `p` and the orthogonal free subspace. The
+square of the maximum positive r is bounded by the energy of `u` plus
+`max(0, p·v)^2 / (p·p)`, divided by the centered Vernier energy. This is
+attained when the fitted weight on `p` is positive. Separately test a
+fixed-scale correction that adds Vernier's mean minus Polar's mean to
+every sample in the block. The correction retains all within-block
+movement. It may change the level at a boundary.
+
+With one-second Polar means fixed, mean r could reach only 0.814–0.820
+across the tested alignments. Matching one-second means to Vernier with
+the fixed scales gave 0.961 on the primary alignment. At two seconds the
+corresponding results were 0.848 and 0.926, and at four seconds they were
+0.912 and 0.872. These fitted comparisons use Vernier throughout the
+scored trials. The four-second fast-only case permits changes at the
+one-second scale.
+
+In the 12 later low, quiet windows, four-second means account for 70.9% of
+squared error. The smallest possible MAE with the one-second means fixed
+is the average absolute one-second error mean. Its median was 0.445 spans,
+and at most two windows could meet the 0.10-span height tolerance. The
+number stays two even when only the mean over the full four seconds is
+fixed. This bound concerns height. Steadiness needs a separate check.
+A synthetic constant reference with a +0.20-span error, a ±0.10-span slow
+change and a ±0.04-span ripple illustrates why removing the ripple leaves
+the fixed one-second and four-second MAE floors at 0.20. The pilots leave
+the cause of the slow error unresolved. The [matched wearer comparison](#record-and-score-a-matched-posture-and-depth-pair)
+can test posture independently while measuring actual depth and holds.

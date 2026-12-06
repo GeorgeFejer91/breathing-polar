@@ -198,6 +198,50 @@ spread with the same 0.10-span tolerance.
 
 **Sources.** [Reproduce the error breakdown and hindsight fits](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-breathing-height-swing-size-and-timing-errors) · [Vibration-corrected Polar replay](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### How much error survives a one-second average?
+
+**Plain language.** Most of the disagreement between Polar and Vernier
+survived averaging. In the 24 reserved paced trials, differences in the
+four-second averages accounted for **86%** of squared error. When we let
+Vernier choose the best possible correction to the motion *within* each
+second, keeping each Polar average fixed, mean correlation could reach at
+most **0.814**. When we used Vernier to set each one-second average instead,
+leaving Polar's movement within that second intact, r reached **0.961**.
+That difference points to the need for a better estimate of breathing
+height over time.
+
+| Block | Best r with Polar mean fixed | r with Vernier mean matched |
+|---|---:|---:|
+| 0.2 s | 0.787 | 0.996 |
+| 1 s | 0.814 | 0.961 |
+| 2 s | 0.848 | 0.926 |
+| 4 s | 0.912 | 0.872 |
+
+The recorded signal scored **0.785** on these same ticks. Both fits use
+Vernier in hindsight. In the **12** low quiet windows, even perfect
+within-second correction could bring at most **2 of 12** windows within
+0.10 setup spans of belt height while keeping the observed one-second
+means. The best median height error under that rule was **0.445 spans**.
+These windows came from uncued pilot rests. Deliberate holds with live
+Polar feedback still need wearer validation.
+
+**Technical calculation.** Use the frozen three-axis vibration-corrected
+Polar tilt and independently scaled Vernier on the original 10 Hz clock.
+The existing Polar readout uses two cued setup breaths. Retain all fully
+paired four-second blocks. Averaging the signed residual over nested
+blocks of 0.1, 0.2, 1, 2 and 4 s separates components whose squared errors
+add up to the original squared error. For the fixed-mean bound, project
+centered Vernier onto the space of changes with zero mean within each
+block plus the positive ray of Polar's centered block means. Take the
+length of that projection relative to the length of centered Vernier.
+To match the mean, add a single fixed-scale offset to each block so its
+mean matches Vernier. Average signed correlations within
+wearer and then across wearers. In each quiet interval, the absolute
+value of the mean residual in a block is the minimum possible average
+absolute height error there if its mean is fixed.
+
+**Sources.** [Reproduce the time-scale analysis and bounds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-fast-and-sustained-polar-errors) · [Plot the vibration-corrected comparison](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.
