@@ -11947,6 +11947,65 @@ generated display logged clipping and recovered about 86% of that
 separation. The physical comparison awaits synchronized wearer recordings.
 [Replay documentation](../docs/polar-tracking/control/index.md#does-polar-return-to-the-same-height-after-a-lean)
 
+### Score a marked height check before later holds
+
+Use the [lower-chest comparison mode](#run-the-lower-site-packet-comparison-live)
+with the current `polar_lower_120ms_lead` feedback. Record all its
+comparison channels, the displayed signal, Vernier, independent
+airflow and the [qualified posture stream](#qualify-the-independent-angle-reference-for-lower-chest-holds).
+Keep the setup and display assignment fixed during each block.
+
+Start a block with `block height-check B01`. Use a separate `hold`
+and `end` for each of the following landmarks, with ordinary
+breaths between comfortable holds:
+
+1. `low-first-setup`, `high-setup`, `low-last-setup`
+2. `low-first-check`, `high-check`, `low-last-check`
+3. `high-test` and `low-test`, in either order, each allowing
+   four complete seconds for review
+
+Close the block after the last hold and use a unique name for the
+next block. The correction always uses the last second of native
+Polar emissions before each of the first six operator end marks.
+Operator marks specify the comparison window before blinded review.
+The offset for a new block is available once the last check closes.
+Start test holds after that mark.
+
+Use the synchronized [export and blinded review](#prepare-a-wearer-control-xdf-for-scoring).
+Finalize the observed hold intervals using independent airflow and
+its qualified gap limit. For each calibration mark, the reviewed
+hold must cover the original one-second capture. For each test
+hold, the first four seconds of the reviewed interval are scored.
+The scorer checks the operator times again against the original
+XDF and keeps missing or rejected holds in the results. The
+correction uses Polar alone. Vernier and posture measure whether
+the setup and check actually repeated the same chest levels and
+remained within the qualified posture allowance.
+
+```powershell
+python analysis/score_height_check.py session.xdf samples.csv reviewed.json export-audit.json review/reference.csv --marker-source-id session-markers --clock-tolerance-s 0.005 --max-output-age-s 0.15 --max-posture-gap-s 0.06 --stable-posture-deg 0.07 --min-depth-change 0.10
+```
+
+The limits in the command are for a software example. Use the posture
+allowance and timing coverage qualified for the actual session.
+Score the recorded output and screen separately from the replay
+with a last-low, whole-cycle or agreeing-cycle offset. Compare
+absolute height, steadiness, clipping on the actual display, and
+high-to-low gain. Report both matched and altered calibration
+breaths, including cases where the agreement rule offers a shift
+despite independently measured height differences.
+
+A generated XDF with a **0.23-span** Polar offset reproduced the
+marked correction and the later held heights. The display showed
+clipping at the high hold. A separate generated check with a
+deeper high point caused **0.09 spans** of error with the
+whole-cycle correction and the agreement rule declined it.
+Editing a capture time in the reviewed annotations failed the XDF
+check. Replay scores show what the correction would have emitted
+on that recording. They do not measure how the wearer would
+respond to seeing the corrected feedback.
+[Published scoring procedure](../docs/polar-tracking/control/index.md#how-will-the-marked-height-check-be-tested)
+
 ### Qualify the independent angle reference for lower-chest holds
 
 Before scoring a return to the setup posture, attach the independent

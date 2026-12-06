@@ -14,6 +14,14 @@ REST_SECONDS = 10
 QUANTILES = (0.1, 0.3, 0.5, 0.7, 0.9)
 
 
+def cycle_height_adjustment(first, recent, tolerance):
+    """Compare low–high–low landmarks on a fixed scale."""
+    before, peak, after = np.subtract(first, recent)
+    midpoint = float((before + 2 * peak + after) / 4)
+    agrees = bool(max(before, peak, after) - min(before, peak, after) <= tolerance)
+    return midpoint, agrees
+
+
 def gain_curve(level, cue, *, affine=False):
     """Fit the archive's single-slope or five-quantile curve from two complete breaths."""
     data = np.asarray([level, cue], dtype=float)

@@ -316,6 +316,21 @@ the independent reference's measured relative-angle error. Use the
 to document coverage and determine which return attempts the angle
 reference can resolve.
 
+### Marked height check
+
+For the exploratory lower-chest comparison, mark a low, high and
+second low after initial setup, and repeat those marks before later
+high and low test holds. The original operator end times determine
+the Polar capture windows. Use blinded review of Vernier, posture
+and airflow to verify the capture and test windows independently.
+Compare the currently emitted signal and actual display with the
+replay of fixed last-low and whole-cycle offsets. Keep explicitly
+altered and unconfirmed calibration breaths in the accounting.
+A replay from a take where the wearer saw the original signal
+estimates signal fidelity. A separate wearer take with the
+corrected feedback visible is needed to evaluate voluntary control.
+[Marker sequence and scoring command](../analysis/README.md#score-a-marked-height-check-before-later-holds)
+
 ### Wearer-directed scoring
 
 Evaluate signed Pearson correlation and phase locking against the original

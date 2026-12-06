@@ -22,6 +22,7 @@ from benchmark_lower_site_pilot_replay import (
 from benchmark_lower_site_posture_budget import TOLERANCE, prepare, waveform
 from benchmark_marked_rest_offset import interval
 from benchmark_volitional_feedback import OUTCOMES, vernier_scores
+from polar_rest_adjustment import cycle_height_adjustment
 from polar_signal_processing import HZ
 from reconstruct_pilot_feedback import ROOT
 from scipy.ndimage import gaussian_filter1d
@@ -90,9 +91,8 @@ def offsets(setup, mark):
         return np.zeros(len(NAMES))
     midpoint, guarded = 0.0, 0.0
     if setup.cycle is not None and mark.cycle is not None:
-        before, peak, after = np.subtract(setup.cycle, mark.cycle)
-        midpoint = (before + 2 * peak + after) / 4
-        if max(before, peak, after) - min(before, peak, after) <= TOLERANCE:
+        midpoint, agrees = cycle_height_adjustment(setup.cycle, mark.cycle, TOLERANCE)
+        if agrees:
             guarded = midpoint
     return np.array(
         [

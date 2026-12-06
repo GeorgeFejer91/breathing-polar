@@ -20,6 +20,7 @@ from pyxdf import load_xdf
 from wearer_control_identity import recording_fingerprint, sha256_file
 
 REVIEW_SCHEMA = "wearer-control-review-v1"
+HEIGHT_CHECK_CONDITION = "height-check"
 POSTURE_TYPE = "WearerPostureReference"
 POSTURE_LABELS = ("posture_forward_deg", "posture_lateral_deg")
 ISOLATED_MATCH_ROLES = ("depth", "posture")
@@ -460,6 +461,11 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
                 "start_s": start,
                 "end_s": end,
             }
+            if block["condition"] == HEIGHT_CHECK_CONDITION:
+                event.update(
+                    start_mark_s=opportunity["start_mark_s"],
+                    end_mark_s=opportunity["end_mark_s"],
+                )
             if event["kind"] in ("hold", "posture_match"):
                 verified = review["airflow_verified"]
                 if not isinstance(verified, bool):

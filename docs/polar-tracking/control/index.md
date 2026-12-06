@@ -1941,6 +1941,28 @@ using this check during live feedback.
 
 **Sources.** [Whole-breath methods and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-whole-breath-before-resetting-height) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
 
+### How will the marked height check be tested?
+
+**Plain language.** Record the wearer's low, high and second low
+after setup and again before two four-second test holds. The
+operator marks tell Polar when to measure. Vernier, airflow
+and posture independently check whether the wearer repeated
+the same levels. In a generated recording, replaying the
+height correction removed a **0.23-span** error. The recorded
+display clipped at the high test hold.
+
+**Technical calculation.** Use the last second of Polar data
+before each original calibration end mark and freeze the
+proposed offset before the later holds. Validate the mark times
+against the original XDF. Score the emitted and displayed
+levels separately from the replay. In a separate generated
+case, asking for a higher peak during the check produced
+**0.09 spans** of height error with the whole-breath method.
+The agreement rule declined the correction. A physical wearer
+take is needed to test control while seeing the corrected feedback.
+
+**Sources.** [Marker sequence and scoring procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-a-marked-height-check-before-later-holds) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#marked-height-check)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two
