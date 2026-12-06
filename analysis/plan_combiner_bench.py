@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from combiner_tape_geometry import CHEST_FRACTIONS, DEFAULT_CHEST_FRACTION, stage_gains
 from pyxdf import load_xdf
 from wearer_control_markers import STREAM_TYPE, record, recorded_blocks
 
@@ -60,17 +61,23 @@ class BenchPlan:
         self.plateaus += 1
 
 
-def stage_targets(midpoint, offset, active, *, raw_feed=False):
+def stage_targets(
+    midpoint, offset, active, *, raw_feed=False, chest_fraction=DEFAULT_CHEST_FRACTION
+):
     if active == "A":
         return midpoint + 2 * offset, midpoint
     if active == "B":
         return midpoint, midpoint + 2 * offset
     if raw_feed:
-        return midpoint + 0.5 * offset, midpoint + 1.5 * offset
+        return midpoint + 2 * chest_fraction * offset, midpoint + 2 * (
+            1 - chest_fraction
+        ) * offset
     return midpoint + offset, midpoint + offset
 
 
-def append_reversals(plan, ratio, levels, *, raw_feed=False):
+def append_reversals(
+    plan, ratio, levels, *, raw_feed=False, chest_fraction=DEFAULT_CHEST_FRACTION
+):
     step = (BACK_REVERSAL_TAPE_MM if raw_feed else REVERSAL_TAPE_MM) / ratio
     approach = 2 / ratio if raw_feed else APPROACH_MM
     for level, center in levels:
@@ -83,7 +90,13 @@ def append_reversals(plan, ratio, levels, *, raw_feed=False):
                     (0, RAMP_S),
                     (direction * step, 0.4 if raw_feed else RAMP_S),
                 ):
-                    targets = stage_targets(center, offset, active, raw_feed=raw_feed)
+                    targets = stage_targets(
+                        center,
+                        offset,
+                        active,
+                        raw_feed=raw_feed,
+                        chest_fraction=chest_fraction,
+                    )
                     plan.plateau(condition, *targets, ramp_s=ramp)
                 plan.reversals.append(
                     {
@@ -156,15 +169,17 @@ def append_redistributions(plan, levels, *, half_travel=3, directions=(1,)):
             plan.window("redistributions", label, start)
 
 
-def stage_from_tapes(chest, waist, ratio):
-    return chest / (2 * ratio), 3 * waist / (2 * ratio)
-
-
-def append_varied_pace(plan, ratio, *, back_strap=False):
+def append_varied_pace(
+    plan, ratio, *, back_strap=False, chest_fraction=DEFAULT_CHEST_FRACTION
+):
     def targets(mean, exchange):
         if back_strap:
             return mean, 0
-        return stage_from_tapes(mean + 3 * exchange, mean - exchange, ratio)
+        chest_gain, waist_gain = stage_gains(ratio, chest_fraction)
+        return (
+            chest_gain * (mean + 4 * (1 - chest_fraction) * exchange),
+            waist_gain * (mean - 4 * chest_fraction * exchange),
+        )
 
     plan.advance(RAMP_S, *targets(-3, 0))
     start = plan.time
@@ -177,11 +192,11 @@ def append_varied_pace(plan, ratio, *, back_strap=False):
     plan.window("waveforms", "varied depth and pace", start)
 
 
-def append_box(plan, *, back_ratio=None, cycles=4):
+def append_box(plan, *, back_ratio=None, cycles=4, levels=(-OUTER_MM, OUTER_MM)):
     def targets(level):
         return (back_ratio * level, 0) if back_ratio is not None else (level, level)
 
-    low, high = -OUTER_MM, OUTER_MM
+    low, high = levels
     plan.advance(RAMP_S, *targets(low))
     start = plan.time
     holds = []
@@ -201,7 +216,14 @@ def append_box(plan, *, back_ratio=None, cycles=4):
     plan.window("waveforms", "four-second box", start)["holds"] = holds
 
 
-def build_plan(ratio, *, back_strap=False, guide_holds=False, feed_play_positions=None):
+def build_plan(
+    ratio,
+    *,
+    back_strap=False,
+    guide_holds=False,
+    feed_play_positions=None,
+    chest_fraction=DEFAULT_CHEST_FRACTION,
+):
     if guide_holds and not back_strap:
         raise ValueError("Guide holds require a single back strap")
     if ratio not in (2, 3, 4) and not (back_strap and ratio in BACK_ONLY_RATIOS):
@@ -210,12 +232,19 @@ def build_plan(ratio, *, back_strap=False, guide_holds=False, feed_play_position
         )
     if ratio == int(ratio):
         ratio = int(ratio)
+    if chest_fraction != DEFAULT_CHEST_FRACTION and (
+        back_strap or feed_play_positions is None
+    ):
+        raise ValueError(
+            "A different chest fraction requires a two-tape feed play plan"
+        )
     if feed_play_positions is not None:
         if back_strap:
             raise ValueError("Feed play requires the two tape inputs")
         low, high = feed_play_positions
         if not (math.isfinite(low) and math.isfinite(high) and low < 0 < high):
             raise ValueError("Feed play positions must straddle the middle at zero")
+        stage_gains(ratio, chest_fraction)
     else:
         low, high = -OUTER_MM, OUTER_MM
     levels = (("middle", 0), ("high", high), ("low", low))
@@ -226,15 +255,19 @@ def build_plan(ratio, *, back_strap=False, guide_holds=False, feed_play_position
         append_box(plan, back_ratio=ratio, cycles=2)
     else:
         raw_feed = feed_play_positions is not None
-        append_reversals(plan, ratio, levels, raw_feed=raw_feed)
+        append_reversals(
+            plan, ratio, levels, raw_feed=raw_feed, chest_fraction=chest_fraction
+        )
         if raw_feed:
             append_redistributions(
                 plan, levels, half_travel=0.36 / ratio, directions=(-1, 1)
             )
         else:
             append_redistributions(plan, levels)
-        append_varied_pace(plan, ratio)
-        append_box(plan)
+        append_varied_pace(plan, ratio, chest_fraction=chest_fraction)
+        append_box(
+            plan, levels=(low, high) if chest_fraction == 0.5 else (-OUTER_MM, OUTER_MM)
+        )
     protocol = {
         "schema": SCHEMA,
         "reduction": ratio,
@@ -247,6 +280,7 @@ def build_plan(ratio, *, back_strap=False, guide_holds=False, feed_play_position
         protocol["guide_holds"] = append_guide_holds(plan, ratio)
     if feed_play_positions is not None:
         protocol["capstan_ratio"] = ratio
+        protocol["chest_fraction"] = chest_fraction
     return plan.frames, protocol
 
 
@@ -263,6 +297,19 @@ def write_plan(destination, ratio, **options):
             writer = csv.writer(file)
             writer.writerow(("elapsed_s", "target_a_mm", "target_b_mm"))
             writer.writerows((f"{t:.6f}", f"{a:.6f}", f"{b:.6f}") for t, a, b in frames)
+        if "capstan_ratio" in plan:
+            a_gain, b_gain = stage_gains(plan["capstan_ratio"], plan["chest_fraction"])
+            with (staged / "raw-tape-targets.csv").open(
+                "w", encoding="utf-8", newline=""
+            ) as file:
+                writer = csv.writer(file)
+                writer.writerow(
+                    ("elapsed_s", "raw_chest_target_mm", "raw_waist_target_mm")
+                )
+                writer.writerows(
+                    (f"{t:.6f}", f"{-a / a_gain:.6f}", f"{-b / b_gain:.6f}")
+                    for t, a, b in frames
+                )
         (staged / "plan.json").write_text(
             json.dumps(plan, indent=2) + "\n", encoding="utf-8"
         )
@@ -362,6 +409,9 @@ def windows_from_xdf(xdf, plan, marker_id, setup_mm, tolerance, min_excursion):
             protocol["guide_holds"] = plan["guide_holds"]
     if "capstan_ratio" in plan:
         protocol["capstan_ratio"] = plan["capstan_ratio"]
+        fraction = plan.get("chest_fraction", DEFAULT_CHEST_FRACTION)
+        stage_gains(plan["capstan_ratio"], fraction)
+        protocol["chest_fraction"] = fraction
     return protocol
 
 
@@ -390,6 +440,12 @@ if __name__ == "__main__":
         metavar=("LOW", "HIGH"),
         help="Run the raw tape reversal check at two positions relative to setup middle (mm)",
     )
+    generate.add_argument(
+        "--chest-fraction",
+        type=float,
+        choices=CHEST_FRACTIONS,
+        default=DEFAULT_CHEST_FRACTION,
+    )
     mark = commands.add_parser("mark")
     mark.add_argument("plan", type=Path)
     mark.add_argument("destination", type=Path)
@@ -409,12 +465,18 @@ if __name__ == "__main__":
             generate.error("--guide-holds requires --back-strap")
         if args.feed_play_positions and args.back_strap:
             generate.error("--feed-play-positions requires the two tape inputs")
+        if (
+            args.chest_fraction != DEFAULT_CHEST_FRACTION
+            and not args.feed_play_positions
+        ):
+            generate.error("--chest-fraction 0.5 requires --feed-play-positions")
         write_plan(
             args.destination,
             args.ratio,
             back_strap=args.back_strap,
             guide_holds=args.guide_holds,
             feed_play_positions=args.feed_play_positions,
+            chest_fraction=args.chest_fraction,
         )
     elif args.action == "mark":
         plan = json.loads(args.plan.read_bytes())

@@ -431,6 +431,43 @@ deliberately displaced probe that touches a flange.
 python check_tape_reducer.py --openscad 'C:\Program Files\OpenSCAD\openscad.com'
 ```
 
+### Set up equal chest and waist input at 2:1
+
+Use two copies of the [36 mm output-pitch capstan](capstan-waist-3-to-1.stl),
+one at each input. Both large grooves have a 72 mm pitch radius. For this
+setting the old part label identifies the shared print file. Mount the chest
+axle 47 mm left of the rail and 318.5 mm above the neutral sheave. Mount the
+waist axle 47 mm right of the rail and 158.5 mm above the sheave. Use the
+same mirrored routing and bearing assembly as the other capstans. The two
+output leads enter the existing averaging pulley 22 mm apart, 25 mm in front
+of the board. Set `ratio=2` and `chest_fraction=0.5` in `tape_reducer.scad`
+to inspect this arrangement.
+
+The OpenSCAD check rebuilt both equal capstans to the existing mesh and
+checked cord clearance in 12 equal-weight poses, including the ±20 mm
+carriage endpoints. The check also exercises four asymmetric lead positions
+on the averaging pulley and preserves the 21 original capstan checks.
+
+A positive outward raw pull produces upward travel. In the stage gauge's
+downward coordinates, `A = −C/2`, `B = −W/2`, and carriage travel is
+`−(C+W)/4`. Pulling one raw tape 0.96 mm or both tapes 0.48 mm each
+produces the same nominal 0.24 mm carriage change. Pulling one tape 12 mm
+while feeding the other 12 mm keeps the carriage at its current height.
+Check each feed and the balanced motion with the independent gauges.
+
+```powershell
+python analysis/plan_combiner_bench.py plan bench-equal-2 --ratio 2 --chest-fraction 0.5 --feed-play-positions -16 16.5
+```
+
+Replace the example endpoints with positions inside the measured range and
+leave room for the approach and reversal. `stage-targets.csv` contains the
+two output-stage coordinates. `raw-tape-targets.csv` contains the equivalent
+outward-positive input commands. Check the fixture's clearances and actuator
+speeds before sending either profile. The equal-weight plan puts the box
+holds at those same high and low positions. Use the [five-gauge workflow](#check-play-from-the-raw-tape-inputs)
+to record actual movements and compile the live marks. The plan passes
+both the installed ratio and the equal weighting to the scorer.
+
 ### Record the three displacement gauges
 
 Use an existing acquisition system that publishes the three gauge

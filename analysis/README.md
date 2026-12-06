@@ -5894,6 +5894,32 @@ fixed-sum controls to compare timing and final retained movement for each.
 For example commands and required independent gauge measurements, see the
 [fixture instructions](../experiment/polar-linkage-bench/README.md#check-play-from-the-raw-tape-inputs).
 
+#### Check the equal-weight 2:1 capstans on the same gauges
+
+Use the [equal-weight fixture layout](../experiment/polar-linkage-bench/README.md#set-up-equal-chest-and-waist-input-at-21).
+Generate a two-tape feed plan with `--ratio 2 --chest-fraction 0.5` and
+`--feed-play-positions` set to the measured outer positions. The two raw
+command columns are the negative of twice their corresponding stage
+columns. The plan tests 18 0.48 mm weighted-input reversals, six
+opposite-motion controls and eight four-second holds at the chosen endpoints.
+The compiled markers retain `capstan_ratio` and `chest_fraction`. The scorer
+derives the two expected stage travels from the two measured tapes and
+reports those settings alongside the step and hold results. A conflicting
+scorer argument is rejected. Older feed plans without `chest_fraction`
+use 0.25. For a manually marked five-gauge recording, pass
+`--capstan-ratio 2 --chest-fraction 0.5`.
+
+An XDF rehearsal with 0.05 mm lost at each simulated raw feed and 0.03 mm
+lost at the carriage measured 0.370 mm of weighted-input-equivalent Polar
+travel when both feeds reversed, and 0.395 mm when one feed reversed. All
+18 reversals passed the one-second response check and all eight outer
+holds qualified on the independent gauges. The synthetic held Polar
+levels were within 0.04 mm of the target positions. This exercises the
+full marker and scoring path with imposed movement. A wrong-pair rehearsal
+installed simulated 25% chest capstans under the 50% chest plan. The raw
+coordinates passed the fixed-sum check while all six measured Polar
+exchanges moved. Measure the physical assembly before using it on a wearer.
+
 ### Test frozen chest tilt against radar across postures
 
 The public Movesense study recorded 110 people lying and sitting, at

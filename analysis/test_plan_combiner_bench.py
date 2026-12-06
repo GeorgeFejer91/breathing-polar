@@ -9,7 +9,7 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 from benchmark_optical_linkage import transmitted_travel
 from check_polar_combiner import TRAVEL_LABELS, TRAVEL_TYPE, reversal_scores, score_xdf
-from plan_combiner_bench import build_plan, marker_guide, windows_from_xdf
+from plan_combiner_bench import build_plan, marker_guide, windows_from_xdf, write_plan
 from polar_voluntary_tracker import OUTLET_LABELS, ThreeLevelCalibration
 from test_export_wearer_control import native_clock, xdf_chunk, xdf_stream
 from test_polar_voluntary_tracker import anchor
@@ -104,6 +104,34 @@ class CombinerPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "straddle"):
             build_plan(4, feed_play_positions=(1, 21))
 
+    def test_equal_plan_exports_both_command_coordinate_systems_and_outer_holds(self):
+        with TemporaryDirectory() as work:
+            path = Path(work) / "equal"
+            write_plan(path, 2, feed_play_positions=(-17, 16.5), chest_fraction=0.5)
+            with (path / "stage-targets.csv").open(
+                encoding="utf-8", newline=""
+            ) as file:
+                stages = np.asarray(list(csv.reader(file))[1:], dtype=float)
+            with (path / "raw-tape-targets.csv").open(
+                encoding="utf-8", newline=""
+            ) as file:
+                raw = np.asarray(list(csv.reader(file))[1:], dtype=float)
+            plan = json.loads((path / "plan.json").read_bytes())
+        self.assertEqual(plan["chest_fraction"], 0.5)
+        self.assertEqual(plan["capstan_ratio"], 2)
+        np.testing.assert_array_equal(raw[:, 0], stages[:, 0])
+        np.testing.assert_allclose(raw[:, 1:], -2 * stages[:, 1:], atol=1e-6)
+        self.assertLessEqual(np.max(abs(stages[:, 1:].mean(axis=1))), 20)
+        box = next(w for w in plan["windows"] if w.get("holds"))
+        levels = np.interp(
+            [h["nominal_start_s"] for h in box["holds"]],
+            stages[:, 0],
+            stages[:, 1:].mean(axis=1),
+        )
+        np.testing.assert_array_equal(levels, [16.5, -17] * 4)
+        with self.assertRaisesRegex(ValueError, "two-tape feed play"):
+            build_plan(2, chest_fraction=0.5)
+
     def test_xdf_compiles_observed_marks_instead_of_the_command_times(self):
         _, plan = build_plan(3)
         events = []
@@ -167,11 +195,19 @@ class CombinerPlanTests(unittest.TestCase):
 
     def test_reversal_report_distinguishes_actual_input_and_tracking_loss(self):
         rows = [
-            dict(input_a_mm=-0.75, input_b_mm=-0.75, carriage_mm=-0.75, polar_mm=-0.75),
-            dict(input_a_mm=0, input_b_mm=0, carriage_mm=0, polar_mm=0),
-            dict(
-                input_a_mm=-0.125, input_b_mm=-0.125, carriage_mm=-0.08, polar_mm=-0.04
-            ),
+            {
+                "input_a_mm": -0.75,
+                "input_b_mm": -0.75,
+                "carriage_mm": -0.75,
+                "polar_mm": -0.75,
+            },
+            {"input_a_mm": 0, "input_b_mm": 0, "carriage_mm": 0, "polar_mm": 0},
+            {
+                "input_a_mm": -0.125,
+                "input_b_mm": -0.125,
+                "carriage_mm": -0.08,
+                "polar_mm": -0.04,
+            },
         ]
         for row in rows:
             row["expected_mm"] = (row["input_a_mm"] + row["input_b_mm"]) / 2
@@ -200,9 +236,15 @@ class CombinerPlanTests(unittest.TestCase):
             reversal_scores(rows, spec, 0.05)[0]["status"], "wrong_step_size"
         )
 
-    def run_generated_plan(self, *, feed_play=False):
+    def run_generated_plan(
+        self, *, feed_play=False, chest_fraction=0.25, installed_fraction=None
+    ):
+        ratio = 2 if chest_fraction == 0.5 else 4
+        positions = (-17, 16.5) if chest_fraction == 0.5 else (-16, 21)
         frames, plan = build_plan(
-            4, feed_play_positions=(-16, 21) if feed_play else None
+            ratio,
+            feed_play_positions=positions if feed_play else None,
+            chest_fraction=chest_fraction,
         )
         nominal, target_a, target_b = np.asarray(frames).T
         grid = np.arange(0.02, nominal[-1] + 0.25, 0.1)
@@ -211,9 +253,14 @@ class CombinerPlanTests(unittest.TestCase):
         b = np.interp(grid, nominal, target_b)
         labels = TRAVEL_LABELS
         if feed_play:
-            chest, waist = -8 * a, -8 * b / 3
-            a = transmitted_travel(a, 0.05 / 8, relaxation=0)
-            b = transmitted_travel(b, 0.05 * 3 / 8, relaxation=0)
+            stage_a, stage_b = (0.5, 0.5) if chest_fraction == 0.5 else (0.125, 0.375)
+            chest, waist = -a / stage_a, -b / stage_b
+            if installed_fraction is not None:
+                stage_a = 2 * installed_fraction / ratio
+                stage_b = 2 * (1 - installed_fraction) / ratio
+                a, b = -chest * stage_a, -waist * stage_b
+            a = transmitted_travel(a, 0.05 * stage_a, relaxation=0)
+            b = transmitted_travel(b, 0.05 * stage_b, relaxation=0)
             carriage = transmitted_travel((a + b) / 2, 0.03, relaxation=0)
             gauges = np.column_stack((a, b, carriage, chest, waist))
             labels += ("raw_chest_mm", "raw_waist_mm")
@@ -292,7 +339,7 @@ class CombinerPlanTests(unittest.TestCase):
                 xdf, plan, "bench-markers", [-3, 0, 3], 0.005, 0.5
             )
 
-            def score():
+            def score(**nominal):
                 windows.write_text(json.dumps(observed))
                 return score_xdf(
                     xdf,
@@ -304,9 +351,14 @@ class CombinerPlanTests(unittest.TestCase):
                     max_gap=0.25,
                     repeat_mm=0.01 if feed_play else 0.05,
                     quiet_mm=0.02 if feed_play else 0.05,
+                    **nominal,
                 )
 
             report = score()
+            if chest_fraction == 0.5:
+                self.assertEqual(observed["chest_fraction"], 0.5)
+                with self.assertRaisesRegex(ValueError, "Chest fraction must match"):
+                    score(chest_fraction=0.25)
             observed["box_holds"][0]["end_s"] -= 0.15
             self.assertFalse(score()["box_holds"][0]["verified_input_hold"])
         return report
@@ -353,6 +405,39 @@ class CombinerPlanTests(unittest.TestCase):
         self.assertEqual(len(exchanges), 6)
         self.assertTrue(all(row["verified_constant_mean"] for row in exchanges))
         self.assertTrue(all(row["polar_steady"] for row in exchanges))
+
+    def test_equal_capstan_replay_measures_small_reversals_and_outer_holds(self):
+        report = self.run_generated_plan(feed_play=True, chest_fraction=0.5)
+        capstans = report["capstans"]
+        self.assertEqual(capstans["chest_fraction"], 0.5)
+        self.assertEqual(capstans["ratio"], 2)
+        self.assertEqual(len(capstans["raw_reversals"]), 18)
+        for stroke in capstans["raw_reversals"]:
+            self.assertTrue(stroke["verified_reversal"], stroke)
+            self.assertTrue(stroke["detected_within_1_s"], stroke)
+            self.assertAlmostEqual(stroke["raw_change_mm"], 0.48)
+            self.assertAlmostEqual(
+                stroke["polar_change_equivalent_mm"],
+                0.37 if stroke["input"] == "both" else 0.395,
+            )
+        self.assertTrue(
+            all(
+                row["verified_constant_mean"] for row in capstans["raw_redistributions"]
+            )
+        )
+        self.assertEqual(len(report["box_holds"]), 8)
+        for hold, position in zip(report["box_holds"], [16.5, -17] * 4, strict=True):
+            self.assertTrue(hold["verified_input_hold"], hold)
+            self.assertLess(abs(hold["polar_mm"] - position), 0.04)
+
+    def test_equal_raw_exchanges_expose_an_unequal_installed_capstan_pair(self):
+        report = self.run_generated_plan(
+            feed_play=True, chest_fraction=0.5, installed_fraction=0.25
+        )
+        exchanges = report["capstans"]["raw_redistributions"]
+        self.assertEqual(len(exchanges), 6)
+        self.assertTrue(all(row["verified_constant_mean"] for row in exchanges))
+        self.assertTrue(all(not row["polar_steady"] for row in exchanges))
 
 
 if __name__ == "__main__":

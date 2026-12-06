@@ -6,6 +6,7 @@
 
 import argparse
 import json
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ from check_polar_linkage import (
     level_to_mm,
     load_fixture_streams,
 )
+from combiner_tape_geometry import CHEST_FRACTIONS, DEFAULT_CHEST_FRACTION, stage_gains
 from export_wearer_control import recorded_stream
 from score_wearer_control import cycle_intervals, cycle_score, observed_at, waveform
 from stream_combiner_gauges import CAPSTAN_LABELS, TRAVEL_LABELS, TRAVEL_TYPE
@@ -101,7 +103,7 @@ def plateaus(windows, time, travel, emitted, polar, settle, max_gap):
 
 def input_steps(rows, repeat_mm):
     steps = []
-    for previous, current in zip(rows, rows[1:]):
+    for previous, current in pairwise(rows):
         if (
             previous["condition"] != current["condition"]
             or "carriage_mm" not in previous
@@ -413,9 +415,18 @@ def capstan_reversals(plateaus, reversals, names, repeat_mm):
     return results
 
 
-def capstan_diagnostics(time, travel, ratio, bench, *, raw_feedback=None):
+def capstan_diagnostics(
+    time,
+    travel,
+    ratio,
+    bench,
+    *,
+    chest_fraction=DEFAULT_CHEST_FRACTION,
+    raw_feedback=None,
+):
     a, b, carriage, chest, waist = travel.T
-    expected_a, expected_b = -chest / (2 * ratio), -3 * waist / (2 * ratio)
+    a_gain, b_gain = stage_gains(ratio, chest_fraction)
+    expected_a, expected_b = -a_gain * chest, -b_gain * waist
     center = bench["setup_mm"][1]
     raw_mean = center + (expected_a + expected_b) / 2
     transfers = {
@@ -429,7 +440,7 @@ def capstan_diagnostics(time, travel, ratio, bench, *, raw_feedback=None):
     plateaus = capstan_windows(
         bench["plateaus"], transfers, time, bench["settle_s"], max_gap, quiet
     )
-    result = {"ratio": ratio, "plateaus": plateaus}
+    result = {"ratio": ratio, "chest_fraction": chest_fraction, "plateaus": plateaus}
     if "reversals" in bench:
         result["reversals"] = capstan_reversals(
             plateaus, bench["reversals"], transfers, bench["repeat_tolerance_mm"]
@@ -441,7 +452,14 @@ def capstan_diagnostics(time, travel, ratio, bench, *, raw_feedback=None):
     if raw_feedback is not None:
         raw_inputs = np.column_stack((expected_a, expected_b, raw_mean))
         score_raw_tape_reversals(
-            time, raw_inputs, carriage, raw_feedback, ratio, bench, result
+            time,
+            raw_inputs,
+            carriage,
+            raw_feedback,
+            ratio,
+            bench,
+            result,
+            (a_gain, b_gain),
         )
     return result
 
@@ -488,7 +506,7 @@ def reversal_timing(
 
 
 def score_raw_tape_reversals(
-    time, raw_inputs, carriage, feedback, ratio, bench, capstans
+    time, raw_inputs, carriage, feedback, ratio, bench, capstans, feed_gains
 ):
     emitted, polar = feedback
     max_gap = bench["max_gap_s"]
@@ -568,15 +586,15 @@ def score_raw_tape_reversals(
                 max_gap,
             )
         stroke.update(timing)
-        for key, name, scale in (
-            ("chest_feed", "chest_to_a", 2 * ratio),
-            ("waist_feed", "waist_to_b", 2 * ratio / 3),
+        for key, name, gain in (
+            ("chest_feed", "chest_to_a", feed_gains[0]),
+            ("waist_feed", "waist_to_b", feed_gains[1]),
         ):
             step = feed[name]
             stroke[f"{key}_shortfall_mm"] = (
                 direction
-                * scale
                 * (step["reference_step_mm"] - step["measured_step_mm"])
+                / gain
                 if valid and step["reference_reversed"]
                 else None
             )
@@ -714,6 +732,7 @@ def score_xdf(
     tolerance,
     *,
     capstan_ratio=None,
+    chest_fraction=None,
     **scoring,
 ):
     if not np.isfinite(tolerance) or tolerance <= 0:
@@ -725,9 +744,18 @@ def score_xdf(
             raise ValueError("Capstan ratio must match the feed play plan")
         if not protocol.get("reversals"):
             raise ValueError("Feed play plan needs marked reversals")
+        planned_fraction = protocol.get("chest_fraction", DEFAULT_CHEST_FRACTION)
+        if chest_fraction not in (None, planned_fraction):
+            raise ValueError("Chest fraction must match the feed play plan")
+        chest_fraction = planned_fraction
         capstan_ratio = planned_ratio
-    if capstan_ratio is not None and capstan_ratio not in (2, 3, 4):
-        raise ValueError("Capstan ratio must be 2, 3 or 4")
+    if capstan_ratio is not None:
+        chest_fraction = (
+            DEFAULT_CHEST_FRACTION if chest_fraction is None else chest_fraction
+        )
+        stage_gains(capstan_ratio, chest_fraction)
+    elif chest_fraction is not None or "chest_fraction" in protocol:
+        raise ValueError("Chest fraction requires a capstan ratio")
     setup = json.loads(setup_path.read_bytes())
     streams = load_fixture_streams(xdf, setup, {"type": TRAVEL_TYPE})
     emitted, level, setup_end, calibration, metadata = fixture_emissions(
@@ -747,7 +775,12 @@ def score_xdf(
         if "capstan_ratio" in protocol:
             polar = level_to_mm(branch, result["setup_mm"])[:, None]
             result["capstans"] = capstan_diagnostics(
-                time, travel, capstan_ratio, result, raw_feedback=(emitted, polar)
+                time,
+                travel,
+                capstan_ratio,
+                result,
+                chest_fraction=chest_fraction,
+                raw_feedback=(emitted, polar),
             )
         return result
 
@@ -757,7 +790,9 @@ def score_xdf(
         **score(level),
     }
     if capstan_ratio is not None and "capstan_ratio" not in protocol:
-        result["capstans"] = capstan_diagnostics(time, travel, capstan_ratio, result)
+        result["capstans"] = capstan_diagnostics(
+            time, travel, capstan_ratio, result, chest_fraction=chest_fraction
+        )
     result.update(
         fixture_packet_comparison(
             streams, setup, emitted, level, tolerance, score, setup_path=setup_path
@@ -773,6 +808,7 @@ if __name__ == "__main__":
     cli.add_argument("windows", type=Path)
     cli.add_argument("--travel-source-id")
     cli.add_argument("--capstan-ratio", type=int, choices=(2, 3, 4))
+    cli.add_argument("--chest-fraction", type=float, choices=CHEST_FRACTIONS)
     cli.add_argument("--settle-s", type=float, required=True)
     cli.add_argument("--clock-tolerance-s", type=float, required=True)
     cli.add_argument("--repeat-tolerance-mm", type=float, required=True)
@@ -786,6 +822,7 @@ if __name__ == "__main__":
         args.travel_source_id,
         args.clock_tolerance_s,
         capstan_ratio=args.capstan_ratio,
+        chest_fraction=args.chest_fraction,
         settle=args.settle_s,
         max_gap=args.max_gap_s,
         repeat_mm=args.repeat_tolerance_mm,

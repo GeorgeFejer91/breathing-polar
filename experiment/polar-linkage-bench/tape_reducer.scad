@@ -2,6 +2,7 @@
 // The mount, bearings, cord preload and stage travel are measured on the bench.
 part = "assembly";
 ratio = 3;
+chest_fraction = 0.25;
 tape = "chest";
 chest_mm = 0;
 waist_mm = 0;
@@ -22,6 +23,8 @@ input_limit = 110;
 left_x = -11;
 right_x = 11;
 eps = 0.02;
+chest_weight = 4 * chest_fraction;
+waist_weight = 4 * (1 - chest_fraction);
 
 function output_radius(weight) = input_radius * weight / (2 * ratio);
 function output_tip(raw, weight) = -raw * weight / (2 * ratio);
@@ -32,13 +35,14 @@ function output_lead(raw, weight, vertical_offset) =
     vertical_offset + rim + 15 + output_tip(raw, weight);
 
 assert(ratio == 2 || ratio == 3 || ratio == 4, "Choose preset 2, 3 or 4.");
+assert(chest_fraction == 0.25 || chest_fraction == 0.5, "Choose quarter or equal chest weighting.");
 assert(tape == "chest" || tape == "waist", "Choose chest or waist.");
 assert(abs(chest_mm) <= input_limit && abs(waist_mm) <= input_limit,
        "The reducers are modeled for 220 mm of input travel.");
-assert(abs((output_tip(chest_mm, 1) + output_tip(waist_mm, 3)) / 2) <= 20,
+assert(abs((output_tip(chest_mm, chest_weight) + output_tip(waist_mm, waist_weight)) / 2) <= 20,
        "Keep the averaging carriage within its existing 40 mm travel.");
 assert(stagger > 2 * rim, "Separate the large input rims by their full diameter.");
-assert(output_radius(1) - 0.5 - 1.1 > bearing_pocket_mm / 2 + 1,
+assert(output_radius(min(chest_weight, waist_weight)) - 0.5 - 1.1 > bearing_pocket_mm / 2 + 1,
        "Leave at least 1 mm of material between the output exit and bearing pocket.");
 
 module reducer(weight) {
@@ -89,26 +93,26 @@ module cords(weight, raw, output_length, probe, z_offset = 0) {
 }
 
 module chest_pose() {
-    translate([left_x - output_radius(1), stagger + rim + 85, board_gap])
+    translate([left_x - output_radius(chest_weight), stagger + rim + 85, board_gap])
         children();
 }
 
 module waist_pose() {
-    translate([right_x + output_radius(3), rim + 85, board_gap])
+    translate([right_x + output_radius(waist_weight), rim + 85, board_gap])
         mirror([1, 0, 0]) children();
 }
 
 module reducer_assembly() {
-    color("teal") chest_pose() rotate([0, 0, twist(chest_mm)]) reducer(1);
-    color("goldenrod") waist_pose() rotate([0, 0, twist(waist_mm)]) reducer(3);
+    color("teal") chest_pose() rotate([0, 0, twist(chest_mm)]) reducer(chest_weight);
+    color("goldenrod") waist_pose() rotate([0, 0, twist(waist_mm)]) reducer(waist_weight);
 }
 
 module cord_assembly(probe, z_offset = 0) {
-    chest_pose() cords(1, chest_mm, output_lead(chest_mm, 1, stagger), probe, z_offset);
-    waist_pose() cords(3, waist_mm, output_lead(waist_mm, 3, 0), probe, z_offset);
+    chest_pose() cords(chest_weight, chest_mm, output_lead(chest_mm, chest_weight, stagger), probe, z_offset);
+    waist_pose() cords(waist_weight, waist_mm, output_lead(waist_mm, waist_weight, 0), probe, z_offset);
 }
 
-if (part == "drum") reducer(tape == "chest" ? 1 : 3);
+if (part == "drum") reducer(tape == "chest" ? chest_weight : waist_weight);
 else if (part == "assembly") {
     reducer_assembly();
     cord_assembly(0.5);
@@ -123,11 +127,13 @@ else if (part == "clearance") {
     translate([1000, 0, 0]) cube(1);
 }
 else if (part == "report")
-    echo(chest_output_pitch_mm = output_radius(1),
-         waist_output_pitch_mm = output_radius(3),
-         stage_a_mm = output_tip(chest_mm, 1),
-         stage_b_mm = output_tip(waist_mm, 3),
-         carriage_mm = (output_tip(chest_mm, 1) + output_tip(waist_mm, 3)) / 2,
+    echo(chest_output_pitch_mm = output_radius(chest_weight),
+         waist_output_pitch_mm = output_radius(waist_weight),
+         chest_axle_x_mm = left_x - output_radius(chest_weight),
+         waist_axle_x_mm = right_x + output_radius(waist_weight),
+         stage_a_mm = output_tip(chest_mm, chest_weight),
+         stage_b_mm = output_tip(waist_mm, waist_weight),
+         carriage_mm = (output_tip(chest_mm, chest_weight) + output_tip(waist_mm, waist_weight)) / 2,
          minimum_wrap_deg = min(minimum_wrap(chest_mm), minimum_wrap(waist_mm)),
          output_plane_mm = board_gap + output_z,
          output_spacing_mm = right_x - left_x,
@@ -135,6 +141,6 @@ else if (part == "report")
          input_z_mm = board_gap + input_z,
          chest_input_length_mm = input_lead(chest_mm) + input_radius * (180 - twist(chest_mm)) * PI / 180,
          waist_input_length_mm = input_lead(waist_mm) + input_radius * (180 - twist(waist_mm)) * PI / 180,
-         chest_output_length_mm = output_lead(chest_mm, 1, stagger) + output_radius(1) * (180 + twist(chest_mm)) * PI / 180,
-         waist_output_length_mm = output_lead(waist_mm, 3, 0) + output_radius(3) * (180 + twist(waist_mm)) * PI / 180);
+         chest_output_length_mm = output_lead(chest_mm, chest_weight, stagger) + output_radius(chest_weight) * (180 + twist(chest_mm)) * PI / 180,
+         waist_output_length_mm = output_lead(waist_mm, waist_weight, 0) + output_radius(waist_weight) * (180 + twist(waist_mm)) * PI / 180);
 else assert(false, "Unknown reducer part.");

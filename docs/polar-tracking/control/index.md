@@ -2255,6 +2255,28 @@ and full transfer from the stage mean to the carriage.
 
 **Sources.** [Assembly dimensions and printable parts](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#convert-raw-tape-motion-before-the-averaging-pulley) · [Reproduce the geometry checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/check_tape_reducer.py) · [Record and score the five gauges](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#record-the-raw-tape-inputs-with-the-three-displacement-gauges)
 
+### How can the bench test equal chest and waist motion?
+
+**Plain language.** The equal-weight 2:1 setup uses two identical capstans
+so a millimeter of chest pull and a millimeter of waist pull count equally.
+The test checks small changes on each tape separately and with both tapes
+together. It also checks four-second holds near both ends of travel, where
+a loose part can have more effect on the movement that reaches the display.
+
+**Technical calculation.** Both output grooves have a 36 mm pitch radius.
+An outward 0.96 mm pull on one tape or 0.48 mm on each gives the same nominal
+0.24 mm carriage step. The exported plan includes raw and post-capstan
+commands. The scorer uses the recorded tape and carriage gauges to measure
+actual gain and timing. A generated XDF with 0.05 mm lost in each tape feed
+and 0.03 mm at the carriage recovered 0.370 mm of the 0.48 mm input with
+both tapes moving and 0.395 mm with one moving. It verified all 18
+reversals and eight outer holds. With an intentionally unequal simulated
+pair, all six cancellation controls produced spurious Polar movement.
+Physical measurements of the printed assembly and wearer validation remain
+open.
+
+**Sources.** [Assembly and plan commands](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#set-up-equal-chest-and-waist-input-at-21) · [Gauge and XDF checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-equal-weight-21-capstans-on-the-same-gauges)
+
 ### How much looseness can hide a small breath adjustment?
 
 **Plain language.** When breathing changes direction, a loose part can move
