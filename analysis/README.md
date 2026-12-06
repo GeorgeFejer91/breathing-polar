@@ -9922,3 +9922,94 @@ neutral XYZ unchanged. The fixed projection recovers only 64% of each
 level. Providing the true remounted axis recovers the full level without
 drift during any hold. The simulation demonstrates the projection geometry.
 Actual body movement and strap remounting can change the input measurement.
+
+### Restore the accelerometer frame after a remount
+
+```powershell
+uv run analysis/benchmark_polar_remount.py <HOPE-R-folder> --pilots
+```
+
+Save two normalized median acceleration vectors from marked poses with the
+original sensor. Repeat both poses after refitting the sensor at the same
+site. Let `g0` be the primary vector and `g1` the second. Form an
+orthogonal frame with columns `g0`, the normalized perpendicular component
+of `g1`, and their cross product. Reject pose pairs with separation below
+15° or above 165° in either setup. Multiply the original frame by the
+transpose of the new frame to rotate each later sample into the setup
+coordinates. Compare shortest rotation from the primary pose alone,
+equal-weight least-squares rotation from both poses, and the frame calculation
+that preserves the primary pose exactly. Use the existing earlier Polar
+gain and breathing axis. Vernier enters only when scoring the H10 waveforms.
+[Rotation fit](https://doi.org/10.1107/S0567739476001873)
+
+In the H10 replay, take the normalized median Polar orientation from the
+marked rest before the first reserved trial in each pilot. Use it as the
+primary pose in the model. The second pose is an imposed 30° lean. Inject
+a 50° sensor rotation about primary gravity beginning after the rest and
+round XYZ to whole mg. Rotate the received native samples before packet
+reduction and rerun vibration-corrected tilt on the original timing.
+Compare two perfectly matched poses with errors in the repeated second
+pose. The lean is either 3° to the side or 3° short in the original plane.
+The pose samples are modeled setup inputs. The later samples are the
+recorded Polar XYZ transformed by the imposed rotation. Verify that every
+output before the modeled remount is identical to the original replay.
+
+| Polar replay on 24 reserved trials | Signed Vernier r | Phase locking | Rise / fall gain | Peak / trough MAE | Later quiet MAE | Pace recovered |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original frame | 0.7777 | 0.9328 | 0.991 / 1.006 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Imposed twist, no correction | 0.0399 | 0.8891 | 0.357 / 0.325 | 1.135 / 0.715 | 0.400 | 0/65 |
+| One pose | 0.0399 | 0.8891 | 0.357 / 0.325 | 1.135 / 0.715 | 0.400 | 0/65 |
+| Both poses equally, lean to the side | 0.7762 | 0.9306 | 0.968 / 0.967 | 0.358 / 0.340 | 0.393 | 2/65 |
+| Primary pose exact, lean to the side | 0.7762 | 0.9306 | 0.969 / 0.967 | 0.355 / 0.336 | 0.393 | 2/65 |
+| Both poses equally, short lean | 0.7776 | 0.9325 | 1.000 / 1.010 | 0.385 / 0.329 | 0.470 | 2/65 |
+| Primary pose exact, short lean | 0.7773 | 0.9323 | 0.993 / 1.004 | 0.367 / 0.324 | 0.473 | 2/65 |
+| Both model poses match | 0.7773 | 0.9323 | 0.993 / 1.004 | 0.367 / 0.324 | 0.473 | 2/65 |
+
+Height errors are in setup spans. All rows passed zero of 12 later quiet
+windows for both height and steadiness. Applying the rotation to the native
+coordinates can recover most of the original response to breathing and
+motion after an imposed twist. The original waveform also contains errors
+in depth, posture and hold height relative to Vernier.
+
+In the simulation, present four-second held levels of 1.40, 1.52, −0.80 and
+−0.92 spans. Repeat the 50° remount with poses 10°, 15°, 30° and 60° apart.
+Test a second pose with 0°, 1° or 3° of error, including left and right errors
+and short and long leans. At 30° separation and 3° mismatch the primary-exact
+mapping limits the worst hold error to 0.0062 spans, compared with 0.5234
+using equal weighting. It retains at least 0.9959 of both 0.12-span changes.
+The equal-weight result is sensitive to absolute height even when the change
+from one level to the next is almost exact. All accepted fits are flat over
+each constant hold.
+
+For an independent check, use the same ten CRC-checked [HOPE-R files](https://doi.org/10.5281/zenodo.17565754)
+used in the packet-weighting comparison. Build coordinate frames with
+standing and lying acceleration before and after exercise. Round the
+modeled Shimmer samples to whole mg, average the latest 51 native samples
+at each 10 Hz output tick, and smooth with 0.22 s time constant. Use the
+first eight seconds after the four-second activity margin for pose matching.
+The later of the two pose clips supplies the primary pose. Learn one
+projection from the first 12 s after the four-second margin in the earlier
+matching clip, orient it toward positive anterior Z and freeze the initial
+scale. Score the remainder of the later primary clip after matching both
+poses, excluding its final four seconds and requiring five seconds of
+overlap and complete rising and falling impedance excursions. The impedance
+scale is fixed from the earlier matching clip for scoring. Six of ten files
+qualified across all rotations, two in standing and four lying. The typical
+angle between poses in the earlier clips was 69.9°. That angle changed by
+6.9° in the real repeated poses.
+
+| After-exercise Shimmer readout with imposed +50° remount | Median rotation error | RMSE versus original frame | Signed r versus impedance | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Original frame | 0° | 0.000 | −0.053 | −0.252 / −0.292 |
+| No correction | 50° | 1.163 | −0.365 | −0.367 / −0.983 |
+| One pose | 50.34° | 0.538 | −0.428 | −0.367 / −0.996 |
+| Both poses equally | 5.43° | 0.767 | −0.473 | −0.398 / −0.483 |
+| Primary pose exact | 6.87° | 0.384 | −0.472 | −0.400 / −0.485 |
+
+The −50° check gives 0.386 spans against 0.825 without registration.
+Fitting the observed poses with zero imposed remount moves the
+primary-exact waveform by 0.412 spans relative to the original trace.
+The external clips test real differences in how a pose was repeated.
+The remount itself is modeled. The data contain no prescribed high and low
+holds or deliberate sensor remounts for validating wearer control.
+[Sensors and labeled activities](https://doi.org/10.1038/s41597-026-06703-8)

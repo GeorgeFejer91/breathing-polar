@@ -4834,6 +4834,20 @@ In the simulation, a fixed axis retained about **64%** of the imposed level afte
 
 **Sources.** [Plot both recalibrations with Vernier](../../?plot=control&readout=control_packet_coupling&readout=control_setup_median_span&readout=control_setup_consensus_direction&pilot=1&condition=normal&repeat=5#waveform-comparison) · [Full comparison and setup rules](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#repeat-polar-setup-at-marked-rests) · [Independent accelerometer placement and posture study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7363979/)
 
+### Can two poses restore a Polar setup after a remount?
+
+**Plain language.** A chest sensor can twist while the person is upright and still give the same reading of gravity. Leaning in a repeatable direction gives it a second view. If the sensor is refitted at the same place, the two views can let it use the earlier breathing scale again. The wearer need only repeat the two poses.
+
+**Technical calculation.** Use two normalized median XYZ vectors from completed marked poses at least 15° apart and at least 15° away from opposite. Keep the primary vector exact and use the cross product and the second vector's perpendicular component to span three axes. Rotate new accelerometer packets into the original frame and feed the same vibration-corrected estimator. The gain comes from the original Polar setup and the Vernier belt supplies the scores.
+
+On the 24 reserved H10 trials, imposing a **50°** rotation around gravity reduced signed Vernier correlation from **0.778 to 0.040**. With the second pose modeled **3°** off, the primary-anchored correction recovered **0.776** correlation, **0.931** phase locking, and **97%** of both the Vernier rise and fall. It passed **0 of 12** later quiet-window checks and recovered **2 of 65** eligible pace changes.
+
+In the known-input simulation, a 30° pair with up to 3° repeat error retained at least **99.6%** of both 0.12-span adjustments with the primary pose held exact. The four-second high and low levels stayed within **0.007 setup spans** of the imposed values. Fitting both poses equally could shift the held height by **0.523 spans** when the second lean was short or long.
+
+In six independent HOPE-R recordings, the standing-to-lying angle differed by about **7°** between recordings. After an imposed +50° remount, holding the primary pose exact reduced the error relative to the original accelerometer trace from **1.163 to 0.384 setup spans**. Correction still gave median signed **r = −0.472** against independently recorded thoracic impedance. This archive used a Shimmer accelerometer and ordinary standing and lying activity, with no physically marked remounts or deliberate holds.
+
+**Sources.** [Replay procedure and full scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#restore-the-accelerometer-frame-after-a-remount) · [HOPE-R archive](https://doi.org/10.5281/zenodo.17565754) · [HOPE-R sensor and activity labels](https://doi.org/10.1038/s41597-026-06703-8) · [Least-squares rotation fit](https://doi.org/10.1107/S0567739476001873)
+
 ### Known-input holds and independent recordings
 
 In a simulated H10 recording, five progressively higher held angles
