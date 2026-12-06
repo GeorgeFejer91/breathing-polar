@@ -165,6 +165,12 @@ Preserve usable display headroom separately from the signal representation.
   12 for sideways half correction at one second. On their respective
   matched ticks, alignment changed r from 0.900 to 0.911 and from 0.820
   to 0.815. Complete-turn coverage and original timing remain necessary.
+  The [causal turn-filter screen](../docs/polar-tracking/control/index.md#can-a-short-filter-remove-false-turns-without-losing-breath-depth)
+  raised complete matches to 30 of 85 with a trailing weighted average but
+  lowered r from 0.785 to 0.750 and rise/fall gains from 0.951/0.984 to
+  0.874/0.860. No selected filter passed any of 12 low quiet windows.
+  An earlier-selected offline shift raised the weighted trace to 0.805 on
+  shortened windows. Retain the unfiltered comparator for the wearer block.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

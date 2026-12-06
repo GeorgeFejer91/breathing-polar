@@ -5551,6 +5551,37 @@ in pace and actual holds.
 
 **Sources.** [Paired-turn comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#align-independently-detected-polar-and-vernier-turns) · [Diagnostic code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_pilot_turn_alignment.py)
 
+### Can a short filter remove false turns without losing breath depth?
+
+**Plain language.** Combining recent Polar readings made the fixed-scale trace
+register fewer breaths and match more of Vernier's complete breaths. A weighted
+average chosen on earlier trials raised the later count from **12 to 30 of 85**.
+It also lowered waveform correlation from **0.785 to 0.750**, made the rises and
+falls smaller, and missed all **65** measured pace changes in the uncued rest
+blocks. The median filter followed **2 of 65**, up from **1 of 65** without
+filtering. None of the filters tested on the rests kept any of the **12** low
+Vernier windows both steady and close in height for four seconds.
+
+**Technical calculation.** Apply 28 causal filters to the 10 Hz sideways half
+correction, which uses all three Polar H10 accelerometer axes and its existing
+Polar-only setup. Compare trailing medians, the average of trailing minimum–maximum
+and maximum–minimum filters, and a weighted average that favors recent samples
+near the median of the last three ticks. Choose each family's setting by complete
+matches on 20 earlier trials. Score the frozen settings on 24 reserved trials
+against concurrent Vernier before gain, using the original clock and both legs of
+each complete breath. The chosen weighted average used 13 ticks, a half-weight age
+of 0.6 s, and a Gaussian width of 0.32 setup spans. Its rise and fall gains were
+**0.874 and 0.860**, compared with **0.951 and 0.984** unfiltered. An offline shift
+chosen on earlier trials advanced that filter by 0.8 s, raising reserved
+correlation from **0.760 to 0.805** on the same shortened windows. It uses future
+samples. In clean simulations the filters retained high and low four-second
+levels and 0.06-span adjustments by the fourth second. With delayed packets and
+spikes, the weighted filter's worst first-second hold error was **0.300 spans**,
+compared with **0.143** unfiltered. The live comparison keeps the existing
+Polar readouts.
+
+**Sources.** [Benchmark and reproduction command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-causal-filters-for-extra-polar-turns) · [Implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_turn_filters.py) · [Maragos and Schafer on morphological filters](https://robotics.ntua.gr/wp-content/uploads/publications/1987_MaragosSchafer_MorphologicFilters-part1_ieeetASSP_%2Bcorrections1989.pdf) · [Tomasi and Manduchi on bilateral filtering](https://doi.org/10.1109/ICCV.1998.710815)
+
 ### Does the feedback reach a held level and stay there?
 
 **Plain language.** A trace can reach the right height by the end of a

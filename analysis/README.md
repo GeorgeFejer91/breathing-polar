@@ -2000,6 +2000,79 @@ matched breaths. These are exploratory waveform diagnostics using the
 later recorded turns. The whole-window leaderboard uses original timing,
 and the wearer study still needs to test holds and voluntary pace.
 
+#### Test causal filters for extra Polar turns
+
+Run `uv run analysis/benchmark_polar_turn_filters.py`. The command reconstructs
+the fixed-scale sideways half correction from the two pilot exports and prints
+aggregate scores for 28 trailing filters on the 10 Hz emission clock. The
+correction uses Polar-only setup and tracking. The filters read only its emitted
+levels. They keep each missing tick and start fresh at the next finite value.
+
+- Median lengths are 3, 5, 7, 9, 13 and 17 ticks.
+- The extrema filters average two paths. One takes a trailing minimum and then
+  a trailing maximum. The other reverses the order. The windows are 2, 3, 4, 5,
+  7 and 9 ticks in both paths. Each path works on the previous stage's outputs.
+- The bilateral average uses 5, 9, 13 or 17 ticks. Its age weight is
+  `2**(-2*age/(ticks-1))` with age in ticks. Multiply by a Gaussian weight based
+  on distance from the median of the last three ticks, then normalize the
+  weights to sum to one. The width is 0.04, 0.08, 0.16 or 0.32 setup spans.
+
+At the start of a finite run, fill the preceding history with the first observed
+level. The filters have no absolute ceiling and return a constant input after
+the previous levels leave the window. A sustained step from one held level to
+another eventually has unit gain.
+
+Choose each family's setting using the number of complete trough–peak–trough
+breaths matched within 1 s on 20 trials before the first reserved repetition.
+Both legs must span at least 0.10 setup spans on each trace. Break selection ties
+with higher signed Vernier correlation and then lower combined peak and trough
+MAE. Summarize the median trial score within each observed condition for each
+pilot, then average the observed conditions and weight the two pilots equally.
+The earlier split has eight trials for Pilot 1 and twelve for Pilot 2. Pilot 1
+has no deep color-target trial after the fixed setup and before the first
+reserved trial. A second selection checked for no loss in earlier correlation,
+PLV, peak or trough MAE, or either gain's distance from one. It selected the
+unfiltered trace.
+
+| Earlier-selected readout | Polar breaths, reserved | Matched of 85 | Vernier r | PLV | Peak / trough MAE, spans | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unfiltered sideways half correction | 169 | 12 | 0.785 | 0.932 | 0.357 / 0.297 | 0.951 / 0.984 |
+| Median, 9 ticks | 83 | 28 | 0.735 | 0.934 | 0.312 / 0.324 | 0.881 / 0.870 |
+| Extrema, 5 ticks per stage | 100 | 20 | 0.733 | 0.933 | 0.312 / 0.327 | 0.888 / 0.869 |
+| Bilateral, 13 ticks, width 0.32 spans | 80 | 30 | 0.750 | 0.939 | 0.319 / 0.317 | 0.874 / 0.860 |
+
+The 24 reserved trials cover all six conditions for both pilots. Compute PLV
+with the replay leaderboard's band-pass and Hilbert calculation. Measure level
+and gain at the recorded Vernier turns and correlation on the shared original
+score span. Every tested filter lowered full-window r relative to the unfiltered
+trace. In later uncued blocks the same four settings recovered 1, 2, 2 and 0 of
+65 measured pace changes, respectively. All four failed the joint limit in all
+12 low quiet windows. That check requires both the Polar 5th–95th range and the
+mean absolute error against Vernier to be at most 0.10 spans over four seconds.
+These are belt-quiet intervals recognized after recording. The pilots used
+Vernier feedback.
+
+To test the timing cost, try fixed offsets from −0.8 to +0.8 s in 0.1 s steps
+on the earlier trials. Positive shifts read a later Polar value at each Vernier
+tick. Compare shifts on the same reference ticks with eight ticks removed from
+each end, then freeze the winning offset for the 24 reserved trials. The selected
+bilateral filter reached the upper test bound of +0.8 s. Its reserved r rose
+from 0.760 to 0.805, compared with unfiltered r of 0.795 on the same shortened
+unshifted windows. The earlier-selected +0.5 s shift lowered the unfiltered
+trace to 0.784. The positive shifts use future samples. Even with that access,
+the result remained below the 0.90 goal.
+
+In a generated waveform, all selected filters retained four-second holds above
+and below setup and fully recovered the 0.06-span level adjustments by the
+fourth second with clean 10 Hz input. A second simulation samples 0.36 s packets
+with 0.02 to 0.16 s delivery delays and alternating ±0.18-span spikes every
+11 packets. The unfiltered and bilateral traces gave worst first-second hold
+MAEs of 0.143 and 0.300 spans. During the variable-pace segment their waveform r
+was 0.875 and 0.724. The bilateral filter reduced worst fourth-second movement
+from 0.180 to 0.075 spans but exaggerated the low-level adjustment to 1.54 times
+its true size. Retain the existing replay and live comparators for prospective
+testing.
+
 #### Score response timing after a hold
 
 Use `after_hold` for a transition marked as a release. The `hold_release`
