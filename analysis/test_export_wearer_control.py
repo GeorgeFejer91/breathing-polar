@@ -910,6 +910,21 @@ class WearerExportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "disagrees with its table calibration"):
             self.export()
 
+    def test_export_identifies_a_qualified_robust_table(self):
+        chosen = TWO_LEAN_SIZES_LEVELS[3]
+        self.make_recording(feedback=chosen, mode=TWO_LEAN_SIZES_MODE)
+        setup = json.loads(self.setup.read_bytes())
+        fallback = {"status": "selected", "validation": {"repeat_constraints_passed": True}}
+        setup[f"{TWO_LEAN_SIZES_MODE}_check"]["robust_lean_fallback"] = fallback
+        self.setup.write_text(json.dumps(setup), encoding="utf-8")
+        report = self.export()[f"{TWO_LEAN_SIZES_MODE}_comparison"]
+        self.assertEqual(report["feedback_mapping"], chosen)
+        self.assertEqual(report["robust_lean_fallback_status"], "selected")
+        fallback["validation"]["repeat_constraints_passed"] = False
+        self.setup.write_text(json.dumps(setup), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "robust lean fit.*repeat check"):
+            self.export()
+
     def test_upright_comparison_exports_and_scores_both_setups_on_one_clock(self):
         mode = UPRIGHT_COMPARISON_MODE
         first, repeated = COMPARISON_MODES[mode][-2:]

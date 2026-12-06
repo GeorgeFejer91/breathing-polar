@@ -3123,6 +3123,13 @@ The comparison preserves the original table when it already passes
 and wins the existing setup check. The wearer test still needs
 independently measured Vernier and airflow.
 
+The live tracker now offers `--robust-lean-fallback`. In a generated
+OSC loopback it selected that fit after a bad calibration mark. It
+tracked four holds beyond the setup limits. It reduced errors on the
+two high holds and increased errors on the two low holds. The
+recording workflow keeps both the direct and chosen posture estimates
+on the same clock for the wearer test.
+
 [Robust fit and repeat-check benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#try-a-robust-fit-when-some-calibration-leans-disagree)
 
 ### Does earlier sideways tilt help correct a shift?

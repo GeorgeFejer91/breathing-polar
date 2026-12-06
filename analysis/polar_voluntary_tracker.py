@@ -605,6 +605,7 @@ def capture_upright_mark(
 def capture_balanced_posture(
     inlet, clock, duration, windows, levels, *, two_lean_sizes=False, stop_failed_repeat=False,
     quiet_windows=None, repeat_shifted=False, repeated_upright=None, first_upright=None,
+    robust_fallback=False,
 ):
     """Capture signed posture examples and an independent repeat for selection."""
     from polar_depth_posture import (
@@ -660,7 +661,9 @@ def capture_balanced_posture(
     ]
     if two_lean_sizes:
         def fit(repeat_near, repeat_far):
-            models, report = fit_two_lean_sizes(levels, setup, far, repeat_levels, repeat_near, repeat_far)
+            models, report = fit_two_lean_sizes(
+                levels, setup, far, repeat_levels, repeat_near, repeat_far, robust_fallback=robust_fallback
+            )
             can_continue = correction_can_still_pass(report)
             if first_upright is not None:
                 first_model, first_mapping, first_error = None, None, None
@@ -668,7 +671,7 @@ def capture_balanced_posture(
                     first_models, first_check = fit_two_lean_sizes(
                         [first_upright[height] for height in heights], setup, far,
                         [first_upright[f"repeat_{height}"] for height in heights],
-                        repeat_near, repeat_far,
+                        repeat_near, repeat_far, robust_fallback=robust_fallback,
                     )
                 except ValueError as exc:
                     first_error = str(exc)
@@ -684,6 +687,8 @@ def capture_balanced_posture(
                     "calibration": asdict(first_model) if first_model is not None else None,
                     "setup_error": first_error,
                 }
+                if robust_fallback and first_error is None:
+                    report["first_upright"]["robust_lean_fallback"] = first_check["robust_lean_fallback"]
                 models["first_upright"] = first_model
                 models["repeated_upright"] = models[chosen]
             return models, {**report, "capture_order": "lean_then_level"}, can_continue
@@ -933,6 +938,7 @@ def main(args):
                 repeat_shifted=args.repeat_shifted_anchors,
                 repeated_upright=repeated_upright,
                 first_upright=first_upright,
+                robust_fallback=args.robust_lean_fallback,
             )
             channels = COMPARISON_MODES[mode]
             labels = dict(zip(models, channels, strict=True))
@@ -940,6 +946,8 @@ def main(args):
             summary["comparison_channels"] = list(channels)
             if summary.get("table_setup_error"):
                 print(f"Two-lean-size mapping unavailable. {summary['table_setup_error']}")
+            if summary.get("robust_lean_fallback", {}).get("status") == "selected":
+                print("The robust lean fit passed the independent setup check.")
             paired_readouts = tuple(
                 CausalReadout(model, sample_rate) if model is not None else None
                 for model in models.values()
@@ -1347,6 +1355,11 @@ def arguments(argv=None):
         action="store_true",
         help="record first-attempt and repeated upright setups on the same Polar output ticks",
     )
+    cli.add_argument(
+        "--robust-lean-fallback",
+        action="store_true",
+        help="try a robust lean table when the ordinary table does not win the repeat check",
+    )
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
@@ -1433,6 +1446,8 @@ def arguments(argv=None):
         cli.error("--repeat-shifted-anchors requires --quieter-anchor-window")
     if args.repeat_upright_anchors and args.comparison_mode not in TWO_LEAN_MODES:
         cli.error("--repeat-upright-anchors requires --two-lean-sizes-setup")
+    if args.robust_lean_fallback and args.comparison_mode not in TWO_LEAN_MODES:
+        cli.error("--robust-lean-fallback requires --two-lean-sizes-setup")
     if (
         not np.isfinite(args.min_anchor_gap_deg)
         or not 0 <= args.min_anchor_gap_deg < 90

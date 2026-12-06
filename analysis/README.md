@@ -8572,6 +8572,33 @@ both variants as benchmark candidates. The original wearer recordings
 provide packet timing, and validation against new Vernier and
 airflow recordings is still needed.
 
+For a live comparison, add `--robust-lean-fallback` to
+`--two-lean-sizes-setup`. The same Polar capture windows fit the
+ordinary table and the fallback. The fallback can replace the
+`polar_posture_table` readout when the ordinary table loses the
+setup check and the robust fit wins on the distinct repeat marks.
+The tracker freezes its setup choice before feedback begins.
+
+```powershell
+python analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 100 --two-lean-sizes-setup --robust-lean-fallback --quieter-anchor-window --record-raw-osc --csv .for-ai-local/session-polar.csv
+```
+
+In the setup sidecar, `robust_lean_fallback` records the ordinary
+winner and the fallback outcome. If the robust table takes over, the
+sidecar also retains the original table's fit and check. The XDF
+export reports which version was used. Keep the comparison outlet
+with Vernier and airflow so the direct estimate can be scored on
+the same original ticks.
+
+A software loopback with one bad fitting mark selected the robust
+table and sustained four generated four-second holds, all beyond the
+setup limits. Over 40 shared ticks per hold, the two high holds at
+1.38 spans had absolute errors of 0.018 and 0.033 spans, versus
+0.048 in both directions for direct tilt. The two low holds at
+−0.34 spans had errors of 0.062 and 0.011 spans with the robust table,
+versus less than 0.001 for direct tilt. The setup check uses the marked
+levels. Independently test high and low excursions in both directions.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

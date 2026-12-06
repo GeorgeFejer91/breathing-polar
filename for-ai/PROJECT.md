@@ -318,8 +318,11 @@ Preserve usable display headroom separately from the signal representation.
   The [robust posture fallback](../analysis/README.md#try-a-robust-fit-when-some-calibration-leans-disagree)
   reduced simulated worst hold error from 0.378 to 0.261 spans with
   bad fitting leans and clean qualification marks. With errors in
-  both sweeps, the check accepted it once in 48 setups. Qualify the
-  separate lean sweep in the wearer recording before adopting the fit.
+  both sweeps, the check accepted it once in 48 setups. The opt-in
+  `--robust-lean-fallback` passed the live OSC loopback. The selected
+  readout improved two high simulated holds and worsened two low
+  holds. Compare both directions and both hold heights on the same
+  wearer ticks before adopting the fit.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

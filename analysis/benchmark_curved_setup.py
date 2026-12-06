@@ -15,6 +15,7 @@ from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import load_trials
 from benchmark_quiet_levels import LOW, PRIMARY, TICKS, level_windows
 from benchmark_rest_breaks import rest_breaks
+from polar_depth_posture import sideways_basis
 from polar_gravity_correction import remove_direction
 from polar_repeat_setup import (
     DELAYS,
@@ -38,12 +39,6 @@ ORIGINS = ("range", "cue")
 
 def name(knots, penalty, origin):
     return f"{knots} hinges, bend {penalty:g}, {origin} midpoint"
-
-
-def sideways_basis(y, knots):
-    """Each slope acts in one region. The outer two regions extend without a limit."""
-    hinges = np.maximum(y[:, None] - np.asarray(knots), 0)
-    return np.column_stack((y, hinges)) - np.column_stack((hinges, np.zeros(len(y))))
 
 
 def fit_slopes(cue_points, centers, knots, bend):

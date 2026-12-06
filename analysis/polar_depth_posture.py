@@ -131,6 +131,94 @@ def fit_posture_anchor_table(levels, near, far):
     )
 
 
+def sideways_basis(y, knots):
+    """Each slope acts in one region. The outer two regions extend without a limit."""
+    hinges = np.maximum(y[:, None] - np.asarray(knots), 0)
+    return np.column_stack((y, hinges)) - np.column_stack((hinges, np.zeros(len(y))))
+
+
+def _median_coordinates(calibration, rows):
+    observed = np.asarray(tilt_coordinates(calibration, anchor_rows(rows)))
+    return np.median(observed, axis=1)
+
+
+def fit_robust_posture_table(levels, near, far):
+    """Fit bounded piecewise slopes using absolute error across the marked leans."""
+    calibration = ThreeLevelCalibration.fit(*levels)
+    upright_x, upright_y = np.array(
+        [_median_coordinates(calibration, rows) for rows in levels]
+    ).T
+    captures = np.asarray(
+        [
+            [
+                _median_coordinates(calibration, group[name])
+                for group in (small, large)
+                for name in POSTURE_PROMPTS
+            ]
+            for small, large in zip(near, far, strict=True)
+        ]
+    )
+    x, y = np.moveaxis(captures, -1, 0)
+    support = np.column_stack((y, upright_y))
+    lower, upper = support.min(axis=1).max(), support.max(axis=1).min()
+    bend = float(np.median(np.abs(y[:, : len(POSTURE_PROMPTS)] - upright_y[:, None])))
+    if lower >= upright_y.min() or upper <= upright_y.max() or bend < ANGLE_SEPARATION:
+        raise ValueError(
+            "The robust fit needs a common sideways tilt range and distinct near leans"
+        )
+    hinges = (-bend, bend)
+    knots = np.array(
+        [lower, *(point for point in hinges if lower < point < upper), upper]
+    )
+    regions = len(hinges) + 1
+    upright_basis = sideways_basis(upright_y, hinges)
+    # Each marked depth gets its own slopes, with its upright value fixed.
+    adjustment = (
+        sideways_basis(y.ravel(), hinges).reshape(*y.shape, regions)
+        - upright_basis[:, None, :]
+    )
+    design = (np.eye(3)[:, None, :, None] * adjustment[:, :, None, :]).reshape(
+        y.size, -1
+    )
+    residual = (x - upright_x[:, None]).ravel()
+    knot_design = (
+        np.eye(3)[None, :, :, None]
+        * (sideways_basis(knots, hinges)[:, None, :] - upright_basis[None, :, :])[
+            :, :, None, :
+        ]
+    ).reshape(len(knots), 3, -1)
+    # Between knots, each gap is linear. Bounding the gaps here bounds them everywhere.
+    slopes = np.diff(knot_design, axis=1).reshape(2 * len(knots), -1)
+    upright_gaps = np.tile(np.diff(upright_x), len(knots))
+    minimum = np.maximum(ANGLE_SEPARATION, upright_gaps / POSTURE_NOISE_GAIN)
+    maximum = upright_gaps * POSTURE_NOISE_GAIN
+    slack = np.eye(y.size)
+    limit = np.sqrt(POSTURE_NOISE_GAIN**2 - 1)
+    fit = linprog(
+        np.r_[np.zeros(design.shape[1]), np.ones(y.size)],
+        A_ub=np.block(
+            [
+                [design, -slack],
+                [-design, -slack],
+                [np.r_[slopes, -slopes], np.zeros((2 * len(slopes), y.size))],
+            ]
+        ),
+        b_ub=np.r_[residual, -residual, maximum - upright_gaps, upright_gaps - minimum],
+        bounds=[(-limit, limit)] * design.shape[1] + [(0, None)] * y.size,
+        method="highs",
+    )
+    if not fit.success:
+        raise ValueError(
+            f"Unable to keep robust posture anchors separated: {fit.message}"
+        )
+    anchors = upright_x + knot_design @ fit.x[: design.shape[1]]
+    return PostureAnchorTable(
+        calibration,
+        tuple(knots.tolist()),
+        tuple(tuple(row) for row in anchors.T.tolist()),
+    )
+
+
 def fit_depth_dependent_posture(levels, middle, outer):
     """Fit the three anchor lines from Polar-only captures of instructed levels."""
     calibration = ThreeLevelCalibration.fit(*levels)
@@ -264,7 +352,9 @@ def fit_balanced_posture(levels, setup, repeat_levels, repeat):
     }
 
 
-def fit_two_lean_sizes(levels, near, far, repeat_levels, repeat_near, repeat_far):
+def fit_two_lean_sizes(
+    levels, near, far, repeat_levels, repeat_near, repeat_far, *, robust_fallback=False
+):
     """Qualify the table and the wider-setup alternatives on both repeated lean sizes."""
     models, wider = fit_balanced_posture(levels, far, repeat_levels, repeat_far)
     try:
@@ -288,7 +378,7 @@ def fit_two_lean_sizes(levels, near, far, repeat_levels, repeat_near, repeat_far
         )
         if sweep is not None
     }
-    return models, {
+    report = {
         **wider,
         **validate_posture_repeats(models, repeat_levels, repeat),
         "wider_selected": wider["selected"],
@@ -297,6 +387,45 @@ def fit_two_lean_sizes(levels, near, far, repeat_levels, repeat_near, repeat_far
         "near_repeat_completed": repeat_near is not None,
         "side_tilt_span_rad_by_lean": spans,
     }
+    if robust_fallback:
+        apply_robust_posture_fallback(models, report, levels, near, far, repeat_levels, repeat)
+    return models, report
+
+
+def robust_fallback_selected(ordinary, augmented):
+    return ordinary != "two_lean_sizes" and augmented == "robust"
+
+
+def apply_robust_posture_fallback(models, report, levels, near, far, repeat_levels, repeat):
+    ordinary = report["selected"]
+    fallback = {
+        "ordinary_selected": ordinary,
+        "ordinary_table_setup_error": report["table_setup_error"],
+    }
+    report["robust_lean_fallback"] = fallback
+    if ordinary == "two_lean_sizes":
+        fallback["status"] = "ordinary_table_selected"
+        return
+    try:
+        robust = fit_robust_posture_table(levels, near, far)
+    except ValueError as exc:
+        fallback.update(status="fit_unavailable", setup_error=str(exc))
+        return
+    augmented = validate_posture_repeats({**models, "robust": robust}, repeat_levels, repeat)
+    fallback["validation"] = augmented["validation"]["robust"]
+    if not robust_fallback_selected(ordinary, augmented["selected"]):
+        fallback["status"] = "not_selected"
+        return
+    fallback.update(
+        status="selected",
+        ordinary_table_calibration=report["table_calibration"],
+        ordinary_table_validation=report["validation"]["two_lean_sizes"],
+    )
+    models["two_lean_sizes"] = robust
+    report["selected"] = "two_lean_sizes"
+    report["validation"]["two_lean_sizes"] = fallback["validation"]
+    report["table_calibration"] = asdict(robust)
+    report["table_setup_error"] = None
 
 
 def combine_posture_repeats(near, far):
@@ -310,6 +439,9 @@ def combine_posture_repeats(near, far):
 
 def correction_can_still_pass(repeat_report):
     """Further lean captures cannot undo failure of an existing repeat constraint."""
+    robust_check = repeat_report.get("robust_lean_fallback", {}).get("validation", {})
+    if robust_check.get("repeat_constraints_passed", False):
+        return True
     return any(
         name != "direct" and checks is not None and checks["repeat_constraints_passed"]
         for name, checks in repeat_report["validation"].items()

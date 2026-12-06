@@ -219,6 +219,18 @@ def check_display(
     return age
 
 
+def robust_lean_status(setup, table_available):
+    fallback = setup.get("robust_lean_fallback")
+    if fallback is None:
+        return None
+    status = fallback["status"]
+    if status == "selected" and (
+        not table_available or fallback.get("validation", {}).get("repeat_constraints_passed") is not True
+    ):
+        raise ValueError("The robust lean fit must have a recorded table and pass the repeat check")
+    return status
+
+
 def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance):
     if len(peer_time) != len(polar_time) or np.any(
         np.abs(peer_time - polar_time) > tolerance
@@ -281,6 +293,10 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             ):
                 raise ValueError(f"Posture comparison disagrees with its {name} calibration")
             posture_availability[f"{name}_correction_available"] = available
+        if mode in TWO_LEAN_MODES:
+            status = robust_lean_status(setup, posture_availability["table_correction_available"])
+            if status is not None:
+                posture_availability["robust_lean_fallback_status"] = status
     if mode == UPRIGHT_COMPARISON_MODE:
         first = setup.get("first_upright")
         if not isinstance(first, dict):
@@ -306,6 +322,9 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             first_upright_mapping=first_mapping,
             repeated_upright_mapping=repeated_mapping,
         )
+        status = robust_lean_status(first, first_available and first_mapping == TWO_LEAN_SIZES_LEVELS[3])
+        if status is not None:
+            posture_availability["first_upright_robust_lean_fallback_status"] = status
     if mode in ("vibration", POSTURE_MODE, *POSE_STEP_MODES) and np.any(
         np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])
     ):
