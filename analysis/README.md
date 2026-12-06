@@ -9020,3 +9020,74 @@ reduces the number of conflicting pairs from 14 to 5 and from 4 to 2.
 These are bounds for fixed-length representations and declared sensitivity.
 They leave open the effect of longer retained state or a different sensor
 mount and do not determine the attainable whole-waveform correlation.
+
+### Learn a causal correction using recent Polar history
+
+```powershell
+uv run --script analysis/benchmark_polar_history_forecast.py
+```
+
+At each 10 Hz tick, use the latest completed H10 packet. Compute the
+breathing-axis height, sideways tilt and acceleration magnitude on the
+wearer's Polar setup scale. Keep the current measures and average the
+older values relative to the current ones in progressively wider time
+bins. Compare two, four and eight seconds of context. After a gap, keep
+the underlying height signal and wait for complete history before adding
+the correction.
+
+Limit the correction to 0.45 spans and to 75% of the movement observed in
+the last six ticks, whichever is smaller. Compare the full spread across
+those ticks with the absolute difference between the two three-tick
+averages. Six equal primary measurements set either bound to zero, even
+if the other axes continue moving. The fixed steady height mapping
+responds beyond setup. The limit applies only to the correction.
+
+| Fit | Training and selection |
+| --- | --- |
+| Polar forecast | Predict the change in direct tilt 0.3 or 0.6 seconds ahead during initial relaxation. Select on the two completed setup breaths and refit on both periods. Add the prediction to direct packet height. Training, selection and tracking all use Polar alone. |
+| Polar lead on vibration | Add one quarter of that same forecast correction to the vibration-corrected comparator. The quarter strength is fixed across all fits. |
+| Donor Vernier | Fit concurrent Vernier minus the vibration-corrected comparator from the other pilot's earlier chronological trials. Reserve the donor's last three earlier trials to select settings, then refit. The receiver uses only Polar for setup and tracking. |
+
+For each history length, compare linear ridge and a ridge model that adds
+96 fixed random features approximating a Gaussian kernel. Compare two
+penalties and optionally give one-second residual averages equal weight
+with the individual ticks. Select on both pointwise and one-second error
+relative to a zero correction on that selection set. All fitted settings
+are frozen before the test trials. Vernier scores use the original clock,
+24 reserved trials and later uncued periods. One-second RMSE uses complete
+seconds starting at each trial's first scored tick.
+
+| Variant | Vernier r | PLV | One-second RMSE | Peak / trough MAE | Low quiet median MAE | Quiet passes | Pace changes recovered |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.77769 | 0.933 | 0.438 | 0.367 / 0.323 | 0.470 | 0/12 | 2/65 |
+| Latest packet tilt | 0.56844 | 0.912 | 0.453 | 0.294 / 0.425 | 0.490 | 0/12 | 1/65 |
+| Polar forecast, 2 s | 0.55029 | 0.901 | 0.440 | 0.288 / 0.406 | 0.465 | 0/12 | 0/65 |
+| Polar forecast, 8 s | 0.53078 | 0.894 | 0.455 | 0.295 / 0.411 | 0.464 | 0/12 | 0/65 |
+| Polar lead on vibration, 2 s | 0.77745 | 0.934 | 0.433 | 0.364 / 0.317 | 0.449 | 0/12 | 2/65 |
+| Polar lead on vibration, 4 s | 0.77704 | 0.934 | 0.435 | 0.365 / 0.318 | 0.452 | 0/12 | 2/65 |
+| Polar lead on vibration, 8 s | 0.77716 | 0.934 | 0.435 | 0.365 / 0.318 | 0.451 | 0/12 | 2/65 |
+| Donor Vernier, 2 s | 0.77233 | 0.931 | 0.410 | 0.368 / 0.284 | 0.359 | 0/12 | 0/65 |
+| Donor Vernier, 8 s | 0.77221 | 0.931 | 0.411 | 0.369 / 0.291 | 0.350 | 0/12 | 0/65 |
+
+The two-second Polar lead on the vibration readout followed the correct
+direction in 21 of 51 small uncued changes, versus 19 with the vibration
+readout alone. Both gave the correct direction in 63 of 80 larger changes.
+The two-second Polar lead gave rise and fall gains of 0.990 and 1.006 at
+Vernier turns, versus 0.991 and 1.006 for the comparator. All methods
+used the same 9,579 reserved paced ticks. The two-second lead gave the
+highest r and lowest height error of the three Polar leads on vibration.
+
+Allowing Vernier to choose a separate correction at every scored tick,
+within the same movement-dependent bounds, gave exact mean signed r
+ceilings of 0.708 for the direct forecast, 0.798 for the quarter-strength
+lead on vibration and 0.856 for the full-strength donor correction. This
+uses the positive correlation projection already checked by the packet
+band benchmark. The bounds apply to these base signals and permitted
+adjustments, with alternative measurements and steady mappings left open.
+
+The simulation feeds known heights to the correction, with four-second
+plateaus at −0.40 and 1.40 spans, 0.06-span steps at both extremes, and
+continued motion on the other axes. Every correction reaches exactly the
+measured height five ticks after the first steady sample. The worst entry
+adjustment for the quarter-strength Polar lead was 0.113 spans. Human
+control with this feedback remains unverified.

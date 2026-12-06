@@ -306,6 +306,36 @@ to be tested with a wearer using live Polar feedback.
 
 **Sources.** [Reproduce the sensitivity bounds and see the unrestricted results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-the-sensitivity-needed-to-match-vernier-from-polar-history)
 
+### Can a learned correction use more Polar history?
+
+During setup, Polar learns which recent movement patterns predict a small
+change in its own measured tilt. During tracking, each correction uses
+only Polar measurements that have already arrived. It goes to zero once
+measured breathing tilt stays steady for half a second, leaving the held
+height intact. The height can still exceed the setup guides.
+
+| Readout | r | Height error |
+| --- | ---: | ---: |
+| Vibration comparator | 0.77769 | 0.438 |
+| Polar lead, 2 s history | 0.77745 | 0.433 |
+| Polar lead, 8 s history | 0.77716 | 0.435 |
+| Donor fit, 2 s history | 0.77233 | 0.410 |
+
+The table gives signed correlation and one-second height RMSE in setup
+spans against Vernier in 24 reserved trials. The two-second lead used only Polar
+in setup and improved peak and trough error slightly. It recovered **2 of
+65** uncued pace changes, matching the vibration comparator. The donor fit
+learned from the other pilot's earlier belt data and recovered **0 of 65**.
+All tested variants passed **0 of 12** low quiet windows.
+
+Even letting Vernier choose each tick's correction within the largest
+tested allowance gave a mean r of at most **0.856** for the donor fit.
+In simulation the learned corrections preserved four-second high and low
+holds and 0.06-span changes after half a second of steady measured tilt.
+Those properties still need testing with live Polar feedback and a wearer.
+
+**Sources.** [Reproduce the forecasts and see rise and fall agreement](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#learn-a-causal-correction-using-recent-polar-history) · [Plot the vibration comparator](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.
