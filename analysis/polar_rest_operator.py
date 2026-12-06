@@ -6,6 +6,7 @@ import sys
 import threading
 from queue import Empty, SimpleQueue
 
+import numpy as np
 from polar_rest_adjustment import REST_SECONDS
 
 
@@ -29,7 +30,7 @@ def listen_for_rests(clock):
 class OperatorRests:
     """Apply and flush explicit mark transitions at the recorded inference tick."""
 
-    def __init__(self, adjustment, commands, log):
+    def __init__(self, adjustment, commands, log, *, pose=None):
         self.adjustment = adjustment
         self.commands = commands
         self.log = log
@@ -37,13 +38,19 @@ class OperatorRests:
         self.ticks = []
         self.levels = []
         self.requested = None
+        self.pose = pose
+        self.sideways = []
+        self.tracking_started = False
 
     def _record(self, event, now, **fields):
         row = {"event": event, "inference_lsl_s": now, "start_s": self.start, **fields}
         self.log.write(json.dumps(row, allow_nan=False) + "\n")
         self.log.flush()
 
-    def step(self, parent, now):
+    def step(self, parent, now, *, sideways=None):
+        if self.pose is not None and not self.tracking_started:
+            self._record("pose_tracking_started", now)
+            self.tracking_started = True
         # A command arriving between clock sampling and this poll belongs to
         # the next tick. Multiple presses during one capture do not queue resets.
         if self.requested is None:
@@ -69,7 +76,12 @@ class OperatorRests:
         if self.start is not None:
             if now < self.start + REST_SECONDS:
                 self.ticks.append(now)
-                self.levels.append(parent)
+                if self.pose is not None:
+                    self.sideways.append(sideways)
+                missing_sideways = self.pose is not None and (
+                    sideways is None or not np.isfinite(sideways)
+                )
+                self.levels.append(np.nan if missing_sideways else parent)
             else:
                 try:
                     self.adjustment.finish_rest(self.ticks, self.levels, now)
@@ -81,7 +93,12 @@ class OperatorRests:
                     )
                 else:
                     recent = self.adjustment.parameters()["recent_rest"]
-                    self._record("applied", now, rest=recent)
+                    details = {}
+                    if self.pose is not None:
+                        anchor = float(np.median(self.sideways))
+                        self.pose.reset(anchor)
+                        details["sideways_median"] = anchor
+                    self._record("applied", now, rest=recent, **details)
                     print(
                         f"Rest adjustment applied. Recent level {recent['median']:.3f}.",
                         flush=True,
@@ -89,4 +106,5 @@ class OperatorRests:
                 self.start = None
                 self.ticks.clear()
                 self.levels.clear()
+                self.sideways.clear()
         return self.adjustment.levels(parent, now)

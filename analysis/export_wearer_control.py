@@ -19,6 +19,7 @@ from polar_paired_readout import (
     PAIRED_ROLES,
     paired_packet_logs,
 )
+from polar_pose_step import POSE_STEP_MODE, POSE_STEP_SIDE
 from polar_posture_correction import (
     POSTURE_MODE,
     POSTURE_MODEL,
@@ -236,6 +237,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     expected = np.isfinite(polar)
     if (
         chosen not in labels
+        or chosen == POSE_STEP_SIDE
         or np.isinf(peer).any()
         or (
             mode not in REST_GAIN_MODES
@@ -254,12 +256,16 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
-    if mode in ("vibration", POSTURE_MODE) and np.any(
+    if mode in ("vibration", POSTURE_MODE, POSE_STEP_MODE) and np.any(
         np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])
     ):
         raise ValueError(
             "Vibration feedback requires a current, armed rest-gain estimate"
         )
+    if mode == POSE_STEP_MODE and not np.array_equal(
+        np.isfinite(peer[:, 3]), np.isfinite(peer[:, 2])
+    ):
+        raise ValueError("Sideways-step feedback must share vibration readout coverage")
     if mode == POSTURE_MODE:
         calibration = setup.get("posture_correction")
         if (
@@ -513,6 +519,7 @@ def export_xdf(
                 polar_clock,
                 polar_time,
                 tolerance,
+                pose=peer[:, 2:5] if mode == POSE_STEP_MODE else None,
             )
             comparison.update(rest_report)
             # Zero marks a disarmed interval; each later successful recenter
@@ -523,6 +530,7 @@ def export_xdf(
         records.extend(
             (source, polar_time, levels)
             for source, levels in zip(labels, peer.T, strict=True)
+            if source != POSE_STEP_SIDE
         )
     with destination.open("x", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)

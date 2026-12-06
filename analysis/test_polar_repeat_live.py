@@ -11,12 +11,19 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 from polar_packet_readout import Packet
+from polar_pose_step import (
+    POSE_STEP_LEVEL,
+    POSE_STEP_MODE,
+    POSE_STEP_SIDE,
+    ConfirmedPoseStep,
+)
 from polar_repeat_live import (
     CUES,
     HOLD_STABLE_LEVELS,
     MATCHED_LEVELS,
     NORMAL_LEVELS,
     PAUSE_LEVELS,
+    POSE_STEP_LEVELS,
     POSTURE_CORRECTION_LEVELS,
     REST_GAIN_LEVELS,
     STAGE_LEVELS,
@@ -107,6 +114,7 @@ class RepeatLiveTests(unittest.TestCase):
             ("--vibration-setup", "vibration", VIBRATION_LEVELS, 2, VIBRATION_LEVELS[2]),
             ("--posture-correction-setup", "posture_correction", POSTURE_CORRECTION_LEVELS, 3, "polar_posture_half"),
             ("--posture-correction-setup", "posture_correction", POSTURE_CORRECTION_LEVELS, 4, "polar_posture_full"),
+            ("--pose-step-setup", POSE_STEP_MODE, POSE_STEP_LEVELS, 3, POSE_STEP_LEVEL),
         )
         for flag, mode, labels, chosen, request in cases:
             with self.subTest(mode=mode, mapping=request), tempfile.TemporaryDirectory() as folder:
@@ -126,7 +134,7 @@ class RepeatLiveTests(unittest.TestCase):
                     ]
                 )
                 feed = SimulatedMini({})
-                feed.add_vibration = mode in ("vibration", "posture_correction")
+                feed.add_vibration = mode in ("vibration", "posture_correction", POSE_STEP_MODE)
                 primary, peer = Mock(), Mock()
 
                 def setup(inlet, source, clock, windows, cues, **options):
@@ -179,8 +187,8 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertGreater(details["parameters"]["pause_gain"], 0)
                     self.assertEqual(len(details["parameters"]["pause_coefficients"]), 10)
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
-                normal_modes = (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS, VIBRATION_LEVELS, POSTURE_CORRECTION_LEVELS)
-                recenter = mode in ("rest_gain", "vibration", "posture_correction")
+                normal_modes = (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS, VIBRATION_LEVELS, POSTURE_CORRECTION_LEVELS, POSE_STEP_LEVELS)
+                recenter = mode in ("rest_gain", "vibration", "posture_correction", POSE_STEP_MODE)
                 new_pair = labels in normal_modes and chosen > 0
                 if labels in normal_modes:
                     self.assertEqual(w["normal_paced_setup"] == w["paced_setup"], not new_pair)
@@ -203,7 +211,11 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertEqual(adjust["first_rest"], adjust["recent_rest"])
                     self.assertEqual(adjust["gain_setup"], w["gain_setup"])
                     self.assertGreater(adjust["gain"], 0)
-                    self.assertEqual((args.csv.parent / details["rest_actions"]).read_bytes(), b"")
+                    actions = (args.csv.parent / details["rest_actions"]).read_text()
+                    if mode == POSE_STEP_MODE:
+                        self.assertEqual(json.loads(actions)["event"], "pose_tracking_started")
+                    else:
+                        self.assertEqual(actions, "")
                     anchored = details["marked_level_check"][labels[0]]["levels"]
                     for mark, value in details["marked_level_check"][labels[1]]["levels"].items():
                         first = adjust["first_rest"]["median"]
@@ -241,6 +253,42 @@ class RepeatLiveTests(unittest.TestCase):
                         self.assertEqual(details["posture_correction"]["model"], "emowear-back-reference-v1")
                         np.testing.assert_allclose(waves[:, 3], (waves[:, 2] + waves[:, 4]) / 2, atol=1e-12)
                         self.assertTrue(np.any(abs(waves[:, 4] - waves[:, 2]) > 1e-5))
+                    if mode == POSE_STEP_MODE:
+                        self.assertEqual(w[details["pose_step"]["training_window"]], w["uncued_rest"])
+                        self.assertEqual(len(details["pose_step"]["side_axis"]), 3)
+                        np.testing.assert_array_equal(waves[:, 3], waves[:, 2])
+
+    def test_sideways_audit_channel_cannot_drive_the_display(self):
+        argv = ["--pose-step-setup", "--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "100"]
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            arguments([*argv, "--feedback-mapping", POSE_STEP_SIDE])
+
+    def test_operator_rest_rejects_missing_sideways_then_reanchors_on_retry(self):
+        state = RestGainAdjustment()
+        state.begin_rest(0)
+        state.finish_rest(np.arange(100) / 10, np.full(100, 0.5), 10)
+        gain_ticks = np.arange(100, 300) / 10
+        state.fit_gain(gain_ticks, 0.5 + 0.25 * np.sin(0.2 * np.pi * gain_ticks), 10)
+        pose = ConfirmedPoseStep(coupling=0.8)
+        pose.reset(0.0)
+        commands, log = SimpleQueue(), io.StringIO()
+        rests = OperatorRests(state, commands, log, pose=pose)
+        with redirect_stdout(io.StringIO()):
+            commands.put(31.0)
+            for i in range(310, 411):
+                result = rests.step(0.5, i / 10, sideways=np.nan if i == 350 else 1.2)
+            self.assertTrue(np.isnan(result[1]))
+            self.assertEqual(pose.anchor, 0.0)
+            commands.put(42.0)
+            for i in range(420, 521):
+                result = rests.step(0.5, i / 10, sideways=1.2)
+            self.assertEqual(result[1], 0.5)
+        self.assertEqual(pose.anchor, 1.2)
+        events = [json.loads(row) for row in log.getvalue().splitlines()]
+        self.assertEqual([row["event"] for row in events], [
+            "pose_tracking_started", "started", "rejected", "started", "applied"
+        ])
+        self.assertEqual(events[-1]["sideways_median"], 1.2)
 
     def test_operator_rest_blanks_only_adjustment_and_rearms_after_a_rejected_mark(self):
         state = RestGainAdjustment()

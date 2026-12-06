@@ -10353,8 +10353,50 @@ against the batch calculation. All 15,311 scored and unscored finite
 ticks in 32 episodes of Pilot 1 and 17,709 in 38 episodes of Pilot 2
 matched exactly. Software tests also exercised rest resets, packet
 gaps and a sustained 0.12-span voluntary adjustment. This validates the
-calculation on archived input. The wearer recorder still needs a
-completed raw rest capture and a selectable output for this detector.
+calculation on archived input.
+
+### Record the detected sideways half correction live
+
+Configure Polar Stream Mini for raw H10 acceleration at 100 Hz and
+substitute its OSC address below. Use a new session name for each
+recording. Start LabRecorder before marking the setup levels so the
+recording includes the first tracking tick. Start the tracker and display
+in separate terminals.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --pose-step-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --record-raw-osc --feedback-mapping polar_pose_step_half --csv .for-ai-local/session-polar.csv
+uv run analysis/polar_control_display.py --source-id session-polar --csv .for-ai-local/session-display.csv
+```
+
+Follow the [rest and gain setup](#try-the-live-gain-and-marked-rest-adjustment).
+The tracker fits the sideways coupling from the completed three-minute
+uncued Polar rest. Two normal-depth gain breaths set the sideways scale,
+and the first marked rest sets the initial sideways position. The
+correction stays fixed until a confirmed step or a completed operator
+rest. A later `rest` mark blanks the adjusted readouts for ten seconds
+and updates both the resting height and sideways position once both are
+measured. An incomplete mark leaves the adjusted output blank until a
+valid retry.
+
+Use `--feedback-mapping polar_vibration_corrected` to show the comparator
+with the same setup and capture. The primary Polar outlet carries the
+selected level. The comparison outlet records normal-midpoint tilt,
+rest-gain tilt, vibration-corrected tilt, the sideways half correction,
+and the sideways samples used to verify it. Use the
+[live preflight](#check-the-live-outlets-before-a-wearer-control-block)
+with the actual instruments before scored attempts.
+
+Keep the Polar setup JSON and rest-action log with the XDF. The
+[synchronized export](#prepare-a-wearer-control-xdf-for-scoring) checks
+the selected level and recomputes every recorded half-correction tick
+from the original inference times, vibration-corrected levels, sideways
+samples, and recorded rest changes. It also checks each later sideways
+rest median against its recorded samples. A Windows OSC and LSL
+rehearsal verified 148 finite levels, including a simulated rise of
+0.12 spans held above the two-breath setup range. For validation, record the
+[matched wearer attempts](#record-and-score-a-matched-posture-and-depth-pair)
+with concurrent Vernier, independent airflow and posture measurements
+while the wearer sees the assigned Polar feedback.
 
 ### Check the timing of both axes before correcting a sideways step
 

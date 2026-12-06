@@ -4897,9 +4897,12 @@ In simulation, the full correction restored the intended height within a four-se
 Processing one sample at a time reproduced the plotted half correction
 at all **33,020** available ticks across both pilots. A gap clears the
 evidence for a new lean while keeping the last accepted correction.
-The check used archived inputs. Recording wearers with live feedback
-requires connecting this calculation to the Polar acquisition and
-display. [Incremental replay check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-single-tick-sideways-correction-against-the-replay)
+The live tracker can now show the sideways half correction or the
+vibration-corrected comparison using the same Polar-only setup. The XDF
+check reconstructs the half correction at each recorded tick and
+verifies when the operator reset the resting position. It still needs
+to be tested with wearers who can see and control the Polar feedback.
+[Live tracker and recording instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-the-detected-sideways-half-correction-live)
 
 ### Can the timing of a lean protect the breath signal?
 

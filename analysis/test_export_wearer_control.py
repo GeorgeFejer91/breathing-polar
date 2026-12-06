@@ -10,6 +10,13 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
+from polar_pose_step import (
+    POSE_STEP_LEVEL,
+    POSE_STEP_MODE,
+    POSE_STEP_MODEL,
+    POSE_STEP_SIDE,
+    ConfirmedPoseStep,
+)
 from polar_posture_correction import (
     POSTURE_MODE,
     POSTURE_MODEL,
@@ -195,6 +202,13 @@ class WearerExportTest(unittest.TestCase):
                         "rest": recent,
                     },
                 ]
+                if mode == POSE_STEP_MODE:
+                    actions[-1]["sideways_median"] = 0.0
+                    actions.insert(0, {
+                        "event": "pose_tracking_started",
+                        "start_s": None,
+                        "inference_lsl_s": inference[0],
+                    })
                 log = self.setup.with_name("session-polar.rests.jsonl")
                 log.write_text(
                     "".join(json.dumps(a) + "\n" for a in actions), encoding="utf-8"
@@ -209,7 +223,7 @@ class WearerExportTest(unittest.TestCase):
                 )
                 if source_fault == "short dropout":
                     estimates[10, 2] = np.nan
-            if mode in ("vibration", POSTURE_MODE):
+            if mode in ("vibration", POSTURE_MODE, POSE_STEP_MODE):
                 vibration = corrected + 0.04
                 vibration[10] = np.nan
                 estimates = np.column_stack((estimates, vibration))
@@ -217,6 +231,19 @@ class WearerExportTest(unittest.TestCase):
                 estimates = np.column_stack((estimates, vibration - 0.03, vibration - 0.06))
                 if source_fault == "posture half mismatch":
                     estimates[12, 3] -= 0.02
+            if mode == POSE_STEP_MODE:
+                side = np.where(np.arange(len(polar)) >= end + 10, 1.2, 0.0)
+                vibration[end:] = 0.2 + 0.8 * side[end:]
+                vibration[-1] = np.nan
+                detector = ConfirmedPoseStep(coupling=0.8)
+                stepped = []
+                for i, (stamp, xyz, level) in enumerate(zip(inference, side, vibration, strict=True)):
+                    if i in (0, end):
+                        detector.reset(0.0)
+                    stepped.append(detector.step(stamp, xyz, level))
+                estimates = np.column_stack((baseline, corrected, vibration, stepped, side))
+                if source_fault == "incorrect pose check":
+                    estimates[-4, 3] -= 0.02
             polar = estimates[:, labels.index(feedback)].copy()
             comparison = xdf_stream(
                 4,
@@ -250,6 +277,15 @@ class WearerExportTest(unittest.TestCase):
                     "model": POSTURE_MODEL,
                     "weights": list(REPLAY_CHEST_WEIGHTS),
                     "smoothing_s": SMOOTH_S,
+                }
+            if mode == POSE_STEP_MODE:
+                setup[f"{mode}_check"]["pose_step"] = {
+                    "model": POSE_STEP_MODEL,
+                    "training_window": "uncued_rest",
+                    "side_axis": [0.0, 1.0, 0.0],
+                    "side_span": 0.05,
+                    "coupling": 0.8,
+                    "first_rest_side": 0.0,
                 }
             if mode in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint", "hold_stable"):
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
@@ -569,6 +605,40 @@ class WearerExportTest(unittest.TestCase):
         labels = COMPARISON_MODES[POSTURE_MODE]
         self.make_recording(feedback=labels[4], mode=POSTURE_MODE, source_fault="posture half mismatch")
         with self.assertRaisesRegex(ValueError, "half-strength output"):
+            self.export()
+
+    def test_sideways_step_export_replays_the_held_half_correction(self):
+        labels = COMPARISON_MODES[POSE_STEP_MODE]
+        self.make_recording(feedback=POSE_STEP_LEVEL, mode=POSE_STEP_MODE)
+        report = self.export()[f"{POSE_STEP_MODE}_comparison"]
+        samples = load_samples(self.samples)
+        half = samples[POSE_STEP_LEVEL][:, 1]
+        self.assertEqual(report["feedback_mapping"], POSE_STEP_LEVEL)
+        self.assertEqual(report["verified_pose_ticks"], int(np.isfinite(half).sum()))
+        np.testing.assert_array_equal(half, samples["polar"][:, 1])
+        np.testing.assert_array_equal(samples[REST_GAIN_EPOCH][:, 1], [1, 0, 2])
+        self.assertNotIn(POSE_STEP_SIDE, samples)
+        self.assertAlmostEqual(samples[labels[2]][-2, 1] - half[-2], 0.48)
+        blocks = [{"name": "hold", "condition": "synthetic", "start_s": 20, "end_s": 21}]
+        result = score(samples, blocks, settle=0, max_age=0.25, min_excursion=0.1)["blocks"][0]
+        self.assertIn(POSE_STEP_LEVEL, result["waveforms"])
+
+    def test_sideways_step_export_rejects_tampering_and_missing_start(self):
+        self.make_recording(feedback=POSE_STEP_LEVEL, mode=POSE_STEP_MODE, source_fault="incorrect pose check")
+        with self.assertRaisesRegex(ValueError, "feedback disagrees with the verified replay"):
+            self.export()
+        self.make_recording(feedback=POSE_STEP_LEVEL, mode=POSE_STEP_MODE, record_from=4)
+        with self.assertRaisesRegex(ValueError, "first sideways-step inference tick"):
+            self.export()
+
+    def test_sideways_step_export_checks_the_logged_sideways_rest_anchor(self):
+        self.make_recording(feedback=POSE_STEP_LEVEL, mode=POSE_STEP_MODE)
+        log = self.setup.with_name("session-polar.rests.jsonl")
+        rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        applied = next(row for row in rows if row["event"] == "applied")
+        applied["sideways_median"] += 0.01
+        log.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "sideways rest disagrees with its recorded median"):
             self.export()
 
     def test_rest_gain_export_rejects_unlogged_or_changed_adjustments(self):

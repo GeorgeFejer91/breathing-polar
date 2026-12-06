@@ -17,6 +17,7 @@ import numpy as np
 from polar_acc_capture import RAW_ACC_NAME, start_capture
 from polar_gravity_correction import nuisance_direction, remove_direction
 from polar_packet_readout import DIRECT_PACKET_MODES
+from polar_pose_step import POSE_STEP_MODE, POSE_STEP_SIDE
 from polar_posture_correction import POSTURE_MODE
 from polar_repeat_live import TWO_BREATH_MODES, run_two_breath
 from polar_rest_adjustment import REST_GAIN_MODES
@@ -930,6 +931,13 @@ def arguments(argv=None):
         help="record vibration tilt and both chest-only posture corrections from 100 Hz H10 packets",
     )
     modes.add_argument(
+        "--pose-step-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const=POSE_STEP_MODE,
+        help="record the confirmed sideways half correction from 100 Hz H10 packets",
+    )
+    modes.add_argument(
         "--projection-matched-timing",
         dest="comparison_mode",
         action="store_const",
@@ -962,6 +970,7 @@ def arguments(argv=None):
             "setup-choice",
             *dict.fromkeys(
                 label for labels in COMPARISON_MODES.values() for label in labels
+                if label != POSE_STEP_SIDE
             ),
         ),
         default="setup-choice",
@@ -1000,8 +1009,13 @@ def arguments(argv=None):
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())
     if requested != "setup-choice" and requested not in allowed:
         cli.error("--feedback-mapping must match the selected comparison setup")
-    if args.comparison_mode in ("vibration", POSTURE_MODE) and args.osc_acc_rate != VIBRATION_HZ:
-        flag = "--vibration-setup" if args.comparison_mode == "vibration" else "--posture-correction-setup"
+    vibration_options = {
+        "vibration": "--vibration-setup",
+        POSTURE_MODE: "--posture-correction-setup",
+        POSE_STEP_MODE: "--pose-step-setup",
+    }
+    if args.comparison_mode in vibration_options and args.osc_acc_rate != VIBRATION_HZ:
+        flag = vibration_options[args.comparison_mode]
         cli.error(f"{flag} needs 100 Hz H10 acceleration")
     if args.posture_depth_check and args.comparison_mode != "posture":
         cli.error("--posture-depth-check requires --posture-setup")

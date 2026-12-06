@@ -4,11 +4,12 @@ import json
 
 import numpy as np
 from polar_packet_readout import MAX_AGE_S
+from polar_pose_step import POSE_STEP_MODEL, ConfirmedPoseStep
 from polar_rest_adjustment import capture_levels
 from reconstruct_pilot_feedback import correct_clock
 
 
-def verify_rest_gain(setup, setup_path, polar, peer, polar_clock, emitted, tolerance):
+def verify_rest_gain(setup, setup_path, polar, peer, polar_clock, emitted, tolerance, *, pose=None):
     """Replay logged decisions on the original inference clock, including disarmed periods."""
     adjustment = setup["adjustment"]
     gain = adjustment["gain"]
@@ -57,6 +58,23 @@ def verify_rest_gain(setup, setup_path, polar, peer, polar_clock, emitted, toler
     pending = None
     change_times = []
     events = []
+    pose_started = False
+    pose_anchors = {}
+    if pose is not None:
+        calibration = setup["pose_step"]
+        axis = np.asarray(calibration["side_axis"], dtype=float)
+        if (
+            calibration["model"] != POSE_STEP_MODEL
+            or calibration["training_window"] != "uncued_rest"
+            or axis.shape != (3,)
+            or not np.isfinite(axis).all()
+            or not np.isclose(np.linalg.norm(axis), 1.0, rtol=0, atol=1e-8)
+            or not np.isfinite([calibration["side_span"], calibration["coupling"], calibration["first_rest_side"]]).all()
+            or calibration["side_span"] < 0.001
+            or abs(calibration["coupling"]) > 3 + 1e-12
+        ):
+            raise ValueError("Invalid frozen sideways-step calibration")
+        pose_anchors[0] = calibration["first_rest_side"]
     last = gain_stop
     with setup_path.with_name(name).open(encoding="utf-8") as file:
         for line in file:
@@ -66,6 +84,11 @@ def verify_rest_gain(setup, setup_path, polar, peer, polar_clock, emitted, toler
                 action["start_s"],
                 action["event"],
             )
+            if event == "pose_tracking_started":
+                if pose is None or pose_started or events or start is not None or stamp != inference[0]:
+                    raise ValueError("The XDF needs the first sideways-step inference tick")
+                pose_started = True
+                continue
             if not np.isfinite([stamp, start]).all() or stamp <= last:
                 raise ValueError(
                     "Rest actions must follow the gain setup in chronological order"
@@ -118,6 +141,13 @@ def verify_rest_gain(setup, setup_path, polar, peer, polar_clock, emitted, toler
                             raise ValueError(
                                 "Applied rest disagrees with its recorded Polar samples"
                             )
+                        if pose is not None:
+                            _, sides = capture_levels(
+                                inference[ix], pose[ix, 2], start, rest["stop_s"], live_rest=True
+                            )
+                            if np.median(sides) != action.get("sideways_median"):
+                                raise ValueError("Marked sideways rest disagrees with its recorded median")
+                            pose_anchors[i] = action["sideways_median"]
                     recent[i:] = rest["median"]
                     revision += 1
                     revisions[i:] = revision
@@ -129,6 +159,19 @@ def verify_rest_gain(setup, setup_path, polar, peer, polar_clock, emitted, toler
     expected = first + gain * (peer[:, 0] - recent)
     if not np.array_equal(expected, peer[:, 1], equal_nan=True):
         raise ValueError("Recorded rest-gain levels disagree with the marked captures")
+    pose_audit = {}
+    if pose is not None:
+        if not pose_started:
+            raise ValueError("The sideways-step recording needs its startup marker")
+        tracker = ConfirmedPoseStep(coupling=calibration["coupling"])
+        derived = []
+        for i, (stamp, (vibration, _, sideways)) in enumerate(zip(inference, pose, strict=True)):
+            if i in pose_anchors:
+                tracker.reset(pose_anchors[i])
+            derived.append(tracker.step(stamp, sideways, vibration))
+        if not np.array_equal(derived, pose[:, 1], equal_nan=True):
+            raise ValueError("Recorded sideways-step feedback disagrees with the verified replay")
+        pose_audit = {"verified_pose_ticks": int(np.isfinite(derived).sum())}
     times = correct_clock(np.array(change_times), polar_clock)
     changed = np.r_[True, np.diff(revisions) != 0]
     return {
@@ -140,4 +183,5 @@ def verify_rest_gain(setup, setup_path, polar, peer, polar_clock, emitted, toler
         ],
         "adjusted_samples": int(np.isfinite(expected).sum()),
         "parent_samples": int(np.isfinite(peer[:, 0]).sum()),
+        **pose_audit,
     }, (emitted[changed], revisions[changed])

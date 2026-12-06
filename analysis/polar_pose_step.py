@@ -1,10 +1,15 @@
 """Causal sideways-step confirmation shared by H10 replay and streaming."""
 
 from collections import deque
+from dataclasses import dataclass
 
 import numpy as np
-from polar_repeat_setup import HZ
+from polar_repeat_setup import HZ, unit
 
+POSE_STEP_MODE = "pose_step"
+POSE_STEP_LEVEL = "polar_pose_step_half"
+POSE_STEP_SIDE = "polar_pose_step_sideways"
+POSE_STEP_MODEL = "confirmed-sideways-half-v1"
 WINDOW = 8
 TRANSITION = 3
 REFRACTORY = 2 * WINDOW
@@ -144,3 +149,46 @@ class ConfirmedPoseStep:
                 self.pose, self.last_step = candidate[0], stamp
         bias = (self.pose - self.anchor) * self.coupling
         return height - 0.5 * bias if np.isfinite(height) else np.nan
+
+
+@dataclass(frozen=True)
+class PoseStepCalibration:
+    side_axis: np.ndarray
+    side_span: float
+    detector: ConfirmedPoseStep
+
+    @classmethod
+    def fit(cls, tracker, rest_height, rest_xyz, gain_xyz, first_xyz, gain):
+        direction = unit(tracker.direction)
+        axis = tracker.tangent @ np.array([-direction[1], direction[0]])
+        if (
+            len(gain_xyz) < 30
+            or not np.isfinite(axis).all()
+            or np.linalg.norm(axis) < 1e-8
+        ):
+            raise ValueError("Sideways correction needs two completed Polar gain breaths")
+        for rows in (rest_xyz, gain_xyz, first_xyz):
+            if not np.isfinite(rows).all() or np.any(np.linalg.norm(rows, axis=1) < 1e-8):
+                raise ValueError("Sideways correction needs complete Polar setup orientations")
+        setup = unit(gain_xyz) @ axis
+        span = float(max(0.001, np.ptp(np.percentile(setup, [5, 95]))))
+        rest_side = (unit(rest_xyz) @ axis) / span
+        detector = ConfirmedPoseStep(coupling=fit_sideways_coupling(gain * rest_height, rest_side))
+        calibration = cls(axis, span, detector)
+        detector.reset(float(np.median((unit(first_xyz) @ axis) / span)))
+        return calibration
+
+    def sideways(self, xyz):
+        if xyz is None or not np.isfinite(xyz).all() or np.linalg.norm(xyz) < 1e-8:
+            return np.nan
+        return float((unit(xyz) @ self.side_axis) / self.side_span)
+
+    def parameters(self):
+        return {
+            "model": POSE_STEP_MODEL,
+            "training_window": "uncued_rest",
+            "coupling": self.detector.coupling,
+            "side_axis": self.side_axis.tolist(),
+            "side_span": self.side_span,
+            "first_rest_side": self.detector.anchor,
+        }
