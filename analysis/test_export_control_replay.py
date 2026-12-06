@@ -20,6 +20,7 @@ from export_control_replay import (
     COUPLING_COLUMN,
     MOTION_COLUMNS,
     PACKET_MEAN_COLUMNS,
+    POSTURE_COLUMNS,
     TRIAL_METRICS,
     control_values,
     hold_stable_readout,
@@ -52,6 +53,21 @@ def expected_normal_center(pause, windows, clock):
 
 
 class ControlReplayTest(unittest.TestCase):
+    def test_posture_replay_uses_the_same_clock_and_frozen_half_and_full_corrections(self):
+        replay = ROOT / "docs/replay"
+        waves = json.loads((replay / "pilot-winners-control.json").read_bytes())
+        scores = json.loads((replay / "pilot-control-scores.json").read_bytes())
+        self.assertEqual(waves["format"], "respyra-control-traces-v2")
+        identifiers = (COUPLING_COLUMN, "control_posture_half", "control_posture_full")
+        columns = [waves["columns"].index(name) + 1 for name in identifiers]
+        for trial in waves["trials"]:
+            for frame in trial["tracks"]:
+                base, half, full = np.asarray(frame, dtype=float)[:, columns].T
+                np.testing.assert_array_equal(np.isfinite(half), np.isfinite(base))
+                np.testing.assert_allclose(half, (base + full) / 2, atol=1e-6)
+        self.assertAlmostEqual(scores["scores"][identifiers[1]]["r"], .77296, places=5)
+        self.assertAlmostEqual(scores["scores"][identifiers[2]]["r"], .76400, places=5)
+
     def test_packet_means_have_traces_and_scores_on_the_reserved_vernier_clock(self):
         replay = ROOT / "docs/replay"
         scores = json.loads((replay / "pilot-control-scores.json").read_bytes())
@@ -356,7 +372,7 @@ class ControlReplayTest(unittest.TestCase):
         self.assertEqual(changes["thresholds"], {"small": .05, "large": .20})
         self.assertEqual(changes["opportunities"], {"small": 55, "large": 93})
         self.assertEqual(list(changes["methods"]), list(COLUMNS))
-        rest_anchored = (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS)
+        rest_anchored = (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS)
         self.assertTrue(all(results[size]["covered"] == count for method, results in changes["methods"].items()
                             if method not in rest_anchored for size, count in changes["opportunities"].items()))
         for name in rest_anchored:

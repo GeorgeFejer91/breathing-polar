@@ -99,6 +99,14 @@ and repeat changes, seeking, keyboard controls, and a narrow layout. On
 publication, verify the Pages workflow for the exact release commit, then
 check the live page, projection bytes, and those same replay interactions.
 
+Run `uv run analysis/export_control_replay.py` to regenerate the versioned
+`respyra-control-traces-v2` projection and its score and quiet-window assets.
+The two posture traces use the frozen eight-wearer fit in
+`analysis/benchmark_emowear_back_reference.py`. Verify that their availability
+matches vibration-corrected tilt and that the half correction is the pointwise
+midpoint between the comparator and the full correction. Check the original
+pilot samples, the two overlay toggles and both entries in the quiet replay.
+
 ## Rebuild the feedback benchmark
 
 Run the [agreement benchmark](../analysis/benchmark_feedback_agreement.py) after

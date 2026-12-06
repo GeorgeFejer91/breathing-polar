@@ -3,6 +3,7 @@ import unittest
 from dataclasses import replace
 
 import numpy as np
+from benchmark_emowear_back_reference import h10_posture_readouts
 from benchmark_packet_coupling import (
     REPLAY_RECIPE,
     describe,
@@ -16,7 +17,7 @@ from benchmark_pilot_baselines import prepare_baselines
 from benchmark_polar_correlation import load_trials
 from benchmark_vibration_motion import build as guarded_motion
 from benchmark_vibration_motion import simulation as motion_simulation
-from export_control_replay import COUPLING_COLUMN
+from export_control_replay import COUPLING_COLUMN, POSTURE_COLUMNS
 from polar_packet_readout import Packet
 from polar_repeat_setup import MAX_AGE
 from polar_vibration import VibrationCorrection
@@ -54,6 +55,7 @@ class PacketCouplingTests(unittest.TestCase):
             "pilots"
         ]
         column = 1 + asset["columns"].index(COUPLING_COLUMN)
+        posture_columns = [1 + asset["columns"].index(name) for name in POSTURE_COLUMNS]
         slots = {
             (row["condition"], row["repeat"]): row["tracks"] for row in asset["trials"]
         }
@@ -96,6 +98,12 @@ class PacketCouplingTests(unittest.TestCase):
                     changed[key] = time, np.full_like(samples, -1234), rate
                 parent, tracker = incremental_parent(timeline)
                 short_parent, short_tracker = incremental_parent(short)
+                posture = h10_posture_readouts(streams, timeline, parent, tracker, settings)[:, [2, 1]]
+                earlier_posture = h10_posture_readouts(changed, short, short_parent, short_tracker, settings)[:, [2, 1]]
+                np.testing.assert_allclose(earlier_posture, posture[keep], atol=1e-10, rtol=0, equal_nan=True)
+                for trial in subset:
+                    rows = np.asarray(slots[trial.condition, trial.repeat][pilot - 1], dtype=float)
+                    np.testing.assert_array_equal(rows[:, posture_columns], posture[indices[trial.number]].round(6))
                 full = levels(
                     timeline,
                     streams,

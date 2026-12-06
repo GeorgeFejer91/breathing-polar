@@ -9531,3 +9531,13 @@ shared tilt reduced held-level error from 0.180 to 0.019 spans. A second
 simulation retained 0.06-span steady changes beyond setup with a fixed
 auxiliary input. The archived quiet intervals cannot identify deliberate
 holds or responses to Polar feedback.
+
+The [public replay](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=control_packet_coupling&readout=control_posture_half&readout=control_posture_full&pilot=1&condition=normal&repeat=5#waveform-comparison)
+uses the frozen eight-wearer coefficients in `benchmark_emowear_back_reference.py`.
+It shows both correction strengths on the original Polar clock with the
+marked rest baseline used by the vibration comparator. The control score
+table averages the median trial-level height RMSE from each pilot-condition cell.
+The one-second RMSE reported above instead averages samples within seconds
+before taking the root of the aggregated square error. The quiet-window
+replay includes all 18 eligible low windows, including the first rest.
+The later-window benchmark above reserves that first rest and scores 12.

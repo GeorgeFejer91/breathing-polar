@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=packet-hold';
+import {createQuietReplay} from './quiet-windows.js?v=posture-v2';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -72,9 +72,15 @@ export const CONTROL_CHANNELS = [
     color: '#a44128', shape: WINNER_STYLES[5][1]},
   {id: 'control_packet_mean_120ms', label: 'Polar packet mean · 120 ms', method: 'control-packet-mean-120ms',
     color: '#684485', shape: 'M6 0L12 12H0Z M6 4L3 10H9Z'},
+  {id: 'control_posture_half', label: 'Posture correction · half', method: 'control-posture-half',
+    color: '#15624c', shape: 'M1 1H11V11H1Z M3 3V9H9V3Z'},
+  {id: 'control_posture_full', label: 'Posture correction · full', method: 'control-posture-full',
+    color: '#9b4635', shape: 'M6 0L12 6L6 12L0 6Z M6 3L3 6L6 9L9 6Z'},
 ];
-const CONTROL_VERSION = 'packet-hold';
+const CONTROL_FORMAT = 'respyra-control-traces-v2';
+const CONTROL_VERSION = 'posture-v2';
 const PACKET_MEANS = ['control_packet_mean_30ms', 'control_packet_mean_60ms', 'control_packet_mean_120ms'];
+const POSTURE_CORRECTIONS = ['control_posture_half', 'control_posture_full'];
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REST_GAIN_PARENT = 'control_stage_normal_center';
@@ -632,7 +638,8 @@ export function createComparison(onChange) {
       const response = await fetch(new URL(`pilot-winners-${group}.json?v=${version}`, import.meta.url));
       if (!response.ok) throw new Error('Winner waveforms unavailable');
       const payload = await response.json();
-      const tracks = readProjection(payload, 'respyra-winner-traces-v1', columns);
+      const format = group === 'control' ? CONTROL_FORMAT : 'respyra-winner-traces-v1';
+      const tracks = readProjection(payload, format, columns);
       winnerTracks.set(group, tracks);
     } catch {
       failures.add(group);
@@ -814,6 +821,9 @@ export function createComparison(onChange) {
       }
       else if (series.some(trace => PACKET_MEANS.includes(trace.id) && trace.points.every(([, value]) => value === null))) {
         status = 'Packet averages need completed Polar setup, a marked rest, and fresh packets.';
+      }
+      else if (series.some(trace => POSTURE_CORRECTIONS.includes(trace.id) && trace.points.every(([, value]) => value === null))) {
+        status = 'Posture corrections need completed Polar setup and a marked rest. The average requires a trace from both pilots.';
       }
       else if (series.some(trace => trace.id === 'control_packet_coupling' && trace.points.every(([, value]) => value === null))) {
         status = 'Vibration-corrected tilt starts after the recorded gain setup. The average requires a trace from both pilots.';

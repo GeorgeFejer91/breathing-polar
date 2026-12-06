@@ -47,6 +47,8 @@ SINGLE = (
     "chest-only correction at rest mark",
 )
 EXTERNAL = (CHEST, *BACK, SINGLE[0])
+# Eight paired EmoWear development wearers, with the original 0.03 penalty.
+REPLAY_CHEST_WEIGHTS = (-0.29787089644194981, 0.17109558427491067)
 
 
 class Person(NamedTuple):
@@ -143,7 +145,7 @@ def chest_fields(signals, setup):
 
 def chest_adjustment(signals, setup, weights):
     features, slope = chest_fields(signals, setup)
-    scale = 0.75 / max(0.75, abs(weights) @ abs(slope))
+    scale = 0.75 / max(0.75, np.abs(weights) @ abs(slope))
     return scale * (features @ weights)
 
 
@@ -278,26 +280,34 @@ def external_results(people, weights):
     }
 
 
+def h10_posture_readouts(
+    streams, timeline, parent, tracker, settings, weights=REPLAY_CHEST_WEIGHTS
+):
+    signals, setup, raw = h10_signals(streams, timeline, parent, tracker, settings)
+    measured = np.column_stack((raw[0], signals[0][:, 1:]))
+    candidate = chest_adjustment(measured, measured[setup], weights)
+    correction = np.where(np.isfinite(candidate), candidate, 0.0)
+    correction[: setup.stop] = 0
+    base = signals[0][:, 0]
+    recentered = replay_with_marked_rest(
+        streams,
+        timeline,
+        parent - correction / settings["gain"],
+        raw[0] - correction,
+        settings,
+    )
+    return np.column_stack(
+        (base, base - correction, base - 0.5 * correction, recentered)
+    )
+
+
 def h10_results(data, replay, weights):
     methods = (CHEST, *SINGLE)
     errors = []
 
     def build(streams, timeline, parent, tracker, settings):
-        signals, setup, raw = h10_signals(streams, timeline, parent, tracker, settings)
-        measured = np.column_stack((raw[0], signals[0][:, 1:]))
-        candidate = chest_adjustment(measured, measured[setup], weights)
-        correction = np.where(np.isfinite(candidate), candidate, 0.0)
-        correction[: setup.stop] = 0
-        base = signals[0][:, 0]
-        recentered = replay_with_marked_rest(
-            streams,
-            timeline,
-            parent - correction / settings["gain"],
-            raw[0] - correction,
-            settings,
-        )
-        return np.column_stack(
-            (base, base - correction, base - 0.5 * correction, recentered)
+        return h10_posture_readouts(
+            streams, timeline, parent, tracker, settings, weights
         )
 
     def observe(trial, _ticks, reference, wave):

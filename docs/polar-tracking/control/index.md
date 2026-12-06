@@ -448,7 +448,7 @@ steadiness and recovered **two of 65** recorded pace changes. Those pilot
 recordings used Vernier-driven feedback. They show how the correction
 tracks the belt without establishing how well a wearer can control it.
 
-[Reproduce the back-motion comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-measured-back-motion-reference-and-chest-only-transfer) · [Plot the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison) · [EmoWear study](https://doi.org/10.1038/s41597-024-03429-3)
+[Reproduce the back-motion comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-measured-back-motion-reference-and-chest-only-transfer) · [Plot both Polar corrections and the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&readout=control_posture_half&readout=control_posture_full&pilot=1&condition=normal&repeat=5#waveform-comparison) · [EmoWear study](https://doi.org/10.1038/s41597-024-03429-3)
 
 ### How much would Polar need to move to match Vernier heights?
 

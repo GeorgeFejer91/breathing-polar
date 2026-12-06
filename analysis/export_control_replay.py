@@ -56,11 +56,13 @@ COUPLING_COLUMN = "control_packet_coupling"
 PACKET_MEAN_COLUMNS = (
     "control_packet_mean_30ms", "control_packet_mean_60ms", "control_packet_mean_120ms",
 )
+POSTURE_COLUMNS = ("control_posture_half", "control_posture_full")
+CONTROL_FORMAT = "respyra-control-traces-v2"
 COLUMNS = (
     *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
     "control_stage_range", "control_stage_cue", "control_stage_pause", "control_stage_normal_center",
-    "control_hold_stable", COUPLING_COLUMN, *PACKET_MEAN_COLUMNS,
+    "control_hold_stable", COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS,
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -308,8 +310,9 @@ def quiet_plot_asset(windows, scores):
 
 
 def build(data, replay):
-    from benchmark_packet_coupling import replay_levels
+    from benchmark_emowear_back_reference import h10_posture_readouts
     from benchmark_packet_endpoint import replay_packet_means
+    from verify_rest_gain_live import incremental_parent
 
     observed = load_trials(replay, include_setup=True)
     setup = json.loads((replay / "pilot-rest-gain.json").read_bytes())["pilots"]
@@ -341,9 +344,11 @@ def build(data, replay):
         streams = read_recording(folder)
         timeline, reference = prepare_baselines(streams)
         np.testing.assert_array_equal(timeline.clock[:len(clock)], clock)
-        coupling = replay_levels(streams, timeline, setup[str(pilot)])
-        means = replay_packet_means(streams, timeline, setup[str(pilot)])
-        packet_readouts = np.column_stack((coupling, means))
+        settings = setup[str(pilot)]
+        parent, tracker = incremental_parent(timeline)
+        coupling, full, half, _ = h10_posture_readouts(streams, timeline, parent, tracker, settings).T
+        means = replay_packet_means(streams, timeline, settings)
+        packet_readouts = np.column_stack((coupling, means, half, full))
         values = np.column_stack((control_values(*inputs), packet_readouts[:len(clock)]))
         groups, plotted, changes = quiet_rest_windows(
             folder, values, scored, pilot, streams, timeline, reference, packet_readouts,
@@ -388,7 +393,7 @@ def build(data, replay):
             "scores": dict(zip((*COLUMNS, "recorded_cue"), metrics.tolist(), strict=True)),
         })
     projection = {
-        "format": "respyra-winner-traces-v1",
+        "format": CONTROL_FORMAT,
         "columns": list(COLUMNS),
         "scale": [
             float(np.floor((low - 0.1) * 2) / 2),

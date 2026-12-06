@@ -131,7 +131,7 @@ def marked_rest_anchors(streams, timeline, parent, gain_end):
     return {
         window[0]: anchor_level(parent, timeline.clock, start, stop, window[-2])
         for window, start, stop in zip(timeline.windows, starts, stops, strict=True)
-        if gain_end <= start
+        if gain_end <= start and window[-2] <= timeline.clock[-1]
     }
 
 
@@ -146,7 +146,7 @@ def recorded_rest_blocks(streams, timeline):
 
 
 def replay_with_marked_rest(streams, timeline, parent, estimate, settings):
-    """Apply the Polar gain and resting-height offsets used for archived scoring."""
+    """Apply completed Polar rest anchors to the observed portion of the clock."""
     clock = timeline.clock
     fixed, gain = settings["first_rest"], settings["gain"]
     gain_end = timeline.windows[settings["gain_setup_trial"] - 1][-1]
@@ -154,12 +154,12 @@ def replay_with_marked_rest(streams, timeline, parent, estimate, settings):
     output = np.full_like(estimate, np.nan)
     for number, _, _, start, stop in timeline.windows:
         if number in anchors:
-            take = interval(clock, start, stop)
+            take = slice(*np.searchsorted(clock, (start, stop)))
             output[take] = estimate[take] + (fixed - gain * anchors[number])
     for _, start, stop in recorded_rest_blocks(streams, timeline):
-        if start >= gain_end and stop > start + 10:
-            end = start + 10
-            take = interval(clock, end, stop)
+        end = start + 10
+        if start >= gain_end and end < stop and end <= clock[-1]:
+            take = slice(*np.searchsorted(clock, (end, stop)))
             level = anchor_level(parent, clock, start, end, end)
             output[take] = estimate[take] + (fixed - gain * level)
     return output
