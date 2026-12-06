@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 from benchmark_voluntary_anchors import posture_range_samples
-from polar_upright_calibration import fit_anchors
+from polar_upright_calibration import fit_anchors, fit_setup_step
 
 
 def capture(level, forward=0, sideways=0):
@@ -11,6 +11,54 @@ def capture(level, forward=0, sideways=0):
 
 
 class OrderBalancedSetupTest(unittest.TestCase):
+    def test_setup_step_uses_fresh_endpoints_to_distinguish_two_possible_change_times(
+        self,
+    ):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        shift = 0.015
+        checks = [capture(0, shift), capture(1, shift)]
+        for first_shifted in (2, 4):
+            with self.subTest(first_shifted=first_shifted):
+                rows = [
+                    capture(level, shift if i >= first_shifted else 0)
+                    for i, level in enumerate(order)
+                ]
+                fit, chosen = fit_setup_step(order, rows, capture(0.5, shift), checks)
+                self.assertEqual(chosen, first_shifted)
+                self.assertAlmostEqual(
+                    fit.level(capture(1.38, shift)[0]), 1.38, places=2
+                )
+                self.assertAlmostEqual(
+                    fit.level(capture(-0.34, shift)[0]), -0.34, places=2
+                )
+
+    def test_setup_step_needs_two_marked_levels_and_an_independent_range_check(self):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        for first_shifted, fresh_high in ((5, 1), (2, 1.55)):
+            with self.subTest(first_shifted=first_shifted, fresh_high=fresh_high):
+                rows = [
+                    capture(level, 0.015 if i >= first_shifted else 0)
+                    for i, level in enumerate(order)
+                ]
+                self.assertEqual(
+                    fit_setup_step(
+                        order,
+                        rows,
+                        capture(0.5, 0.015),
+                        [capture(0, 0.015), capture(fresh_high, 0.015)],
+                    ),
+                    (None, None),
+                )
+
+    def test_a_wrong_fresh_high_can_qualify_the_wrong_change_time(self):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        rows = [capture(level, 0.015 if i >= 2 else 0) for i, level in enumerate(order)]
+        fit, chosen = fit_setup_step(
+            order, rows, capture(0.5, 0.015), [capture(0, 0.015), capture(1.4, 0.015)]
+        )
+        self.assertEqual(chosen, 4)
+        self.assertGreater(abs(fit.level(capture(1.38, 0.015)[0]) - 1.38), 0.3)
+
     def test_pooled_fit_gives_each_repeated_mark_equal_weight(self):
         order = (0, 0.5, 1, 1, 0.5, 0)
         depths = (0, 0.5, 1, 1.225, 0.5, -0.225)

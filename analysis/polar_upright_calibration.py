@@ -133,3 +133,49 @@ def fit_anchors(
         fits["endpoint_check"] = attempts.get(choice, final_check)
         outcomes["endpoints"] = choice
     return fits, outcomes
+
+
+def fit_setup_step(order, captures, final_middle, endpoint_checks):
+    """Qualify a single persistent setup-only posture shift using separate held marks."""
+    units = [unit_capture(mark) for mark in captures]
+    points = np.array([np.median(mark, axis=0) for mark in units])
+    pairs = [np.flatnonzero(np.asarray(order) == level) for level in LEVELS]
+    first, last = np.asarray(pairs).T
+    moved = points[last] - points[first]
+    tolerance = DRIFT_TOLERANCE * np.linalg.norm(
+        points[pairs[2]].mean(axis=0) - points[pairs[0]].mean(axis=0)
+    )
+    middle = direction(np.median(anchor_rows(final_middle), axis=0))
+    try:
+        checks = [unit_capture(mark) for mark in endpoint_checks]
+    except ValueError:
+        return None, None
+    best = None, None
+    best_error = np.inf
+    for boundary in range(1, len(order)):
+        crossed = (first < boundary) & (last >= boundary)
+        if np.count_nonzero(crossed) < 2:
+            continue
+        jump = moved[crossed].mean(axis=0)
+        residual = np.linalg.norm(moved - crossed[:, None] * jump, axis=1)
+        if np.linalg.norm(jump) <= tolerance or residual.max() > tolerance:
+            continue
+        adjustment = (np.arange(len(order)) < boundary)[:, None] * jump
+        if (
+            np.linalg.norm((points + adjustment)[pairs[1]].mean(axis=0) - middle)
+            > tolerance
+        ):
+            continue
+        low, high = (
+            [units[i] + adjustment[i] for i in pair] for pair in (pairs[0], pairs[2])
+        )
+        try:
+            candidate = ThreeLevelCalibration.fit(
+                low, [final_middle], high, grouped=True
+            )
+        except ValueError:
+            continue
+        error = endpoint_error(candidate, checks)
+        if error <= DRIFT_TOLERANCE and error < best_error:
+            best, best_error = (candidate, boundary), error
+    return best

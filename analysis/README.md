@@ -8819,6 +8819,54 @@ estimate from −0.340 to −0.079. With equal mark weights both versions read
 from 0.197 and 0.235 to 0.151 spans each. The endpoint fit still chose
 the wider scale when both fresh marks repeated the same error.
 
+#### Check for a posture step between calibration marks
+
+When the usual nine-mark setup leaves the endpoint fit unqualified,
+compare a calibration that allows one lasting shift between the first
+six marks. For each possible boundary, estimate the common change in
+unit gravity direction from repeated marks taken on different sides.
+Require at least two levels to span the boundary. The estimated shift
+must be larger than 6.5% of the observed low-to-high displacement, and
+the repeated mark differences must agree with the step within that
+same tolerance. Move the earlier marks into the final orientation
+and fit a static scale with equal weight per mark. The fresh middle,
+low and high all check that fit. During tracking, held tilt keeps the
+same height, and the scale extends beyond the setup marks.
+
+```powershell
+python analysis/benchmark_setup_posture_step.py
+```
+
+Use the two original Polar packet clocks and 48 simulated setups per
+condition. The fixed shift is 0.015 radians forward. The simulated
+wearer then holds ten new levels for four seconds at the final
+posture. One control applies the equivalent 0.30-span change to
+later setup depths alone. It produces the same setup acceleration as
+the corresponding posture shift, with different held-level ground truth.
+A separate check asks for an incorrectly high fresh endpoint.
+
+| Simulated calibration | Usual fit qualified, of 48 | Step fit selected, of 48 | High-hold error, usual → with step | Low-hold error, usual → with step |
+|---|---:|---:|---:|---:|
+| Settled | 48 | 0 | 0.001 → 0.001 | 0.002 → 0.002 |
+| Posture shift before the first high | 48 | 0 | 0.002 → 0.002 | 0.001 → 0.001 |
+| Posture shift between the two highs | 48 | 0 | 0.002 → 0.002 | 0.001 → 0.001 |
+| Posture shift just after both highs | 0 | 48 | 1.230 → 0.002 | 0.001 → 0.002 |
+| Posture shift just before the last low | 0 | 0 | 1.231 → 1.231 | 0.190 → 0.190 |
+| Breath depth shifts just after both highs | 0 | 48 | 0.480 → 0.299 | 0.299 → 0.299 |
+| Posture shift before the first high, fresh high is too high | 0 | 46 | 0.002 → 0.307 | 0.001 → 0.002 |
+
+Errors are median absolute error over the generated holds in setup
+spans across all 48 setups in each condition. The usual score shows
+the available middle-checked estimate when the endpoints are
+unqualified. With a posture shift after both high marks, all 48 step
+fits identified the correct boundary. The last-low shift spans only
+one repeated level. In the breath-depth control, median r reached
+0.998 while both held levels remained about 0.30 spans off. With an
+incorrectly high check, all 46 accepted fits chose the wrong boundary.
+Keep this comparison experimental. Use synchronized Vernier and
+airflow through all setup and hold marks to test the ambiguity in a
+wearer recording.
+
 #### Record the upright range check live
 
 Run the nine-mark setup with Polar Stream Mini sending raw acceleration.

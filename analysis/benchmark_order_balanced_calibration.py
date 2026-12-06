@@ -24,8 +24,8 @@ from reconstruct_pilot_feedback import ROOT
 from threadpoolctl import threadpool_limits
 
 
-def simulate_captures(
-    clock, order, condition, rng, *, check_endpoints=False, equal_mark_weight=True
+def simulated_marks(
+    clock, order, condition, rng, *, check_endpoints=False, step_mark=None
 ):
     bursts, ends, confirmed = clock
     index = rng.integers(10, len(ends) - 100)
@@ -41,6 +41,13 @@ def simulate_captures(
         if condition == "linear_drift":
             forward += elapsed * drift[0]
             sideways += elapsed * drift[1]
+        if step_mark is not None and i >= step_mark:
+            if condition == "depth_shift":
+                depth += 0.30
+            else:
+                forward += 0.015
+        if condition == "wrong_high" and i == 7:
+            depth += 0.40
         if condition == "second_pass_depth_shift" and 3 <= i < 6:
             depth += 0.23
         if (
@@ -59,6 +66,17 @@ def simulate_captures(
         stamps.append(float(np.median(elapsed[used])))
         captures.append(capture)
     pose = stamps[-1] * drift if condition == "linear_drift" else np.zeros(2)
+    if step_mark is not None and condition != "depth_shift":
+        pose[0] = 0.015
+    return stamps, captures, pose
+
+
+def simulate_captures(
+    clock, order, condition, rng, *, check_endpoints=False, equal_mark_weight=True
+):
+    stamps, captures, pose = simulated_marks(
+        clock, order, condition, rng, check_endpoints=check_endpoints
+    )
     checks = (
         tuple(zip(stamps[6:8], captures[6:8], strict=True)) if check_endpoints else None
     )

@@ -361,6 +361,12 @@ Preserve usable display headroom separately from the signal representation.
   controlled case, swapping one identical sample per mark had previously
   changed the high estimate by 0.273 spans. The paired export records
   each fit's weighting and checks it across assignments.
+  The [between-mark step benchmark](../analysis/README.md#check-for-a-posture-step-between-calibration-marks)
+  recovered simulated high-hold height from 1.230 to 0.002 spans of
+  error after posture shifted between setup marks. Equivalent Polar
+  readings from a true change in marked depth still left 0.299 spans
+  of error at each end. Keep the step fit experimental and observe
+  posture and respiration through the complete wearer setup.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

@@ -3241,6 +3241,27 @@ fit still checks the samples within each mark for overlap between levels.
 
 [Equal-weight calibration comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#give-repeated-upright-marks-equal-weight)
 
+### Can Polar correct a posture shift during calibration?
+
+The comparison tests a lasting shift between calibration marks. It
+looks for the same change in at least two repeated levels and checks
+the result against fresh low, middle, and high marks. The fit is then
+held fixed for feedback.
+
+When simulated posture shifted just after both high marks, the
+correction reduced four-second high-hold error from **1.230 to 0.002**
+of the setup range. A real depth change during calibration produced
+the same simulated Polar readings. On that input, both held levels
+still had errors of about **0.30** spans even with waveform correlation
+of **0.998**.
+
+When the fresh high was too high, the correction picked the wrong
+shift time in 46 of 48 setups. The comparison remains experimental.
+The wearer session needs simultaneous Vernier and airflow through
+the calibration marks as well as the later holds.
+
+[Setup posture-shift benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-for-a-posture-step-between-calibration-marks)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before
