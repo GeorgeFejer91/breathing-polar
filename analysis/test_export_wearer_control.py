@@ -38,6 +38,7 @@ from polar_voluntary_tracker import (
     POSTURE_SETUP_MODES,
     TWO_LEAN_SIZES_LEVELS,
     TWO_LEAN_SIZES_MODE,
+    UPRIGHT_COMPARISON_MODE,
 )
 from score_wearer_control import load_samples, score
 from wearer_control_markers import (
@@ -232,11 +233,17 @@ class WearerExportTest(unittest.TestCase):
                 if source_fault == "depth dropout":
                     depth[10] = np.nan
                 estimates = np.column_stack((estimates, depth))
-            if mode == TWO_LEAN_SIZES_MODE:
+            if mode in (TWO_LEAN_SIZES_MODE, UPRIGHT_COMPARISON_MODE):
                 table = polar + 0.15 if table_available else np.full(len(polar), np.nan)
                 if source_fault == "table dropout":
                     table[10] = np.nan
                 estimates = np.column_stack((estimates, table))
+            if mode == UPRIGHT_COMPARISON_MODE:
+                first = polar + .35 if source_fault != "first unavailable" else np.full(len(polar), np.nan)
+                repeated = table.copy()
+                if source_fault == "repeated mismatch":
+                    repeated[10] += .2
+                estimates = np.column_stack((estimates, first, repeated))
             if mode == "packet_short":
                 estimates = np.column_stack(
                     (estimates, baseline + 0.1, corrected + 0.1)
@@ -287,8 +294,16 @@ class WearerExportTest(unittest.TestCase):
                     comparison_channels=list(labels),
                     depth_calibration={} if depth_available else None,
                 )
-            if mode == TWO_LEAN_SIZES_MODE:
+            if mode in (TWO_LEAN_SIZES_MODE, UPRIGHT_COMPARISON_MODE):
                 setup[f"{mode}_check"]["table_calibration"] = {} if table_available else None
+            if mode == UPRIGHT_COMPARISON_MODE:
+                setup[f"{mode}_check"].update(
+                    first_upright={
+                        "mapping": labels[0] if source_fault != "first unavailable" else None,
+                        "calibration": {} if source_fault != "first unavailable" else None,
+                    },
+                    repeated_upright_mapping=labels[3],
+                )
             if mode in REST_GAIN_MODES:
                 setup[f"{mode}_check"].update(
                     comparison_channels=list(labels),
@@ -893,6 +908,32 @@ class WearerExportTest(unittest.TestCase):
             feedback=TWO_LEAN_SIZES_LEVELS[0], mode=TWO_LEAN_SIZES_MODE, source_fault="table dropout"
         )
         with self.assertRaisesRegex(ValueError, "disagrees with its table calibration"):
+            self.export()
+
+    def test_upright_comparison_exports_and_scores_both_setups_on_one_clock(self):
+        mode = UPRIGHT_COMPARISON_MODE
+        first, repeated = COMPARISON_MODES[mode][-2:]
+        self.make_recording(feedback=repeated, mode=mode)
+        report = self.export()[f"{mode}_comparison"]
+        self.assertEqual(report["feedback_mapping"], repeated)
+        self.assertEqual(report["repeated_upright_mapping"], TWO_LEAN_SIZES_LEVELS[3])
+        samples = load_samples(self.samples)
+        np.testing.assert_array_equal(samples[first][:, 0], samples[repeated][:, 0])
+        np.testing.assert_array_equal(samples[repeated], samples["polar"])
+        blocks = [{
+            "name": "one take", "condition": "upright", "start_s": 8, "end_s": 12,
+            "events": [{"kind": "hold", "label": "high", "start_s": 8, "end_s": 12, "airflow_verified": True}],
+        }]
+        comparison = score(samples, blocks, settle=.25, max_age=.3, min_excursion=.1)
+        hold = comparison["blocks"][0]["events"][0]
+        self.assertAlmostEqual(hold["repeated_minus_first_upright_hold_mae"], -.2)
+
+        self.make_recording(feedback=repeated, mode=mode, source_fault="first unavailable")
+        self.samples = self.samples.with_name("first-unavailable.csv")
+        self.assertFalse(self.export()[f"{mode}_comparison"]["first_upright_available"])
+        self.assertTrue(np.isnan(load_samples(self.samples)[first][:, 1]).all())
+        self.make_recording(feedback=repeated, mode=mode, source_fault="repeated mismatch")
+        with self.assertRaisesRegex(ValueError, "Repeated upright feedback disagrees"):
             self.export()
 
     def test_comparison_distinguishes_an_unavailable_correction_from_direct_feedback(

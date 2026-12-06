@@ -39,7 +39,12 @@ BALANCED_POSTURE_MODE = "balanced_posture"
 BALANCED_POSTURE_LEVELS = (*COMPARISON_LEVELS, "polar_depth_posture_corrected")
 TWO_LEAN_SIZES_MODE = "two_lean_sizes"
 TWO_LEAN_SIZES_LEVELS = (*BALANCED_POSTURE_LEVELS, "polar_posture_table")
-POSTURE_SETUP_MODES = (BALANCED_POSTURE_MODE, TWO_LEAN_SIZES_MODE)
+UPRIGHT_COMPARISON_MODE = "upright_comparison"
+UPRIGHT_COMPARISON_LEVELS = (
+    *TWO_LEAN_SIZES_LEVELS, "polar_posture_first_upright", "polar_posture_repeated_upright",
+)
+TWO_LEAN_MODES = (TWO_LEAN_SIZES_MODE, UPRIGHT_COMPARISON_MODE)
+POSTURE_SETUP_MODES = (BALANCED_POSTURE_MODE, *TWO_LEAN_MODES)
 MAGNITUDE_LEVELS = ("polar_direct", "polar_magnitude_corrected")
 PACKET_LEVELS = ("polar_direct", "polar_packet_lead")
 SHORT_PACKET_LEVELS = (*PACKET_LEVELS, "polar_packet_short", "polar_packet_short_lead")
@@ -51,6 +56,7 @@ COMPARISON_MODES = {
     "posture": COMPARISON_LEVELS,
     BALANCED_POSTURE_MODE: BALANCED_POSTURE_LEVELS,
     TWO_LEAN_SIZES_MODE: TWO_LEAN_SIZES_LEVELS,
+    UPRIGHT_COMPARISON_MODE: UPRIGHT_COMPARISON_LEVELS,
     "magnitude": MAGNITUDE_LEVELS,
     "packet": PACKET_LEVELS,
     "packet_short": SHORT_PACKET_LEVELS,
@@ -561,7 +567,7 @@ def capture_setup_anchor(
 
 def capture_upright_mark(
     inlet, clock, duration, windows, key, prompt, *, contiguous=False,
-    quiet_windows=None, repeat_shifted=False, repeated_upright=None,
+    quiet_windows=None, repeat_shifted=False, repeated_upright=None, first_upright=None,
 ):
     def capture(label, message):
         readings, windows[label] = capture_setup_anchor(
@@ -582,6 +588,8 @@ def capture_upright_mark(
         )
         for number, label in enumerate(attempts, 1)
     ]
+    if first_upright is not None:
+        first_upright[key] = readings[0]
     try:
         selected = central_capture_index(readings)
     except ValueError as exc:
@@ -596,7 +604,7 @@ def capture_upright_mark(
 
 def capture_balanced_posture(
     inlet, clock, duration, windows, levels, *, two_lean_sizes=False, stop_failed_repeat=False,
-    quiet_windows=None, repeat_shifted=False, repeated_upright=None,
+    quiet_windows=None, repeat_shifted=False, repeated_upright=None, first_upright=None,
 ):
     """Capture signed posture examples and an independent repeat for selection."""
     from polar_depth_posture import (
@@ -646,23 +654,52 @@ def capture_balanced_posture(
             inlet, clock, duration, windows, f"repeat_{height}",
             f"Return upright and repeat the comfortable {height} level. When settled, press Enter to sample.",
             contiguous=True, quiet_windows=quiet_windows, repeat_shifted=repeat_shifted,
-            repeated_upright=repeated_upright,
+            repeated_upright=repeated_upright, first_upright=first_upright,
         )
         for height in heights
     ]
     if two_lean_sizes:
+        def fit(repeat_near, repeat_far):
+            models, report = fit_two_lean_sizes(levels, setup, far, repeat_levels, repeat_near, repeat_far)
+            can_continue = correction_can_still_pass(report)
+            if first_upright is not None:
+                first_model, first_mapping, first_error = None, None, None
+                try:
+                    first_models, first_check = fit_two_lean_sizes(
+                        [first_upright[height] for height in heights], setup, far,
+                        [first_upright[f"repeat_{height}"] for height in heights],
+                        repeat_near, repeat_far,
+                    )
+                except ValueError as exc:
+                    first_error = str(exc)
+                else:
+                    selected = first_check["selected"]
+                    first_model = first_models[selected]
+                    first_mapping = TWO_LEAN_SIZES_LEVELS[tuple(first_models).index(selected)]
+                    can_continue |= correction_can_still_pass(first_check)
+                chosen = report["selected"]
+                report["repeated_upright_mapping"] = TWO_LEAN_SIZES_LEVELS[tuple(models).index(chosen)]
+                report["first_upright"] = {
+                    "mapping": first_mapping,
+                    "calibration": asdict(first_model) if first_model is not None else None,
+                    "setup_error": first_error,
+                }
+                models["first_upright"] = first_model
+                models["repeated_upright"] = models[chosen]
+            return models, {**report, "capture_order": "lean_then_level"}, can_continue
+
         if stop_failed_repeat:
             repeat_far = sweep("repeat_far", larger=True)
-            models, report = fit_two_lean_sizes(levels, setup, far, repeat_levels, None, repeat_far)
-            if not correction_can_still_pass(report):
+            models, report, can_continue = fit(None, repeat_far)
+            if not can_continue:
                 print("The larger repeat ruled out all corrections. Using direct tilt.")
-                return models, {**report, "capture_order": "lean_then_level"}
+                return models, report
             repeat_near = sweep("repeat_near")
         else:
             repeat_near = sweep("repeat_near")
             repeat_far = sweep("repeat_far", larger=True)
-        models, report = fit_two_lean_sizes(levels, setup, far, repeat_levels, repeat_near, repeat_far)
-        return models, {**report, "capture_order": "lean_then_level"}
+        models, report, _ = fit(repeat_near, repeat_far)
+        return models, report
     return fit_balanced_posture(levels, setup, repeat_levels, sweep("repeat"))
 
 
@@ -838,6 +875,7 @@ def main(args):
     levels, windows = [], {}
     quiet_windows = {} if args.quieter_anchor_window else None
     repeated_upright = {} if args.repeat_upright_anchors else None
+    first_upright = {} if mode == UPRIGHT_COMPARISON_MODE else None
     try:
         print(f"LSL output ready: {OUTLET_NAME}.")
         if comparison_outlet is not None:
@@ -882,21 +920,23 @@ def main(args):
                 quiet_windows=quiet_windows,
                 repeat_shifted=args.repeat_shifted_anchors,
                 repeated_upright=repeated_upright,
+                first_upright=first_upright,
             )
             levels.append(readings)
         comparison = summary = None
         if mode in POSTURE_SETUP_MODES:
             models, summary = capture_balanced_posture(
                 inlet, pylsl.local_clock, args.anchor_s, windows, levels,
-                two_lean_sizes=(mode == TWO_LEAN_SIZES_MODE),
+                two_lean_sizes=mode in TWO_LEAN_MODES,
                 stop_failed_repeat=args.stop_failed_repeat,
                 quiet_windows=quiet_windows,
                 repeat_shifted=args.repeat_shifted_anchors,
                 repeated_upright=repeated_upright,
+                first_upright=first_upright,
             )
             channels = COMPARISON_MODES[mode]
             labels = dict(zip(models, channels, strict=True))
-            default_mapping = labels[summary["selected"]]
+            default_mapping = channels[-1] if mode == UPRIGHT_COMPARISON_MODE else labels[summary["selected"]]
             summary["comparison_channels"] = list(channels)
             if summary.get("table_setup_error"):
                 print(f"Two-lean-size mapping unavailable. {summary['table_setup_error']}")
@@ -1302,6 +1342,11 @@ def arguments(argv=None):
         action="store_true",
         help="take three independent captures for each upright fitting and qualification mark",
     )
+    cli.add_argument(
+        "--compare-upright-anchors",
+        action="store_true",
+        help="record first-attempt and repeated upright setups on the same Polar output ticks",
+    )
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
@@ -1318,6 +1363,11 @@ def arguments(argv=None):
         help="choose which of the paired readouts appears in the live display",
     )
     args = cli.parse_args(argv)
+    if args.compare_upright_anchors:
+        if args.comparison_mode != TWO_LEAN_SIZES_MODE:
+            cli.error("--compare-upright-anchors requires --two-lean-sizes-setup")
+        args.comparison_mode = UPRIGHT_COMPARISON_MODE
+        args.repeat_upright_anchors = True
     if args.osc_acc_address is not None:
         if args.osc_acc_rate is None or args.comparison_mode not in (None, *POSTURE_SETUP_MODES, *OSC_MODES):
             cli.error(
@@ -1353,7 +1403,7 @@ def arguments(argv=None):
             "--rotor-sensor-calibration requires --rotor-axis-setup and OSC packets"
         )
     requested = args.feedback_mapping
-    if args.stop_failed_repeat and (args.comparison_mode != TWO_LEAN_SIZES_MODE or requested != "setup-choice"):
+    if args.stop_failed_repeat and (args.comparison_mode not in TWO_LEAN_MODES or requested != "setup-choice"):
         cli.error("--stop-failed-repeat needs --two-lean-sizes-setup and automatic feedback selection")
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())
     if requested != "setup-choice" and requested not in allowed:
@@ -1376,12 +1426,12 @@ def arguments(argv=None):
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:
         cli.error("--anchor-s must be positive")
     if args.quieter_anchor_window and (
-        args.comparison_mode != TWO_LEAN_SIZES_MODE or args.anchor_s <= QUIET_ANCHOR_WINDOW_S
+        args.comparison_mode not in TWO_LEAN_MODES or args.anchor_s <= QUIET_ANCHOR_WINDOW_S
     ):
         cli.error("--quieter-anchor-window requires --two-lean-sizes-setup and --anchor-s above 1 second")
     if args.repeat_shifted_anchors and not args.quieter_anchor_window:
         cli.error("--repeat-shifted-anchors requires --quieter-anchor-window")
-    if args.repeat_upright_anchors and args.comparison_mode != TWO_LEAN_SIZES_MODE:
+    if args.repeat_upright_anchors and args.comparison_mode not in TWO_LEAN_MODES:
         cli.error("--repeat-upright-anchors requires --two-lean-sizes-setup")
     if (
         not np.isfinite(args.min_anchor_gap_deg)

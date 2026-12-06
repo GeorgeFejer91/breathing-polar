@@ -8454,6 +8454,47 @@ attempt selection. Airflow verifies the holds. Record the setup conditions
 so an offset repeated across attempts can be distinguished from isolated
 shifts.
 
+#### Compare first-attempt and repeated setups in one wearer take
+
+Use `--compare-upright-anchors` with `--two-lean-sizes-setup`. It runs
+the same three attempts per upright mark and uses the same lean captures
+for both fits. One fit uses the first attempt at each upright level. The
+other uses the most consistent attempt. Each qualifies its own mapping
+with its matching upright attempts from the independent repeat sweep.
+The [quieter-window](#fit-from-the-quieter-part-of-a-calibration-mark) and
+[tilt-shift recheck](#repeat-a-calibration-mark-after-a-detected-tilt-shift)
+options, when enabled, apply to both fits.
+
+```powershell
+python analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 100 --two-lean-sizes-setup --compare-upright-anchors --quieter-anchor-window --record-raw-osc --csv .for-ai-local/session-polar.csv
+```
+
+By default the display uses `polar_posture_repeated_upright`.
+Use `--feedback-mapping polar_posture_first_upright` in a take assigned
+to the first-attempt setup. If that fit fails, its comparison channel is
+blank and the setup JSON records the error. A take assigned to display
+that mapping requires a usable fit.
+
+Record `respyra_polar_comparison` and preserve the setup JSON. The
+exporter verifies both estimates on the original feedback ticks. Use
+[separate Vernier reference marks](#prepare-a-wearer-control-xdf-for-scoring)
+so both estimates are scored against the same fixed belt scale. The
+wearer scorer reports waveform agreement, depth changes and holds for
+both. On holds with enough shared samples, a negative
+`repeated_minus_first_upright_hold_mae` means the repeated setup stayed
+closer to the belt. The same-take comparison measures how the two
+readouts respond to the same breathing. To compare how the wearer
+controls each display, preassign the displayed mapping across takes and
+counterbalance the order.
+
+A native OSC loopback sent 66 simulated setup marks with a known angle
+offset in the first upright fitting attempts. Both fits selected the
+posture table. Over 40 shared ticks per four-second hold, the first
+setup reported medians of 1.060 and −0.660 and the repeated setup
+reported 1.380 and −0.340, the imposed high and low levels. A generated
+XDF separately exercised synchronized export and the signed hold-error
+comparison.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

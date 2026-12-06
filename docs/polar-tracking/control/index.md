@@ -3050,6 +3050,26 @@ capture choices and sustained four-second holds at **1.380** and
 
 [Setup procedure and reproducible benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-repeating-just-the-upright-calibration-marks)
 
+### How can we compare the two calibrations in one recording?
+
+With `--compare-upright-anchors`, the tracker runs two separate fits from
+the same setup. One uses the first upright attempt at each level. The
+other uses the most consistent attempt. Both use the same lean captures
+and produce a level from the same Polar samples at each tick.
+
+Record both estimates alongside Vernier and airflow. The scorer compares
+waveforms, changes in depth, and held levels against the same independent
+belt scale. A separate set of takes with each estimate driving the
+display is needed to compare how easily wearers can control the two
+versions.
+
+In a software loopback with an angle offset in the first captures, the
+first fit read **1.060** and **−0.660** on two four-second holds. The
+repeated fit recovered the imposed **1.380** and **−0.340** levels on the
+same ticks.
+
+[Same-recording calibration instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-first-attempt-and-repeated-setups-in-one-wearer-take)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

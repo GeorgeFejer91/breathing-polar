@@ -39,7 +39,9 @@ from polar_voluntary_tracker import (
     OUTLET_LABELS,
     PACKET_MODES,
     POSTURE_SETUP_MODES,
-    TWO_LEAN_SIZES_MODE,
+    TWO_LEAN_MODES,
+    TWO_LEAN_SIZES_LEVELS,
+    UPRIGHT_COMPARISON_MODE,
 )
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
@@ -228,6 +230,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             "packet_short",
             "packet_averages",
             "packet_hold",
+            UPRIGHT_COMPARISON_MODE,
         )
         or "comparison_channels" in setup
     )
@@ -262,7 +265,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         )
     posture_availability = {}
     if mode in POSTURE_SETUP_MODES:
-        fitted = ("depth", "table") if mode == TWO_LEAN_SIZES_MODE else ("depth",)
+        fitted = ("depth", "table") if mode in TWO_LEAN_MODES else ("depth",)
         for index, name in enumerate(fitted, start=2):
             available = setup.get(f"{name}_calibration") is not None
             if (chosen == labels[index] and not available) or not np.array_equal(
@@ -270,6 +273,31 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             ):
                 raise ValueError(f"Posture comparison disagrees with its {name} calibration")
             posture_availability[f"{name}_correction_available"] = available
+    if mode == UPRIGHT_COMPARISON_MODE:
+        first = setup.get("first_upright")
+        if not isinstance(first, dict):
+            raise ValueError("Missing first upright calibration in the comparison setup")
+        first_available = isinstance(first.get("calibration"), dict)
+        first_mapping = first.get("mapping")
+        repeated_mapping = setup.get("repeated_upright_mapping")
+        valid_mapping = first_mapping in TWO_LEAN_SIZES_LEVELS if first_available else first_mapping is None
+        if (
+            not valid_mapping
+            or (chosen == labels[-2] and not first_available)
+            or not np.array_equal(np.isfinite(peer[:, -2]), expected & first_available)
+        ):
+            raise ValueError("First upright feedback disagrees with its recorded calibration")
+        if (
+            repeated_mapping not in TWO_LEAN_SIZES_LEVELS
+            or not np.array_equal(np.isfinite(peer[:, -1]), expected)
+            or not np.array_equal(peer[:, labels.index(repeated_mapping)], peer[:, -1], equal_nan=True)
+        ):
+            raise ValueError("Repeated upright feedback disagrees with its recorded mapping")
+        posture_availability.update(
+            first_upright_available=first_available,
+            first_upright_mapping=first_mapping,
+            repeated_upright_mapping=repeated_mapping,
+        )
     if mode in ("vibration", POSTURE_MODE, *POSE_STEP_MODES) and np.any(
         np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])
     ):

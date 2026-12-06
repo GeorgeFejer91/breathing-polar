@@ -19,7 +19,11 @@ from polar_paired_readout import ROTOR_COMPARISON_SOURCES
 from polar_pose_step import POSE_MIDPOINT_MODE, POSE_STEP_MODES, POSE_STEP_SIDE
 from polar_posture_correction import POSTURE_MODE, check_posture_levels
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
-from polar_voluntary_tracker import COMPARISON_MODES, PACKET_MODES
+from polar_voluntary_tracker import (
+    COMPARISON_MODES,
+    PACKET_MODES,
+    UPRIGHT_COMPARISON_MODE,
+)
 from respiratory_turns import ordered_pairs
 from scipy.signal import find_peaks
 from waveform_agreement import wave_metrics
@@ -1214,6 +1218,7 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                     key = {
                         "packet_averages": "packet_60ms_minus_30ms_mae",
                         "packet_hold": "packet_120ms_minus_60ms_mae",
+                        UPRIGHT_COMPARISON_MODE: "repeated_minus_first_upright_hold_mae",
                     }.get(mode, f"{mode}_corrected_minus_direct_mae")
                     detail[key] = float(
                         np.mean(

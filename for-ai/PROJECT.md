@@ -299,8 +299,10 @@ Preserve usable display headroom separately from the signal representation.
   wrong upright offset persisted across all attempts, it rose from 0.574
   to 1.463. The live tracker now offers this setup with
   `--repeat-upright-anchors` and logs the attempts and six selected
-  intervals. Compare supported upright capture with the standard two-size
-  setup using separate Vernier reference marks in the wearer recording.
+  intervals. The [same-take comparison](../analysis/README.md#compare-first-attempt-and-repeated-setups-in-one-wearer-take)
+  records both complete setups on the same Polar ticks and scores them
+  against the same Vernier scale. Counterbalance which mapping drives
+  the display across wearer takes to evaluate voluntary control.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

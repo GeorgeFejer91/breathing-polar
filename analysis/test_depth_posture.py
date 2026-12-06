@@ -17,6 +17,7 @@ from polar_packet_readout import Packet
 from polar_voluntary_tracker import (
     BALANCED_POSTURE_MODE,
     TWO_LEAN_SIZES_MODE,
+    UPRIGHT_COMPARISON_MODE,
     CausalReadout,
     ThreeLevelCalibration,
     anchor_tilt_shift,
@@ -348,6 +349,49 @@ class DepthDependentPostureTests(unittest.TestCase):
         self.assertLess(windows["high"][1], windows["repeat_low"][0])
         self.assertIn("breathe normally", prompt.call_args_list[1].args[0])
         self.assertTrue(report["repeat_upright_separated"])
+
+    def test_upright_comparison_uses_first_marks_in_a_separate_fit(self):
+        args = arguments(["--stream", "Polar", "--two-lean-sizes-setup", "--compare-upright-anchors",
+                          "--feedback-mapping", "polar_posture_first_upright", "--csv", "polar.csv"])
+        self.assertEqual(args.comparison_mode, UPRIGHT_COMPARISON_MODE)
+        self.assertTrue(args.repeat_upright_anchors)
+        with patch("sys.stderr"), self.assertRaises(SystemExit):
+            arguments(["--stream", "Polar", "--compare-upright-anchors", "--csv", "polar.csv"])
+
+        slopes = (0.18, 0.48, 0.23)
+        near, far, repeat_near, repeat_far = (
+            posture_sweep(slopes, scale) for scale in (1, 2.2, 0.82, 1.82)
+        )
+        stages = [group_lean_marks(stage) for stage in (near, far, repeat_near, repeat_far)]
+        first_repeat = self.levels
+        repeat = [
+            row for i, level in enumerate(first_repeat) for row in (level, self.levels[i], self.levels[i])
+        ]
+        rows = [*stages[0], *stages[1], *repeat, *stages[2], *stages[3]]
+        marked = [(values, (i * 3, i * 3 + 1)) for i, values in enumerate(rows)]
+        for invalid in (False, True):
+            with self.subTest(invalid=invalid):
+                first_fit = (
+                    [captures(0, 0)] * 3 if invalid
+                    else [captures(level + .016, 0) for level in (-.05, 0, .05)]
+                )
+                first_upright = dict(zip(("low", "middle", "high"), first_fit, strict=True))
+                with patch("builtins.input"), patch("polar_voluntary_tracker.capture_anchor", side_effect=marked):
+                    models, report = capture_balanced_posture(
+                        None, None, 1.5, {}, self.levels, two_lean_sizes=True, repeated_upright={},
+                        first_upright=first_upright,
+                    )
+                self.assertEqual(report["selected"], "two_lean_sizes")
+                if invalid:
+                    self.assertIsNone(models["first_upright"])
+                    self.assertIsNone(report["first_upright"]["calibration"])
+                    self.assertTrue(report["first_upright"]["setup_error"])
+                else:
+                    original, expected = fit_two_lean_sizes(
+                        first_fit, near, far, first_repeat, repeat_near, repeat_far
+                    )
+                    self.assertEqual(models["first_upright"], original[expected["selected"]])
+                    self.assertNotEqual(models["first_upright"], models[report["selected"]])
 
     def test_short_repeat_skips_smaller_leans_only_after_all_corrections_fail(self):
         slopes = (0.18, 0.48, 0.23)
