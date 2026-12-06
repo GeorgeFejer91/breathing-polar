@@ -10769,6 +10769,64 @@ step versions and the fixed projection passed that single window.
 The archive records ordinary seated movement and has no labels for
 deliberate sideways shifts during a breath hold.
 
+### Compare separate gains for shifts to either side
+
+```powershell
+uv run analysis/benchmark_asymmetric_pose.py
+```
+
+Keep the existing 10 Hz Polar tilt and sideways coordinates, gain,
+and completed rest marks. From the first uncued Polar baseline,
+form complete one-second means in successive 30-second groups.
+Split sideways displacement at the median position of that rest.
+Fit observed breathing-axis tilt on the two signed parts of the
+sideways displacement, removing each group's means before fitting.
+Shrink both slopes toward the original symmetric estimate with a
+ridge penalty of 0.05, and compare penalties of 0.03 and 0.30 on
+their difference. Scale both penalties by the design trace. Limit each fitted
+coefficient to ±3 height spans per sideways span. The curve is
+continuous at the resting position and its outer segments stay linear.
+
+Use the existing two stable 0.8-second windows, the 0.3-second
+separation, and the 0.90-sideways-span step threshold. Compare keeping
+the original detector with predicting the height change between the
+two sideways medians using the new curve. Both retain the rule that
+the observed height step must be 50–150% of the prediction. Apply
+half or all of the predicted height difference between the last
+confirmed pose and the completed rest mark. Keep that correction
+until the next accepted step. At a fixed sideways position the
+output responds one-for-one to a change in measured breath height.
+The output uses no belt values, rhythm model, or display bounds.
+
+Apply the existing selection criteria to 20 chronologically earlier
+trials. Score the 24 reserved trials on their original Vernier
+timestamps. The two slopes from the lower-penalty fit were
+0.391/0.542 for one pilot and −0.077/−0.095 for the other.
+
+| Polar readout | Signed r | PLV | Peak / trough MAE | Median quiet MAE | Recovered uncued pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected tilt | 0.7777 | 0.933 | 0.367 / 0.323 | 0.470 | 2 / 65 |
+| Existing symmetric half correction | 0.7850 | 0.932 | 0.353 / 0.307 | 0.350 | 1 / 65 |
+| Direction-specific detector and full correction, selected earlier | 0.7806 | 0.925 | 0.372 / 0.309 | 0.563 | 2 / 65 |
+| Direction-specific detector and half correction, highest reserved r | 0.7863 | 0.932 | 0.354 / 0.303 | 0.350 | 2 / 65 |
+
+Across all eight variants, zero of 12 later low, quiet windows passed
+both the height and steadiness checks. No paced trial passed the
+combined height-at-turn and excursion checks. The best reserved
+correlation was exploratory. Retain the current symmetric half
+correction for the paired wearer test.
+
+In the known-input simulation, a sideways shift added 0.8 height spans
+per positive sideways span and 0.3 per negative span. The
+development-selected version detected both shifts and reduced the
+settled mean absolute height error from 0.595 to 0.123 spans.
+It preserved separate +0.06 and −0.06 changes at fixed posture, with
+zero movement during the scored settled seconds. Assigning the same
+observed heights entirely to a deliberate breath instead would make
+that correction remove 0.766 spans on average in those same seconds.
+The [paired posture and depth check](../preregistration/respyra-h10-validation.md#matched-posture-and-depth-check)
+uses independent evidence to distinguish these two cases.
+
 ### Check the single-tick sideways correction against the replay
 
 ```powershell

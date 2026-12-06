@@ -482,6 +482,12 @@ Preserve usable display headroom separately from the signal representation.
   r ≥ 0.90 through 600 ms paced and 400 ms uncued. Even per-trial
   retrospective shifts gave r = 0.828 for the measured Polar signal.
   Check capture, screen timing and held height together on the physical mount.
+- [x] [Check direction-specific sideways corrections](../analysis/README.md#compare-separate-gains-for-shifts-to-either-side).
+  The earlier-selected variant gave reserved r = 0.781 and quiet height
+  MAE 0.563 spans, compared with 0.785 and 0.350 for the symmetric half
+  correction. It preserved both simulated 0.06-span changes at fixed
+  posture. Use the existing symmetric comparator in the paired
+  posture and depth recording.
 - [x] Compare [direct and timing-adjusted feedback live](../analysis/README.md#compare-packet-timing-during-live-tracking) using Polar Stream Mini OSC notifications, a shared three-level setup and paired emissions. Software loopbacks verified four-second over-range holds and dropout.
 - [x] [Compare repeated attempts at the same cue](../analysis/README.md#does-polar-follow-differences-between-two-attempts-at-the-same-cue). Magnitude correction gave difference r = 0.196 and gain = 0.214 in 12 pairs. Training on the other wearer gave r = 0.087. [Live reversal detection](../docs/polar-tracking/control/index.md#can-a-live-detector-confirm-a-turn) recovered 9/21 depth changes with packet history and produced 434 extra turns in six uncued breaks. Matched timing recovered [4/79 spontaneous changes in breath duration](../docs/polar-tracking/control/index.md#did-polar-follow-changes-in-breathing-pace-without-a-cue) using independently marked complete cycles.
 - [x] [Plot both final three-minute baselines](../analysis/README.md#three-minute-relaxation-baselines) with the previously frozen fast settings. Vernier r was 0.570 and 0.630 and mean level error was +0.927 and +0.105 setup units.

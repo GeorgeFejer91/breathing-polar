@@ -5073,6 +5073,32 @@ verifies when the operator reset the resting position. It still needs
 to be tested with wearers who can see and control the Polar feedback.
 [Live tracker and recording instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-the-detected-sideways-half-correction-live)
 
+### Does a sideways shift need a different correction in each direction?
+
+**Plain language.** We let the Polar estimate learn a different
+height correction for shifts to either side of the resting position.
+That helped when the simulated shift was known. In the real
+recordings, the version selected on earlier trials reached
+**r = 0.781** against Vernier versus **0.785** for the existing
+half correction. Typical quiet height error rose from **0.350 to
+0.563 setup spans**.
+
+**Technical calculation.** Fit a continuous, two-slope relationship
+between sideways position and apparent breath height using the first
+Polar-only rest. At 10 Hz, apply half or all of the predicted error
+between the rest mark and the last confirmed sideways pose. Only
+change the correction when a step is confirmed. Across the 24
+reserved trials, the largest signed r in the eight new variants
+was **0.786**, and all passed **0 of 12** later quiet-window checks.
+The selected version recovered **2 of 65** uncued pace changes,
+compared with **1 of 65** for the symmetric half correction. In
+simulation it detected both shifts, held a steady level, and
+preserved +0.06 and −0.06 span changes at fixed posture. Independent
+posture and airflow measurements are needed to identify the cause
+when a deliberate breath and a lean produce the same Polar readings.
+
+**Sources.** [Reproduce the directional correction and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-separate-gains-for-shifts-to-either-side) · [Paired posture and depth protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#matched-posture-and-depth-check)
+
 ### Can the timing of a lean protect the breath signal?
 
 The sideways correction can also check whether the two Polar axes
