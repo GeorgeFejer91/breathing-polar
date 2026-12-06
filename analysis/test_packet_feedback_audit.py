@@ -277,7 +277,10 @@ class PacketFeedbackAuditTests(unittest.TestCase):
         comparison = fixture_packet_comparison(
             streams, setup, emitted, level, 0.001, np.copy, setup_path=setup_path
         )["packet_comparison"]
-        self.assertEqual(set(comparison["alternatives"]), {"polar_packet_short"})
+        self.assertEqual(
+            set(comparison["alternatives"]),
+            {"polar_packet_short", "polar_packet_mean_120ms", "polar_packet_mean_full"},
+        )
         self.assertEqual(comparison["exact_replay"]["terminal_finite_ticks"], 3)
 
     def test_export_and_bench_audit_the_live_120_ms_selection(self):
@@ -302,7 +305,7 @@ class PacketFeedbackAuditTests(unittest.TestCase):
         )["packet_comparison"]
         self.assertEqual(
             set(comparison["alternatives"]),
-            {"polar_packet_short", "polar_packet_mean_60ms"},
+            {"polar_packet_short", "polar_packet_mean_60ms", "polar_packet_mean_full"},
         )
         self.assertEqual(comparison["exact_replay"]["hold_finite_ticks"], 3)
 
@@ -322,6 +325,37 @@ class PacketFeedbackAuditTests(unittest.TestCase):
         np.testing.assert_allclose(replay, [np.nan, before, before, after, np.nan])
         self.assertNotEqual(replay[3], self.peers[3, 2])
         self.assertEqual(report["exact_replay"]["verified_ticks"], len(self.ticks))
+        self.assertEqual(report["exact_replay"]["consumed_packet_sample_counts"], [36])
+        for label, count in (
+            ("polar_packet_mean_120ms", 24),
+            ("polar_packet_mean_full", 36),
+        ):
+            before, after = (
+                self.calibration.level(packet.xyz_mg[-count:].mean(axis=0, dtype=float))
+                for _, packet in self.raw[1:]
+            )
+            np.testing.assert_allclose(
+                report["alternatives"][label], [np.nan, before, before, after, np.nan]
+            )
+        self.assertNotEqual(
+            report["alternatives"]["polar_packet_mean_120ms"][3],
+            report["alternatives"]["polar_packet_mean_full"][3],
+        )
+        matched = report["matched_average_scores"]
+        self.assertEqual(matched["shared_finite_ticks"], 3)
+        self.assertEqual(
+            set(matched["methods"]),
+            {
+                "polar_packet_short",
+                "polar_packet_mean_60ms",
+                "polar_packet_mean_120ms",
+                "polar_packet_mean_full",
+            },
+        )
+        for label in ("polar_packet_mean_120ms", "polar_packet_mean_full"):
+            np.testing.assert_array_equal(
+                matched["methods"][label], report["alternatives"][label]
+            )
 
         payload = self.journal.read_bytes()
         self.journal.write_bytes(payload.replace(b",1.39", b",1.37"))
@@ -329,3 +363,40 @@ class PacketFeedbackAuditTests(unittest.TestCase):
             fixture_packet_comparison(
                 streams, setup, emitted, level, 0.001, np.copy, setup_path=setup_path
             )
+
+    def test_full_packet_uses_its_actual_length_and_does_not_span_a_gap(self):
+        full = PacketReadout(self.calibration, 100, lead=False, whole_packet=True)
+        terminal = PacketReadout(
+            self.calibration, 100, lead=False, terminal_average_s=0.12
+        )
+        first = Packet(1_000_000_000, 1.0, self.axes(0.1))
+        short = Packet(1_050_000_000, 1.05, self.axes(0.4)[:5])
+        for reader in (full, terminal):
+            reader.observe_packet(first)
+            self.assertIsNone(reader.step(1.0))
+            reader.observe_packet(short)
+        self.assertAlmostEqual(
+            full.step(1.05), self.calibration.level(short.xyz_mg.mean(axis=0))
+        )
+        self.assertIsNone(terminal.step(1.05))
+        self.assertIsNone(full.step(1.9))
+
+    def test_matched_bench_scores_exclude_ticks_with_an_unavailable_average(self):
+        first = self.raw[0][1].sensor_ns
+        for i, count, elapsed in ((1, 18, 90_000_000), (2, 36, 270_000_000)):
+            sequence, packet = self.raw[i]
+            changed = Packet(first + elapsed, packet.received_s, packet.xyz_mg[-count:])
+            self.raw[i] = sequence, changed
+            self.rows[i] = changed.received_s, changed.sensor_ns, count, self.rows[i][3]
+        self.polar, self.peers = self.capture_levels()
+        xdf, setup_path, _, _ = self.write_recording()
+        setup = json.loads(setup_path.read_bytes())
+        streams = load_fixture_streams(xdf, setup)
+        emitted, level, _, _, _ = fixture_emissions(streams, setup_path, 0.001)
+        report = fixture_packet_comparison(
+            streams, setup, emitted, level, 0.001, np.copy, setup_path=setup_path
+        )["packet_comparison"]
+        full = "polar_packet_mean_full"
+        self.assertTrue(np.isfinite(report["alternatives"][full][1]))
+        self.assertTrue(np.isnan(report["matched_average_scores"]["methods"][full][1]))
+        self.assertEqual(report["matched_average_scores"]["shared_finite_ticks"], 1)

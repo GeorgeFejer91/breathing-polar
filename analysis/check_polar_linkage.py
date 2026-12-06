@@ -17,7 +17,7 @@ from export_wearer_control import (
     recorded_raw_acc,
     recorded_stream,
 )
-from packet_feedback_audit import UNCORRECTED_PAIRED_SOURCE, audit_packet_feedback
+from packet_feedback_audit import UNCORRECTED_PAIRED_SOURCE, audit_packet_averages
 from polar_acc_capture import RAW_ACC_TYPE
 from polar_packet_readout import DIRECT_PACKET_MODES, HOLD_AVERAGE_S, TERMINAL_AVERAGE_S
 from polar_voluntary_tracker import (
@@ -34,6 +34,7 @@ from score_wearer_control import hold
 
 EDGE_S = 0.5
 HOLD_S = 4.0
+FULL_PACKET_AVERAGE = "polar_packet_mean_full"
 
 
 def level_to_mm(level, anchors):
@@ -342,7 +343,14 @@ def fixture_packet_comparison(
         receipts, decoded, capture = recorded_raw_acc(streams, setup, tolerance)
         check_osc_receipts(readings, clock, emitted, receipts, tolerance)
         sample_rate = setup["sample_rate_hz"]
-        replay, terminal = audit_packet_feedback(
+        terminal_label = PACKET_AVERAGE_LEVELS[1]
+        hold_label = PACKET_HOLD_LEVELS[-1]
+        durations = {
+            terminal_label: TERMINAL_AVERAGE_S,
+            hold_label: HOLD_AVERAGE_S,
+            FULL_PACKET_AVERAGE: None,
+        }
+        replay, averages = audit_packet_averages(
             readings,
             peer,
             decoded,
@@ -351,25 +359,46 @@ def fixture_packet_comparison(
             sample_rate,
             labels.index(comparison["feedback_mapping"]),
             mode=mode,
-            terminal_average_s=TERMINAL_AVERAGE_S if mode == "packet_short" else None,
+            averages={
+                name: width for name, width in durations.items() if name not in labels
+            },
         )
-        terminal_label = PACKET_AVERAGE_LEVELS[1]
-        if terminal is None:
-            terminal = peer[:, labels.index(terminal_label)]
-        else:
-            branches[terminal_label] = terminal
+        branches.update(averages)
+        terminal = (
+            averages[terminal_label]
+            if terminal_label in averages
+            else peer[:, labels.index(terminal_label)]
+        )
+        hold = (
+            averages[hold_label]
+            if hold_label in averages
+            else peer[:, labels.index(hold_label)]
+        )
+        direct = {
+            PACKET_AVERAGE_LEVELS[0]: peer[:, labels.index(PACKET_AVERAGE_LEVELS[0])],
+            terminal_label: terminal,
+            hold_label: hold,
+            FULL_PACKET_AVERAGE: averages[FULL_PACKET_AVERAGE],
+        }
+        matched = np.isfinite(np.column_stack(list(direct.values()))).all(axis=1)
+        comparison["matched_average_scores"] = {
+            "shared_finite_ticks": int(matched.sum()),
+            "methods": {
+                name: score(np.where(matched, branch, np.nan))
+                for name, branch in direct.items()
+            },
+        }
         comparison["exact_replay"] = {
             **replay,
             "raw_osc_source_id": capture["source_id"],
             "terminal_average_samples": max(1, round(TERMINAL_AVERAGE_S * sample_rate)),
             "terminal_finite_ticks": int(np.isfinite(terminal).sum()),
+            "hold_average_samples": max(1, round(HOLD_AVERAGE_S * sample_rate)),
+            "hold_finite_ticks": int(np.isfinite(hold).sum()),
+            "full_packet_finite_ticks": int(
+                np.isfinite(averages[FULL_PACKET_AVERAGE]).sum()
+            ),
         }
-        if mode == "packet_hold":
-            hold = peer[:, labels.index(PACKET_HOLD_LEVELS[-1])]
-            comparison["exact_replay"].update(
-                hold_average_samples=max(1, round(HOLD_AVERAGE_S * sample_rate)),
-                hold_finite_ticks=int(np.isfinite(hold).sum()),
-            )
     return {
         "packet_comparison": {
             **comparison,

@@ -632,6 +632,13 @@ Preserve usable display headroom separately from the signal representation.
   46/144 with 0.050 mm. A 0.320 mm command with 0.050 mm play passed
   131/144. Measure tape and drum travel separately using the
   [paired bench test](../experiment/polar-linkage-bench/README.md#measure-small-reversals-before-changing-the-readout).
+- [x] [Compare all four packet averages on the same valid fixture ticks](../analysis/README.md#score-the-single-input-back-strap).
+  The raw XDF replay recovered the recorded branch on all 1,010 ticks.
+  The 30 ms, 60 ms, 120 ms, and whole-packet readouts shared 931 valid
+  ticks and the same 1.23 s dropout. In the generated low hold, the
+  first-second error rose from 0.039 to 0.082 mm from the shortest to
+  the whole-packet average. Use the same comparison on the recorded
+  tape and drum gauges before selecting an average for wearer testing.
 - [x] [Prepare the equal-weight 2:1 bench configuration](../experiment/polar-linkage-bench/README.md#set-up-equal-chest-and-waist-input-at-21). Both capstans reuse the existing 36 mm mesh. A generated five-gauge XDF verified 18 reversals and eight four-second holds at the chosen outer positions. A deliberately uneven synthetic pair produced spurious movement in all six fixed-sum controls. Run both capstan configurations on the physical gauges before the wearer-directed Vernier and airflow recording.
 - [x] [Model direct strap-tension input to a Polar rotor](../analysis/README.md#replay-recorded-strap-tension-through-a-polar-rotor). The virtual 0.6 N/mm spring at 200 Hz gave r = 0.984 when the archived force drove the fixture. The same setup recovered 93% of both 0.20 N reversals at 0.03 mm play and reversed the low step after an imposed two-degree support tilt. The [known-load XDF scorer](../experiment/polar-linkage-bench/README.md#bench-test-strap-tension-with-a-return-spring) passed both steps in a generated recording. Add actual dead travel and stationary-load support controls to the physical qualification before using this input in the wearer comparison.
 - [x] [Stress-test tension reversals with recorded torso motion](../analysis/README.md#check-tension-reversals-during-recorded-torso-motion). The stand passed 223/223 pairs at both imposed loads. At 19 N the balanced 50 mm pivot passed 213/223, falling to 139/223 at 5 μm of effective cable imbalance. At 2.5 μm with earlier-selected damping, it passed 198/223. Use the fixed stand as the laboratory comparator and measure the cable reaction at both loads before relying on a mobile support.

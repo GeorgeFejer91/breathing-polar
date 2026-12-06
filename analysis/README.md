@@ -5131,21 +5131,36 @@ also record `--record-raw-osc` and retain the matching `.packets.csv`
 beside the setup JSON. The same scoring command checks that the original
 four readouts, their availability, and receipt times can be reproduced
 from the batches actually used at each inference tick. It then scores
-`polar_packet_mean_60ms` under `packet_comparison.alternatives`. Average
-XYZ over the last 60 ms from each confirmed packet, use the same frozen
-tilt map, and retain the result until another packet is processed or the
-last one becomes stale. A packet with too few samples leaves that output
-missing. Compare it with `polar_packet_short`, which is the main result
-if it drove the display. `packet_comparison.exact_replay` gives the audit
-and the 60 ms coverage, including the number of samples in its window.
+the 60 ms, 120 ms, and whole-packet averages when they were absent
+from the live comparison. Average XYZ from each confirmed packet,
+use the frozen tilt map, and retain the result until another packet
+is processed or the last one becomes stale. For a fixed-duration
+average, a packet with too few samples leaves that output missing.
+The whole-packet average uses the actual number of received samples.
+`packet_comparison.exact_replay` gives the audit, packet sizes, and
+the finite tick count for each reconstructed average.
+`packet_comparison.matched_average_scores` compares the 30 ms, 60 ms,
+120 ms, and whole-packet methods on the ticks where all four can
+produce a reading. The report still scores the displayed feedback
+and each individual alternative on its own coverage. The same
+comparison is available in the paired reversal and support tilt scorers.
 
 On a generated 200 Hz, 3:2 loopback fixture the audit reproduced all
-1,010 ticks with zero difference. Both direct averages were finite at
-931 ticks. Both matched the simulated high and low levels within
-0.001 mm in the last second of each hold. At the high hold's first
-second, the 95th-percentile absolute error was 0.024 mm with 30 ms and
-0.032 mm with 60 ms. At the low hold it was 0.039 and 0.047 mm.
-Both methods preserved the same 1.23 s gap in gauge comparison coverage.
+1,010 ticks with zero difference. All four averages were finite at
+the same 931 ticks. Full packets held 34, 36, or 38 samples, equivalent
+to 170–190 ms at 200 Hz. All four matched the simulated high and low
+levels within 0.001 mm in the last second of each hold and preserved
+the same 1.23 s gap in gauge comparison coverage. The synthetic
+rehearsal shows the delay cost of longer averaging when entering a
+hold. Use a physical fixed-length control to measure its benefit when
+vibration and mechanical play are present.
+
+| Direct readout | Moving waveform RMSE | First-second high hold error, p95 | First-second low hold error, p95 |
+| --- | ---: | ---: | ---: |
+| 30 ms | 0.038 mm | 0.024 mm | 0.039 mm |
+| 60 ms | 0.042 mm | 0.032 mm | 0.047 mm |
+| 120 ms | 0.051 mm | 0.048 mm | 0.065 mm |
+| Whole packet | 0.059 mm | 0.066 mm | 0.082 mm |
 
 The synthetic XDF loopback reported 0.24 mm expected travel, 0.14 mm
 carriage travel and 0.12 mm Polar-equivalent travel for all six reversals.

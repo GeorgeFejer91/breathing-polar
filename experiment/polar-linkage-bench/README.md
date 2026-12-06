@@ -719,8 +719,8 @@ uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-
 Add `respyra_polar_comparison` and `respyra_polar_raw_acc` to LabRecorder
 and keep `back-polar.setup.json` and `back-polar.packets.csv` with the XDF.
 The scorer uses identical output ticks and carriage measurements for
-the four live readouts and the 60 ms average reconstructed from the
-recorded batches.
+the four live readouts and the 60 ms, 120 ms, and whole-packet averages
+reconstructed from the recorded batches.
 
 ```powershell
 python analysis/plan_combiner_bench.py mark bench-back-2-to-1/plan.json back-markers.csv
@@ -736,11 +736,14 @@ with the carriage and Polar readings. A missing H10 reading leaves the
 independent gauge result available. The box report checks the actual
 four-second input and carriage holds and reports first- and last-second
 height errors. The waveforms report amplitude, phase and timing at each
-stage on the same recorded clock. Find the live alternate scores and
-`polar_packet_mean_60ms` under `packet_comparison.alternatives`.
+stage on the same recorded clock. Find the live and reconstructed
+alternatives under `packet_comparison.alternatives`.
 For a run with exact raw packets and inference times, the
 `packet_comparison.exact_replay` audit verifies the recorded feedback
-before the 60 ms average is scored.
+before the extra averages are scored. Use `packet_comparison.matched_average_scores`
+to compare all four direct averages on their shared valid ticks. The
+audit reports actual packet sizes. At 200 Hz, a 36-sample packet spans
+180 ms. At 100 Hz, the same number of samples spans 360 ms.
 [Scoring details](../../analysis/README.md#score-the-single-input-back-strap)
 
 ### Score the paired back strap using the same gauge program

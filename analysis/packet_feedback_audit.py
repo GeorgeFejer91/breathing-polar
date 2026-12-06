@@ -240,6 +240,36 @@ def audit_packet_feedback(
     terminal_average_s=None,
 ):
     """Verify recorded outputs and optionally compute a direct terminal average."""
+    averages = (
+        {"terminal": terminal_average_s} if terminal_average_s is not None else {}
+    )
+    report, levels = audit_packet_averages(
+        polar,
+        comparison,
+        decoded,
+        log_path,
+        calibration,
+        sample_rate,
+        selected,
+        mode=mode,
+        averages=averages,
+    )
+    return report, levels.get("terminal")
+
+
+def audit_packet_averages(
+    polar,
+    comparison,
+    decoded,
+    log_path,
+    calibration,
+    sample_rate,
+    selected,
+    *,
+    mode,
+    averages,
+):
+    """Verify the original replay and compute named averages from its consumed packets."""
     inference = polar[:, 3]
     if not np.isfinite(inference).all() or np.any(np.diff(inference) <= 0):
         raise ValueError("Expected finite, increasing Polar inference times")
@@ -247,23 +277,28 @@ def audit_packet_feedback(
     batches = read_batches(payload, decoded, inference)
     mode = mode or ("packet_short" if comparison.shape[1] == 4 else "packet")
     readouts = packet_readouts(calibration, sample_rate, mode)
-    terminal = None
-    if terminal_average_s is not None:
-        terminal = PacketReadout(
-            calibration, sample_rate, lead=False, terminal_average_s=terminal_average_s
+    alternative_readouts = {
+        name: PacketReadout(
+            calibration,
+            sample_rate,
+            lead=False,
+            terminal_average_s=width,
+            whole_packet=width is None,
         )
-    readers = readouts if terminal is None else (*readouts, terminal)
+        for name, width in averages.items()
+    }
+    readers = (*readouts, *alternative_readouts.values())
     levels = np.full(comparison.shape, np.nan)
     receipts = np.full((len(inference), 2), np.nan)
-    terminal_levels = np.full(len(inference), np.nan) if terminal is not None else None
+    alternative_levels = {name: np.full(len(inference), np.nan) for name in averages}
     for i, tick in enumerate(inference):
         for packet in batches.get(tick, ()):
             for readout in readers:
                 readout.observe_packet(packet)
         levels[i] = step_readouts(readouts, tick)
         receipts[i] = readouts[selected].sample_time, readouts[selected].received
-        if terminal is not None:
-            terminal_levels[i] = terminal.step(tick)
+        for name, reader in alternative_readouts.items():
+            alternative_levels[name][i] = reader.step(tick)
 
     for name, agrees in (
         (
@@ -299,6 +334,9 @@ def audit_packet_feedback(
         "verified_ticks": len(inference),
         "verified_finite_ticks": int(finite[:, selected].sum()),
         "consumed_packets": sum(len(batch) for batch in batches.values()),
+        "consumed_packet_sample_counts": sorted(
+            {len(packet.xyz_mg) for batch in batches.values() for packet in batch}
+        ),
         "max_abs_level_error": float(
             np.max(np.abs(levels[finite] - comparison[finite]))
         )
@@ -306,4 +344,4 @@ def audit_packet_feedback(
         else None,
         "packet_log_sha256": hashlib.sha256(payload).hexdigest(),
     }
-    return report, terminal_levels
+    return report, alternative_levels

@@ -200,23 +200,34 @@ class PacketReadout:
     """Track a fixed level from complete packets with optional slope correction."""
 
     def __init__(
-        self, calibration, sample_rate, *, lead, short=False, terminal_average_s=None
+        self,
+        calibration,
+        sample_rate,
+        *,
+        lead,
+        short=False,
+        terminal_average_s=None,
+        whole_packet=False,
     ):
         if not np.isfinite(sample_rate) or sample_rate <= 0:
             raise ValueError("The configured ACC sample rate must be positive")
         if terminal_average_s is not None and (
             lead
             or short
+            or whole_packet
             or not np.isfinite(terminal_average_s)
             or terminal_average_s <= 0
         ):
             raise ValueError(
                 "A terminal packet average needs a positive window and direct mode"
             )
+        if whole_packet and (lead or short):
+            raise ValueError("A whole-packet average needs direct mode")
         self.calibration = calibration
         self.sample_rate = sample_rate
         self.lead = lead
         self.short = short
+        self.whole_packet = whole_packet
         self.terminal_count = (
             max(1, round(terminal_average_s * sample_rate))
             if terminal_average_s is not None
@@ -253,12 +264,11 @@ class PacketReadout:
             self._reset()
             return
         self.received = packet.received_s
-        if self.terminal_count:
-            tail = packet.xyz_mg[-self.terminal_count :]
+        if self.terminal_count or self.whole_packet:
+            count = self.terminal_count or len(packet.xyz_mg)
+            tail = packet.xyz_mg[-count:]
             self.average = (
-                tail.mean(axis=0, dtype=float)
-                if len(tail) == self.terminal_count
-                else None
+                tail.mean(axis=0, dtype=float) if len(tail) == count else None
             )
             return
         self.recent = np.concatenate((self.recent, packet.xyz_mg))[-self.window :]
@@ -314,7 +324,7 @@ class PacketReadout:
             return None
         if self.average is None:
             return None
-        if self.terminal_count:
+        if self.terminal_count or self.whole_packet:
             if np.linalg.norm(self.average) <= 1e-8:
                 return None
             return float(self.calibration.level(self.average))

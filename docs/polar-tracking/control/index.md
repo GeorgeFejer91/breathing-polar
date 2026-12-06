@@ -4325,6 +4325,26 @@ simulated. The physical comparison uses separate tape and drum gauges.
 
 **Sources.** [Reproduce the reversal and resolution benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-drum-quantization-packet-variation-and-linkage-play) · [Bench comparison](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#measure-small-reversals-before-changing-the-readout)
 
+### How does packet averaging affect entry into a hold?
+
+**Plain language.** A longer average includes more of the motion
+that happened just before a hold. It can take longer to reach the new
+height. In a software rehearsal, the 30 ms and whole-packet readouts
+both reached the held height, but the whole-packet readout had more
+error in the first second.
+
+**Technical calculation.** Reproduce the original Polar output from
+its raw XYZ packets and recorded inference ticks. Compare 30 ms,
+60 ms, 120 ms, and whole-packet averages only on ticks valid for all
+four. A generated 200 Hz recording gave **931 shared valid ticks**.
+The low hold's first-second error at the 95th percentile was
+**0.039 mm** with 30 ms and **0.082 mm** with a whole packet. All
+four finished within **0.001 mm** of the simulated drum position and
+preserved the same **1.23 s** gap. The fixture scorer can now make
+that comparison against a measured drum in one physical recording.
+
+**Sources.** [Replay and scoring procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-the-single-input-back-strap) · [Bench recording command](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#run-the-single-input-back-strap-check)
+
 ### Can tilt along the shaft distinguish a lean from a breath?
 
 **Plain language.** A breath turns the drum around its shaft, leaving the
