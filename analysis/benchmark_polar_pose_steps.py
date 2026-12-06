@@ -33,17 +33,14 @@ from benchmark_quiet_discrimination import normalized_axes
 from benchmark_quiet_levels import PRIMARY
 from benchmark_tilt_axis import calibration_axis
 from benchmark_volitional_feedback import belt_extrema
+from polar_pose_step import ConfirmedPoseStep, fit_sideways_coupling, pose_steps
 from polar_repeat_setup import HZ
 from polar_stage_centers import components
 from reconstruct_pilot_feedback import ROOT
 from threadpoolctl import threadpool_limits
 
-WINDOW = 8
-TRANSITION = 3
-REFRACTORY = 2 * WINDOW
 THRESHOLDS = (0.45, 0.90, 1.50)
 PATH_FRACTIONS = (0.10, 0.25, 0.50)
-PATH_NOISE_FLOOR = 0.06
 HALF_STEP_METHOD = "confirmed pose step 0.90 half"
 NAMES = (
     BASE,
@@ -55,65 +52,6 @@ NAMES = (
     *(f"path-consistent pose step {fraction:.2f}" for fraction in PATH_FRACTIONS),
     "path-consistent pose step 0.25 half",
 )
-
-
-def pose_steps(
-    side, original, minimum, *, height=None, coupling=None, path_fraction=None
-):
-    """Track a piecewise constant lateral pose using two completed stable windows."""
-    hold = original
-    change_ticks = []
-    left = 2 * WINDOW + TRANSITION - 1
-    history = (
-        np.lib.stride_tricks.sliding_window_view(side, left + 1)
-        if len(side) > left
-        else []
-    )
-    estimates = np.full(len(side), original, dtype=float)
-    if not len(history):
-        return estimates, change_ticks
-    pre, post = history[:, :WINDOW], history[:, -WINDOW:]
-    valid = np.isfinite(history).all(axis=1)
-    older, newer = np.median(pre, axis=1), np.median(post, axis=1)
-    jump = np.abs(newer - older)
-    spread = np.maximum(np.ptp(pre, axis=1), np.ptp(post, axis=1))
-    eligible = valid & (jump >= minimum) & (spread <= 0.45 * jump)
-    if height is not None:
-        primary = np.lib.stride_tricks.sliding_window_view(height, left + 1)
-        height_before = np.median(primary[:, :WINDOW], axis=1)
-        height_jump = np.median(primary[:, -WINDOW:], axis=1) - height_before
-        predicted = coupling * (newer - older)
-        ratio = np.divide(
-            height_jump,
-            predicted,
-            out=np.zeros_like(predicted),
-            where=np.abs(predicted) > 1e-8,
-        )
-        eligible &= np.isfinite(primary).all(axis=1) & (ratio >= 0.5) & (ratio <= 1.5)
-        if path_fraction is not None:
-            path_gain = np.divide(
-                height_jump,
-                newer - older,
-                out=np.zeros_like(height_jump),
-                where=jump > 1e-8,
-            )
-            predicted_path = path_gain[:, None] * (history - older[:, None])
-            residual = np.max(
-                abs(primary - height_before[:, None] - predicted_path), axis=1
-            )
-            eligible &= residual <= np.maximum(
-                PATH_NOISE_FLOOR, path_fraction * abs(height_jump)
-            )
-    last = -REFRACTORY
-    for local in np.flatnonzero(eligible):
-        tick = int(left + local)
-        if tick - last < REFRACTORY or abs(newer[local] - hold) < minimum:
-            continue
-        hold = newer[local]
-        estimates[tick:] = hold
-        change_ticks.append(tick)
-        last = tick
-    return estimates, change_ticks
 
 
 def correction_bank(side, height, anchor, coupling):
@@ -142,19 +80,15 @@ def correction_bank(side, height, anchor, coupling):
     return np.column_stack(correction), detections
 
 
-def pilot_readout(streams, timeline, parent, tracker, settings, diagnostics):
+def pilot_readout(
+    streams, timeline, parent, tracker, settings, diagnostics, *, audit=False
+):
     clock = timeline.clock
     axis = normalized_axes(timeline, tracker, settings)[:, 1]
     points, _ = components(tracker, timeline.packet, timeline.xyz, clock)
     height = (points @ tracker.direction) * (tracker.pause_gain * settings["gain"])
     early = interval(clock, *timeline.periods["pre_baseline"])
-    earlier = np.column_stack((height[early], axis[early]))
-    groups = [
-        one_second_means(earlier[i : i + 30 * HZ])
-        for i in range(0, len(earlier) - 30 * HZ + 1, 30 * HZ)
-    ]
-    groups = [group for group in groups if len(group) >= 5]
-    coupling = float(fit_nuisance(groups, np.zeros(1), 0.1)[0])
+    coupling = fit_sideways_coupling(height[early], axis[early])
     vibration = readout(streams, timeline, parent, tracker, settings)[:, 1]
     fixed = replay_with_marked_rest(streams, timeline, parent, vibration, settings)
     bank = np.repeat(fixed[:, None], len(NAMES), axis=1)
@@ -168,6 +102,7 @@ def pilot_readout(streams, timeline, parent, tracker, settings, diagnostics):
         for name, start, stop in recorded_rest_blocks(streams, timeline)
     )
     episodes = []
+    checked_ticks = 0
     for kind, identifier, rest_start, rest_stop, start, stop in arms:
         take = interval(clock, start, stop)
         if not np.isfinite(fixed[take]).any() or rest_stop > start:
@@ -179,17 +114,38 @@ def pilot_readout(streams, timeline, parent, tracker, settings, diagnostics):
         correction, ticks = correction_bank(axis[take], fixed[take], anchor, coupling)
         bank[take, 1:] -= correction
         episodes.append((kind, identifier, [len(t) for t in ticks]))
-    diagnostics.append({"nuisance_coupling": coupling, "episodes": episodes})
+        if audit:
+            live = ConfirmedPoseStep(coupling=coupling)
+            live.reset(anchor)
+            emitted = np.array(
+                [
+                    live.step(stamp, side, level)
+                    for stamp, side, level in zip(
+                        clock[take], axis[take], fixed[take], strict=True
+                    )
+                ]
+            )
+            expected = bank[take, NAMES.index(HALF_STEP_METHOD)]
+            np.testing.assert_array_equal(emitted, expected)
+            checked_ticks += int(np.isfinite(expected).sum())
+    report = {"nuisance_coupling": coupling, "episodes": episodes}
+    if audit:
+        if not checked_ticks:
+            raise ValueError("No matching Polar pose episodes to audit")
+        report["exact_streaming_matches"] = checked_ticks
+    diagnostics.append(report)
     return bank
 
 
-def pilot_report(data, replay):
+def pilot_report(data, replay, *, audit=False):
     diagnostics = []
     slow_errors = []
     turns_passed = []
 
     def build(streams, timeline, parent, tracker, settings):
-        return pilot_readout(streams, timeline, parent, tracker, settings, diagnostics)
+        return pilot_readout(
+            streams, timeline, parent, tracker, settings, diagnostics, audit=audit
+        )
 
     def observe(trial, _ticks, reference, wave):
         if trial.repeat >= 5:
@@ -369,9 +325,14 @@ if __name__ == "__main__":
     cli.add_argument(
         "--dalia", type=Path, help="Local PPG-DaLiA raw chest HDF5 and activity files"
     )
+    cli.add_argument(
+        "--audit-streaming",
+        action="store_true",
+        help="compare incremental and batch output on both native pilot clocks",
+    )
     args = cli.parse_args()
     with threadpool_limits(limits=1):
-        result = pilot_report(args.data, args.replay)
+        result = pilot_report(args.data, args.replay, audit=args.audit_streaming)
         result["simulation"] = synthetic()
         if args.dalia:
             result["dalia"] = other_chest_recordings(args.dalia)

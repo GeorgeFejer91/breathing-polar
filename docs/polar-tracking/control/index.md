@@ -4894,6 +4894,13 @@ In simulation, the full correction restored the intended height within a four-se
 
 **Sources.** [Replay the half correction](../../?plot=control&readout=control_packet_coupling&readout=control_pose_step_half&pilot=1&condition=deep_no_feedback&repeat=5#waveform-comparison) · [Full comparison and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-height-after-a-detected-sideways-step) · [Independent chest recording archive](https://doi.org/10.24432/C53890) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
 
+Processing one sample at a time reproduced the plotted half correction
+at all **33,020** available ticks across both pilots. A gap clears the
+evidence for a new lean while keeping the last accepted correction.
+The check used archived inputs. Recording wearers with live feedback
+requires connecting this calculation to the Polar acquisition and
+display. [Incremental replay check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-single-tick-sideways-correction-against-the-replay)
+
 ### Can the timing of a lean protect the breath signal?
 
 The sideways correction can also check whether the two Polar axes

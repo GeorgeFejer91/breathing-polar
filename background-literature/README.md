@@ -78,3 +78,13 @@ The PDF links labeled **Local** point to reading copies in `pdfs/` on this check
 **26 November 2026.** Scoped deep literature search using Consensus, scholarly and general web search, PubMed/PMC, publisher and university full text, and backward citation checks. Searched without a start-year restriction. Main query families included `Polar H10 accelerometer respiratory effort waveform Vernier`; `chest triaxial accelerometer respiration strain gauge belt paced breathing PCA`; `respiratory waveform accelerometer pneumotachograph sensor placement`; `Vernier Go Direct IMU CardioResp`; and `breath landmark timing respiratory effort accelerometer RIP`. A narrowing pass looked for exact H10–Vernier matches, failure under motion, device timing, and papers that used Polar ECG or R–R intervals for breathing. The latter were screened out as direct validation, except for studies that document both devices in the same experiment. Radar, optical, and multichannel work appears where it establishes a comparator or exposes a boundary. Reviews were used for discovery. This is a living, scoped bibliography. Coverage of unindexed reports and inaccessible full texts is uncertain.
 
 For new entries, append the citation/DOI, sensor and placement, comparator, sample and task, outcome, and why the result transfers. Deduplicate by DOI or preprint identity and link to a lawfully available copy. The most useful additions would be new work that pairs raw H10 acceleration with belt force or airflow during controlled changes in breathing rate and depth, or wearable validation specifically during visual respiratory tracking.
+
+**6 December 2026.** A follow-up checked original methods and public
+file listings for synchronized H10 XYZ and continuous respiratory
+references. BreathePulse used the H10 for ECG and Vernier for raw belt
+force. The embedded 77 GHz study also describes H10 ECG and Vernier
+force, with raw recordings available only through the authors.
+BreathState 2.0 supports concurrent H10 and Vernier acquisition. Its
+public repository and project report describe the recording software
+and a simulator. No downloadable paired benchmark recordings were
+verified there. [BreathePulse paper](https://knowledge.uchicago.edu/record/14106/files/BreathePulse.pdf#page=9) · [77 GHz study and data availability](https://doi.org/10.3390/s26196325) · [BreathState source](https://github.com/faraz-shamim/BreathState2.0)

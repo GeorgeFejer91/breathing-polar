@@ -10329,6 +10329,33 @@ step versions and the fixed projection passed that single window.
 The archive records ordinary seated movement and has no labels for
 deliberate sideways shifts during a breath hold.
 
+### Check the single-tick sideways correction against the replay
+
+```powershell
+python analysis/benchmark_polar_pose_steps.py --audit-streaming
+```
+
+The incremental detector consumes one timestamp, normalized sideways
+tilt and vibration-corrected height per 10 Hz inference tick. A completed
+Polar rest supplies the initial sideways median. The tracker keeps only
+the latest 19 paired ticks and the most recently accepted sideways
+position. It keeps half the fitted change between accepted steps.
+An observation gap longer than 0.15 s or a missing measurement clears
+the evidence window. The accepted correction stays fixed and the next
+step needs a fresh, complete window. The rest fitter ignores incomplete
+one-second bins and centers each completed 30-second group before
+estimating the signed coupling. Neither calculation uses Vernier or
+the paced target as an input.
+
+Feed the original normalized Polar heights and times from each archived
+episode one tick at a time. Compare both values and blank intervals
+against the batch calculation. All 15,311 scored and unscored finite
+ticks in 32 episodes of Pilot 1 and 17,709 in 38 episodes of Pilot 2
+matched exactly. Software tests also exercised rest resets, packet
+gaps and a sustained 0.12-span voluntary adjustment. This validates the
+calculation on archived input. The wearer recorder still needs a
+completed raw rest capture and a selectable output for this detector.
+
 ### Check the timing of both axes before correcting a sideways step
 
 Use the same command, setup, 0.90 sideways threshold and before/after

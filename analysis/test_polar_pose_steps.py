@@ -2,9 +2,50 @@ import unittest
 
 import numpy as np
 from benchmark_polar_pose_steps import NAMES, pose_steps, synthetic
+from polar_pose_step import ConfirmedPoseStep, fit_sideways_coupling
 
 
 class PolarPoseStepsTest(unittest.TestCase):
+    def test_completed_polar_rests_center_each_group_and_bound_coupling(self):
+        within_group = np.repeat(np.linspace(-1, 1, 30), 10)
+        side = np.r_[within_group, within_group + 6]
+        height = 0.8 * side + np.repeat([12, -6], 300)
+        self.assertAlmostEqual(fit_sideways_coupling(height, side), 0.8 / 1.1)
+        self.assertAlmostEqual(fit_sideways_coupling(height * 10, side), 3)
+        self.assertAlmostEqual(
+            fit_sideways_coupling(np.r_[height, 99], np.r_[side, -8]), 0.8 / 1.1
+        )
+        with self.assertRaises(ValueError):
+            fit_sideways_coupling(height[:299], side[:299])
+
+    def test_streaming_half_correction_matches_replay_and_reanchors(self):
+        sides = np.repeat([0.0, 1.2, 1.2, 0.0], 40)
+        height = 0.8 * sides + np.repeat([1.4, 1.4, 1.52, -0.5], 40)
+        poses, _ = pose_steps(sides, 0.0, 0.90, height=height, coupling=0.8)
+        stream = ConfirmedPoseStep(coupling=0.8)
+        stream.reset(0.0)
+        levels = [
+            stream.step(i / 10, side, level)
+            for i, (side, level) in enumerate(zip(sides, height, strict=True))
+        ]
+        np.testing.assert_array_equal(levels, height - 0.5 * 0.8 * poses)
+        self.assertAlmostEqual(levels[100] - levels[75], 0.12)
+        stream.reset(1.2)
+        self.assertEqual(stream.step(16.0, 1.2, -0.65), -0.65)
+
+    def test_streaming_gap_clears_evidence_without_treating_it_as_movement(self):
+        stream = ConfirmedPoseStep(coupling=0.8)
+        self.assertTrue(np.isnan(stream.step(0.0, 0.0, 0.25)))
+        stream.reset(0.0)
+        for i in range(10):
+            stream.step(i / 10, 0.0, 0.25)
+        for i in range(13, 36):
+            self.assertEqual(stream.step(i / 10, 1.2, 1.21), 1.21)
+        self.assertTrue(np.isnan(stream.step(3.6, np.nan, np.nan)))
+        self.assertEqual(stream.step(3.7, 1.2, 1.21), 1.21)
+        with self.assertRaises(ValueError):
+            stream.step(3.7, 1.2, 1.21)
+
     def test_waits_for_completed_samples_and_leaves_prior_output_unchanged(self):
         transverse = np.repeat([0.0, 1.2, 0.0], 40)
         output, steps = pose_steps(transverse, 0, 0.90)
