@@ -13,6 +13,7 @@ from itertools import combinations, pairwise
 from pathlib import Path
 
 import numpy as np
+from polar_box_cues import BOX_PHASE_S, BOX_PHASES
 from polar_paired_readout import ROTOR_COMPARISON_SOURCES
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import COMPARISON_MODES
@@ -28,7 +29,7 @@ REFERENCE_GAP_S = 0.25
 FLOAT_TOLERANCE = 1e-9
 ARRIVAL_FRACTION = 0.25
 SIGNED_HOLD_S = 4.0
-BOX_SEQUENCE_S = 16.0
+BOX_SEQUENCE_S = BOX_PHASE_S * 4
 PACE_CHANGE_S = 1.0
 PACE_TURN_TOLERANCE_S = 1.0
 
@@ -705,14 +706,14 @@ def signed_plateau_contrast(
     return {"holds": holds, "sources": sources}
 
 
-def box_hold_sources(result, cue):
+def box_hold_sources(result, cue, rest):
     contrast = result["signed_plateau_contrast"]
     holds = sorted(
         (row for row in contrast["holds"] if row["status"] == "eligible"),
         key=lambda row: row["start_s"],
     )
     if [row["state"] for row in holds] != ["high", "low"] or not all(
-        cue - FLOAT_TOLERANCE <= row["start_s"] < cue + BOX_SEQUENCE_S for row in holds
+        cue - FLOAT_TOLERANCE <= row["start_s"] < rest for row in holds
     ):
         return {}
     return contrast["sources"]
@@ -779,6 +780,27 @@ def paired_held_depth(smaller, larger, sources, min_excursion):
     return held
 
 
+def box_phase_edges(block):
+    depth = block["box_depth"]
+    cue = depth["cue_s"]
+    if "phase_times_s" not in depth:
+        return np.array([cue, cue + BOX_SEQUENCE_S])
+    phases = depth["phase_times_s"]
+    recorded = BOX_PHASES[:-1]  # The rest cue ends the active box.
+    if not isinstance(phases, dict) or set(phases) != set(recorded):
+        raise ValueError("An automatic box needs all five recorded phase times")
+    stamps = np.array([phases[phase] for phase in recorded], dtype=float)
+    if (
+        not np.isfinite(stamps).all()
+        or abs(stamps[0] - cue) > FLOAT_TOLERANCE
+        or not (np.diff(stamps) > 0).all()
+    ):
+        raise ValueError(
+            "Recorded box phase times must start at the box cue and increase"
+        )
+    return stamps
+
+
 def score_box_pair(attempts, samples, max_age, min_excursion):
     ordered = sorted(attempts, key=lambda a: a[0]["box_depth"]["cue_s"])
     blocks, results = zip(*ordered, strict=True)
@@ -805,24 +827,37 @@ def score_box_pair(attempts, samples, max_age, min_excursion):
         != results[1].get("rest_gain_calibration_revision")
     ):
         return dict(pair, status="calibration_changed")
-    cues = [item["cue_s"] for item in depth]
+    observed = ["phase_times_s" in item for item in depth]
+    if any(observed) and not all(observed):
+        return dict(pair, status="phase_cues_missing_from_one_attempt")
+    edges = [box_phase_edges(block) for block in blocks]
     if any(
-        cue + BOX_SEQUENCE_S > block["end_s"] + FLOAT_TOLERANCE
-        for cue, block in zip(cues, blocks, strict=True)
+        stamps[-1] > block["end_s"] + FLOAT_TOLERANCE
+        for stamps, block in zip(edges, blocks, strict=True)
     ):
         return dict(pair, status="incomplete_box_window")
 
     small, large = (requests.index(label) for label in ("smaller", "larger"))
     time = samples["vernier"][:, 0]
-    clocks = [
-        time[
-            (time >= cue - FLOAT_TOLERANCE)
-            & (time < cue + BOX_SEQUENCE_S - FLOAT_TOLERANCE)
-        ]
-        for cue in cues
+    common_seconds = np.minimum(np.diff(edges[small]), np.diff(edges[large]))
+    windows = [
+        list(zip(stamps[:-1], stamps[:-1] + common_seconds, strict=True))
+        for stamps in edges
     ]
-    at_smaller = clocks[small]
-    at_larger = at_smaller + (cues[large] - cues[small]) + FLOAT_TOLERANCE
+
+    def clock(start, stop):
+        return time[(time >= start - FLOAT_TOLERANCE) & (time < stop - FLOAT_TOLERANCE)]
+
+    earlier = [clock(*window) for window in windows[small]]
+    at_smaller = np.concatenate(earlier)
+    at_larger = np.concatenate(
+        [
+            ticks + (larger_start - smaller_start) + FLOAT_TOLERANCE
+            for ticks, (smaller_start, _), (larger_start, _) in zip(
+                earlier, windows[small], windows[large], strict=True
+            )
+        ]
+    )
     reference = samples["vernier"]
     reference_delta = observed_at(reference, at_larger, REFERENCE_GAP_S) - observed_at(
         reference, at_smaller, REFERENCE_GAP_S
@@ -835,28 +870,33 @@ def score_box_pair(attempts, samples, max_age, min_excursion):
         )
         matched[source] = waveform(reference_delta, delta)
         matched[source]["continuous_output"] = all(
-            continuous_output(
-                signal, cue, cue + BOX_SEQUENCE_S, max_age, include_end=False
-            )
-            for cue in cues
+            continuous_output(signal, start, stop, max_age, include_end=False)
+            for attempt in windows
+            for start, stop in attempt
         )
 
-    smaller = box_hold_sources(results[small], cues[small])
-    larger = box_hold_sources(results[large], cues[large])
-    reference_complete_pair = all(
-        reference_complete(
-            ticks,
-            observed_at(reference, ticks, REFERENCE_GAP_S),
-            cue,
-            cue + BOX_SEQUENCE_S,
-        )
-        for ticks, cue in zip(clocks, cues, strict=True)
-    )
+    smaller = box_hold_sources(results[small], edges[small][0], edges[small][-1])
+    larger = box_hold_sources(results[large], edges[large][0], edges[large][-1])
+    reference_complete_pair = True
+    for attempt in windows:
+        for start, stop in attempt:
+            ticks = clock(start, stop)
+            observations = observed_at(reference, ticks, REFERENCE_GAP_S)
+            reference_complete_pair &= reference_complete(
+                ticks, observations, start, stop
+            )
+    phase_names = BOX_PHASES[:4] if all(observed) else ("box",)
     return dict(
         pair,
         status="scored",
         reference_complete=reference_complete_pair,
         comparison_ticks=len(at_smaller),
+        cue_alignment="observed_phase_cues"
+        if all(observed)
+        else "elapsed_from_first_cue",
+        common_phase_seconds=dict(
+            zip(phase_names, common_seconds.tolist(), strict=True)
+        ),
         matched_waveforms=matched,
         held_depth=paired_held_depth(smaller, larger, matched, min_excursion),
     )

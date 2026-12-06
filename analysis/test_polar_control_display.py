@@ -41,9 +41,25 @@ class PolarDisplayTest(unittest.TestCase):
         ):
             self.assertEqual(
                 trial["box_depth"],
-                {"pair_id": "box-1", "requested_depth": depth, "cue_s": start},
+                {
+                    "pair_id": "box-1",
+                    "requested_depth": depth,
+                    "cue_s": start,
+                    "phase_times_s": {
+                        "inhale": start,
+                        "high": start + 4.02,
+                        "exhale": start + 8.04,
+                        "low": start + 12.06,
+                        "rest": start + 16.08,
+                    },
+                },
             )
-            high, low = trial["opportunities"]
+            inhale, high, exhale, low = trial["opportunities"]
+            self.assertEqual(
+                (inhale["kind"], exhale["kind"]), ("transition", "transition")
+            )
+            self.assertEqual(exhale["start_mark_s"], start + 8.04)
+            self.assertTrue(exhale["after_hold"])
             self.assertEqual((high["label"], low["label"]), ("high", "low"))
             self.assertEqual(high["start_mark_s"], start + 4.02)
             self.assertEqual(low["end_mark_s"], start + 16.08)

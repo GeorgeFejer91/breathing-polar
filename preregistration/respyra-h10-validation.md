@@ -149,6 +149,9 @@ verified high and low plateaus. [Paired box-breath scoring](../analysis/README.m
 
 The [optional on-screen box cues](../analysis/README.md#show-and-record-the-paired-box-cues-on-the-live-display)
 record the requested depth and phase at the display's software swap.
+For paired waveform differences, compare equal elapsed seconds from
+each observed phase cue over the duration shared by the two attempts.
+Check the marked inhalation and exhalation with the independent review.
 Select the counterbalanced order before the take and start each attempt
 after a comfortable rest. Use the display's marker source for review and
 retain the actual airflow-based onset and end of each hold. Use uncued

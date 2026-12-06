@@ -953,14 +953,15 @@ class WearerExportTest(unittest.TestCase):
         draft_review(self.xdf, "markers", folder, 0.005, "flow", "L/s")
         review_path = folder / "review.json"
         review = json.loads(review_path.read_bytes())
-        for block, cue in zip(review["review_blocks"], cues, strict=True):
-            for item, offset in zip(block["opportunities"], (4, 12), strict=True):
+        for block in review["review_blocks"]:
+            for item in block["opportunities"]:
                 item["review"] = {
                     "status": "accepted",
-                    "start_s": cue + offset,
-                    "end_s": cue + offset + 4,
-                    "airflow_verified": True,
+                    "start_s": item["start_mark_s"],
+                    "end_s": item["end_mark_s"],
                 }
+                if item["kind"] == "hold":
+                    item["review"]["airflow_verified"] = True
         review_path.write_text(json.dumps(review), encoding="utf-8")
         events = folder / "events.json"
         finalize(folder, events, max_airflow_gap_s=0.051)
@@ -979,10 +980,20 @@ class WearerExportTest(unittest.TestCase):
         self.assertEqual(pair["status"], "scored")
         self.assertTrue(pair["reference_complete"])
         self.assertEqual(pair["comparison_ticks"], 320)
+        self.assertEqual(pair["cue_alignment"], "observed_phase_cues")
+        self.assertEqual(
+            set(pair["common_phase_seconds"]), {"inhale", "high", "exhale", "low"}
+        )
+        for duration in pair["common_phase_seconds"].values():
+            self.assertAlmostEqual(duration, 4.0)
         self.assertGreater(pair["matched_waveforms"]["display"]["signed_r"], 0.94)
         self.assertAlmostEqual(pair["held_depth"]["vernier"]["extra_excursion"], 1.4)
         self.assertAlmostEqual(pair["held_depth"]["polar"]["signed_gain"], 1.0)
         self.assertAlmostEqual(pair["held_depth"]["display"]["signed_gain"], 3 / 7)
+        for block in report["blocks"]:
+            exhale = next(row for row in block["events"] if row["label"] == "exhale")
+            self.assertEqual(exhale["hold_release"]["status"], "after_verified_hold")
+            self.assertEqual(exhale["outputs"]["polar"]["arrival_status"], "measured")
 
     def test_blind_review_rejects_a_gap_anywhere_in_a_verified_hold(self):
         for flow_gap in ((8, 8.5), (9.5, 10.1), (11.4, 12)):

@@ -89,12 +89,18 @@ class MarkerProtocol:
         if self.opportunity is not None:
             self.end_interval(stamp)
         if phase == "end":
+            self.block["box_depth"]["phase_times_s"] = {
+                cue["label"]: cue["time_s"] for cue in self.block["cues"]
+            }
             self.end_interval(stamp)
             self.presented_phase = None
             return
         self.block["cues"].append({"time_s": stamp, "label": phase})
         if phase in ("high", "low"):
             self.start_opportunity(stamp, "hold", phase)
+        elif phase == "exhale":
+            self.start_opportunity(stamp, "transition", phase)
+            self.opportunity["after_hold"] = True
         self.presented_phase = phase
 
     def accept(self, stamp, line):
@@ -118,6 +124,7 @@ class MarkerProtocol:
             self.start_block(stamp, "box", f"Box breath {depth}")
             self.mark_box_start(stamp, pair, depth)
             self.block["cues"].append({"time_s": stamp, "label": "inhale"})
+            self.start_opportunity(stamp, "transition", "inhale")
             self.presented_phase = "inhale"
         elif command in ("block", "cycles"):
             condition, _, name = text.partition(" ")
@@ -410,7 +417,9 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
                         "allowed_gap_s": max_airflow_gap_s,
                     }
             elif event["kind"] == "transition":
-                after_hold = review.get("after_hold", False)
+                after_hold = review.get(
+                    "after_hold", opportunity.get("after_hold", False)
+                )
                 if not isinstance(after_hold, bool):
                     raise ValueError("after_hold must be an explicit boolean")
                 event["after_hold"] = after_hold

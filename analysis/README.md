@@ -7739,9 +7739,12 @@ return to normal breathing, the recording leaves at least one extra
 second to observe the low hold ending.
 The phase and depth markers use the same local LSL timestamp as the
 corresponding software swap. They are instructions and approximate review
-windows. A reviewer still marks the actual hold and verifies it from
-independent airflow. The dot uses the live Polar reading on its fixed
-scale throughout. For a free-pace block, use the display and the
+windows for both transitions and both holds. A reviewer marks what
+actually happened and verifies holds from independent airflow. The
+exhale opportunity marks a possible release after the high hold. The
+scorer checks whether the reviewed preceding hold qualifies. The dot
+uses the live Polar reading on its fixed scale throughout. For a
+free-pace block, use the display and the
 [manual marker procedure](#record-and-review-wearer-control-events).
 
 In a Windows loopback, all 13 phase, block and completion markers matched
@@ -7754,12 +7757,30 @@ measured.
 #### Read the paired depth scores
 
 The scorer's `paired_box_depth` output compares the larger-request trace
-minus the smaller-request trace at the same time from the two cues. It
-uses the native Vernier ticks of the smaller attempt and the latest
-allowed sample from each source at the corresponding time in the larger
-attempt. It retains output dropouts, reports coverage, and applies no
-lag search or phase adjustment. The difference trace reports signed
-correlation and level error separately for emitted Polar and the dot.
+minus the smaller-request trace. For automatic boxes, match the same
+amount of time after the corresponding recorded phase cue. Compare only
+the duration shared by both attempts in each phase. Report `cue_alignment`
+and `common_phase_seconds`. Use the native Vernier ticks of the smaller
+attempt and the latest allowed observation at the corresponding recorded
+time in the larger attempt. Retain dropouts and track coverage. The cue
+times define the pairing, and the measured Vernier difference remains
+the reference. The comparison uses no time stretching, lag search or
+signal-based alignment.
+The difference trace reports signed correlation and level error separately
+for emitted Polar and the dot.
+
+When neither attempt supplies recorded phase cues, use elapsed time
+from the first cue over the nominal 16 seconds. If only one attempt
+supplies the phase cues, the paired comparison is unavailable. The
+ordinary per-block waveform scores always use the original shared clock.
+
+In a synthetic check, the larger attempt’s high cue lasted one second
+longer and its exhale cue appeared one second later. The displayed depth
+was identical in both attempts. Matching by the first cue alone created an
+apparent difference with **r = 0.418** against Vernier’s difference. Matching
+by the recorded phases showed zero display difference, leaving its
+correlation undefined. A generated XDF also carried the automatic exhale
+marks through review to the airflow-verified hold-release timing score.
 
 The paired hold result uses the independently verified high and low
 four-second holds. It reports how much higher and lower each output went

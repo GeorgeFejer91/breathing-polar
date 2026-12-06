@@ -175,6 +175,67 @@ class WearerControlTest(unittest.TestCase):
             pair["held_depth"]["display"]["low_signed_gain"], 0.15 / 0.45
         )
 
+    def test_paired_waveform_does_not_count_delayed_exhale_cue_as_extra_depth(self):
+        time = np.arange(441) / 10
+        belt, dot = np.full(len(time), 0.2), np.full(len(time), 0.2)
+        blocks = []
+        names = ("inhale", "high", "exhale", "low", "rest")
+        for cue, request, depth, offsets in (
+            (2, "larger", 1.0, [0, 4, 9, 13, 17]),
+            (23, "smaller", 0.6, [0, 4, 8, 12, 16]),
+        ):
+            stamps = cue + np.array(offsets)
+            active = (time >= cue) & (time < stamps[-1])
+            breath = np.interp(time[active], stamps, [0, 1, 1, 0, 0])
+            belt[active] = 0.2 + depth * breath
+            dot[active] = (
+                0.2 + 0.6 * breath
+            )  # The display reaches the same levels in both attempts.
+            blocks.append(
+                {
+                    "name": f"Box {request}",
+                    "condition": "synthetic",
+                    "start_s": cue,
+                    "end_s": stamps[-1] + 1,
+                    "box_depth": {
+                        "pair_id": "A",
+                        "requested_depth": request,
+                        "cue_s": cue,
+                        "phase_times_s": dict(zip(names, stamps, strict=True)),
+                    },
+                }
+            )
+        samples = {
+            "vernier": stream(time, belt),
+            "polar": stream(time, belt),
+            "display": stream(time, dot),
+        }
+
+        def result(blocks):
+            return score(samples, blocks, settle=0.25, max_age=0.2, min_excursion=0.1)[
+                "paired_box_depth"
+            ][0]
+
+        measured = result(blocks)
+        self.assertEqual(measured["cue_alignment"], "observed_phase_cues")
+        self.assertEqual(measured["comparison_ticks"], 160)
+        self.assertEqual(
+            measured["common_phase_seconds"], dict.fromkeys(names[:-1], 4.0)
+        )
+        self.assertAlmostEqual(measured["matched_waveforms"]["polar"]["signed_r"], 1)
+        self.assertIsNone(measured["matched_waveforms"]["display"]["signed_r"])
+        legacy = copy.deepcopy(blocks)
+        legacy[0]["box_depth"].pop("phase_times_s")
+        self.assertEqual(
+            result(legacy)["status"], "phase_cues_missing_from_one_attempt"
+        )
+        legacy[1]["box_depth"].pop("phase_times_s")
+        elapsed_only = result(legacy)
+        self.assertEqual(elapsed_only["cue_alignment"], "elapsed_from_first_cue")
+        self.assertGreater(
+            elapsed_only["matched_waveforms"]["display"]["signed_r"], 0.4
+        )
+
     def test_paired_box_reports_missing_attempts_reference_and_output(self):
         samples, blocks = paired_box_samples()
 

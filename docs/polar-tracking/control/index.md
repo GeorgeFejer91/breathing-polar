@@ -501,8 +501,8 @@ feedback display. In a synthetic recording the displayed difference had
 depth because the dot hit its limits. The emitted Polar level kept the
 full difference.
 
-**Technical calculation.** Match the two attempts by time since their
-start cues. Compare the difference waveforms on the Vernier clock and
+**Technical calculation.** Use elapsed time since the corresponding
+recorded cues. Compare the difference waveforms on the Vernier clock and
 calculate how much the independently reviewed high and low four-second
 holds changed on the belt and each output. The synthetic recording used
 separate clocks for all five streams and linked **1,001** display frames
@@ -528,6 +528,21 @@ all **13** markers matched their display swaps and the eight phases ran
 dropout. Physical screen timing and wearer-controlled results are pending.
 
 **Sources.** [Record a pair with on-screen cues](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#show-and-record-the-paired-box-cues-on-the-live-display) · [Display implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_control_display.py) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+
+### Could a late box cue look like a deeper breath?
+
+In a synthetic test, the exhale cue appeared one second later in one
+attempt. The dot showed the same breath depth in both attempts. Matching
+only the first cue made the timing difference look like a depth change,
+with **r = 0.418** against the difference measured by Vernier. Matching
+the recorded phase cues showed **zero change** in the displayed depth.
+
+The scorer now compares the same number of seconds into each phase,
+using the shorter of the two recorded durations. This applies to paired
+box-breath differences. The main Polar–Vernier waveform comparison stays
+on the original recording clock. The automatic cues also mark inhales and
+exhales for blinded review. A generated recording carried both exhales into
+the release scorer with a preceding airflow-verified high hold. [Paired box scoring and test](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#read-the-paired-depth-scores)
 
 ### Did the strap move farther on deep trials?
 
