@@ -32,7 +32,11 @@ from polar_posture_correction import (
 )
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
-from polar_upright_calibration import ENDPOINT_FITS
+from polar_upright_calibration import (
+    ENDPOINT_FITS,
+    EQUAL_CAPTURE_WEIGHTING,
+    SAMPLE_WEIGHTING,
+)
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
     COMPARISON_TYPE,
@@ -269,6 +273,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     if mode == ORDER_BALANCED_MODE:
         baseline = setup.get("baseline_calibration")
         selection = setup.get("endpoint_selection")
+        weighting = setup.get("repeated_mark_weighting", SAMPLE_WEIGHTING)
         if (
             "baseline_calibration" not in setup
             or baseline is not None
@@ -284,9 +289,15 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             raise ValueError(
                 "Upright range qualification disagrees with its recorded calibration"
             )
+        if weighting not in (EQUAL_CAPTURE_WEIGHTING, SAMPLE_WEIGHTING):
+            raise ValueError(
+                "Unknown repeated-mark weighting in the upright calibration"
+            )
         baseline_available = baseline is not None
         posture_availability.update(
-            endpoint_selection=selection, middle_checked_available=baseline_available
+            endpoint_selection=selection,
+            middle_checked_available=baseline_available,
+            repeated_mark_weighting=weighting,
         )
     expected = np.isfinite(polar)
     if (

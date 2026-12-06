@@ -335,15 +335,15 @@ Preserve usable display headroom separately from the signal representation.
   and recovered on return, all accepted corrections worsened their held
   levels. Require independent reference coverage through the lean itself.
   The [reverse-order upright check](../analysis/README.md#check-upright-calibration-marks-in-reverse-order)
-  reduced simulated low/high hold errors from 0.174/0.277 to 0.002/0.002
+  reduced simulated low/high hold errors from 0.484/0.263 to 0.002/0.003
   spans with linear tilt drift. A final middle mark identified a shifted
   pass in all 48 setups. If only the second pass's range changed, errors
-  stayed at 0.197/0.235 despite r = 0.997. Compare marked ranges and
+  stayed at 0.151/0.151 despite r = 0.998. Compare marked ranges and
   later holds against the independent wearer references.
   The [fresh low and high checks](../analysis/README.md#check-both-ends-of-the-upright-calibration-range)
   selected the intended range in all 48 simulations when both marks
   repeated it. They selected the wider pass in all 48 when both marks
-  repeated that error. Conflicting marks left 45 of 48 setups
+  repeated that error. Conflicting marks left all 48 setups
   unqualified. Check every setup mark with independent wearer references.
   The [live nine-mark comparison](../analysis/README.md#record-the-upright-range-check-live)
   records the middle-checked and qualified endpoint-checked scales on
@@ -356,6 +356,11 @@ Preserve usable display headroom separately from the signal representation.
   endpoint checks reduced tracker high-hold error by 0.20 spans and
   displayed error by 0.092 with a compressed margin. With hard clipping
   the displayed error stayed the same. Score both outputs in wearer takes.
+  The [equal-weight upright fit](../analysis/README.md#give-repeated-upright-marks-equal-weight)
+  keeps a longer marked capture from dominating the depth scale. In a
+  controlled case, swapping one identical sample per mark had previously
+  changed the high estimate by 0.273 spans. The paired export records
+  each fit's weighting and checks it across assignments.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

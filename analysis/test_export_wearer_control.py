@@ -295,6 +295,7 @@ class WearerExportTest(unittest.TestCase):
             if mode == ORDER_BALANCED_MODE:
                 setup[f"{mode}_check"].update(
                     comparison_channels=list(labels),
+                    repeated_mark_weighting="equal_captures",
                     baseline_calibration=None
                     if source_fault == "middle unavailable"
                     else {},
@@ -989,6 +990,7 @@ class WearerExportTest(unittest.TestCase):
         self.make_recording(feedback=endpoint, mode=mode)
         report = self.export()[f"{mode}_comparison"]
         self.assertEqual(report["endpoint_selection"], "first")
+        self.assertEqual(report["repeated_mark_weighting"], "equal_captures")
         samples = load_samples(self.samples)
         np.testing.assert_array_equal(samples[middle][:, 0], samples[endpoint][:, 0])
         np.testing.assert_array_equal(samples[endpoint], samples["polar"])

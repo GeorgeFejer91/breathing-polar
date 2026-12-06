@@ -10,6 +10,8 @@ ORDERS = {
 }
 DRIFT_TOLERANCE = 0.065
 ENDPOINT_FITS = ("drift", "pooled", "first", "second")
+EQUAL_CAPTURE_WEIGHTING = "equal_captures"
+SAMPLE_WEIGHTING = "per_sample"
 
 
 def unit_capture(capture):
@@ -48,7 +50,14 @@ def choose_endpoint_fit(checks, attempts, final_time, drift):
 
 
 def fit_anchors(
-    order, times, captures, final_time, final_middle, *, endpoint_checks=None
+    order,
+    times,
+    captures,
+    final_time,
+    final_middle,
+    *,
+    endpoint_checks=None,
+    equal_mark_weight=True,
 ):
     pairs = [np.flatnonzero(np.asarray(order) == level) for level in LEVELS]
     unit_rows = [unit_capture(rows) for rows in captures]
@@ -58,11 +67,17 @@ def fit_anchors(
 
     def fitted(correction, take=slice(None)):
         low, high = (
-            np.vstack([unit_rows[i] + correction[i] for i in pair[take]])
+            [unit_rows[i] + correction[i] for i in pair[take]]
             for pair in (pairs[0], pairs[2])
         )
         try:
-            return ThreeLevelCalibration.fit(low, final_middle, high)
+            if equal_mark_weight:
+                return ThreeLevelCalibration.fit(
+                    low, [final_middle], high, grouped=True
+                )
+            return ThreeLevelCalibration.fit(
+                np.vstack(low), final_middle, np.vstack(high)
+            )
         except ValueError:
             return None
 

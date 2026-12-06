@@ -11,6 +11,7 @@ import time
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from functools import partial
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -149,12 +150,20 @@ class ThreeLevelCalibration:
         projection=None,
         rotor_axis=False,
         sensor_calibration=None,
+        grouped=False,
     ):
-        captures = [anchor_rows(samples) for samples in (low, middle, high)]
+        """Use one mark per level or give each mark in a group equal weight."""
+        levels = (low, middle, high) if grouped else ((low,), (middle,), (high,))
+        captures = [[anchor_rows(mark) for mark in group] for group in levels]
+        if any(not group for group in captures):
+            raise ValueError("Each setup level needs at least one mark")
         if sensor_calibration is not None:
-            captures = [sensor_calibration.apply(rows) for rows in captures]
+            captures = [
+                [sensor_calibration.apply(mark) for mark in group] for group in captures
+            ]
         low_point, center, high_point = [
-            direction(np.median(samples, axis=0)) for samples in captures
+            direction(np.mean([np.median(mark, axis=0) for mark in group], axis=0))
+            for group in captures
         ]
         delta = high_point - low_point
         if rotor_axis:
@@ -184,10 +193,14 @@ class ThreeLevelCalibration:
             raise ValueError(
                 "The setup needs distinct low and high tilt on either side of the middle"
             )
-        quartiles = np.array(
-            [np.quantile(tilt(marked), [0.25, 0.75]) for marked in captures]
-        )
-        if np.any(quartiles[:-1, 1] >= quartiles[1:, 0]):
+        quartiles = [
+            np.array([np.quantile(tilt(mark), [0.25, 0.75]) for mark in group])
+            for group in captures
+        ]
+        if any(
+            left[:, 1].max() >= right[:, 0].min()
+            for left, right in pairwise(quartiles)
+        ):
             raise ValueError("Polar tilt levels overlap during setup")
         return cls(tuple(center.tolist()), tuple(tangent.tolist()), lower, upper)
 
@@ -622,7 +635,7 @@ def capture_upright_mark(
 def capture_order_balanced(
     inlet, clock, duration, windows, quiet_windows, *, repeat_shifted=False
 ):
-    from polar_upright_calibration import ORDERS, fit_anchors
+    from polar_upright_calibration import EQUAL_CAPTURE_WEIGHTING, ORDERS, fit_anchors
 
     keys = (
         "low",
@@ -673,6 +686,7 @@ def capture_order_balanced(
         "baseline_calibration": asdict(baseline) if baseline is not None else None,
         "corrected_calibration": asdict(qualified) if qualified is not None else None,
         "endpoint_selection": outcome["endpoints"],
+        "repeated_mark_weighting": EQUAL_CAPTURE_WEIGHTING,
         "middle_check": {key: outcome[key] for key in ("pairs", "final", "fallback")},
     }
 

@@ -24,7 +24,9 @@ from reconstruct_pilot_feedback import ROOT
 from threadpoolctl import threadpool_limits
 
 
-def simulate_captures(clock, order, condition, rng, *, check_endpoints=False):
+def simulate_captures(
+    clock, order, condition, rng, *, check_endpoints=False, equal_mark_weight=True
+):
     bursts, ends, confirmed = clock
     index = rng.integers(10, len(ends) - 100)
     start = rng.uniform(ends[index - 1], ends[index])
@@ -68,12 +70,13 @@ def simulate_captures(clock, order, condition, rng, *, check_endpoints=False):
             stamps[-1],
             captures[-1],
             endpoint_checks=checks,
+            equal_mark_weight=equal_mark_weight,
         ),
         pose,
     )
 
 
-def report(data, *, check_endpoints=False):
+def report(data, *, check_endpoints=False, equal_mark_weight=True):
     clocks = two_pilot_clocks(data)
     count = 48
     results = {}
@@ -97,6 +100,7 @@ def report(data, *, check_endpoints=False):
                     condition,
                     rng,
                     check_endpoints=check_endpoints,
+                    equal_mark_weight=equal_mark_weight,
                 )
                 readouts.update(
                     {f"{name}_{method}": model for method, model in models.items()}
@@ -151,11 +155,20 @@ if __name__ == "__main__":
     cli.add_argument(
         "--check-endpoints", action="store_true", help="add fresh low and high checks"
     )
+    cli.add_argument(
+        "--pool-samples",
+        action="store_true",
+        help="reproduce the original per-sample pooling",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
         print(
             json.dumps(
-                report(args.data, check_endpoints=args.check_endpoints),
+                report(
+                    args.data,
+                    check_endpoints=args.check_endpoints,
+                    equal_mark_weight=not args.pool_samples,
+                ),
                 indent=2,
                 allow_nan=False,
             )

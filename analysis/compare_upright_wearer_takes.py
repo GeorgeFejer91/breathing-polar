@@ -11,7 +11,11 @@ from pathlib import Path
 
 import numpy as np
 from export_wearer_control import ANCHORS, vernier_force_scale, vernier_level
-from polar_upright_calibration import ENDPOINT_FITS
+from polar_upright_calibration import (
+    ENDPOINT_FITS,
+    EQUAL_CAPTURE_WEIGHTING,
+    SAMPLE_WEIGHTING,
+)
 from polar_voluntary_tracker import (
     COMPARISON_MODES,
     ORDER_BALANCED_MODE,
@@ -43,6 +47,7 @@ class WearerTake:
     blocks: list
     audit: dict
     recording: dict
+    repeated_mark_weighting: str | None = None
 
 
 def read_take(paths):
@@ -64,8 +69,10 @@ def read_take(paths):
         raise ValueError(
             "Each take must display one of the two audited upright mappings"
         )
+    weighting = None
     if mode == ORDER_BALANCED_MODE:
         selection = report.get("endpoint_selection")
+        weighting = report.get("repeated_mark_weighting", SAMPLE_WEIGHTING)
         if mapping == candidate and selection not in ENDPOINT_FITS:
             raise ValueError(
                 "An endpoint-checked display take needs a qualified endpoint fit"
@@ -73,6 +80,10 @@ def read_take(paths):
         if selection not in (*ENDPOINT_FITS, "unqualified"):
             raise ValueError(
                 "The reverse-order comparison needs its audited endpoint decision"
+            )
+        if weighting not in (EQUAL_CAPTURE_WEIGHTING, SAMPLE_WEIGHTING):
+            raise ValueError(
+                "Unknown repeated-mark weighting in the upright calibration"
             )
     samples = load_samples(samples_path)
     if (
@@ -83,7 +94,9 @@ def read_take(paths):
         raise ValueError(
             "The audited upright mapping must match the Polar trace shown to the wearer"
         )
-    return WearerTake(mode, mapping, samples, annotations["blocks"], audit, recording)
+    return WearerTake(
+        mode, mapping, samples, annotations["blocks"], audit, recording, weighting
+    )
 
 
 def block_key(block):
@@ -204,6 +217,8 @@ def compare_takes(earlier, later, *, settle, max_age, min_excursion):
     mode = takes[0].mode
     if mode != takes[1].mode:
         raise ValueError("Both takes must use the same upright comparison mode")
+    if takes[0].repeated_mark_weighting != takes[1].repeated_mark_weighting:
+        raise ValueError("Both takes must use the same repeated-mark weighting")
     baseline, candidate = COMPARISON_MODES[mode][-2:]
     if set(mappings) != {baseline, candidate}:
         raise ValueError(
@@ -234,6 +249,9 @@ def compare_takes(earlier, later, *, settle, max_age, min_excursion):
             reports[take.mapping]["endpoint_selection"] = take.audit[
                 f"{mode}_comparison"
             ]["endpoint_selection"]
+            reports[take.mapping]["repeated_mark_weighting"] = (
+                take.repeated_mark_weighting
+            )
     pairs, unmatched = paired_results(reports, mode)
     return {
         "display_order": mappings,

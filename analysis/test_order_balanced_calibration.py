@@ -11,6 +11,21 @@ def capture(level, forward=0, sideways=0):
 
 
 class OrderBalancedSetupTest(unittest.TestCase):
+    def test_pooled_fit_gives_each_repeated_mark_equal_weight(self):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        depths = (0, 0.5, 1, 1.225, 0.5, -0.225)
+        rows = [capture(depth) for depth in depths]
+        high, low = (capture(level)[0] for level in (1.38, -0.34))
+        results = []
+        for longer in (slice(0, 3), slice(3, 6)):
+            unequal = rows.copy()
+            unequal[longer] = [np.vstack((mark, mark[0])) for mark in unequal[longer]]
+            fits, _ = fit_anchors(order, np.arange(6.0), unequal, 6, capture(0.5))
+            results.append(fits["pooled"].levels([high, low]))
+        np.testing.assert_array_equal(*results)
+        expected = 0.5 + (np.array([1.38, -0.34]) - 0.5) / 1.225
+        np.testing.assert_allclose(results[0], expected, atol=0.0001)
+
     def test_correct_common_drift_before_fitting_the_depth_scale(self):
         order = (0, 0.5, 1, 1, 0.5, 0)
         times = np.arange(6.0)

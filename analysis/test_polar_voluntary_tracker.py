@@ -81,6 +81,7 @@ class OutputCadenceTest(unittest.TestCase):
                 self.assertEqual(windows["low"], (0, 1.5))
                 self.assertEqual(windows["check_high"], (21, 22.5))
                 self.assertEqual(result["endpoint_selection"], expected)
+                self.assertEqual(result["repeated_mark_weighting"], "equal_captures")
                 self.assertIsNotNone(models[0])
                 if expected == "first":
                     self.assertAlmostEqual(models[1].level(axes(0.045)[0]), 1.4)
@@ -217,6 +218,14 @@ class OutputCadenceTest(unittest.TestCase):
 
 
 class VoluntaryPolarTrackerTest(unittest.TestCase):
+    def test_grouped_fit_rejects_an_overlapping_mark_even_if_another_is_longer(self):
+        longer = np.tile(anchor(-0.02), (4, 1))
+        misplaced = anchor(0.005)
+        with self.assertRaisesRegex(ValueError, "Polar tilt levels overlap"):
+            ThreeLevelCalibration.fit(
+                [longer, misplaced], [anchor(0)], [anchor(0.02)], grouped=True
+            )
+
     def setUp(self):
         self.calibration = ThreeLevelCalibration.fit(
             anchor(-0.02), anchor(0.005), anchor(0.035)

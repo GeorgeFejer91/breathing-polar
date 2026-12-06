@@ -8739,18 +8739,18 @@ the marked range. One setup span is the comfortable low-to-high range.
 
 | Simulated calibration | Reversed order, pooled low / high error | Reversed order with both checks, low / high error | Drift accepted / single pass, of 48 |
 |---|---:|---:|---:|
-| Settled | 0.001 / 0.001 | 0.002 / 0.002 | 48 / 0 |
-| Linear drift | 0.174 / 0.277 | 0.002 / 0.002 | 48 / 0 |
-| Second pass shifted upward | 0.398 / 0.239 | 0.002 / 0.001 | 0 / 48 |
-| Second pass used a wider range | 0.197 / 0.235 | 0.197 / 0.235 | 0 / 0 |
+| Settled | 0.001 / 0.001 | 0.003 / 0.002 | 48 / 0 |
+| Linear drift | 0.484 / 0.263 | 0.002 / 0.003 | 48 / 0 |
+| Second pass shifted upward | 0.244 / 0.153 | 0.002 / 0.001 | 0 / 48 |
+| Second pass used a wider range | 0.151 / 0.151 | 0.151 / 0.151 | 0 / 0 |
 
 With the upward shift, checking paired changes alone accepted the wrong
 drift for 24 of 48 same-order setups and zero reverse-order setups. The
 final middle check selected the original pass in all 48 with either order.
 It could not identify which ends were more accurate when only the range
 changed and both middle readings agreed. Median minimum beyond-guide
-gain in that condition was 0.706 with the reversed setup, even though
-median waveform r was 0.997. Both figures use the simulated truth.
+gain in that condition was 0.815 with the reversed setup, even though
+median waveform r was 0.998. Both figures use the simulated truth.
 The original pilots do not contain matching seven-mark captures. To test
 transfer to a wearer, use independent Vernier and airflow and inspect
 both later peak and trough heights and four-second holds.
@@ -8786,21 +8786,38 @@ degrees of widening.
 
 | Reverse-order simulation | Median low / high error with middle check | Median low / high error with fresh endpoints | Choices by the endpoint check, out of 48 |
 |---|---:|---:|---|
-| Settled | 0.003 / 0.002 | 0.002 / 0.001 | All qualified |
+| Settled | 0.003 / 0.003 | 0.002 / 0.001 | All qualified |
 | Linear drift | 0.002 / 0.003 | 0.002 / 0.003 | 48 drift fits |
 | Second pass shifted upward | 0.002 / 0.002 | 0.002 / 0.002 | 48 first passes |
-| Second pass wider, original range repeated | 0.197 / 0.235 | 0.002 / 0.002 | 48 first passes |
-| Second pass wider, wider range repeated | 0.197 / 0.235 | 0.255 / 0.254 | 48 second passes |
-| Second pass wider, mixed range in the fresh marks | 0.197 / 0.235 | 0.197 / 0.235 | 3 pooled fits, 45 unqualified |
+| Second pass wider, original range repeated | 0.151 / 0.151 | 0.002 / 0.002 | 48 first passes |
+| Second pass wider, wider range repeated | 0.151 / 0.151 | 0.255 / 0.254 | 48 second passes |
+| Second pass wider, mixed range in the fresh marks | 0.151 / 0.151 | 0.151 / 0.151 | 48 unqualified |
 
 Both comparisons in the table provide an estimate in every setup. The
-unadjusted pooled fit is unavailable in 11 of the 48 reverse-order
+unadjusted pooled fit is unavailable in 13 of the 48 reverse-order
 drift setups because its marked levels overlap. The drift fit qualifies
 in all 48. In the repeated-wider case, the minimum gain beyond the
-guide fell from 0.705 to 0.688, while waveform r rose from 0.997 to 0.998.
+guide fell from 0.814 to 0.688, while waveform r stayed at 0.998.
 These are simulated levels. Use Vernier and independent airflow during
 every setup mark and later held level in the wearer comparison. The fit
 and its qualification can remain Polar-only.
+
+#### Give repeated upright marks equal weight
+
+Each low or high mark now contributes its own median gravity direction.
+The paired directions are averaged with equal weight. The calibration
+still checks the central half of every mark for overlap between adjacent
+levels. Use `--pool-samples` with either benchmark command to reproduce
+the original method of pooling all the samples before taking a median.
+
+A controlled two-pass example used 24 samples per mark. Moving one extra
+identical sample per mark from the first pass to the second changed the
+original high-hold estimate from 1.380 to 1.107 spans and the low-hold
+estimate from −0.340 to −0.079. With equal mark weights both versions read
+1.218 and −0.186. When the second pass used a wider range in the
+48 nine-mark simulations, equal weights lowered the middle-only errors
+from 0.197 and 0.235 to 0.151 spans each. The endpoint fit still chose
+the wider scale when both fresh marks repeated the same error.
 
 #### Record the upright range check live
 
@@ -8821,8 +8838,10 @@ requires both fresh endpoints to qualify. The comparison outlet streams
 both traces on every emission tick. An unavailable estimate appears as
 a missing value. The setup sidecar stores all nine capture windows, the
 median sample times used for the fit, the two calibration records, and
-the endpoint decision. A failed repeat check leaves the endpoint output
-blank throughout the take.
+the endpoint decision and repeated-mark weighting. A failed repeat check
+leaves the endpoint output blank throughout the take. Use the same
+weighting for both assignments in a paired comparison. Earlier recordings
+without the weighting field are identified as sample-pooled.
 
 Capture the comparison outlet with the raw Polar stream, displayed
 feedback, Vernier, and independent airflow. Use the existing
@@ -8836,9 +8855,10 @@ airflow can also evaluate whether each of the nine requested levels was
 actually repeated.
 
 A software loopback sent native-rate generated OSC packets and recorded
-40 shared ticks on each of two four-second plateaus. The endpoint-checked
-readout held 1.380 and −0.340 spans with less than 0.003 spans of movement.
-The middle-checked readout held 1.108 and −0.080 when the middle check
+at least 39 shared ticks on each of two four-second plateaus. The
+endpoint-checked readout held 1.380 and −0.340 spans with less than 0.003
+spans of movement.
+The middle-checked readout held 1.218 and −0.186 when the middle check
 alone left the two calibration ranges ambiguous. Both readings went
 missing during packet loss and recovered on new packets. An XDF fixture
 verified the shared timestamps, held-height score, and the missing output

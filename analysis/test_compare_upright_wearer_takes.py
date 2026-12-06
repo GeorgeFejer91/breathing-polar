@@ -193,6 +193,14 @@ class CompareUprightTakesTest(unittest.TestCase):
             paired["vernier_hold_levels"][middle]["states"]["low"]["median_level"], -0.2
         )
         self.assertEqual(result["takes"][middle]["endpoint_selection"], "unqualified")
+        path = later[2]
+        audit = json.loads(path.read_bytes())
+        audit[f"{ORDER_BALANCED_MODE}_comparison"]["repeated_mark_weighting"] = (
+            "equal_captures"
+        )
+        path.write_text(json.dumps(audit), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "same repeated-mark weighting"):
+            compare_takes(earlier, later, settle=0.25, max_age=0.2, min_excursion=0.1)
 
     def test_different_comparison_modes_and_unqualified_endpoint_assignments_are_rejected(
         self,

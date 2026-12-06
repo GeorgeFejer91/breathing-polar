@@ -3193,11 +3193,11 @@ middle reading checks where the fitted drift would place the wearer
 at the end of setup.
 
 With slow simulated drift, the checked fit reduced low-hold error from
-**0.174 to 0.002** of the setup range and high-hold error from
-**0.277 to 0.002**. The final middle reading also helped choose the
+**0.484 to 0.002** of the setup range and high-hold error from
+**0.263 to 0.003**. The final middle reading also helped choose the
 first pass when all three levels shifted in the second pass. When only
 the second pass's range widened, both middle readings still agreed and
-the hold errors stayed at **0.197** and **0.235**.
+the hold errors were **0.151** at both ends.
 
 The original pilots provided the timing for these simulations. Keep
 the fit experimental. A wearer comparison needs synchronized Vernier
@@ -3213,10 +3213,10 @@ to qualify. The fresh marks help choose a scale. Feedback still responds
 to deeper breaths beyond the marks.
 
 When a simulated second pass used a wider range, fresh marks matching
-the original range cut median low-hold error from **0.197 to 0.002** and
-high-hold error from **0.235 to 0.002** of the setup range. Fresh marks
+the original range cut median hold error at both ends from
+**0.151 to 0.002** of the setup range. Fresh marks
 that repeated the wider range increased those errors to **0.255** and
-**0.254**. When the two fresh marks disagreed about the range, 45 of 48
+**0.254**. When the two fresh marks disagreed about the range, all 48
 setups had no qualifying fit.
 
 The original pilots provide timing for this simulation. The fresh marks
@@ -3230,6 +3230,16 @@ scored against the same Vernier recording. A failed endpoint check
 leaves its trace blank.
 
 [Record both upright calibrations live](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-the-upright-range-check-live) · [Upright range check and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-both-ends-of-the-upright-calibration-range)
+
+### Can a longer calibration mark change the scale?
+
+The recorder now gives each repeated mark equal weight. In a controlled
+example, moving one extra identical sample per mark from the first pass
+to the second moved the high-hold estimate from **1.380 to 1.107** setup
+spans. With equal mark weights, both versions read **1.218**. The same
+fit still checks the samples within each mark for overlap between levels.
+
+[Equal-weight calibration comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#give-repeated-upright-marks-equal-weight)
 
 ### Does earlier sideways tilt help correct a shift?
 
