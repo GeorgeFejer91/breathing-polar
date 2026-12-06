@@ -11,6 +11,20 @@ from wearer_control_preflight import (
 
 
 class WearerControlPreflightTest(unittest.TestCase):
+    def test_matched_check_uses_a_separate_two_axis_posture_outlet(self):
+        setup = {"axis_stream": "/H10_ACC", "raw_osc_source_id": "raw"}
+        plan = stream_plan(
+            setup, "polar", "display", "markers", "flow", "Flow", posture_id="torso"
+        )
+        spec = plan["posture"]
+        self.assertEqual(spec.kind, "WearerPostureReference")
+        self.assertEqual(spec.source_id, "torso")
+        self.assertEqual(spec.labels, ("posture_forward_deg", "posture_lateral_deg"))
+        with self.assertRaisesRegex(ValueError, "separate posture"):
+            stream_plan(
+                setup, "polar", "display", "markers", "flow", "Flow", posture_id="flow"
+            )
+
     def test_reads_comparison_and_exact_raw_packet_ids_from_setup(self):
         setup = {
             "axis_stream": "/H10_ACC",

@@ -1593,6 +1593,32 @@ both posture and airflow.
 
 **Sources.** [Reproduce the matched steps and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#match-apparent-polar-steps-against-vernier) · [Research on posture effects in chest accelerometry](https://doi.org/10.1088/1361-6579/abf01f)
 
+### How is posture checked during the wearer comparison?
+
+**Plain language.** The paired test records a deliberate change in chest
+level and a repositioning while the wearer aims to keep the same chest
+level. Independent fore-aft and sideways angles show when the torso or
+strap actually moved. The scorer compares what Polar emitted and what
+the wearer saw with Vernier. A generated recording with a **4°** change
+in posture recovered **0.12 setup spans** of false settled movement on
+the display. In the simulated depth attempt, the displayed change
+matched Vernier with gain **1.0**.
+
+**Technical calculation.** Match two operator-marked attempts in the same
+XDF. Preserve the frozen Polar setup and use only the independent posture,
+Vernier and airflow channels in the blinded review. Measure endpoint
+changes from the first and last half-seconds. A depth attempt needs a
+material signed Vernier change and posture within the qualified stability
+limit through the entire episode. The posture control needs an orientation
+change with Vernier movement within **0.05 spans** at the endpoint and
+**0.10 spans** throughout. Report signed gain, peak and settled false
+movement, clipped frames and continuity on the emission and display
+clocks. The example verifies the scoring path with generated signals.
+Actual movement and voluntary feedback control still require the wearer
+recordings.
+
+**Sources.** [Record and score the matched pair](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-and-score-a-matched-posture-and-depth-pair) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#matched-posture-and-depth-check)
+
 ### Can smoothing steady the trace and preserve voluntary changes?
 
 **Plain language.** We tried smoothing the incoming Polar readings, smoothing the displayed height, and reducing the timing correction when two successive tilt changes pointed in different directions. Each method still lets a maintained tilt settle at its own level. On the later pilot intervals, none of the alternatives below made Polar steady when Vernier was low and steady. Stronger smoothing also made a small commanded change appear later in simulation.

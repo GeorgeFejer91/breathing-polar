@@ -432,8 +432,10 @@ def depth_order(events, source, min_excursion):
     """Count when a larger belt move produces a larger same-direction output."""
     groups = {"rise": [], "fall": []}
     for event in events:
+        if event["kind"] != "transition":
+            continue
         measurement = event["outputs"][source]
-        if event["kind"] == "transition" and "direction" in measurement:
+        if "direction" in measurement:
             groups[measurement["direction"]].append(measurement)
     summary = {}
     for direction, moves in groups.items():
@@ -1138,6 +1140,8 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
                     )
                     for name, values in output.items()
                 }
+            elif kind == "posture_match":
+                detail["scored_by"] = "score_matched_posture.py"
             else:
                 raise ValueError(f"Unknown event kind {kind!r}")
             if kind == "hold" and comparisons:

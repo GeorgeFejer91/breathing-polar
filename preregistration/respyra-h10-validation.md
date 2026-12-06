@@ -260,6 +260,10 @@ the subsequent plateau. For the posture-only control, report peak and
 settled false movement against the measured Vernier level. Score the
 recorded Polar signal and the actual display separately. The independent
 observations provide scoring evidence and stay outside the Polar tracker.
+Use the [matched marker, blinded review and scoring procedure](../analysis/README.md#record-and-score-a-matched-posture-and-depth-pair)
+to link the two attempts by ID and record independent two-axis posture on
+the same clock. Qualify the posture gap, stable-angle and moved-angle
+thresholds with the actual instruments before scoring.
 
 ### Wearer-directed scoring
 

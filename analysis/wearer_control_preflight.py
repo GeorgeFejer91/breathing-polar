@@ -20,7 +20,7 @@ from polar_packet_readout import MAX_AGE_S
 from polar_paired_readout import PAIRED_ROLES
 from polar_voluntary_tracker import COMPARISON_MODES, COMPARISON_TYPE, OUTLET_LABELS
 from pylsl.util import LostError, TimeoutError
-from wearer_control_markers import CHANNEL, STREAM_TYPE
+from wearer_control_markers import CHANNEL, POSTURE_LABELS, POSTURE_TYPE, STREAM_TYPE
 
 
 class RawCapture(NamedTuple):
@@ -45,6 +45,7 @@ def stream_plan(
     airflow_label,
     *,
     reference_marker_id=None,
+    posture_id=None,
 ):
     raw_id = setup.get("raw_osc_source_id")
     comparison_id = setup.get("comparison_source_id")
@@ -115,6 +116,12 @@ def stream_plan(
         specs["comparison"] = Stream(
             COMPARISON_TYPE, comparison_id, COMPARISON_MODES[modes[0]]
         )
+    if posture_id:
+        if posture_id in {spec.source_id for spec in specs.values()}:
+            raise ValueError(
+                "Use a separate posture source ID for the independent observation"
+            )
+        specs["posture"] = Stream(POSTURE_TYPE, posture_id, POSTURE_LABELS)
     return specs
 
 
@@ -196,7 +203,13 @@ def visible_span(stamps, levels, max_gap_s):
 
 
 def observe(
-    specs, duration, max_airflow_gap, *, min_unclipped=None, max_display_gap=None
+    specs,
+    duration,
+    max_airflow_gap,
+    *,
+    min_unclipped=None,
+    max_display_gap=None,
+    max_posture_gap=None,
 ):
     discovered = pylsl.resolve_streams(wait_time=2.0)
     problems, reports = {}, {}
@@ -281,10 +294,20 @@ def observe(
                     (labels.index(specs[role].labels[0]),)
                     if role == "airflow"
                     else tuple(range(len(labels)))
-                    if role == "comparison"
+                    if role in ("comparison", "posture")
                     else (0,)
                 )
                 reports[role].update(check_samples(stamps, rows, columns))
+                if role == "posture" and (
+                    reports[role]["finite_samples"] != reports[role]["samples"]
+                    or (
+                        max_posture_gap is not None
+                        and reports[role]["max_gap_s"] > max_posture_gap
+                    )
+                ):
+                    problems[role] = (
+                        "posture measurements contain blank or late samples"
+                    )
                 if role == "polar" and "rotor_raw" in specs:
                     reports[role].update(check_paired_feedback(stamps, rows))
                 if role == "display":
@@ -324,6 +347,8 @@ def main():
     cli.add_argument("--airflow-channel", required=True)
     cli.add_argument("--duration-s", type=float, default=6.0)
     cli.add_argument("--max-airflow-gap-s", type=float)
+    cli.add_argument("--posture-source-id")
+    cli.add_argument("--max-posture-gap-s", type=float)
     cli.add_argument("--reference-marker-id")
     cli.add_argument("--min-unclipped-s", type=float)
     cli.add_argument("--max-display-gap-s", type=float)
@@ -332,6 +357,7 @@ def main():
         value
         for value in (
             args.max_airflow_gap_s,
+            args.max_posture_gap_s,
             args.max_display_gap_s,
             args.min_unclipped_s,
         )
@@ -343,6 +369,8 @@ def main():
         args.max_display_gap_s is None or args.min_unclipped_s >= args.duration_s
     ):
         cli.error("set --max-display-gap-s and monitor longer than --min-unclipped-s")
+    if args.max_posture_gap_s is not None and not args.posture_source_id:
+        cli.error("set --posture-source-id to check the posture gap limit")
     try:
         setup = json.loads(args.setup.read_bytes())
         display = json.loads(args.display.read_bytes())
@@ -361,6 +389,7 @@ def main():
             args.airflow_source_id,
             args.airflow_channel,
             reference_marker_id=args.reference_marker_id,
+            posture_id=args.posture_source_id,
         )
     except (OSError, KeyError, ValueError) as error:
         cli.error(str(error))
@@ -370,6 +399,7 @@ def main():
         args.max_airflow_gap_s,
         min_unclipped=args.min_unclipped_s,
         max_display_gap=args.max_display_gap_s,
+        max_posture_gap=args.max_posture_gap_s,
     )
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["ready_for_rehearsal"] else 1

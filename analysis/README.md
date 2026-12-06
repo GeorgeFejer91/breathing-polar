@@ -8771,3 +8771,70 @@ change in the timing term alone passes with direct tilt. The pilot windows
 provide descriptive evidence because they have no independent posture
 record or verified airflow holds. The [paired wearer comparison](../preregistration/respyra-h10-validation.md#matched-posture-and-depth-check)
 specifies how to record and review the two types separately.
+
+### Record and score a matched posture and depth pair
+
+Record an independent torso or strap orientation outlet in the same XDF
+as Vernier, airflow, Polar, and the actual display. The outlet has LSL
+type `WearerPostureReference` and two numeric channels in this order:
+`posture_forward_deg`, `posture_lateral_deg`. Use signed angles in degrees
+in a fixed frame without angle wraps during the take. Qualify the
+measurement timing and posture thresholds for the actual reference device.
+The reference outlet connects to the recorder and review tools. The
+feedback tracker continues to use its original Polar inputs.
+
+In the [live outlet check](#check-the-live-outlets-before-a-wearer-control-block),
+add `--posture-source-id session-torso --max-posture-gap-s 0.060` using the
+actual source ID and the qualified limit. Confirm both angle channels
+report finite measurements and include this outlet in LabRecorder. The
+example uses a 60 ms posture gap limit. The Windows loopback recognized
+eight synthetic outlets and flagged a blank lateral-angle channel while
+the other outlets continued streaming.
+
+Use the existing marker logger. Begin the two blocks with
+`match-start P01 depth` and `match-start P01 posture` in the scheduled order.
+Use `end` once to close each block and its review opportunity, then `quit`
+when the session is finished. Include a steady half-second on either side
+of the movement. Use the same Polar setup and display assignment for both
+attempts. A new rest-gain revision invalidates the paired comparison.
+
+Add the posture ID to the existing blinded XDF review command:
+
+```powershell
+uv run analysis/wearer_control_markers.py draft session.xdf session-markers review --clock-tolerance-s 0.005 --airflow-source-id session-airflow --airflow-channel Flow --posture-source-id session-torso
+```
+
+In `review/review.json`, record an explicit acceptance or rejection for
+each opportunity. For an accepted one, enter its observed `start_s` and
+`end_s` including the two half-second endpoints. Set `airflow_verified` to
+`true` for a depth attempt only when airflow confirms a respiratory change,
+and for a posture attempt only when airflow confirms the held breath during
+the observed event. The review CSV contains airflow, Vernier force and
+orientation. Finalize it with the qualified `--max-airflow-gap-s` and
+export the scored samples and audit with the [existing XDF export](#prepare-a-wearer-control-xdf-for-scoring).
+
+```powershell
+uv run --script analysis/score_matched_posture.py samples.csv events.json export-audit.json review/reference.csv --max-output-age-s 0.15 --max-posture-gap-s 0.060 --stable-posture-deg 0.5 --min-posture-change-deg 2 --min-depth-change 0.10
+```
+
+Specify the qualified limits for the session. The example uses a maximum
+0.5° of observed motion for the stable-posture depth attempt and a 2°
+minimum settled angle change for the posture control. The scorer compares
+the means of the first and last half-seconds on their recorded clocks.
+For depth it requires the minimum signed-change magnitude on Vernier and
+checks posture throughout the episode, including movements that return to
+the starting angle. For the posture control it requires the minimum
+settled orientation change, at most 0.05 spans of settled Vernier movement,
+and at most 0.10 spans of Vernier movement from the initial level at any
+sample. The scorer checks hashes for the recording, exported samples and
+blinded reference CSV. It keeps missing, mixed, rejected and recalibrated
+attempts in the report. Gain and direction are separate for the emitted
+signal and the screen. The posture control gives the signed settled error
+and largest false movement on each native output clock. An intersample
+blank invalidates continuous scoring, and clipped frames are counted.
+
+The generated XDF round trip recovered a 4° posture-only step and measured
+0.12 spans of false settled movement on the display. The depth attempt had
+displayed gain 1.0. Tests also caught a brief posture excursion on a depth
+attempt, an intersample display blank and a calibration revision between
+attempts. Physical wearer evidence remains pending.

@@ -20,9 +20,13 @@ from pyxdf import load_xdf
 from wearer_control_identity import recording_fingerprint, sha256_file
 
 REVIEW_SCHEMA = "wearer-control-review-v1"
+POSTURE_TYPE = "WearerPostureReference"
+POSTURE_LABELS = ("posture_forward_deg", "posture_lateral_deg")
+MATCH_ROLES = ("depth", "posture")
 COMMANDS = (
     "block <condition> <name> | cycles <condition> <name> | "
-    "box-start <pair-id> <smaller|larger> | cue <label> | hold <label> | "
+    "box-start <pair-id> <smaller|larger> | match-start <pair-id> <depth|posture> | "
+    "cue <label> | hold <label> | "
     "transition <label> | end | quit"
 )
 
@@ -54,6 +58,10 @@ class MarkerProtocol:
         }
 
     def start_opportunity(self, stamp, kind, label):
+        if "matched_posture" in self.block and kind != "posture_match":
+            raise ValueError(
+                "A matched posture block already contains its review opportunity"
+            )
         if self.opportunity is not None:
             raise ValueError("End the current opportunity before opening another")
         self.opportunity = {
@@ -131,6 +139,14 @@ class MarkerProtocol:
             self.start_block(
                 stamp, condition, name.strip(), score_cycles=command == "cycles"
             )
+        elif command == "match-start":
+            fields = text.split()
+            if len(fields) != 2 or fields[1] not in MATCH_ROLES:
+                raise ValueError("Supply the matched pair ID and depth or posture")
+            pair, role = fields
+            self.start_block(stamp, "matched-posture", f"{pair} {role}")
+            self.block["matched_posture"] = {"pair_id": pair, "role": role}
+            self.start_opportunity(stamp, "posture_match", role)
         elif self.block is None:
             raise ValueError("Start a block before marking an event or ending")
         elif command == "box-start":
@@ -148,6 +164,8 @@ class MarkerProtocol:
             self.start_opportunity(stamp, command, text)
         elif command == "end" and not text:
             self.end_interval(stamp)
+            if self.block is not None and "matched_posture" in self.block:
+                self.end_interval(stamp)
         else:
             raise ValueError(COMMANDS)
         self.last_time = stamp
@@ -258,13 +276,22 @@ def reference_mark_windows(streams, marker_id, tolerance):
 
 
 def draft_review(
-    xdf, marker_id, destination, tolerance, airflow_id=None, airflow_channel=None
+    xdf,
+    marker_id,
+    destination,
+    tolerance,
+    airflow_id=None,
+    airflow_channel=None,
+    *,
+    posture_id=None,
 ):
     if destination.exists():
         raise FileExistsError("Use a new review directory")
     selectors = [{"type": STREAM_TYPE, "source_id": marker_id}, {"type": "Respiration"}]
     if airflow_id:
         selectors.append({"source_id": airflow_id})
+    if posture_id and posture_id != airflow_id:
+        selectors.append({"type": POSTURE_TYPE, "source_id": posture_id})
     with recording_fingerprint(xdf) as recording_hash:
         streams, _ = load_xdf(
             str(xdf),
@@ -292,6 +319,7 @@ def draft_review(
                 RAW_ACC_TYPE,
                 "PolarControl",
                 COMPARISON_TYPE,
+                POSTURE_TYPE,
                 "PolarDisplay",
                 "stim",
             }
@@ -308,6 +336,14 @@ def draft_review(
         )
         references.append(
             ("airflow", flow_time, flow[:, labels.index(airflow_channel)])
+        )
+    if posture_id:
+        posture_time, angles, _, _ = recorded_stream(
+            streams, POSTURE_TYPE, POSTURE_LABELS, tolerance, posture_id
+        )
+        references.extend(
+            (name, posture_time, values)
+            for name, values in zip(POSTURE_LABELS, angles.T, strict=True)
         )
     with TemporaryDirectory(dir=destination.parent) as temp:
         staged = Path(temp) / "review"
@@ -332,6 +368,8 @@ def draft_review(
             "xdf_sha256": recording_hash,
             "reference_sha256": sha256_file(reference_path),
         }
+        if posture_id:
+            draft["recording"]["posture_source_id"] = posture_id
         (staged / "review.json").write_text(
             json.dumps(draft, indent=2) + "\n", encoding="utf-8"
         )
@@ -357,6 +395,8 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
         }
         if "box_depth" in block:
             scored["box_depth"] = block["box_depth"]
+        if "matched_posture" in block:
+            scored["matched_posture"] = block["matched_posture"]
         scored["events"] = []
         scored["rejected_opportunities"] = []
         for opportunity in block["opportunities"]:
@@ -387,7 +427,7 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
                 "start_s": start,
                 "end_s": end,
             }
-            if event["kind"] == "hold":
+            if event["kind"] in ("hold", "posture_match"):
                 verified = review["airflow_verified"]
                 if not isinstance(verified, bool):
                     raise ValueError("airflow_verified must be an explicit boolean")
@@ -399,7 +439,7 @@ def finalized_events(draft, airflow_times, *, max_airflow_gap_s=None):
                     label = opportunity["label"]
                     if not draft["airflow"] or len(observed) < 2:
                         raise ValueError(
-                            f"{label}: an airflow-verified hold needs recorded airflow"
+                            f"{label}: an airflow-verified interval needs recorded airflow"
                         )
                     if max_airflow_gap_s is None:
                         raise ValueError(
@@ -469,6 +509,9 @@ def main():
     draft.add_argument("--clock-tolerance-s", required=True, type=float)
     draft.add_argument("--airflow-source-id")
     draft.add_argument("--airflow-channel")
+    draft.add_argument(
+        "--posture-source-id", help="independent orientation source in the XDF"
+    )
     finish = mode.add_parser("finalize")
     finish.add_argument("review_directory", type=Path)
     finish.add_argument("events", type=Path)
@@ -493,6 +536,7 @@ def main():
                 args.clock_tolerance_s,
                 args.airflow_source_id,
                 args.airflow_channel,
+                posture_id=args.posture_source_id,
             )
         else:
             finalize(
