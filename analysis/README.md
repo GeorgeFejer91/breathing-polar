@@ -10171,3 +10171,43 @@ One steady belt window qualified at least 0.15 spans from setup. All
 step versions and the fixed projection passed that single window.
 The archive records ordinary seated movement and has no labels for
 deliberate sideways shifts during a breath hold.
+
+### Check the timing of both axes before correcting a sideways step
+
+Use the same command, setup, 0.90 sideways threshold and before/after
+height confirmation as in the preceding benchmark. The additional check
+uses the entire 19-tick history, including the three ticks between the
+two steady windows. Scale the sideways change to match the measured
+height change between the window medians. At every tick, compare that
+scaled sideways path with the measured height path, both relative to
+their earlier medians. Allow an error of the larger of 0.06 height spans
+and 10%, 25%, or 50% of the measured height step. After acceptance,
+subtract the same correction learned during Polar rest. Also try half
+strength with the 25% timing check. These checks use only completed
+samples and keep the correction fixed between accepted changes.
+
+| Polar readout | Vernier r | PLV | One-second RMSE | Rise / fall gain | Peak / trough MAE | Later quiet MAE | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.7777 | 0.9328 | 0.441 | 0.991 / 1.006 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Endpoint check, half correction | 0.7850 | 0.9320 | 0.415 | 0.989 / 1.000 | 0.353 / 0.307 | 0.350 | 1/65 |
+| Timing check, 10% | 0.7777 | 0.9328 | 0.441 | 0.991 / 1.006 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Timing check, 25% | 0.7770 | 0.9288 | 0.446 | 0.991 / 1.003 | 0.366 / 0.337 | 0.504 | 2/65 |
+| Timing check, 50% | 0.7788 | 0.9274 | 0.413 | 0.989 / 0.998 | 0.355 / 0.297 | 0.481 | 0/65 |
+| Timing check, 25%, half correction | 0.7813 | 0.9318 | 0.442 | 0.991 / 1.003 | 0.363 / 0.330 | 0.470 | 2/65 |
+
+On the 24 reserved trials, every new version passed zero joint
+peak/trough/gain trials and zero of 12 later quiet windows. The development
+selection stayed with the original 0.90 step using sideways tilt alone.
+No variant with a height check detected changes in the 15 later seated
+PPG-DaLiA recordings. Their fixed-axis results therefore stayed the same.
+
+In the simulation, a deliberate 0.96-span rise started 0.20 s before a
+sideways movement that added no height error. The endpoint-only full
+correction erased the rise. All timing checks preserved it. When a
+separate 0.384-span voluntary rise accompanied an actual 0.96-span
+posture error, the 10% and 25% checks rejected the correction and left
+the posture error. The endpoint and 50% checks recovered that breath
+change. When the observed paths were identical for voluntary and postural
+movement, no timing threshold could distinguish the two. Retain the
+existing replay and record independently measured posture and airflow
+during the three [matched wearer attempts](#record-and-score-a-matched-posture-and-depth-pair).

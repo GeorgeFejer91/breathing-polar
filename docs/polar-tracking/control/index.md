@@ -4862,6 +4862,21 @@ In simulation, the full correction restored the intended height within a four-se
 
 **Sources.** [Replay the half correction](../../?plot=control&readout=control_packet_coupling&readout=control_pose_step_half&pilot=1&condition=deep_no_feedback&repeat=5#waveform-comparison) · [Full comparison and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-height-after-a-detected-sideways-step) · [Independent chest recording archive](https://doi.org/10.24432/C53890) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
 
+### Can the timing of a lean protect the breath signal?
+
+The sideways correction can also check whether the two Polar axes
+move together throughout a suspected lean. In simulation, this
+preserved a voluntary rise that began **0.20 s** before the sideways
+movement. A stricter check also left a real posture error in place when
+the wearer was simulated to change breath depth during a lean. If a
+breath and a lean produce the same recorded motion, their timing provides
+no way to tell them apart.
+
+Across 24 reserved trials, the best timing-check variant reached signed
+**r = 0.781** against Vernier, compared with **0.785** for the existing
+half correction. None passed the 12 later quiet-window checks.
+[Timing settings, simulation and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-timing-of-both-axes-before-correcting-a-sideways-step)
+
 ### Does a breath change still show up during a lean?
 
 A bigger breath and a small lean can move the Polar trace at the same

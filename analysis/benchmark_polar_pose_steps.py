@@ -42,6 +42,8 @@ WINDOW = 8
 TRANSITION = 3
 REFRACTORY = 2 * WINDOW
 THRESHOLDS = (0.45, 0.90, 1.50)
+PATH_FRACTIONS = (0.10, 0.25, 0.50)
+PATH_NOISE_FLOOR = 0.06
 HALF_STEP_METHOD = "confirmed pose step 0.90 half"
 NAMES = (
     BASE,
@@ -50,10 +52,14 @@ NAMES = (
     *(f"confirmed pose step {min_step:.2f}" for min_step in THRESHOLDS),
     HALF_STEP_METHOD,
     "confirmed pose step 0.90 quarter",
+    *(f"path-consistent pose step {fraction:.2f}" for fraction in PATH_FRACTIONS),
+    "path-consistent pose step 0.25 half",
 )
 
 
-def pose_steps(side, original, minimum, *, height=None, coupling=None):
+def pose_steps(
+    side, original, minimum, *, height=None, coupling=None, path_fraction=None
+):
     """Track a piecewise constant lateral pose using two completed stable windows."""
     hold = original
     change_ticks = []
@@ -74,9 +80,8 @@ def pose_steps(side, original, minimum, *, height=None, coupling=None):
     eligible = valid & (jump >= minimum) & (spread <= 0.45 * jump)
     if height is not None:
         primary = np.lib.stride_tricks.sliding_window_view(height, left + 1)
-        height_jump = np.median(primary[:, -WINDOW:], axis=1) - np.median(
-            primary[:, :WINDOW], axis=1
-        )
+        height_before = np.median(primary[:, :WINDOW], axis=1)
+        height_jump = np.median(primary[:, -WINDOW:], axis=1) - height_before
         predicted = coupling * (newer - older)
         ratio = np.divide(
             height_jump,
@@ -85,6 +90,20 @@ def pose_steps(side, original, minimum, *, height=None, coupling=None):
             where=np.abs(predicted) > 1e-8,
         )
         eligible &= np.isfinite(primary).all(axis=1) & (ratio >= 0.5) & (ratio <= 1.5)
+        if path_fraction is not None:
+            path_gain = np.divide(
+                height_jump,
+                newer - older,
+                out=np.zeros_like(height_jump),
+                where=jump > 1e-8,
+            )
+            predicted_path = path_gain[:, None] * (history - older[:, None])
+            residual = np.max(
+                abs(primary - height_before[:, None] - predicted_path), axis=1
+            )
+            eligible &= residual <= np.maximum(
+                PATH_NOISE_FLOOR, path_fraction * abs(height_jump)
+            )
     last = -REFRACTORY
     for local in np.flatnonzero(eligible):
         tick = int(left + local)
@@ -112,6 +131,14 @@ def correction_bank(side, height, anchor, coupling):
             detections.append(ticks)
     chosen = correction[NAMES.index("confirmed pose step 0.90") - 1]
     correction.extend((0.5 * chosen, 0.25 * chosen))
+    for fraction in PATH_FRACTIONS:
+        recorded, ticks = pose_steps(
+            side, anchor, 0.90, height=height, coupling=coupling, path_fraction=fraction
+        )
+        correction.append((recorded - anchor) * coupling)
+        detections.append(ticks)
+    chosen = correction[NAMES.index("path-consistent pose step 0.25") - 1]
+    correction.append(0.5 * chosen)
     return np.column_stack(correction), detections
 
 
@@ -289,6 +316,7 @@ def other_chest_recordings(root):
 def synthetic():
     breaths = np.repeat([1.40, 1.52, 1.52, -0.80, -0.92, -0.92], 4 * HZ)
     side_step = np.repeat([0, 0, 1.20, 1.20, 1.20, 0], 4 * HZ)
+    breath_first = np.r_[side_step[2:], side_step[-2:]]
     side_pulse = np.zeros_like(side_step)
     side_pulse[20:24] = 1.20
     perturbations = {
@@ -305,6 +333,16 @@ def synthetic():
             side_step,
             np.zeros_like(side_step),
         ),
+        "voluntary_change_before_side_step_without_height_bias": (
+            breaths + 0.8 * breath_first,
+            side_step,
+            np.zeros_like(side_step),
+        ),
+        "voluntary_change_before_side_step_with_height_bias": (
+            breaths + 0.32 * breath_first,
+            side_step,
+            0.8 * side_step,
+        ),
     }
     results = {}
     for name, (desired, side, bias) in perturbations.items():
@@ -312,10 +350,11 @@ def synthetic():
         delta, detections = correction_bank(side, base, 0, 0.8)
         waves = np.column_stack((base, base[:, None] - delta))
         plateaus = waves.reshape(-1, 4 * HZ, len(NAMES))[:, -HZ:]
+        expected = desired.reshape(-1, 4 * HZ)[:, -HZ:]
         results[name] = {
             "detection_ticks": detections,
             "last_second_error": np.max(
-                abs(plateaus - desired[:: 4 * HZ, None, None]), axis=(0, 1)
+                abs(plateaus - expected[..., None]), axis=(0, 1)
             ).tolist(),
             "last_second_width": np.ptp(plateaus, axis=1).max(axis=0).tolist(),
             "held_levels": np.median(plateaus, axis=1).tolist(),

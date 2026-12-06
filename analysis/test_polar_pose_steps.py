@@ -39,3 +39,26 @@ class PolarPoseStepsTest(unittest.TestCase):
         self.assertAlmostEqual(uncoupled[step], 0.96)
         ambiguous = results["voluntary_change_matches_pose_model"]["last_second_error"]
         self.assertAlmostEqual(ambiguous[confirmed], 0.96)
+
+    def test_path_check_distinguishes_the_same_endpoints_at_different_times(self):
+        side = np.repeat([0.0, 1.2], 40)
+        together = 0.8 * side
+        earlier = np.repeat([0.0, 0.96], [38, 42])
+        for signal in (together, earlier):
+            _, endpoint_steps = pose_steps(side, 0, 0.90, height=signal, coupling=0.8)
+            self.assertEqual(len(endpoint_steps), 1)
+
+        def guarded(side, height):
+            return pose_steps(
+                side, 0, 0.90, height=height, coupling=0.8, path_fraction=0.25
+            )
+
+        pose, steps = guarded(side, together)
+        self.assertEqual(len(steps), 1)
+        self.assertAlmostEqual(together[-1] - 0.8 * pose[-1], 0)
+        held, steps = guarded(side, earlier)
+        self.assertEqual(steps, [])
+        self.assertAlmostEqual(earlier[-1] - 0.8 * held[-1], 0.96)
+        for end in (39, 43, 48, 74):
+            previous, _ = guarded(side[:end], together[:end])
+            np.testing.assert_array_equal(previous, pose[:end])
