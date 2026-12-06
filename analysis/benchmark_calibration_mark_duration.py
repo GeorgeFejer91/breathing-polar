@@ -31,9 +31,9 @@ LEVELS = (0, 0.5, 1)
 SCENARIO = "curved_shift"
 
 
-def packets_for_mark(bursts, ends, confirmed, start):
+def packets_for_mark(bursts, ends, confirmed, start, duration=1.5):
     first = np.searchsorted(ends, start, side="left")
-    last = np.searchsorted(ends, start + 1.5, side="right")
+    last = np.searchsorted(ends, start + duration, side="right")
     indices = first + np.flatnonzero(confirmed[first:last])
     sample_time = (bursts[indices] - start).ravel()
     receipts = np.repeat(ends[indices] - start, bursts.shape[1])

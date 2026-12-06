@@ -8647,6 +8647,53 @@ A wearer comparison can use the belt and airflow to check whether the
 leaned marks actually reached equivalent depths while keeping the fit
 and its repeat check Polar-only.
 
+#### Compare a lean with the upright readings in the same breath hold
+
+Capture one four-second hold per lean direction, starting upright,
+leaning gently to one side and returning upright. Repeat both directions
+at the other end of the range, then repeat all four holds in a separate
+check sweep. Use three 0.8-second windows clear of the two transitions.
+For each lean, use the median sample times to interpolate the upright
+height at that moment from the two upright windows. Divide the leaned
+extension by that interpolated upright extension. Each maneuver supplies
+its own upright comparison, so the two holds can start at different
+heights.
+
+Each window needs at least 12 finite Polar samples received before its
+deadline. A move has to stay at least 0.10 spans beyond its setup guide.
+Reject a return that differs from the start by more than 0.08 spans in
+height or 0.006 radians sideways. Fit the same positive, fixed gain and
+retain the same independent repeat check as in the separate-mark method.
+
+```powershell
+python analysis/benchmark_bracketed_lean_setup.py
+```
+
+Score 48 paired simulated setups per condition using the two archived
+packet clocks. The same fitted posture model, 10 reserved four-second
+holds, and streaming readout are used for all methods. Add slow linear
+drift during each bracketed maneuver. In the two depth-mismatch
+conditions the same 0.125-span difference in opposing lean directions
+either persists throughout each hold or occurs only while leaning. In
+the failed-return condition, add a 0.14-span shift that persists into one
+low return in the check sweep.
+
+| Simulated calibration | Accepted low / high, separate → same breath | Median low-hold error, existing / separate / same breath | Median high-hold error, existing / separate / same breath |
+|---|---:|---:|---:|
+| Actual change in gain with lean | 15 / 21 → 12 / 21 | 0.151 / 0.111 / 0.116 | 0.083 / 0.065 / 0.065 |
+| Depth differs between holds | 20 / 19 → 18 / 18 | 0.055 / 0.135 / 0.050 | 0.072 / 0.120 / 0.071 |
+| Depth changes temporarily during the lean | 20 / 19 → 21 / 19 | 0.055 / 0.135 / 0.135 | 0.072 / 0.120 / 0.125 |
+| Actual change in gain with one failed low return in the same-breath check | 15 / 21 → 0 / 21 | 0.151 / 0.111 / 0.151 | 0.083 / 0.065 / 0.065 |
+
+Twenty-two setups qualify for a posture table. All 48 count in each
+median, including those that retain the simpler mapping. The independent
+return check catches the persistent shift. It passes a temporary depth
+change that reverses on return. In that condition every accepted
+same-breath correction makes hold error worse at its end, while median
+waveform r still rounds to 0.974 before and after the correction. Keep
+the method experimental and check the whole maneuver with synchronized
+Vernier and independent airflow during wearer validation.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

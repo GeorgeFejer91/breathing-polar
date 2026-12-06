@@ -63,12 +63,12 @@ def probe_values(table, captures, edge):
     return sides, medians, float(np.ptp(upright) / 2)
 
 
-def fit_overrange_checks(table, fit_probes, repeat_probes):
+def fit_overrange_checks(table, fit_probes, repeat_probes, *, read_probes=probe_values):
     """Keep each adjusted tail only when fresh probes agree with the upright reach."""
     tails = []
     for edge, (fit, repeat) in enumerate(zip(fit_probes, repeat_probes, strict=True)):
-        training = probe_values(table, fit, edge)
-        check = probe_values(table, repeat, edge)
+        training = read_probes(table, fit, edge)
+        check = read_probes(table, repeat, edge)
         if training is None or check is None:
             tails.append(None)
             continue
@@ -155,7 +155,7 @@ def score_readouts(readouts, changing_gain):
     return scores
 
 
-def median_scores(runs):
+def median_scores(runs, names=("existing", "checked")):
     return (
         {
             name: {
@@ -167,20 +167,25 @@ def median_scores(runs):
                     "min_beyond_setup_gain",
                 )
             }
-            for name in ("existing", "checked")
+            for name in names
         }
         if runs
         else {}
     )
 
 
-def report(data):
+def two_pilot_clocks(data):
     clocks = []
     for meta in sorted((data / "xdf-csv").glob("*/metadata.json")):
         stamps, _, rate = read_recording(meta.parent)["Accelerometer"]
         clocks.append(pilot_packet_clock(stamps, rate))
     if len(clocks) != 2:
         raise ValueError("Expected both archived pilot exports")
+    return clocks
+
+
+def report(data):
+    clocks = two_pilot_clocks(data)
     setups = 48
     results = {}
     for condition in (

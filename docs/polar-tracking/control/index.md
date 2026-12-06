@@ -3155,6 +3155,27 @@ timing for the simulation. The fit itself uses Polar alone.
 
 [Extra-mark benchmark and repeat checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-breath-gain-beyond-the-setup-marks)
 
+### Can one breath hold improve the lean calibration?
+
+At a comfortable high or low level, start upright, lean gently to one
+side, and return upright during the same four-second hold. Estimate the
+upright height at the time of the lean from the two upright readings.
+This gives each lean its own comparison, even when the next hold starts
+at a different height. Repeat each direction and level to check the fit.
+
+When simulated holds started at different heights, using the same breath
+reduced low-hold error from **0.135 to 0.050** setup spans and high-hold
+error from **0.120 to 0.071**, compared with fitting separate marks.
+When depth changed during the lean and recovered on return, errors
+instead reached **0.135** and **0.125** with the same-breath fit.
+
+The two archived pilots provide timing for the simulation. To test the
+calibration itself, record Vernier and independent airflow throughout
+each maneuver. The fit uses only Polar. The separate signals can check
+whether the held breath changed during the lean.
+
+[Same-breath benchmark and procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-lean-with-the-upright-readings-in-the-same-breath-hold)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

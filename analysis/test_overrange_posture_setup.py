@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+from benchmark_bracketed_lean_setup import bracketed_probe_values
 from benchmark_overrange_posture_setup import fit_overrange_checks
 from polar_depth_posture import PostureAnchorTable
 from polar_voluntary_tracker import ThreeLevelCalibration
@@ -40,3 +41,25 @@ class OverrangeSetupTest(unittest.TestCase):
         np.testing.assert_array_equal(
             readout.levels(pose(-0.40, -0.05)), self.table.levels(pose(-0.40, -0.05))
         )
+
+    def test_compare_each_lean_with_its_own_time_matched_upright_depth(self):
+        left = (
+            (0.5, pose(-0.36, 0)),
+            (1.5, pose(-0.17, -0.05)),
+            (3.5, pose(-0.30, 0)),
+        )
+        right = (
+            (0.5, pose(-0.16, 0)),
+            (2.5, pose(-0.18, 0.05)),
+            (3.5, pose(-0.19, 0)),
+        )
+        sides, ratios, _ = bracketed_probe_values(self.table, (left, right), 0)
+        np.testing.assert_allclose(sides, [-0.05, 0, 0.05], atol=0.0001)
+        np.testing.assert_allclose(ratios, [0.5, 1, 1])
+
+    def test_a_return_at_a_different_height_or_without_enough_samples_fails(self):
+        right = ((0.5, pose(1.3, 0)), (2, pose(1.3, 0.05)), (3.5, pose(1.3, 0)))
+        for last in (pose(1.5, 0), pose(1.3, 0.03), pose(1.3, 0, 5)):
+            with self.subTest(return_shape=last.shape, level=self.table.level(last[0])):
+                left = ((0.5, pose(1.3, 0)), (2, pose(1.3, -0.05)), (3.5, last))
+                self.assertIsNone(bracketed_probe_values(self.table, (left, right), 1))

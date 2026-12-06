@@ -329,6 +329,11 @@ Preserve usable display headroom separately from the signal representation.
   posture-linked difference in true calibration depth, every accepted
   correction made its end worse. Keep it as a benchmark candidate and
   check matched depth with synchronized Vernier and airflow.
+  The [same-breath lean check](../analysis/README.md#compare-a-lean-with-the-upright-readings-in-the-same-breath-hold)
+  reduced simulated errors from 0.135/0.120 to 0.050/0.071 spans when
+  holds started at different depths. When depth changed during the lean
+  and recovered on return, all accepted corrections worsened their held
+  levels. Require independent reference coverage through the lean itself.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.
