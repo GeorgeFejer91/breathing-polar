@@ -135,8 +135,8 @@ def fit_anchors(
     return fits, outcomes
 
 
-def fit_setup_step(order, captures, final_middle, endpoint_checks):
-    """Qualify a single persistent setup-only posture shift using separate held marks."""
+def setup_step_candidates(order, captures, final_middle):
+    """Fit each supported persistent shift before checking the fresh endpoints."""
     units = [unit_capture(mark) for mark in captures]
     points = np.array([np.median(mark, axis=0) for mark in units])
     pairs = [np.flatnonzero(np.asarray(order) == level) for level in LEVELS]
@@ -146,12 +146,7 @@ def fit_setup_step(order, captures, final_middle, endpoint_checks):
         points[pairs[2]].mean(axis=0) - points[pairs[0]].mean(axis=0)
     )
     middle = direction(np.median(anchor_rows(final_middle), axis=0))
-    try:
-        checks = [unit_capture(mark) for mark in endpoint_checks]
-    except ValueError:
-        return None, None
-    best = None, None
-    best_error = np.inf
+    candidates = {}
     for boundary in range(1, len(order)):
         crossed = (first < boundary) & (last >= boundary)
         if np.count_nonzero(crossed) < 2:
@@ -175,7 +170,94 @@ def fit_setup_step(order, captures, final_middle, endpoint_checks):
             )
         except ValueError:
             continue
-        error = endpoint_error(candidate, checks)
-        if error <= DRIFT_TOLERANCE and error < best_error:
-            best, best_error = (candidate, boundary), error
-    return best
+        candidates[boundary] = candidate
+    return candidates
+
+
+def fit_setup_step(order, captures, final_middle, endpoint_checks):
+    """Qualify a setup-only posture shift against both fresh endpoints."""
+    try:
+        checks = [unit_capture(mark) for mark in endpoint_checks]
+    except ValueError:
+        return None, None
+    candidates = setup_step_candidates(order, captures, final_middle)
+    errors = {
+        boundary: endpoint_error(fit, checks) for boundary, fit in candidates.items()
+    }
+    if errors:
+        boundary = min(errors, key=errors.get)
+        if errors[boundary] <= DRIFT_TOLERANCE:
+            return candidates[boundary], boundary
+    return None, None
+
+
+def disputed_endpoint(candidates):
+    """Return the endpoint whose predicted gravity directions differ most."""
+    if len(candidates) < 2:
+        return None
+    predictions = []
+    spans = []
+    for model in candidates:
+        angles = np.array([model.low_angle, model.high_angle])
+        predictions.append(
+            np.cos(angles)[:, None] * np.asarray(model.center)
+            + np.sin(angles)[:, None] * np.asarray(model.tangent)
+        )
+        spans.append(np.ptp(angles))
+    points = np.array(predictions)
+    spread = np.linalg.norm(points[:, None] - points[None, :], axis=-1).max(axis=(0, 1))
+    endpoint = int(np.argmax(spread))
+    return (
+        endpoint if spread[endpoint] > 2 * DRIFT_TOLERANCE * np.median(spans) else None
+    )
+
+
+def recheck_setup_endpoint(
+    order, times, captures, final_time, final_middle, endpoint_checks, recapture
+):
+    """Use at most one new setup mark before qualifying a fixed calibration."""
+    args = (order, times, captures, final_time, final_middle)
+    original, status = fit_anchors(*args, endpoint_checks=endpoint_checks)
+    baseline = original["endpoint_check"]
+    decision = {"chosen": "unqualified", "repeated_endpoint": None, "boundary": None}
+    if status["endpoints"] != "unqualified":
+        return baseline, {**decision, "chosen": "original"}
+
+    steps = setup_step_candidates(order, captures, final_middle)
+    alternatives = list(steps.values())
+    if baseline is not None:
+        alternatives.append(baseline)
+    endpoint = disputed_endpoint(alternatives) if steps else None
+    if endpoint is None:
+        return baseline, decision
+    decision["repeated_endpoint"] = endpoint
+    revised = list(endpoint_checks)
+    revised[endpoint] = recapture(endpoint)
+    try:
+        previous = unit_capture(endpoint_checks[endpoint][1])
+        fresh = [unit_capture(mark) for _, mark in revised]
+    except ValueError:
+        return baseline, decision
+
+    original, status = fit_anchors(*args, endpoint_checks=revised)
+    if status["endpoints"] != "unqualified":
+        return original["endpoint_check"], {
+            **decision,
+            "chosen": "original_after_repeat",
+        }
+
+    errors = {
+        boundary: max(
+            endpoint_error(model, fresh),
+            abs(np.median(model.levels(previous)) - endpoint),
+        )
+        for boundary, model in steps.items()
+    }
+    boundary = min(errors, key=errors.get)
+    if errors[boundary] <= DRIFT_TOLERANCE:
+        return steps[boundary], {
+            **decision,
+            "chosen": "step_confirmed",
+            "boundary": boundary,
+        }
+    return baseline, decision

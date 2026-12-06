@@ -2,7 +2,11 @@ import unittest
 
 import numpy as np
 from benchmark_voluntary_anchors import posture_range_samples
-from polar_upright_calibration import fit_anchors, fit_setup_step
+from polar_upright_calibration import (
+    fit_anchors,
+    fit_setup_step,
+    recheck_setup_endpoint,
+)
 
 
 def capture(level, forward=0, sideways=0):
@@ -11,6 +15,77 @@ def capture(level, forward=0, sideways=0):
 
 
 class OrderBalancedSetupTest(unittest.TestCase):
+    def test_one_fresh_high_recapture_replaces_the_wrong_high_check(self):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        rows = [capture(level, 0.015 if i >= 2 else 0) for i, level in enumerate(order)]
+        requested = []
+
+        def recapture(endpoint):
+            requested.append(endpoint)
+            return 9, capture(endpoint, 0.015)
+
+        model, decision = recheck_setup_endpoint(
+            order,
+            np.arange(6.0),
+            rows,
+            8,
+            capture(0.5, 0.015),
+            [(6, capture(0, 0.015)), (7, capture(1.4, 0.015))],
+            recapture,
+        )
+        self.assertEqual(requested, [1])
+        self.assertEqual(decision["chosen"], "original_after_repeat")
+        self.assertAlmostEqual(model.level(capture(1.38, 0.015)[0]), 1.38)
+
+    def test_extra_high_must_confirm_the_initial_reading_to_accept_a_step(self):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        rows = [capture(level, 0.015 if i >= 4 else 0) for i, level in enumerate(order)]
+        answers = ((1, "step_confirmed"), (1.45, "unqualified"))
+        for high, expected in answers:
+            with self.subTest(high=high):
+
+                def recapture(endpoint, high=high):
+                    self.assertEqual(endpoint, 1)
+                    return 9, capture(high, 0.015)
+
+                model, decision = recheck_setup_endpoint(
+                    order,
+                    np.arange(6.0),
+                    rows,
+                    8,
+                    capture(0.5, 0.015),
+                    [(6, capture(0, 0.015)), (7, capture(1, 0.015))],
+                    recapture,
+                )
+                self.assertEqual(decision["chosen"], expected)
+                if expected == "step_confirmed":
+                    self.assertEqual(decision["boundary"], 4)
+                    self.assertAlmostEqual(
+                        model.level(capture(1.38, 0.015)[0]), 1.38, places=2
+                    )
+
+    def test_reversing_the_depth_order_can_make_the_low_mark_informative(self):
+        order = (1, 0.5, 0, 0, 0.5, 1)
+        rows = [
+            capture(level, -0.015 if i >= 2 else 0) for i, level in enumerate(order)
+        ]
+
+        def recapture(endpoint):
+            self.assertEqual(endpoint, 0)
+            return 9, capture(0, -0.015)
+
+        model, decision = recheck_setup_endpoint(
+            order,
+            np.arange(6.0),
+            rows,
+            8,
+            capture(0.5, -0.015),
+            [(6, capture(-0.4, -0.015)), (7, capture(1, -0.015))],
+            recapture,
+        )
+        self.assertEqual(decision["chosen"], "original_after_repeat")
+        self.assertAlmostEqual(model.level(capture(-0.34, -0.015)[0]), -0.34)
+
     def test_setup_step_uses_fresh_endpoints_to_distinguish_two_possible_change_times(
         self,
     ):

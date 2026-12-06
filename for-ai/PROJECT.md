@@ -367,6 +367,11 @@ Preserve usable display headroom separately from the signal representation.
   readings from a true change in marked depth still left 0.299 spans
   of error at each end. Keep the step fit experimental and observe
   posture and respiration through the complete wearer setup.
+  The [targeted endpoint retake](../analysis/README.md#repeat-the-endpoint-that-separates-competing-setup-fits)
+  reduced simulated high-hold error from 0.307 to 0.002 spans when a
+  single high mark was wrong and the repeat was accurate. Repeating
+  the same error still led to 36 wrong fits in 48 setups. A valid high
+  retake also left errors when the low mark still used the wrong depth.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

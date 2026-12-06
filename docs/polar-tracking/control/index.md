@@ -3262,6 +3262,22 @@ the calibration marks as well as the later holds.
 
 [Setup posture-shift benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-for-a-posture-step-between-calibration-marks)
 
+### Can one more breath mark resolve a setup disagreement?
+
+The comparison requests one fresh low or high mark where the possible
+fits disagree most. It tries the ordinary calibration again with the
+fresh mark. A posture correction also needs the original reading to
+agree with the fresh one.
+
+When a simulated high check was too high and the repeat was accurate,
+four-second high-hold error fell from **0.307 to 0.002** setup spans.
+When the repeat made the same error, the method still chose the wrong
+posture correction in **36 of 48** setups. A clean high repeat also
+left errors when the low mark still captured the wrong depth. The
+retake remains an experimental calibration check.
+
+[Benchmark of one extra breath mark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#repeat-the-endpoint-that-separates-competing-setup-fits)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

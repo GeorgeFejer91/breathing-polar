@@ -19,20 +19,22 @@ from polar_upright_calibration import ORDERS, fit_anchors, fit_setup_step
 from reconstruct_pilot_feedback import ROOT
 from threadpoolctl import threadpool_limits
 
+STEP_CASES = (
+    ("settled", "settled", None),
+    ("step_before_first_high", "posture_step", 2),
+    ("step_between_highs", "posture_step", 3),
+    ("step_after_second_high", "posture_step", 4),
+    ("step_before_last_low", "posture_step", 5),
+    ("depth_shift_after_second_high", "depth_shift", 4),
+    ("step_before_first_high_wrong_high_check", "wrong_high", 2),
+)
+
 
 def report(data):
     clocks = two_pilot_clocks(data)
     order = ORDERS["reversed_order"]
     results = {}
-    for label, condition, boundary in (
-        ("settled", "settled", None),
-        ("step_before_first_high", "posture_step", 2),
-        ("step_between_highs", "posture_step", 3),
-        ("step_after_second_high", "posture_step", 4),
-        ("step_before_last_low", "posture_step", 5),
-        ("depth_shift_after_second_high", "depth_shift", 4),
-        ("step_before_first_high_wrong_high_check", "wrong_high", 2),
-    ):
+    for label, condition, boundary in STEP_CASES:
         runs = []
         for i in range(48):
             times, rows, pose = simulated_marks(

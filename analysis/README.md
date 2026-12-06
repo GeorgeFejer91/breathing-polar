@@ -8867,6 +8867,52 @@ Keep this comparison experimental. Use synchronized Vernier and
 airflow through all setup and hold marks to test the ambiguity in a
 wearer recording.
 
+#### Repeat the endpoint that separates competing setup fits
+
+When the usual nine-mark setup leaves the endpoint fit unqualified,
+compare the gravity directions predicted at the low and high marks
+by the plausible step fits and the available middle-checked fit.
+Request one fresh mark at the end where the predictions differ most.
+Request it only when their spread exceeds twice the usual endpoint
+tolerance. Keep that mark separate from the captured fitting data.
+
+Check the ordinary fit first, using the new mark in place of the old
+one. A step fit requires both readings of the repeated level to agree
+with it, along with the other endpoint and middle. Freeze the selected
+scale before tracking. An unresolved setup keeps the original unqualified
+estimate for comparison in the benchmark.
+
+```powershell
+python analysis/benchmark_setup_endpoint_recheck.py
+```
+
+Use the two original Polar packet clocks, 48 setups per condition, and
+the same ten generated four-second holds as in the posture step test.
+Generate the additional mark on a fresh segment of archived packet
+timing. Include cases where the original depth error disappears on the
+repeat and cases where it happens again. This tests whether the added
+mark provides new information about the intended range.
+
+| Simulated calibration | Retakes, of 48 | Rechecked decision | High-hold error, single step test → with retake |
+|---|---:|---|---:|
+| Settled or posture shift before or between the high fitting marks | 0 per case | 48 original fits per case | 0.001–0.002 → 0.001–0.002 |
+| Posture shift after both high marks | 48 | 48 correct step fits | 0.002 → 0.002 |
+| Posture shift just before the last low | 0 | 48 unqualified | 1.231 → 1.231 |
+| Breath depth changed and the high retake returned to the intended depth | 48 | 48 ordinary fits after the retake | 0.299 → 0.480 |
+| Breath depth changed and the retake repeated that change | 48 | 48 false step fits | 0.299 → 0.299 |
+| Original high check too high, fresh repeat at intended depth | 48 | 48 ordinary fits after the retake | 0.307 → 0.002 |
+| Original high check too high, fresh repeat makes the same error | 48 | 36 wrong step fits, 12 unqualified | 0.307 → 0.307 |
+
+Every retake in these simulations was a high mark. A mirrored unit test
+also selected a low mark when the fits disagreed more there. In the clean
+repeat of an isolated high error, low-hold error was 0.001 spans and
+the smallest beyond-guide gain was 0.997. The retake can restore an
+ordinary fit even when the remaining low mark still represents a wrong
+depth. That accounts for the 0.480-span high error in the depth-change
+condition. The method remains experimental. Independently score both ends
+of the setup, four-second holds, chosen depth changes, and uncued pace
+in the wearer recording to test that remaining failure mode.
+
 #### Record the upright range check live
 
 Run the nine-mark setup with Polar Stream Mini sending raw acceleration.
