@@ -684,6 +684,25 @@ For a run with exact raw packets and inference times, the
 before the 60 ms average is scored.
 [Scoring details](../../analysis/README.md#score-the-single-input-back-strap)
 
+### Score the paired back strap using the same gauge program
+
+Use the same stage, independent strap and carriage gauges, and marked
+windows as the [single-input bench program](#run-the-single-input-back-strap-check).
+For a 3:2 drive, generate the program with `--ratio 1.5`. Start the
+[clock-aligned paired tracker](../../analysis/README.md#show-clock-aligned-feedback-from-two-polars)
+and select its `PolarControl` source for recording. For an offset check,
+use the [six-orientation setup](../../analysis/README.md#run-the-sensor-offset-correction-on-a-paired-bench-fixture).
+Record both raw Polar outlets with the gauge and markers in LabRecorder
+and save both packet inference logs alongside the paired setup JSON.
+
+Compile the windows and run the same scorer using the paired XDF and
+sidecar. Use measured carriage positions for `--setup-mm` and use the
+qualified timing and repeatability tolerances. The report verifies the
+live readout, scores the independent gauge, and compares the paired
+methods on the same ticks when the XDF used offset correction. Repeat
+the gauge profile after the planned refit and record the conditions for
+each take. [Paired scoring command and rehearsal results](../../analysis/README.md#check-the-live-paired-tracker-against-a-displacement-gauge)
+
 ### Check whether a measured reversal loss can be corrected
 
 Use the same XDF and append `--check-strap-play` to the scorer command

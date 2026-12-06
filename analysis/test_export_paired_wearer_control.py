@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from check_back_strap_bench import score_xdf as score_strap_xdf
 from export_wearer_control import export_xdf
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE
 from polar_control_display import DISPLAY_CHANNELS
@@ -14,6 +15,7 @@ from polar_packet_readout import PACKET_TICK_COLUMNS
 from polar_paired_readout import PairedPacketReadout
 from polar_voluntary_tracker import OUTLET_LABELS
 from score_wearer_control import load_samples, score
+from stream_combiner_gauges import TRAVEL_LABELS, TRAVEL_TYPE
 from test_export_wearer_control import xdf_stream
 from test_polar_packet_readout import PATH, encode, gravity
 from test_polar_paired_readout import RATE, START_S, packet, paired_readout
@@ -42,6 +44,7 @@ class PairedWearerExportTest(unittest.TestCase):
         wrong_uid=False,
         window_s=None,
         fitted_offsets=False,
+        bias_multiplier=1,
     ):
         model = paired_readout()
         if window_s is not None:
@@ -68,7 +71,7 @@ class PairedWearerExportTest(unittest.TestCase):
             },
         }
         poses = [[0, 0, 1000], [600, 0, 800], [0, 600, 800]]
-        offsets = np.array([[15, -10, 8], [-9, 9, -11]])
+        offsets = bias_multiplier * np.array([[15, -10, 8], [-9, 9, -11]])
         mark_span = 3 if fitted_offsets else 1
         sensor_setup = {}
         locked_poses = {"rotor_locked_mg": poses, "support_locked_mg": poses}
@@ -278,6 +281,87 @@ class PairedWearerExportTest(unittest.TestCase):
             self.samples,
             0.005,
             reference_marker_id="reference",
+        )
+
+    def score_with_gauge(self):
+        time = np.arange(0, 13, 0.02)
+        drum = np.interp(time, [0, 3.1, 3.35, 7.75, 8.05, 13], [0, 0, 7, 7, -7.2, -7.2])
+        gauge = np.column_stack((1.5 * drum, np.full_like(drum, np.nan), drum))
+        with self.xdf.open("ab") as archive:
+            archive.write(
+                xdf_stream(7, TRAVEL_TYPE, "gauges", TRAVEL_LABELS, time, gauge)
+            )
+        windows = self.xdf.with_name("gauge-windows.json")
+        windows.write_text(
+            json.dumps(
+                {
+                    "mechanism": "back_strap",
+                    "reduction": 1.5,
+                    "setup_mm": [-3, 0, 3],
+                    "min_cycle_excursion_mm": 0.1,
+                    "plateaus": [],
+                    "reversals": [],
+                    "waveforms": [],
+                    "box_holds": [
+                        {"condition": "upper", "start_s": 3.6, "end_s": 7.6},
+                        {"condition": "lower", "start_s": 8.55, "end_s": 12.6},
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        return score_strap_xdf(
+            self.xdf,
+            self.setup,
+            windows,
+            "gauges",
+            0.005,
+            settle=0.25,
+            max_gap=0.25,
+            repeat_mm=0.01,
+            quiet_mm=0.03,
+        )
+
+    def test_paired_bench_audits_the_feedback_before_scoring_the_independent_gauge(
+        self,
+    ):
+        self.recording(fitted_offsets=True)
+        result = self.score_with_gauge()
+        self.assertEqual(
+            result["paired_osc_capture"]["feedback_replay"]["verified_ticks"], 71
+        )
+        high, low = result["box_holds"]
+        self.assertAlmostEqual(high["last_second_readout_p95_mm"], 0.8, places=5)
+        self.assertTrue(low["verified_carriage_hold"])
+        self.assertFalse(low["polar_coverage"]["usable"])
+        comparison = result["paired_comparison"]
+        self.assertIn("paired_without_sensor_offsets", comparison["alternatives"])
+        matched = comparison["matched_offset_scores"]
+        pair, uncorrected = (
+            matched[key]["box_holds"][0]
+            for key in ("offset_corrected", "without_offset_correction")
+        )
+        self.assertEqual(pair["polar_coverage"], uncorrected["polar_coverage"])
+        self.assertNotAlmostEqual(
+            pair["last_second_readout_p95_mm"],
+            uncorrected["last_second_readout_p95_mm"],
+            places=3,
+        )
+
+    def test_paired_bench_rejects_feedback_that_disagrees_with_raw_packets(self):
+        self.recording(fitted_offsets=True, changed_level=True)
+        with self.assertRaisesRegex(ValueError, "Paired.*replay.*level"):
+            self.score_with_gauge()
+
+    def test_paired_bench_keeps_the_verified_score_when_uncorrected_setup_fails(self):
+        self.recording(fitted_offsets=True, bias_multiplier=2)
+        result = self.score_with_gauge()
+        replay = result["paired_osc_capture"]["feedback_replay"]
+        self.assertEqual(replay["without_sensor_offsets"]["status"], "setup_rejected")
+        self.assertEqual(replay["verified_ticks"], 71)
+        self.assertNotIn("matched_offset_scores", result["paired_comparison"])
+        self.assertAlmostEqual(
+            result["box_holds"][0]["last_second_readout_p95_mm"], 0.8, places=5
         )
 
     def test_exact_paired_replay_and_reference_marks_on_an_independent_clock(self):

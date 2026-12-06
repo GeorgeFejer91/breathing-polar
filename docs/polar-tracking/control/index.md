@@ -3113,6 +3113,26 @@ require recordings with the assembled mount and independent references.
 
 **Sources.** [Run the offset-corrected bench mode](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-sensor-offset-correction-on-a-paired-bench-fixture) · [Audit the paired recording](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#audit-paired-polar-feedback-against-vernier)
 
+### Can a displacement gauge check paired Polar feedback?
+
+**Plain language.** The bench check measures how far the strap and drum
+actually move, then compares the Polar feedback with those readings.
+It can compare the correction for constant sensor errors with the
+ordinary paired readout on the same motion and timing. In a Windows
+rehearsal with simulated gauges, the drum moved **0.320 mm** after a
+small reversal and Polar reported **0.319 mm**.
+
+**Technical calculation.** Reproduce the emitted signal from both raw
+packet streams before scoring holds and reversals. Score both paired
+methods on their common available ticks against the same gauge. In the
+rehearsal, the final-second hold error was about **0.002 mm** with the
+correction and **0.167–0.231 mm** with the ordinary fit. A generated
+test with imposed gauge disagreement reproduced every emitted tick and
+still measured **0.800 mm** of held level error. Verify the assembled
+mount before using the feedback in a wearer test.
+
+**Sources.** [Run the paired gauge check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-live-paired-tracker-against-a-displacement-gauge) · [Back strap bench program](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#score-the-paired-back-strap-using-the-same-gauge-program)
+
 ### How can we check that two Polars agree on time?
 
 **Plain language.** Lock the sensors together and tap the mount in the

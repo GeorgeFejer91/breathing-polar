@@ -12,10 +12,12 @@ import numpy as np
 from export_wearer_control import (
     check_comparison,
     check_osc_receipts,
+    paired_capture_audit,
+    paired_raw_selectors,
     recorded_raw_acc,
     recorded_stream,
 )
-from packet_feedback_audit import audit_packet_feedback
+from packet_feedback_audit import UNCORRECTED_PAIRED_SOURCE, audit_packet_feedback
 from polar_acc_capture import RAW_ACC_TYPE
 from polar_packet_readout import DIRECT_PACKET_MODES, HOLD_AVERAGE_S, TERMINAL_AVERAGE_S
 from polar_voluntary_tracker import (
@@ -204,7 +206,13 @@ def fixture_emissions(streams, setup_path, tolerance):
         or np.any(np.diff(setup_windows.ravel()) <= 0)
     ):
         raise ValueError("Expected one ordered low, middle and high Polar calibration")
-    setup_end = correct_clock(setup_windows[-1], polar_clock)[-1]
+    setup_end = setup_windows[-1, -1]
+    if setup.get("feedback_mapping") == "paired_rotor":
+        qualified_at = setup["paired_clock"]["confirmation_not_before_s"]
+        if not np.isfinite(qualified_at):
+            raise ValueError("Paired fixture needs a recorded clock qualification time")
+        setup_end = max(setup_end, qualified_at)
+    setup_end = correct_clock(setup_end, polar_clock)
     metadata = {
         "polar_clock_fit_max_residual_s": clock_error,
         "min_anchor_gap_deg": setup.get("min_anchor_gap_deg"),
@@ -232,7 +240,9 @@ def fixture_packet_mode(setup):
 def load_fixture_streams(xdf, setup, *gauge_selectors):
     selectors = [{"type": "PolarControl"}, *gauge_selectors]
     mode = fixture_packet_mode(setup)
-    if mode is not None:
+    if setup.get("feedback_mapping") == "paired_rotor":
+        selectors.extend(paired_raw_selectors(setup))
+    elif mode is not None:
         packet_setup = setup[f"{mode}_check"]
         source_id = setup.get("comparison_source_id")
         if not isinstance(source_id, str) or not source_id:
@@ -255,8 +265,50 @@ def load_fixture_streams(xdf, setup, *gauge_selectors):
 
 
 def fixture_packet_comparison(
-    streams, setup, emitted, level, tolerance, score, *, setup_path
+    streams,
+    setup,
+    emitted,
+    level,
+    tolerance,
+    score,
+    *,
+    setup_path,
+    compare_offsets=False,
 ):
+    if setup.get("feedback_mapping") == "paired_rotor":
+        _, readings, clock, _ = recorded_stream(
+            streams,
+            "PolarControl",
+            OUTLET_LABELS,
+            tolerance,
+            setup_path.name.removesuffix(".setup.json"),
+        )
+        capture, alternatives = paired_capture_audit(
+            streams,
+            setup,
+            setup_path,
+            readings,
+            emitted,
+            clock,
+            tolerance,
+            compare_offsets=compare_offsets,
+        )
+        comparison = {
+            "alternatives": {
+                name: score(branch) for name, branch in alternatives.items()
+            }
+        }
+        if UNCORRECTED_PAIRED_SOURCE in alternatives:
+            uncorrected = alternatives[UNCORRECTED_PAIRED_SOURCE]
+            matched = np.isfinite(level) & np.isfinite(uncorrected)
+            comparison["matched_offset_scores"] = {
+                "shared_finite_ticks": int(matched.sum()),
+                "offset_corrected": score(np.where(matched, level, np.nan)),
+                "without_offset_correction": score(
+                    np.where(matched, uncorrected, np.nan)
+                ),
+            }
+        return {"paired_osc_capture": capture, "paired_comparison": comparison}
     mode = fixture_packet_mode(setup)
     if mode is None:
         return {}
@@ -329,29 +381,42 @@ def fixture_packet_comparison(
 
 def score_xdf(xdf, setup_path, protocol_path, settle, max_gap, repeat_mm, tolerance):
     protocol = json.loads(protocol_path.read_bytes())
-    streams, _ = load_xdf(
-        str(xdf),
-        synchronize_clocks=False,
-        dejitter_timestamps=False,
-        select_streams=[{"type": "PolarControl"}],
-    )
+    setup = json.loads(setup_path.read_bytes())
+    paired = setup.get("feedback_mapping") == "paired_rotor"
+    if paired:
+        streams = load_fixture_streams(xdf, setup)
+    else:
+        streams, _ = load_xdf(
+            str(xdf),
+            synchronize_clocks=False,
+            dejitter_timestamps=False,
+            select_streams=[{"type": "PolarControl"}],
+        )
     time, level, setup_end, calibration, metadata = fixture_emissions(
         streams, setup_path, tolerance
     )
     if any(row["start_s"] < setup_end for row in protocol["plateaus"]):
         raise ValueError("Score fixture plateaus after the independent Polar setup")
-    return {
-        **metadata,
-        **bench_scores(
+
+    def score(branch):
+        return bench_scores(
             time,
-            level,
+            branch,
             protocol,
             calibration,
             settle,
             max_gap,
             repeat_mm,
-        ),
-    }
+        )
+
+    comparison = (
+        fixture_packet_comparison(
+            streams, setup, time, level, tolerance, score, setup_path=setup_path
+        )
+        if paired
+        else {}
+    )
+    return {**metadata, **score(level), **comparison}
 
 
 def main():

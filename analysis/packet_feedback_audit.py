@@ -18,9 +18,10 @@ from polar_paired_readout import (
     ROTOR_COMPARISON_SOURCES,
     PairedPacketReadout,
 )
-from polar_voluntary_tracker import step_readouts
+from polar_voluntary_tracker import ThreeLevelCalibration, step_readouts
 
 LEVEL_TOLERANCE = 1e-10
+UNCORRECTED_PAIRED_SOURCE = "paired_without_sensor_offsets"
 
 
 def read_batches(payload, decoded, inference, *, contiguous=False):
@@ -64,8 +65,8 @@ def read_batches(payload, decoded, inference, *, contiguous=False):
     return batches
 
 
-def verify_paired_feedback(polar, decoded, logs, setup):
-    """Verify emitted levels and compute rotor-only comparators on the same ticks."""
+def verify_paired_feedback(polar, decoded, logs, setup, *, compare_offsets=False):
+    """Verify emitted levels and compute comparisons on the same inference ticks."""
     inference = polar[:, 3]
     if not np.isfinite(inference).all() or np.any(np.diff(inference) <= 0):
         raise ValueError("Expected finite, increasing paired inference times")
@@ -125,13 +126,35 @@ def verify_paired_feedback(polar, decoded, logs, setup):
             raise ValueError(f"A {role} packet predates the clock-qualified capture")
     replay = np.full((len(inference), 3), np.nan)
     alternatives = np.full((len(inference), len(ROTOR_COMPARISON_SOURCES)), np.nan)
+    uncorrected = offset_comparison = None
+    if compare_offsets and offset_fit is not None:
+        try:
+            rotor = ThreeLevelCalibration.fit(*anchors, rotor_axis=True)
+            uncorrected = PairedPacketReadout.from_measurements(
+                asdict(rotor),
+                setup["locked_poses"],
+                timing,
+                *rate,
+                window_s=readout.window_s,
+            )
+        except ValueError as error:
+            offset_comparison = {"status": "setup_rejected", "reason": str(error)}
+    uncorrected_levels = (
+        np.full(len(inference), np.nan) if uncorrected is not None else None
+    )
     for i, tick in enumerate(inference):
         for role in PAIRED_ROLES:
             for packet in batches[role].get(tick, ()):
                 readout.observe(packet, support=role == "support")
+                if uncorrected is not None:
+                    uncorrected.observe(packet, support=role == "support")
         reading, alternatives[i] = readout.with_rotor_comparisons(tick)
         if reading is not None:
             replay[i] = reading
+        if uncorrected is not None:
+            value = uncorrected.step(tick)
+            if value is not None:
+                uncorrected_levels[i] = value.level
     for label, recorded, actual, tolerance in (
         ("level", polar[:, 0], replay[:, 0], LEVEL_TOLERANCE),
         ("capture and receipt times", polar[:, 1:3], replay[:, 1:3], 0.0),
@@ -168,7 +191,16 @@ def verify_paired_feedback(polar, decoded, logs, setup):
     }
     if offset_fit is not None:
         report["sensor_offsets_mg"] = calibration.sensor_offsets_mg.tolist()
-    return report, alternatives
+    levels = dict(zip(ROTOR_COMPARISON_SOURCES, alternatives.T, strict=True))
+    if uncorrected_levels is not None:
+        levels[UNCORRECTED_PAIRED_SOURCE] = uncorrected_levels
+        offset_comparison = {
+            "status": "replayed",
+            "finite_ticks": int(np.isfinite(uncorrected_levels).sum()),
+        }
+    if offset_comparison is not None:
+        report["without_sensor_offsets"] = offset_comparison
+    return report, levels
 
 
 def verify_packet_feedback(

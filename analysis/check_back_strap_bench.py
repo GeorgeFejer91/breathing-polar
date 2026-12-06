@@ -353,14 +353,22 @@ def score_xdf(
             **scoring,
         )
 
+    comparison = fixture_packet_comparison(
+        streams,
+        setup,
+        emitted,
+        level,
+        tolerance,
+        score,
+        setup_path=setup_path,
+        compare_offsets=True,
+    )
     baseline = score(level)
     report = {
         **metadata,
         "travel_clock_fit_max_residual_s": residual,
         **baseline,
-        **fixture_packet_comparison(
-            streams, setup, emitted, level, tolerance, score, setup_path=setup_path
-        ),
+        **comparison,
     }
     if check_strap_play:
         fit = fit_midpoint_reversals(

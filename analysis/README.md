@@ -4886,6 +4886,41 @@ emitted ticks exactly. Use a displacement gauge and separate reserved
 orientations to qualify the assembled fixture and recheck a remount.
 [Published live check](../docs/polar-tracking/control/index.md#can-the-live-paired-tracker-correct-sensor-offsets)
 
+### Check the live paired tracker against a displacement gauge
+
+Run the [paired back strap bench workflow](../experiment/polar-linkage-bench/README.md#score-the-paired-back-strap-using-the-same-gauge-program).
+Record `PolarLinkageTravel`, the selected `PolarControl`, both raw
+Polar acceleration outlets and the study markers in one XDF. Preserve
+the paired sidecar and its two packet inference logs. Use the same
+independent gauge setup, measured marks and bench plan before and after
+a planned refit. Convert Polar levels to millimeters only during scoring.
+
+```powershell
+python analysis/check_back_strap_bench.py paired-bench.xdf paired-offset.setup.json back-windows.json --travel-source-id back-gauges --settle-s 0.5 --clock-tolerance-s 0.005 --repeat-tolerance-mm 0.01 --quiet-tolerance-mm 0.05
+```
+
+The paired audit reproduces the selected feedback from the two raw streams
+on the original inference ticks before returning gauge scores. The result
+separates expected travel from actual carriage motion and the Polar
+reading. `paired_comparison.alternatives` scores both rotor-only readouts.
+If the recorded mode used offsets, replay the same packets with an
+ordinary paired fit based on the same poses and rotor marks.
+`paired_comparison.matched_offset_scores` compares the two paired methods
+on ticks where both were available. If the ordinary fit rejects those
+poses, the audit records the reason and keeps the measured scores for
+the corrected live signal.
+
+Two Windows OSC-to-LSL rehearsals with simulated gauges reproduced 1,128
+and 1,129 live updates. The gauge recorded a 0.480 mm input reversal and
+0.320 mm of drum travel. The live Polar estimate moved by 0.319 mm. On the shared
+ticks, final-second 95th-percentile hold errors were about 0.002 mm
+with the offset correction and 0.167–0.231 mm with the ordinary fit.
+A separate generated XDF replay matched every emitted tick and still
+found an imposed 0.800 mm error against the independent upper hold gauge.
+The physical bench and prospective wearer recordings supply the actual
+test of voluntary control and Vernier agreement.
+[Published gauge comparison](../docs/polar-tracking/control/index.md#can-a-displacement-gauge-check-paired-polar-feedback)
+
 ### Qualify the relative clocks of two Polar sensors
 
 Lock the drum to the support so both H10s move together. Send each sensor's

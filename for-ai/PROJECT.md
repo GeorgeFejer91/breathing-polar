@@ -350,6 +350,11 @@ Preserve usable display headroom separately from the signal representation.
   loopback held 1.8 and −0.7 for four seconds and the XDF audit
   reproduced all 688 emitted ticks. Compare both modes on the assembled
   fixture with a displacement gauge before choosing a wearer setup.
+- [x] [Score paired live feedback against independent gauges](../analysis/README.md#check-the-live-paired-tracker-against-a-displacement-gauge).
+  The software rehearsals replayed 1,128 and 1,129 live ticks and recovered a
+  0.319 mm estimate for the simulated 0.320 mm carriage reversal.
+  Score corrected and ordinary fits on common ticks after auditing the
+  original packets. Repeat after physical refit before wearer testing.
 - [x] [Compare local leads using only co-timed Polar samples](../analysis/README.md#check-a-short-lead-from-paired-samples-that-already-arrived).
   The 40 ms lead raised reserved aligned waveform r from 0.865 to 0.872
   while phase locking fell from 0.868 to 0.812 and depth r decreased.

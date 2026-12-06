@@ -17,7 +17,6 @@ from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
 from polar_paired_readout import (
     PAIRED_ROLES,
-    ROTOR_COMPARISON_SOURCES,
     paired_packet_logs,
 )
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
@@ -281,8 +280,34 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
     }
 
 
+def paired_raw_selectors(setup):
+    inputs = setup.get("paired_inputs")
+    if (
+        not isinstance(inputs, dict)
+        or set(inputs) != set(PAIRED_ROLES)
+        or setup.get("raw_osc_source_id")
+        or setup.get("comparison_source_id")
+    ):
+        raise ValueError("Paired replay needs both raw inputs from its paired setup")
+    ids = [inputs[role]["raw_osc_source_id"] for role in PAIRED_ROLES]
+    if (
+        any(not isinstance(value, str) or not value for value in ids)
+        or len(set(ids)) != 2
+    ):
+        raise ValueError("Paired replay needs distinct raw source IDs")
+    return [{"type": RAW_ACC_TYPE, "source_id": source} for source in ids]
+
+
 def paired_capture_audit(
-    streams, setup, setup_path, polar, polar_time, polar_clock, tolerance
+    streams,
+    setup,
+    setup_path,
+    polar,
+    polar_time,
+    polar_clock,
+    tolerance,
+    *,
+    compare_offsets=False,
 ):
     inference = polar[:, 3]
     if not np.isfinite(inference).all() or np.any(
@@ -313,7 +338,9 @@ def paired_capture_audit(
     logs = paired_packet_logs(
         setup_path.parent, setup_path.name.removesuffix(".setup.json")
     )
-    verification, alternatives = verify_paired_feedback(polar, decoded, logs, setup)
+    verification, alternatives = verify_paired_feedback(
+        polar, decoded, logs, setup, compare_offsets=compare_offsets
+    )
     return {**captures, "feedback_replay": verification}, alternatives
 
 
@@ -362,22 +389,7 @@ def export_xdf(
         selectors.append({"type": RAW_ACC_TYPE, "source_id": raw_id})
     paired = setup.get("feedback_mapping") == "paired_rotor"
     if paired:
-        inputs = setup.get("paired_inputs")
-        if (
-            not isinstance(inputs, dict)
-            or set(inputs) != set(PAIRED_ROLES)
-            or raw_id
-            or compare_id
-        ):
-            raise ValueError(
-                "Paired replay needs both raw inputs from its paired setup"
-            )
-        source_ids = [inputs[role]["raw_osc_source_id"] for role in PAIRED_ROLES]
-        if len(set(source_ids)) != 2:
-            raise ValueError("Paired replay needs distinct raw source IDs")
-        selectors.extend(
-            {"type": RAW_ACC_TYPE, "source_id": source} for source in source_ids
-        )
+        selectors.extend(paired_raw_selectors(setup))
     if reference_marker_id:
         from polar_box_cues import STREAM_TYPE
 
@@ -433,9 +445,7 @@ def export_xdf(
     if paired:
         records.extend(
             (source, polar_time, levels)
-            for source, levels in zip(
-                ROTOR_COMPARISON_SOURCES, rotor_alternatives.T, strict=True
-            )
+            for source, levels in rotor_alternatives.items()
         )
     clock_residuals = {
         "vernier": vernier_error,

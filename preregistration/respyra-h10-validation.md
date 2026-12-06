@@ -205,6 +205,10 @@ Repeat the separate locked check after a remount. Compare the optional
 [live offset correction](../analysis/README.md#run-the-sensor-offset-correction-on-a-paired-bench-fixture)
 using the same independent displacement profile. Record which setup
 drives the display and retain the original captures for the packet audit.
+Use the [paired gauge scorer](../analysis/README.md#check-the-live-paired-tracker-against-a-displacement-gauge)
+to compare the offset and ordinary fits against the same physical
+motion. Preserve the gauge result and report missing Polar coverage
+when a hold cannot be scored.
 
 For the development comparison, the optional posture setup records four
 lean captures at the instructed middle level. Review the parallel Vernier
