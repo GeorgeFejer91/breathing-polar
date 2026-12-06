@@ -95,13 +95,12 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   versus 0.938 for Vernier. Guarded target correlation across all 70
   post-setup trials was 0.887. Removing the paced cycle left a guarded
   Polar–Vernier correlation of 0.077 on the reserved repetitions.
-- [x] Add the three paced harmonic variants to the leaderboard's
-  24 reserved trials view. Re-score all 16 replay trackers and Vernier
-  on the study windows, with raw and trial-gain scores and equal pilot
-  and condition weighting. Plot the variants in their own Display
-  settings group using the scored causal estimates. Start with Vernier
-  and all three variants at the first trial that follows setup for both
-  pilots. Link directly to a reserved repetition.
+- [x] Rank all 46 plotted Polar candidates in the standard replay and
+  leaderboard using signed Vernier correlation before gain on the same
+  24 reserved trials. Retain the 70-trial view and trial-gain scores.
+  Keep gain-flattened estimates unranked when a trial has undefined
+  metrics. Open a reserved repetition with Vernier and the three
+  harmonic traces, and link each ranked configuration to its waveform.
 - [ ] For the prospective study, qualify the frozen candidates on new
   recordings with an independent reference and measured device-to-screen
   timing. Include remounts, paced and spontaneous breathing, and motion.

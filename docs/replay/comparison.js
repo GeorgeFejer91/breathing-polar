@@ -94,6 +94,13 @@ const REST_GAIN_PARENT = 'control_stage_normal_center';
 const REST_GAIN = {id: 'polar_rest_gain', label: 'Live rest + gain', method: 'control-rest-gain',
   color: '#943c19', shape: 'M1 1H4V8H7V5H10V11H1Z'};
 const CONTROL_READOUTS = [...CONTROL_CHANNELS, REST_GAIN];
+export const ADDITIONAL_RANKED_TRACKERS = [
+  ...HARMONIC_CHANNELS.map(channel => ({
+    ...channel, method: ['Paced harmonic', channel.controlLabel],
+    label: `Paced harmonic · ${channel.controlLabel}`, controlLabel: undefined,
+  })),
+  ...CONTROL_READOUTS.map(channel => ({...channel, method: ['Fixed-scale Polar', channel.id]})),
+];
 const REPEAT_SCORES = ['delta_r', 'delta_slope'];
 const CUE_CONTROL = {id: 'recorded_cue', label: 'Recorded cue alone', method: 'control-cue-only'};
 const REPEAT_CHANNELS = [...CONTROL_CHANNELS,
@@ -411,11 +418,11 @@ export function createComparison(onChange) {
     if (otherWinners.hidden) return;
     const selected = otherWinners.querySelectorAll('label:not([hidden]) input:checked').length;
     const title = filtered || winnerRanks.size === winnerCount
-      ? `Ranks ${VISIBLE_WINNERS + 1}–${winnerRanks.size}` : 'More Polar winners';
+      ? `Ranks ${VISIBLE_WINNERS + 1}–${winnerRanks.size}` : 'More Polar waveforms';
     otherSummary.textContent = title + (selected ? ` · ${selected} selected` : '');
   }
 
-  function addField(channel) {
+  function addField(channel, bio = false) {
     const {id, group, label: name, controlLabel = name, color, shape, initial, wins} = channel;
     const label = html('label');
     const box = document.createElement('input');
@@ -431,22 +438,23 @@ export function createComparison(onChange) {
     position.hidden = true;
     label.append(box, signalSymbol(shape, color), position, html('span', 'comparison-label', controlLabel));
     document.getElementById(group).append(label);
-    fields.push({channel, box, label, position});
+    fields.push({channel, box, label, position, bio});
   }
-  CHANNELS.forEach(addField);
+  for (const channel of CHANNELS) addField(channel);
   winnerColumns.set('harmonic', HARMONIC_CHANNELS.map(channel => channel.id));
-  HARMONIC_CHANNELS.forEach((channel, index) => addField({
-    ...channel, group: 'paced-harmonic-waveforms', source: 'harmonic', initial: true, column: index + 1, dashOffset: index * 2,
-    label: `Paced harmonic · ${channel.controlLabel}`,
-  }));
   winnerColumns.set('control', CONTROL_CHANNELS.map(channel => channel.id));
-  CONTROL_READOUTS.forEach((channel, index) => addField({
-    ...channel, group: 'control-waveforms', source: 'control', column: index + 1, dashOffset: index * 2,
-  }));
-  const inView = channel => channel.id === 'vernier_calibrated' || (channel.source === 'control') === controlToggle.checked;
+  for (const [source, channels] of [['harmonic', HARMONIC_CHANNELS], ['control', CONTROL_READOUTS]]) {
+    channels.forEach((channel, index) => {
+      const ranked = ADDITIONAL_RANKED_TRACKERS.find(candidate => candidate.id === channel.id);
+      const trace = {source, column: index + 1, dashOffset: index * 2};
+      addField({...ranked, ...trace, group: topWinners.id, initial: source === 'harmonic'});
+      if (source === 'control') addField({...channel, ...trace, group: 'control-waveforms'}, true);
+    });
+  }
+  const inView = ({channel, bio}) => channel.id === CHANNELS[0].id || bio === controlToggle.checked;
 
   function setWinners(entries) {
-    winnerCount = entries.length;
+    winnerCount = entries.length + ADDITIONAL_RANKED_TRACKERS.length;
     const fallback = fields.findIndex(({channel}) => channel.id === 'wave_calibration_fir');
     if (fallback >= 0 && !entries.some(entry => entry.id === fields[fallback].channel.id)) {
       fields[fallback].label.remove();
@@ -479,8 +487,8 @@ export function createComparison(onChange) {
     winnerRanks = ranks;
     const rankFor = ({channel}) => channel.group === 'vernier-waveforms' ? 0 : ranks.get(channel.id) ?? winnerCount + 1;
     fields.sort((a, b) => rankFor(a) - rankFor(b));
-    for (const {channel, label, position} of fields.slice(1)) {
-      if (channel.source === 'harmonic' || channel.source === 'control') continue;
+    for (const {channel, label, position, bio} of fields.slice(1)) {
+      if (bio) continue;
       const rank = ranks.get(channel.id);
       position.textContent = rank ? `${rank}.` : '';
       position.hidden = !rank;
@@ -660,26 +668,37 @@ export function createComparison(onChange) {
   function loadSelectedWinners() {
     for (const [group, columns] of winnerColumns) {
       if (!columns.length || winnerTracks.has(group) || pending.has(group)) continue;
-      if (fields.some(({channel, box}) => box.checked && channel.source === group && inView(channel))) {
+      if (fields.some(field => field.box.checked && field.channel.source === group && inView(field))) {
         loadWinners(group, columns);
       }
     }
   }
 
   function select(selection) {
-    fields.forEach(({box, channel, label}) => {
-      if (selection !== 'default' && !inView(channel)) return;
-      if (selection === 'all' && label.hidden) return;
+    for (const field of fields) {
+      const {box, channel, label} = field;
+      if (selection !== 'default' && !inView(field)) continue;
+      if (selection === 'all' && label.hidden) continue;
       box.checked = selection === 'default' ? Boolean(channel.initial) : selection === 'all';
-    });
+    }
     showOtherSummary();
     loadSelectedWinners();
+  }
+  function selectRanked(id) {
+    if (fields.some(({channel, bio}) => !bio && channel.id === id && id !== CHANNELS[0].id)) {
+      for (const {channel, box, bio} of fields) {
+        if (!bio) box.checked = channel.id === id || channel.id === CHANNELS[0].id;
+      }
+      if (winnerRanks.get(id) > VISIBLE_WINNERS) otherWinners.open = true;
+      showOtherSummary();
+      loadSelectedWinners();
+    }
   }
   function loadControl(readouts = []) {
     const selected = new Set(readouts);
     if (CONTROL_READOUTS.some(channel => selected.has(channel.id))) {
-      for (const {channel, box} of fields) {
-        if (channel.source === 'control') box.checked = selected.has(channel.id);
+      for (const {channel, box, bio} of fields) {
+        if (bio) box.checked = selected.has(channel.id);
       }
     }
     fields.find(({channel}) => channel.id === 'vernier_calibrated').box.checked = true;
@@ -773,7 +792,7 @@ export function createComparison(onChange) {
   function render(key, position, recordings, published, playing, targetTracks, gain) {
     const tracks = published && slots?.get(key);
     const useControl = controlToggle.checked;
-    const selected = fields.filter(({box, channel}) => box.checked && inView(channel)).map(({channel}) => channel);
+    const selected = fields.filter(field => field.box.checked && inView(field)).map(({channel}) => channel);
     const next = [key, recordings.join(','), selected.map(channel => channel.id).join(','),
       Boolean(tracks), published, failed, Boolean(targetTracks), gain, useControl, Boolean(controlScale),
       Boolean(restGain), restGainFailed, ...winnerTracks.keys()].join('|');
@@ -823,6 +842,9 @@ export function createComparison(onChange) {
         status = restGainFailed ? 'Live rest and gain data could not load. Reopen this view to retry.' : 'Loading live rest and gain data.';
       }
       else if (!chart) status = 'Select a waveform and a recording in Display settings to compare.';
+      else if (series.some(trace => trace.source === 'harmonic' && trace.points.every(([, value]) => value === null))) {
+        status = 'Paced harmonic traces start after each pilot’s setup trial. The average requires a trace from both pilots.';
+      }
       else if (series.some(trace => trace.id === REST_GAIN.id && trace.points.every(([, value]) => value === null))) {
         status = `Live rest + gain starts after recorded trial ${restGain.pilots[1].gain_setup_trial} for Pilot 1 and trial ${restGain.pilots[2].gain_setup_trial} for Pilot 2. The average requires a calibrated trace from both pilots.`;
       }
@@ -865,6 +887,6 @@ export function createComparison(onChange) {
     }
     return chart;
   }
-  return {render, setData, setWinners, setWinnerRanks, fail, select, loadControl, loadControlScores, firstSampleTime, beltPose,
+  return {render, setData, setWinners, setWinnerRanks, fail, select, selectRanked, loadControl, loadControlScores, firstSampleTime, beltPose,
     get ready() { return Boolean(slots); }};
 }

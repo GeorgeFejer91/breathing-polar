@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy==2.4.2", "scipy==1.17.0", "scikit-learn==1.8.0", "matplotlib==3.10.8"]
 # ///
-"""Export the paced harmonic waveform replay and matched leaderboard scores."""
+"""Export the paced harmonic replay and score all plotted candidates on reserved trials."""
 
 import argparse
 import json
@@ -21,7 +21,10 @@ from benchmark_polar_correlation import ROOT, balanced, harmonic_trials, load_tr
 from export_replay_winners import write_json
 from threadpoolctl import threadpool_limits
 
-RESERVED = "Reserved repeats · paced harmonic"
+RESERVED = "Reserved repeats · all replay candidates"
+CONTROL_FAMILY = "Fixed-scale Polar"
+REST_GAIN = "polar_rest_gain"
+REST_GAIN_PARENT = "control_stage_normal_center"
 HARMONIC = {
     ("Paced harmonic", "With motion guard"): (True, False),
     ("Paced harmonic", "Unguarded"): (False, False),
@@ -60,12 +63,43 @@ def harmonic_projection(recordings, waveforms):
     }
 
 
+def control_waveforms(replay, recordings):
+    payload = json.loads((replay / "pilot-winners-control.json").read_bytes())
+    rest_gain = json.loads((replay / "pilot-rest-gain.json").read_bytes())
+    columns = payload["columns"]
+    if rest_gain["method"] != REST_GAIN or rest_gain["parent"] != REST_GAIN_PARENT:
+        raise ValueError("Unexpected live rest and gain readout")
+    parent_column = columns.index(REST_GAIN_PARENT)
+    slots = {(t["condition"], t["repeat"]): t["tracks"] for t in payload["trials"]}
+    rest = {(t["pilot"], t["number"]): t for t in rest_gain["trials"]}
+    waveforms = {(CONTROL_FAMILY, column): {} for column in (*columns, REST_GAIN)}
+    for t in recordings:
+        trial = t.pilot, t.number
+        frames = np.asarray(slots[t.condition, t.repeat][t.pilot - 1], dtype=float)
+        if not np.array_equal(frames[:, 0], t.elapsed_ms):
+            raise ValueError(f"Fixed-scale replay differs from the original clock for trial {trial}")
+        signals = frames[:, 1:]
+        for column, values in zip(columns, signals.T, strict=True):
+            waveforms[CONTROL_FAMILY, column][trial] = values
+        entry = rest[trial]
+        if (entry["condition"], entry["repeat"]) != (t.condition, t.repeat):
+            raise ValueError(f"Live rest metadata refers to a different trial for {trial}")
+        settings = rest_gain["pilots"][str(t.pilot)]
+        recent = entry["recent_rest"]
+        parent = signals[:, parent_column]
+        waveforms[CONTROL_FAMILY, REST_GAIN][trial] = (
+            np.full_like(parent, np.nan) if recent is None
+            else settings["first_rest"] + settings["gain"] * (parent - recent)
+        )
+    return waveforms
+
+
 def add_reserved_scores(benchmark, catalog, recordings, waveforms):
     reserved = [t for t in recordings if t.number > 1 and t.repeat in (5, 6)]
     if len(reserved) != 24:
         raise ValueError("Expected 24 reserved trial windows")
     replay = {tuple(entry["method"]): entry["id"] for entry in catalog}
-    methods = (REFERENCE, *replay, *HARMONIC)
+    methods = (REFERENCE, *replay, *waveforms)
     if len(set(methods)) != len(methods):
         raise ValueError("Leaderboard methods must be distinct")
     rows = {"raw": [], "display": []}
@@ -85,24 +119,33 @@ def add_reserved_scores(benchmark, catalog, recordings, waveforms):
         display[:, 1:] = np.clip(0.5 + gain * (display[:, 1:] - 0.5), 0, 1)
         for mode, segment in (("raw", raw), ("display", display)):
             scores = np.asarray(score_block(segment, TARGET_BPM)).T
-            if not np.isfinite(scores).all():
-                raise ValueError("Undefined score on a shared study window")
             rows[mode].append(scores)
 
     registry = list(dict.fromkeys([*(tuple(method) for method in benchmark["methods"]), *methods]))
     indices = {method: index for index, method in enumerate(registry)}
     group = {"trials": len(reserved), "scored": len(reserved), "balanced": True}
     for mode, scores in rows.items():
-        aggregate = balanced(np.asarray(scores), reserved, range(len(reserved)))
+        scores = np.asarray(scores)
+        counts = np.isfinite(scores).all(axis=2).sum(axis=0)
+        complete = counts == len(reserved)
+        if mode == "raw" and not complete.all():
+            raise ValueError("Undefined score before gain on a shared study window")
+        complete_methods = [method for method, valid in zip(methods, complete, strict=True) if valid]
+        aggregate = balanced(scores[:, complete], reserved, range(len(reserved)))
         group[mode] = rank_rows(
-            {method: (len(reserved), *row) for method, row in zip(methods, aggregate, strict=True)},
+            {method: (len(reserved), *row) for method, row in zip(complete_methods, aggregate, strict=True)},
             indices,
         )
+        group[mode].extend(
+            [indices[method], int(count), *([None] * 7)]
+            for method, count in zip(methods, counts, strict=True) if count < len(reserved)
+        )
     benchmark["methods"] = registry
-    # Keep the replay's default scope first and place this study alongside it.
-    groups = {name: scores for name, scores in benchmark["groups"].items() if name != RESERVED}
-    first = next(iter(groups))
-    benchmark["groups"] = {first: groups.pop(first), RESERVED: group, **groups}
+    # Keep historical trial scores alongside the default common-window comparison.
+    groups = {name: scores for name, scores in benchmark["groups"].items()
+              if name not in (RESERVED, "Reserved repeats · paced harmonic")}
+    benchmark["groups"] = {RESERVED: group, **groups}
+    benchmark["trackingModes"].update({str(indices[method]): ("paced", "smoothed") for method in waveforms})
     return benchmark
 
 
@@ -116,7 +159,8 @@ if __name__ == "__main__":
     with threadpool_limits(1):
         recordings = load_trials(args.replay, include_setup=True)
         waveforms = harmonic_waveforms(recordings)
-        result = add_reserved_scores(benchmark, catalog, recordings, waveforms)
+        control = control_waveforms(args.replay, recordings)
+        result = add_reserved_scores(benchmark, catalog, recordings, {**waveforms, **control})
         projection = harmonic_projection(recordings, waveforms)
     write_json(args.replay / "pilot-winners-harmonic.json", projection)
     write_json(destination, result)

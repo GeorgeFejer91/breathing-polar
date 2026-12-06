@@ -1,8 +1,8 @@
-import {createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=pose-step-v1';
+import {ADDITIONAL_RANKED_TRACKERS, createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=reserved-replay';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
-import {loadFeedbackAgreement} from './feedback-agreement.js?v=paced-harmonic';
+import {loadFeedbackAgreement} from './feedback-agreement.js?v=reserved-replay';
 
 const get = id => document.getElementById(id);
 function openLinkedPlot() {
@@ -456,6 +456,10 @@ function fitWaveformOptions() {
   document.querySelector('.settings').style.setProperty('--waveform-column-width', `${waveformWidth}rem`);
 }
 
+const comparisonLabels = new ResizeObserver(entries => {
+  for (const {target, contentRect} of entries) fit(target, contentRect.width);
+});
+
 document.fonts.ready.then(() => {
   const creatorLabel = get('creator-credit-label');
   if (creatorLabel) {
@@ -466,10 +470,8 @@ document.fonts.ready.then(() => {
   for (const id of ['quiet-direct-label', 'quiet-zoom-label', 'feedback-span-label', 'turn-stop-label', 'height-adjustment-label', 'rest-gain-box-label']) quietLabels.observe(get(id));
   const controlLabel = get('control-view-label');
   new ResizeObserver(([entry]) => fit(controlLabel, entry.contentRect.width)).observe(controlLabel);
-  const controlLabels = new ResizeObserver(entries => {
-    for (const {target, contentRect} of entries) fit(target, contentRect.width);
-  });
-  document.querySelectorAll('#control-waveforms .comparison-label, #control-chart-key .comparison-label').forEach(label => controlLabels.observe(label));
+  document.querySelectorAll('#waveform-options .comparison-label, #control-chart-key .comparison-label')
+    .forEach(label => comparisonLabels.observe(label));
   for (const id of ['control-scores', 'uncued-change-table', 'control-repeat-scores', 'paired-depth-scores', 'axis-scores', 'height-adjustment-scores']) {
     const table = get(id);
     for (const header of table.querySelectorAll('thead th:not(:first-child)')) {
@@ -488,6 +490,7 @@ async function loadPublished() {
   const winners = loadWinnerCatalog().then(async entries => {
     comparison.setWinners(entries);
     await document.fonts.ready;
+    document.querySelectorAll('#tracker-panel .comparison-label').forEach(label => comparisonLabels.observe(label));
     fitWaveformOptions();
     return entries;
   }).catch(() => {
@@ -496,18 +499,18 @@ async function loadPublished() {
     status.hidden = false;
     return [];
   });
-  loadFeedbackAgreement(winners, comparison.setWinnerRanks);
+  const leaderboard = loadFeedbackAgreement(
+    winners.then(entries => [...entries, ...ADDITIONAL_RANKED_TRACKERS]), comparison.setWinnerRanks,
+  );
   comparison.loadControlScores();
   let status = 'Pilot recordings loaded.';
-  let firstTrackingTrial = 0;
+  const firstReservedTrial = trials.findIndex(trial => trial.repeat === 5);
   try {
     const response = await fetch(new URL('pilot-original-replay.json', import.meta.url));
     if (!response.ok) throw new Error('Published replay unavailable');
     const payload = await response.json();
     const data = readOriginal(payload);
-    const setup = new Set(payload.recordings.map(([trial]) => `${trial.condition}:${trial.repeat}`));
-    firstTrackingTrial = trials.findIndex(trial => !setup.has(trial.key));
-    await Promise.all([waveforms, winners]);
+    await Promise.all([waveforms, winners, leaderboard]);
     published = data;
   } catch {
     status = 'Pilot replay unavailable. Showing synthetic matched trials.';
@@ -518,11 +521,9 @@ async function loadPublished() {
     const params = new URLSearchParams(location.search);
     const plot = params.get('plot');
     if (published) {
-      const scoredTrial = plot === 'harmonic' || plot === 'control';
       const requested = plot === 'control'
         ? trials.findIndex(trial => trial.key === `${params.get('condition')}:${params.get('repeat')}`) : -1;
-      const defaultTrial = scoredTrial ? trials.findIndex(trial => trial.repeat === 5) : firstTrackingTrial;
-      position = (requested < 0 ? defaultTrial : requested) * trialDuration;
+      position = (requested < 0 ? firstReservedTrial : requested) * trialDuration;
     }
     showDataset(published ?? demo, status);
     if (published && plot === 'control') {
@@ -532,7 +533,13 @@ async function loadPublished() {
         recordChecks.forEach((box, index) => { box.checked = index === Number(pilot) - 1; });
       }
       render();
-    } else if (shouldPlay) start();
+    } else {
+      if (published && params.has('readout')) {
+        comparison.selectRanked(params.get('readout'));
+        render();
+      }
+      if (shouldPlay) start();
+    }
   } else if (published) {
     get('published').hidden = false;
   }

@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=pose-step-v1"></script>
+  <script type="module" src="replay/replay.js?v=reserved-replay"></script>
 </head>
 <body>
   <main>
@@ -97,19 +97,15 @@
               <legend>Fixed-scale Polar estimates</legend>
             </fieldset>
             <div class="comparison-options" id="other-waveform-options">
-              <fieldset id="paced-harmonic-waveforms">
-                <legend>Paced harmonic · Polar only</legend>
-              </fieldset>
-              <p class="note"><a href="?plot=harmonic#screen-box">Plot all three on a scored trial</a>. Each pilot’s setup trial has no harmonic trace.</p>
               <div id="tracker-tabs" class="tracker-tabs" role="tablist" aria-label="Polar tracker modes" hidden></div>
               <div id="tracker-panel" class="tracker-panel">
                 <fieldset id="polar-waveforms">
-                  <legend>Polar winners by benchmark rank</legend>
+                  <legend>Polar waveforms by benchmark rank</legend>
                 </fieldset>
                 <details id="other-winners" hidden>
-                  <summary>More ranked winners</summary>
+                  <summary>More ranked waveforms</summary>
                   <fieldset id="other-polar-waveforms" aria-labelledby="other-winners-label">
-                    <legend id="other-winners-label" class="visually-hidden">Other Polar winners</legend>
+                    <legend id="other-winners-label" class="visually-hidden">More Polar waveforms</legend>
                   </fieldset>
                 </details>
               </div>
@@ -154,13 +150,13 @@
         <summary>Values at the replay time</summary>
         <ul id="comparison-values"></ul>
       </details>
-      <p class="note" id="default-view-note">The replay opens with Vernier and all three paced harmonic variants, at the first trial with a harmonic trace from both pilots. <strong>Overall</strong> lists 16 additional ranked Polar trackers. Checked traces stay plotted across tabs.</p>
+      <p class="note" id="default-view-note">The replay opens on a reserved trial with Vernier and all three paced harmonic variants. Choose other ranked waveforms in Display settings or open them from the leaderboard. Checked traces stay plotted across tabs.</p>
       <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
     </section>
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
       <h2 id="feedback-benchmark-title">Real-time Polar feedback benchmark</h2>
-      <p class="note">The default covers 70 later trials from two pilots at 6 breaths/min. The first trial in each pilot supplied the paced setup. The wider configuration screen and the 6, 10, and 14 breaths/min simulations are also under Trials.</p>
-      <p class="note"><a href="?benchmark=reserved#feedback-benchmark">Compare the belt-free paced tracker on 24 reserved trials</a> or <a href="?plot=harmonic#screen-box">plot its three variants</a>. The scores use the same trial windows for all variants, the 16 replay trackers and the Vernier reference.</p>
+      <p class="note">The default ranks all replay candidates by signed correlation with Vernier on the same 24 reserved trials at 6 breaths/min. Trials also offers the earlier 70-trial comparison, the wider configuration screen, and simulations at 6, 10, and 14 breaths/min.</p>
+      <p class="note"><a href="?plot=harmonic#screen-box">Plot all three paced harmonic variants</a> · <a href="#control-benchmark-title">Compare hold and level fidelity</a></p>
       <div class="benchmark-controls" hidden>
         <label for="bench-group">Trials<select id="bench-group"></select></label>
         <label for="bench-mode">Tracker mode<select id="bench-mode">
@@ -168,11 +164,11 @@
           <option value="paired">Paired</option><option value="paced">Paced</option><option value="uncued">Uncued</option>
           <option value="none">No setup</option><option value="smoothed">Smoothed</option><option value="direct">Direct sample</option>
         </select></label>
-        <label for="bench-scale">Signal scale<select id="bench-scale"><option value="display">Trial display gain</option><option value="raw">Before trial gain</option></select></label>
+        <label for="bench-scale">Signal scale<select id="bench-scale"><option value="display">Trial display gain</option><option value="raw" selected>Before trial gain</option></select></label>
         <label for="bench-rank">Rank by<select id="bench-rank">
-          <option value="8" selected>Joint rank</option>
+          <option value="8">Joint rank</option>
           <option value="2">Target correlation</option><option value="3">Target PLV</option><option value="4">Target rate error</option>
-          <option value="5">Vernier correlation</option><option value="6">Vernier PLV</option><option value="7">Vernier rate error</option>
+          <option value="5" selected>Vernier correlation</option><option value="6">Vernier PLV</option><option value="7">Vernier rate error</option>
         </select></label>
         <label class="bench-all"><input id="bench-all" type="checkbox"> <span>Show all configurations</span></label>
       </div>

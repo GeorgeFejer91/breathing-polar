@@ -12,9 +12,10 @@ const rankSelect = document.getElementById('bench-rank');
 const all = document.getElementById('bench-all');
 const body = document.getElementById('bench-rows');
 const caption = document.querySelector('.benchmark-caption');
-const reservedTrials = 'Reserved repeats · paced harmonic';
+const reservedTrials = 'Reserved repeats · all replay candidates';
+const laterTrials = 'Later trials · replay ranking';
 const trialNames = {
-  'Later trials · replay ranking': '70 later trials',
+  [laterTrials]: '70 later trials',
   [reservedTrials]: '24 reserved trials',
   'Condition-balanced pilot ranking': 'Original joint ranking',
   normal: 'Normal · color target', deep: 'Deep · color target', shallow: 'Shallow · color target',
@@ -91,7 +92,14 @@ function renderRow(method, scores, winner, rank) {
   row.insertCell().textContent = rank ?? '—';
   const label = document.createElement('th');
   label.scope = 'row';
-  label.textContent = winner?.label ?? name;
+  if (winner) {
+    const link = document.createElement('a');
+    link.href = `?readout=${encodeURIComponent(winner.id)}#waveform-comparison`;
+    link.textContent = winner.label;
+    label.append(link);
+  } else {
+    label.textContent = name;
+  }
   const familyLabel = document.createElement('small');
   familyLabel.textContent = family;
   label.append(familyLabel);
@@ -99,9 +107,9 @@ function renderRow(method, scores, winner, rank) {
   const [, trials, ...metrics] = scores;
   const joint = metrics.pop();
   metrics.forEach((value, i) => {
-    row.insertCell().textContent = reference && i >= 3 ? '—' : value.toFixed(i % 3 === 2 ? 2 : 3);
+    row.insertCell().textContent = (reference && i >= 3) || value === null ? '—' : value.toFixed(i % 3 === 2 ? 2 : 3);
   });
-  row.insertCell().textContent = reference ? '—' : joint.toFixed(1);
+  row.insertCell().textContent = reference || joint === null ? '—' : joint.toFixed(1);
   row.insertCell().textContent = trials;
   return row;
 }
@@ -111,14 +119,15 @@ function render(data, winners, onRankChange) {
   const scored = group[scaleSelect.value];
   const reference = scored.find(([id]) => data.methods[id][0] === 'Reference');
   const reserved = groupSelect.value === reservedTrials;
-  const hasModes = groupSelect.selectedIndex === 0 && Boolean(data.trackingModes);
+  const hasModes = Boolean(data.trackingModes) && (reserved || groupSelect.value === laterTrials);
   modeSelect.closest('label').hidden = !hasModes;
   all.closest('label').hidden = reserved;
   const mode = hasModes ? modeSelect.value : 'overall';
   updateTabs(mode);
   let eligible = scored.filter(row => row !== reference);
   if (mode !== 'overall') {
-    eligible = rankSubset(eligible.filter(([id]) => matchesMode(data.trackingModes[id], mode)));
+    const matches = eligible.filter(([id]) => matchesMode(data.trackingModes[id], mode));
+    eligible = [...rankSubset(matches.filter(row => row[8] !== null)), ...matches.filter(row => row[8] === null)];
   }
   const candidates = eligible.sort(compareScores(Number(rankSelect.value)))
     .map(scores => {
@@ -126,7 +135,7 @@ function render(data, winners, onRankChange) {
       return {method, scores, winner: winners.get(methodKey(method))};
     });
   const shortlist = candidates.filter(({winner}) => winner);
-  const ranks = new Map(shortlist.map(({winner}, index) => [winner.id, index + 1]));
+  const ranks = new Map(shortlist.filter(({scores}) => scores[8] !== null).map(({winner}, index) => [winner.id, index + 1]));
   const visible = reserved || all.checked || !winners.size ? candidates : shortlist;
   const rows = visible.map(({method, scores, winner}) => renderRow(method, scores, winner, ranks.get(winner?.id)));
   if (reference) rows.unshift(renderRow(data.methods[reference[0]], reference));
@@ -135,13 +144,14 @@ function render(data, winners, onRankChange) {
   caption.textContent = group.balanced ? 'Equal-weight condition scores' : 'Median trial scores';
   scroll.hidden = !rows.length;
   status.textContent = `${visible.length} of ${candidates.length} Polar configurations shown · ${group.scored} of ${group.trials} trial windows scored.`
-    + (reserved ? ' The paced harmonic rows use Polar-only setup and tracking.' : '');
+    + (visible.some(({scores}) => scores[8] === null)
+      ? ' Display gain flattened some waveforms. Those rows show how many trials remained scorable and carry no rank.' : '');
 }
 
 export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
   try {
     const [response, winners] = await Promise.all([
-      fetch(new URL('pilot-feedback-agreement.json?v=paced-harmonic', import.meta.url)), winnerCatalog,
+      fetch(new URL('pilot-feedback-agreement.json?v=reserved-replay', import.meta.url)), winnerCatalog,
     ]);
     if (!response.ok) throw new Error('Scores unavailable');
     const data = await response.json();
