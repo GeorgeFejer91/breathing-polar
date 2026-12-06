@@ -1369,6 +1369,69 @@ participants viewed Vernier, so the planned recording with Polar-driven
 feedback and synchronized Vernier, airflow, and posture still supplies the
 test of voluntary control.
 
+### Bound attainable Polar levels and steps together
+
+Run `uv run analysis/benchmark_polar_step_bounds.py` on the same 24 reserved
+trials and 12 later four-second quiet slices. Use the same 28 readouts as the
+fixed mixture benchmark, aligned to the original 10 Hz replay clock. Constrain
+the output to the pointwise minimum and maximum of their levels. Constrain
+each change in output to the minimum and maximum of their adjacent changes.
+An identical movement across all readouts passes at its measured size,
+including outside the setup guides. When all inputs stay steady the estimate
+must preserve its previous level.
+
+Compare the unrestricted closest height, the closest available height using
+current Vernier and the last output, and the least-squared-error projection
+using the entire belt trace. Solve the last projection with a sparse
+quadratic program. For the best positive signed r, project the centered
+reference onto all positive affine images of feasible traces. For feasible
+heights `x` and linear inequalities `M x ≤ u`, solve in the transformed
+coordinates `z = a x + b`, with `a ≥ 0` and
+`M z − a u − b M 1 ≤ 0`. Shifting and positive rescaling preserve Pearson
+correlation. Recover the original-scale witness inside both Polar ranges.
+Cross-check its correlation against the upper bound from the dual objective
+and check the witness against the original inequalities. These projections
+use Vernier to select a trajectory in hindsight.
+
+| Polar height choice | Vernier r | PLV | Height RMSE, spans | Peak / trough MAE, spans | Rise / fall gains | Complete cycles matched within 1 s |
+|---|---:|---:|---:|---:|---:|---:|
+| Sideways half correction | 0.7850 | 0.932 | 0.381 | 0.353 / 0.307 | 0.989 / 1.000 | 12 / 85 |
+| Closest to current Vernier, unrestricted steps | 0.9088 | 0.972 | 0.179 | 0.084 / 0.142 | 0.968 / 0.954 | 53 / 85 |
+| Closest to current Vernier, limited steps | 0.9035 | 0.970 | 0.187 | 0.104 / 0.148 | 0.941 / 0.933 | 50 / 85 |
+| Lowest squared height error, limited steps | 0.9066 | 0.971 | 0.183 | 0.097 / 0.145 | 0.951 / 0.937 | 49 / 85 |
+| Highest shape agreement, limited steps | 0.9974 | 1.000 | 0.742 | 0.523 / 0.905 | 0.536 / 0.532 | 61 / 85 |
+
+Use the [turn limits](#bound-the-correction-needed-to-match-vernier-heights)
+at each measured Vernier peak, trough and eligible excursion. The joint
+check requires absolute turn-height error within 0.10 spans and gains
+between 0.8 and 1.2 for each excursion. The best shape reaches r ≥ 0.90
+within those turn tolerances on 11 of 24 trials. The count stays 11 when
+the change interval is widened by 50% or 100% around the median movement
+or removed entirely. The joint check passes 1 of 12 trials for Pilot 1
+and 10 of 12 for Pilot 2. All available heights miss the 0.10-span belt
+tolerance at 30 of 101 peaks and 37 of 101 troughs. At the original step
+limits, ten trials need extra room above and below the measured levels
+to pass the turn tolerances. Among those ten, the minimum additional
+margin per trial ranges from 0.010 to 0.973 spans with a median of 0.394.
+Three Pilot 1 trials also require a change outside the permitted steps,
+even with unrestricted absolute height. This margin diagnostic scores
+height and excursion without requiring a particular r.
+
+In the later low quiet windows, use a 0.10-span tolerance for both mean
+absolute height error and linear 5th–95th percentile width. Of 12 windows,
+three are ruled out by the minimum height error with the step limits.
+Eight are feasible even
+with the stricter all-sample width. For the other window, constrain the
+four order statistics bracketing the two percentiles through integer
+exception counts and test the linearly interpolated width. That window
+fails the joint check, so the exact count stays eight. In the generated
+high and low holds and changing-paced breaths, the closest trajectory
+reached r = 1 and passed all four holds when readout differences exposed
+the disturbances. With added shared error it reached r = 0.99955 and
+passed zero of four holds. These are constraints on possible trajectories
+from the tested readouts. The voluntary control test uses a new wearer
+session with Polar feedback and synchronized Vernier and airflow.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.

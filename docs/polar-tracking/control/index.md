@@ -2703,6 +2703,42 @@ Reproduce with `uv run analysis/benchmark_polar_envelope_selector.py`.
 
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_envelope_selector.py) · [Same-cue comparison method](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_deviations.py) · [Wearer-directed validation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
 
+### Can Polar stay close to Vernier without inventing motion?
+
+**Plain language.** At every replay tick, the 28 Polar estimates provide a
+range of available heights and a range of observed movement since the last
+tick. We used the Vernier recording to find the closest trace that stays
+inside both ranges. On 24 reserved trials it reached **r = 0.907** and
+**phase locking = 0.971**. Choosing at each tick with only the Vernier
+reading at that moment reached **r = 0.903**. A live Polar-only tracker
+would have to infer those heights from the strap.
+
+**Technical calculation.** At 10 Hz, require the output level to be
+between the lowest and highest Polar estimate and its next step between
+the smallest and largest observed increments. These are moving bounds.
+When all input levels stay still, the permitted step is exactly zero.
+Minimize squared height error on the original Vernier clock before trial
+gain, weighting both pilots and all six conditions equally. Separately
+maximize positive signed correlation through a positively scaled and
+shifted projection. That shape-only result reached **r = 0.997** and
+reproduced only **53–54%** of Vernier's rise and fall.
+
+Even with the whole Vernier recording available, only **11 of 24** trials
+could reach r ≥ 0.90, match every peak and trough within 0.10 setup spans,
+and keep each scored rise and fall between 80% and 120% of the belt's.
+Allowing any step size still gave 11 trials. The joint check passed
+**1 of 12** trials in Pilot 1 and **10 of 12** in Pilot 2. At 30 of 101
+peaks and 37 of 101 troughs, every Polar height was more than 0.10 spans
+from Vernier at the belt's turn. The 28 Polar levels supported an
+accurate, steady trace in **8 of 12** four-second low quiet
+windows in hindsight. The check requires mean height error and the
+5th–95th percentile width each to stay within 0.10 spans. A common error
+across the generated readouts gave waveform r above **0.999** while
+making all **four** simulated held levels fail. Reproduce with
+`uv run analysis/benchmark_polar_step_bounds.py`.
+
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_step_bounds.py) · [Turn and level tolerances](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_joint_correction.py) · [Clarabel projection solver](https://clarabel.org/stable/python/getting_started_py/)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

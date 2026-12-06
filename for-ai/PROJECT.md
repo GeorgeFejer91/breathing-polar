@@ -215,6 +215,14 @@ Preserve usable display headroom separately from the signal representation.
   simulated disturbance still distorted held height and depth changes.
   Use the planned posture and airflow observations to test shared readout
   error alongside independent depth changes.
+  The [observed movement limits](../docs/polar-tracking/control/index.md#can-polar-stay-close-to-vernier-without-inventing-motion)
+  still allow a hindsight minimum-height-error trace at r = 0.907, with
+  PLV = 0.971 and rises and falls of 0.951/0.937. The strict height and
+  excursion checks at r ≥ 0.90 pass only 11 of 24 trials, even with no
+  step limit, with one pass in Pilot 1 and ten in Pilot 2. Eight of 12
+  recorded low quiet windows permit a joint
+  height-and-steadiness match. Use the physical comparison to test
+  whether independent evidence of held level adds Polar height range.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials
