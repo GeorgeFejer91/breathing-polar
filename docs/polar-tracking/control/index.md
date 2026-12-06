@@ -242,6 +242,42 @@ absolute height error there if its mean is fixed.
 
 **Sources.** [Reproduce the time-scale analysis and bounds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-fast-and-sustained-polar-errors) · [Plot the vibration-corrected comparison](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can sideways tilt and acceleration magnitude recover height?
+
+**Plain language.** During setup, Polar learns how sideways tilt and the
+strength of the acceleration vector usually change as the chest rises. The
+correction uses departures from that relationship to adjust breathing height.
+A wearer who holds steady along the setup path keeps the same level. The
+correction can also show levels beyond the setup range.
+
+| Polar readout | r | Height error |
+| --- | ---: | ---: |
+| Vibration comparator | 0.778 | 0.441 |
+| Magnitude, earlier selection | 0.777 | 0.441 |
+| Magnitude, lowest height error | 0.768 | 0.426 |
+| Sideways tilt, highest r | 0.786 | 0.485 |
+| Both, lowest height error | 0.759 | 0.436 |
+
+Scores use the Vernier belt as the reference on 24 reserved trials. Height
+error is one-second RMSE in setup spans.
+The lowest-error magnitude setting improved peak and trough agreement and
+reduced median quiet height error from 0.470 to 0.429 spans. Phase locking
+fell from 0.933 to 0.927. It passed **0 of 12** low quiet windows and
+recovered **0 of 65** uncued pace changes, compared with **2 of 65** for the
+vibration comparator. Giving each reserved trial its own Vernier-fitted
+linear correction from both measurements reached mean r of **0.825**.
+
+**Technical calculation.** Fit a fixed path through two Polar setup breaths.
+Regress height variations during earlier relaxation and differences between
+the two setup breaths on off-path measurements. Compare the latest values
+and trailing one-second averages, including fits that apply the same
+correction to the marked-rest anchor. In simulation the joint model removed
+both generated disturbances and preserved four-second plateaus at −0.40 and
+1.40 spans plus 0.06-span changes after the one-second window settled.
+Deliberate holds with live Polar feedback still need wearer confirmation.
+
+**Sources.** [Reproduce the benchmark and see peak and trough scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-height-using-sideways-tilt-and-acceleration-magnitude) · [Plot the vibration-corrected comparator](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.

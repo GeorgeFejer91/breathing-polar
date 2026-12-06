@@ -8896,3 +8896,61 @@ change and a ±0.04-span ripple illustrates why removing the ripple leaves
 the fixed one-second and four-second MAE floors at 0.20. The pilots leave
 the cause of the slow error unresolved. The [matched wearer comparison](#record-and-score-a-matched-posture-and-depth-pair)
 can test posture independently while measuring actual depth and holds.
+
+### Correct height using sideways tilt and acceleration magnitude
+
+```powershell
+uv run --script analysis/benchmark_polar_height_correction.py
+```
+
+Use the existing vibration-corrected readout and its setup scale. Fit a
+straight-line expectation for sideways tilt and acceleration magnitude as
+functions of measured breathing height over the two Polar setup breaths.
+Normalize the auxiliary measurements by their Polar setup ranges and
+extrapolate each line beyond the setup heights. At each tick, compute the
+differences from those expected values. Test the latest differences and
+their trailing one-second means. Restart the average after a packet gap.
+
+Estimate how much the differences predict variations in direct Polar height
+using one-second means from earlier relaxation, differences between the
+two setup breaths, or both. Center each group and fit a ridge regression.
+Compare sideways only, magnitude only and both signals together. Test two
+penalties and test using the same correction on the operator's marked-rest
+anchor, for 72 settings. Freeze the coefficients from Polar data before
+tracking. The correction is zero for a steady input along the learned setup
+path. At fixed auxiliary inputs, the correction keeps the settled height slope
+between 0.25 and 1.75. The output retains the original scale and can
+continue past the setup heights. The archived cue only defines the setup.
+
+Select with the existing waveform and quiet-window rule on the 20 earlier
+chronological trials. Score on 24 reserved trials and later uncued rests.
+Compute one-second level RMSE from the signed means on complete four-second
+blocks. Keep the original clock and average within wearer, then across the
+two wearers. Rise and fall gains are relative to Vernier at its turning
+points. A low quiet window passes when height MAE and the 5th–95th
+percentile movement both stay within 0.10 spans.
+
+| Variant | Vernier r | PLV | One-second RMSE | Rise / fall gain | Peak / trough MAE | Median quiet MAE | Quiet passes | Pace changes recovered |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.778 | 0.933 | 0.441 | 0.99 / 1.01 | 0.367 / 0.323 | 0.470 | 0/12 | 2/65 |
+| Magnitude, selected on earlier data | 0.777 | 0.927 | 0.441 | 1.00 / 1.00 | 0.384 / 0.305 | 0.489 | 0/12 | 0/65 |
+| Magnitude, best reserved one-second error | 0.768 | 0.927 | 0.426 | 0.97 / 1.00 | 0.349 / 0.315 | 0.429 | 0/12 | 0/65 |
+| Sideways tilt, best reserved r | 0.786 | 0.932 | 0.485 | 0.93 / 0.93 | 0.386 / 0.387 | 0.616 | 0/12 | 0/65 |
+| Both measurements, selected on earlier data | 0.754 | 0.924 | 0.445 | 0.91 / 0.92 | 0.362 / 0.342 | 0.522 | 0/12 | 0/65 |
+| Both measurements, best reserved r | 0.771 | 0.925 | 0.500 | 0.96 / 0.97 | 0.427 / 0.430 | 0.487 | 0/12 | 0/65 |
+| Both measurements, best reserved one-second error | 0.759 | 0.921 | 0.436 | 0.96 / 0.96 | 0.383 / 0.312 | 0.473 | 0/12 | 0/65 |
+
+The smallest one-second error used only magnitude averaged over one second,
+a coefficient fit to differences between setup breaths and the original
+rest anchor. Allowing a different set of linear weights for each reserved
+trial, even with access to that trial's Vernier and both instant and averaged
+off-path measurements, gave mean r of 0.825. This describes the tested
+feature space. The best observed quiet height and the earlier selection are
+separate results.
+
+In a synthetic linear mixture with two known disturbances, the joint model
+recovered four-second plateaus at −0.40 and 1.40 spans, with 0.06-span
+adjustments at both ends. After the one-second window settled, the output
+agreed with the programmed levels and stayed flat to numerical precision.
+The simulation tests the method under its assumed signal model. Held-level
+control under live Polar feedback still requires the matched wearer recording.
