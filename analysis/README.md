@@ -1432,6 +1432,71 @@ passed zero of four holds. These are constraints on possible trajectories
 from the tested readouts. The voluntary control test uses a new wearer
 session with Polar feedback and synchronized Vernier and airflow.
 
+### Transfer height from the original Polar range setup
+
+Run `uv run analysis/benchmark_polar_range_transfer.py` on the two native
+pilot exports. Use the already fixed Polar projection and the pause-trained
+history weights to reproject the completed initial range capture. Use the
+same coordinates as the sideways half correction, including the original
+normal setup gain anchored at first rest. Each fixed output map is applied
+after setup and before display gain. Both pilots and their six conditions
+contribute equally to the reserved waveform scores.
+
+Take the first, centered and last 15-second blocks defined only by the range
+markers. In each block measure Polar P05 and P95. Use the intervals
+individually or take the median of each endpoint across the three blocks.
+The padded span is `1.4 × (P95 − P05)`. For the full range map, send
+`(P05 + P95) / 2` to 0.5 and divide displacement by the padded span. Separate
+controls preserve the old first-rest height or map the midpoint of P10 and
+P90 in the later completed 20-second normal setup to 0.5. The midpoint
+shift alone leaves every measured increment intact. The gain floor limits
+shrinkage to a factor of 0.8. One version applies that shrinkage between
+the normal setup percentiles and joins linearly with slope one below and
+above. The output follows a held input at its current height for as long
+as it is held and keeps responding beyond both setup anchors.
+
+| Polar height map | Vernier r | Height RMSE, spans | Peak / trough MAE, spans | Rise / fall gains | Trials where all 28 mapped readouts permit the strict joint fit, Pilot 1 / 2 |
+|---|---:|---:|---:|---:|---:|
+| Sideways half correction | 0.7850 | 0.381 | 0.353 / 0.307 | 0.989 / 1.000 | 1 / 10 |
+| First range block | 0.7850 | 0.431 | 0.310 / 0.486 | 0.511 / 0.517 | 0 / 10 |
+| Middle range block | 0.7850 | 0.619 | 0.518 / 0.663 | 0.736 / 0.741 | 0 / 3 |
+| Last range block | 0.7850 | 0.747 | 0.702 / 0.770 | 0.506 / 0.510 | 0 / 4 |
+| Median range height and gain | 0.7850 | 0.479 | 0.365 / 0.547 | 0.502 / 0.507 | 0 / 8 |
+| Median range gain with rest anchor | 0.7850 | 0.241 | 0.187 / 0.321 | 0.502 / 0.507 | 0 / 2 |
+| Median range gain with normal center | 0.7850 | 0.233 | 0.234 / 0.268 | 0.502 / 0.507 | 0 / 9 |
+| Normal center shift | 0.7850 | 0.337 | 0.320 / 0.302 | 0.989 / 1.000 | 1 / 12 |
+| Normal center with gain floor | 0.7850 | 0.282 | 0.267 / 0.267 | 0.791 / 0.800 | 1 / 12 |
+| Normal center with unit outer gain | 0.7835 | 0.315 | 0.308 / 0.294 | 0.914 / 0.919 | 1 / 12 |
+| Same times as accepted Vernier calibration, diagnostic | 0.7850 | 0.750 | 0.759 / 0.661 | 1.017 / 1.022 | 0 / 9 |
+
+The last column uses the previous constrained waveform test. Apply the
+same fixed map to all 28 input tracks, recompute their level and change
+ranges, and require r ≥ 0.90 with every peak and trough error at most
+0.10 spans and gains of 0.8–1.2 for each excursion. The chosen heights
+in that feasibility test use the measured belt. The causal scores use
+the mapped baseline alone. All affine maps had phase locking 0.932.
+Zero of 12 later low quiet windows passed both height and movement
+tests for each causal map. The midpoint shift reduced median quiet
+height error from 0.350 to 0.215 spans, with quiet width still 0.351
+spans. The gain floor reduced that width to 0.281 spans.
+
+The accepted Vernier calibration is used separately to test the timing
+of the range capture. Its padded width was 7.841 N in Pilot 1 and 5.487 N
+in Pilot 2. The corresponding Polar P05–P95 widths were 0.468 and 1.105
+in the existing Polar setup units. Applying the full range map from those
+same times gave RMSE of 1.261 spans in Pilot 1 and 0.238 in Pilot 2.
+For the gain-only map centered on normal setup, RMSE was 0.281 and 0.184,
+with smaller measured excursions. The archived participants viewed
+Vernier feedback during tracking.
+
+In the generated comparison, one of three calibration blocks carries
+a large height shift. Median endpoints recover an imposed fixed sensor
+offset and gain through four-second high and low stops and an uncued
+sequence of changing periods. Levels still reach −2.0 and 3.0 spans,
+with both 0.06-span adjustments intact and zero drift. A later sensor
+offset adds 0.071 spans of height error while leaving both depth changes
+and waveform correlation intact.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.

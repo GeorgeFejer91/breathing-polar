@@ -2739,6 +2739,39 @@ making all **four** simulated held levels fail. Reproduce with
 
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_step_bounds.py) · [Turn and level tolerances](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_joint_correction.py) · [Clarabel projection solver](https://clarabel.org/stable/python/getting_started_py/)
 
+### Can Polar-only setup improve height without shrinking breaths?
+
+**Plain language.** A fixed height shift from two Polar setup breaths
+lowered overall height error from **0.381 to 0.337** setup spans across
+24 reserved trials. It kept the size of every movement, and correlation
+with Vernier was **0.785**. The fuller range calibration lowered error
+to **0.233** spans with a rise and fall about half the size of the belt's.
+Every calibration passed **0 of 12** four-second low quiet windows.
+
+**Technical calculation.** Reproject the completed H10 range capture
+at 10 Hz with the existing Polar breathing and sideways axes, using
+the pause-trained timing weights. Read the 5th and 95th percentiles in
+the first, middle and last 15-second blocks of the marked range capture.
+Map the median endpoints to the padded display span or use their
+separation as gain while keeping the first marked rest height or
+setting the normal-breath midpoint to 0.5. Compute that midpoint
+from the 10th and 90th percentiles of the completed 20-second normal
+setup. Freeze the map immediately after setup. Score the unchanged
+Vernier waveform, giving equal weight to pilots and conditions.
+
+Shifting only the midpoint reduced the typical low quiet height error
+from **0.350 to 0.215** spans. The quiet movement width stayed **0.351**
+spans. Capping the amount of gain reduction at 20% within the normal
+range and returning to full gain beyond it produced rise and fall gains
+of **0.914 and 0.919**, height error **0.315** spans, and Vernier
+correlation **0.783**. At the two recorded setups, the gain from the
+independently timed 15-second blocks varied between **0.479 and 1.027**
+for Pilot 1 and **0.349 and 0.545** for Pilot 2. The diagnostic using
+the exact Vernier calibration times gave height error of **0.750** spans.
+Reproduce with `uv run analysis/benchmark_polar_range_transfer.py`.
+
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_range_transfer.py) · [Original Polar timing and setup](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_stage_centers.py) · [Vernier calibration reconstruction](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/reconstruct_pilot_feedback.py)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

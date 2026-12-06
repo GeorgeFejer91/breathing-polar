@@ -90,7 +90,7 @@ def closest_height_weights(bank, reference, *, full_range=False):
     return fit.x[:count]
 
 
-def load_bank(data, replay, trials, *, full_native=False):
+def load_bank(data, replay, trials, *, full_native=False, observe_setup=None):
     release = json.loads((replay / "pilot-winners-control.json").read_bytes())
     columns = release["columns"]
     estimates, methods = released_estimates(replay, trials, control_projection=release)
@@ -102,11 +102,13 @@ def load_bank(data, replay, trials, *, full_native=False):
     pilot_order = iter((1, 2))
 
     def build(streams, timeline, parent, tracker, settings):
+        pilot = next(pilot_order)
+        if observe_setup is not None:
+            observe_setup(pilot, streams, timeline, parent, tracker, settings)
         tracks = build_levels(streams, timeline, parent, tracker, settings, [])[
             :, [0, *indices]
         ]
         if full_native:
-            pilot = next(pilot_order)
             native_trials.update(
                 ((pilot, number), tracks[ix, 1:])
                 for number, ix in timeline.trial_indices(

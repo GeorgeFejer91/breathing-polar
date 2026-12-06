@@ -223,6 +223,14 @@ Preserve usable display headroom separately from the signal representation.
   recorded low quiet windows permit a joint
   height-and-steadiness match. Use the physical comparison to test
   whether independent evidence of held level adds Polar height range.
+  The [original Polar range setup](../docs/polar-tracking/control/index.md#can-polar-only-setup-improve-height-without-shrinking-breaths)
+  reduced paced height RMSE to 0.233 spans with about half the belt
+  excursion. A fixed normal-center shift reduced RMSE from 0.381 to
+  0.337 and median low quiet height error from 0.350 to 0.215, preserving
+  r = 0.785 and all measured excursions. The shifted readout bank
+  permitted strict hindsight turn fits in 1/12 and 12/12 trials by pilot.
+  Every causal variant still passed zero low quiet windows. Test held
+  height under posture and independent airflow in the wearer comparison.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials
