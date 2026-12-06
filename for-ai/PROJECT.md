@@ -207,6 +207,14 @@ Preserve usable display headroom separately from the signal representation.
   in the 28-track interval at every tick in hindsight reached r = 0.909 and
   gains of 0.968/0.954. The nearly perfect 0.9995 shape-only witness had 0.480
   gains. Test whether independent motion evidence can select useful levels.
+  The [learned height selector](../docs/polar-tracking/control/index.md#can-polar-learn-which-height-to-trust-from-another-wearer)
+  reached r = 0.765 from another wearer's earlier fit, with gain below 0.64.
+  The movement-limited tree reduced peak error to 0.272 spans while
+  retaining about 74% of the belt excursion and passing zero of 12 low
+  quiet windows. A same-wearer Vernier fit reached r = 0.798. The shared
+  simulated disturbance still distorted held height and depth changes.
+  Use the planned posture and airflow observations to test shared readout
+  error alongside independent depth changes.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

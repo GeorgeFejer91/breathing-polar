@@ -90,7 +90,7 @@ def closest_height_weights(bank, reference, *, full_range=False):
     return fit.x[:count]
 
 
-def load_bank(data, replay, trials):
+def load_bank(data, replay, trials, *, full_native=False):
     release = json.loads((replay / "pilot-winners-control.json").read_bytes())
     columns = release["columns"]
     estimates, methods = released_estimates(replay, trials, control_projection=release)
@@ -98,19 +98,34 @@ def load_bank(data, replay, trials):
         raise ValueError("The published fixed-scale readouts are out of order")
     indices = [INVERSE_METHODS.index(name) for name in LATEST]
     added = {}
+    native_trials = {}
+    pilot_order = iter((1, 2))
 
     def build(streams, timeline, parent, tracker, settings):
-        return build_levels(streams, timeline, parent, tracker, settings, [])[
+        tracks = build_levels(streams, timeline, parent, tracker, settings, [])[
             :, [0, *indices]
         ]
+        if full_native:
+            pilot = next(pilot_order)
+            native_trials.update(
+                ((pilot, number), tracks[ix, 1:])
+                for number, ix in timeline.trial_indices(
+                    t for t in trials if t.pilot == pilot and t.repeat >= 2
+                ).items()
+            )
+        return tracks
 
     def observe(trial, _ticks, _vernier, traces):
         key = trial.pilot, trial.number
         published = estimates[key][trial.score_span, columns.index(BASE)]
         np.testing.assert_allclose(traces[:, 0], published, atol=5e-7, rtol=0)
-        padded = np.full((len(trial.elapsed_ms), len(LATEST)), np.nan)
-        padded[trial.score_span] = traces[:, 1:]
-        added[key] = padded
+        if full_native:
+            added[key] = native_trials[key]
+            np.testing.assert_array_equal(added[key][trial.score_span], traces[:, 1:])
+        else:
+            padded = np.full((len(trial.elapsed_ms), len(LATEST)), np.nan)
+            padded[trial.score_span] = traces[:, 1:]
+            added[key] = padded
 
     native = read_pilots(
         data,

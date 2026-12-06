@@ -1302,6 +1302,73 @@ adjustment gains of 1.00 and 0.85. When three of five readouts shared the same
 distortion, the selected rules could reverse an adjustment. A Polar-only way
 to identify when several readouts share the same error remains to be verified.
 
+### Transfer a learned Polar height selector
+
+Run `uv run analysis/benchmark_polar_envelope_selector.py` with the original
+XDF CSV exports and the released replay. The full trial histories include 26
+released fixed-scale estimates and two research readouts from the
+[fixed mixture benchmark](#mix-the-fixed-scale-polar-waveforms-on-their-original-clock). In each direction
+use only the other wearer's usable trials before trial 20 and repeats 5–6.
+Those are eight earlier Pilot 1 trials and 12 earlier Pilot 2 trials.
+Separate model fits use all usable samples of the original score spans, with
+equal total weights across available conditions and equal trial weights
+within a condition. Evaluate on all 24 reserved trials on the same Vernier
+clock. Average pilot-condition cells equally. Feature history begins at the
+first available tick of each trial and restarts after missing input.
+
+At each tick, the target for learning is donor Vernier clipped to the
+current range of the 28 Polar levels, relative to sideways half correction.
+All model inputs are expressed as differences from that correction, or as
+movements over 0.1, 0.3 and 1.0 seconds. For each of those intervals,
+include the correction's own movement and the readout movements at the
+10th, 50th and 90th percentiles. Fit linear ridge regression (penalty 20)
+with and without those history features and a squared-error gradient-boosted
+tree (80 iterations, seven leaves maximum, at least 100 samples per leaf,
+L2 penalty 1) with history. Limit all predictions to the current Polar level
+range. For one tree variant, intersect that range with the previous output
+plus the minimum and maximum observed steps. A static bank forces a static
+output after initialization. An identical change in all readouts passes
+through at full amplitude, including above or below the setup guides.
+
+| Polar selection | Vernier r | PLV | Height RMSE, spans | Peak / trough MAE, spans | Rise / fall gains | Complete cycles matched within 1 s |
+|---|---:|---:|---:|---:|---:|---:|
+| Sideways half correction | 0.785 | 0.932 | 0.381 | 0.353 / 0.307 | 0.989 / 1.000 | 12 / 85 |
+| Earlier bounded change rule | 0.785 | 0.933 | 0.381 | 0.353 / 0.307 | 0.989 / 1.000 | 13 / 85 |
+| Ridge, current levels | 0.765 | 0.919 | 0.416 | 0.313 / 0.478 | 0.633 / 0.614 | 16 / 85 |
+| Ridge, with history | 0.732 | 0.911 | 0.476 | 0.327 / 0.572 | 0.561 / 0.550 | 9 / 85 |
+| Small tree, with history | 0.748 | 0.919 | 0.320 | 0.275 / 0.317 | 0.722 / 0.721 | 7 / 85 |
+| Small tree, with history and step limit | 0.750 | 0.919 | 0.320 | 0.272 / 0.306 | 0.738 / 0.737 | 14 / 85 |
+
+Across 12 matched pairs of the same cued attempt, current-level ridge gave
+cue-adjusted difference r = 0.243 and gain 0.346. The sideways half correction
+gave r = 0.233 and gain 0.513. History ridge correctly ordered the deeper
+attempt in 14 of 20 qualifying paired breaths. The sideways half correction
+ordered 12 of 20 correctly. The highest overall r among the transferred models
+came from current-level ridge, with r = 0.788 in Pilot 1 and 0.742 in Pilot 2.
+The same-wearer calibration diagnostic used earlier Vernier from the wearer
+being tracked. It raised history ridge to r = 0.798 and PLV = 0.938, with
+height RMSE of 0.253 spans, 26 of 85 matched cycles and excursions of
+0.725/0.741. It needs a belt during model fitting for each wearer.
+
+The low quiet check starts each selector on the first exposed sample of the
+four-second slice. All methods passed zero of 12 windows under 0.10-span
+limits for mean absolute height error and 5th–95th percentile width.
+The movement-limited tree lowered median quiet width from 0.351 to 0.260
+spans and increased median height error from 0.350 to 0.409 spans.
+
+The generated comparison uses one high and low hold, two 0.06-span level
+adjustments, and a later sequence of changing periods and depths. When
+the five synthetic readouts have different mixtures of disturbance, the
+movement-limited tree reached varying-pace r above 0.9999 with last-second
+hold movement below 0.004 spans and adjustment gains of 0.998 and 1.004.
+Adding a common error to all five readouts raised the worst last-second
+MAE to 0.107 spans and the adjustment gains to 3.70 and 2.22, despite
+varying-pace r of 0.907. The simulation applies the disturbance directly
+to the generated readouts. The pilot data measure agreement while
+participants viewed Vernier, so the planned recording with Polar-driven
+feedback and synchronized Vernier, airflow, and posture still supplies the
+test of voluntary control.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.

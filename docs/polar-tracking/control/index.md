@@ -2664,6 +2664,45 @@ known. Reproduce with `uv run analysis/benchmark_polar_change_mix.py`.
 
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_change_mix.py) · [Fixed-weight comparison](#can-combining-polar-waveforms-close-the-vernier-gap)
 
+### Can Polar learn which height to trust from another wearer?
+
+**Plain language.** We taught a model to choose among 28 Polar estimates
+using one wearer's earlier Vernier recordings. The other wearer used a
+Polar-only setup. Across 24 reserved trials, the best learned correlation
+was **0.765**, compared with **0.785** for the sideways half correction.
+The model with the lowest average height error reduced peak error from
+**0.353 to 0.272** setup spans. It reproduced about **74%** of the belt's
+rise and fall. Every version passed **0 of 12** four-second low
+quiet windows. The pilots were looking at Vernier feedback.
+
+**Technical calculation.** At each 10 Hz tick, use each estimate's
+difference from the sideways half correction. The history models add
+the baseline and the 10th, 50th, and 90th percentiles of changes over
+0.1, 0.3, and 1.0 seconds. Train two ridge models (penalty 20) and an
+80-round tree model (at most seven leaves per tree, at least 100 samples
+per leaf, L2 penalty 1) to predict the
+closest available height to donor Vernier. Use the 12 earlier usable
+trials from Pilot 2 to predict Pilot 1 and the eight from Pilot 1 to
+predict Pilot 2. Conditions carry equal fit weight. Summarize held-out
+scores with equal weight per pilot and condition. The model receives
+current and past Polar readings during replay. One tree variant also
+limits each output step to the smallest and largest measured Polar
+changes. If every input stays exactly still, that estimate stays at its
+previous height. The measured range moves with the inputs.
+
+The best learned score for differences between breaths taken to the
+same cue was **r = 0.243** after accounting for the small cue differences,
+versus **0.233** for the baseline. Its gain for those waveform
+differences fell from **0.513 to 0.346**. Fitting a wearer's own earlier
+Vernier drove reserved correlation as high as **0.798**, with rise and
+fall gains of **0.725 and 0.741**. In the generated high and low holds,
+the movement-limited tree gave a worst final-second mean absolute error
+below **0.001** spans when readout differences exposed the disturbance.
+A shared disturbance raised that error to **0.107** spans.
+Reproduce with `uv run analysis/benchmark_polar_envelope_selector.py`.
+
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_envelope_selector.py) · [Same-cue comparison method](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_paired_deviations.py) · [Wearer-directed validation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before
