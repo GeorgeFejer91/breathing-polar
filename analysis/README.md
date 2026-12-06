@@ -8613,3 +8613,60 @@ Median height error fell from 0.470 to 0.103 setup spans. Six windows then
 met the 0.10-span height tolerance, and zero passed both the height and
 spread tolerances. The wearer validation still requires concurrent Vernier,
 airflow and actual on-screen Polar feedback to test held levels and timing.
+
+### Weight forecasts by recent Polar packet errors
+
+```powershell
+uv run --script analysis/benchmark_packet_forecast_adaptation.py
+```
+
+Use the signed breathing tilt from the existing three-axis Polar setup,
+the fixed gain from two cued breaths, and the same marked-rest adjustment.
+For each completed 36-sample H10 packet, evaluate a zero slope and ordinary
+least-squares slopes ending at the packet tail over 12, 24 and 36 samples.
+Keep the newest 12-sample mean as the base height. Restrict each slope to
+the direction of the 12-sample slope and cap its magnitude at twice that
+short slope's magnitude. A level 12-sample tail produces zero correction at
+every height. Multiply the blended slope by measurement age up to 0.36 s
+and limit the correction to ±0.25 setup spans. Blank after 0.75 s.
+
+Each new packet supplies three 12-sample means to assess the forecasts from
+the preceding packet at the three block end times. Use complete pairs with
+end timestamps within 40 ms of the nominal 0.36 s cadence. Reset forecast
+weights and use the measured height at the first packet after a gap. Test
+equal weights or weights proportional to `exp(-L / 0.05²)`, where `L` is
+exponentially discounted mean squared error in setup spans squared. Use
+loss half-lives of 0.72, 2.16 and 7.2 s. The replay uses sample-based packet
+release times from the archive. Tests check that later packets and their
+delivery cannot affect any earlier output.
+[Discounted forecasting losses](https://discovery.ucl.ac.uk/id/eprint/10191316/)
+
+In the final rests, compare 292 and 305 complete packet pairs. Keeping the
+last measured level gave next-packet RMSE of 0.182 and 0.048 setup spans.
+The best weighting rule for each wearer gave 0.184 and 0.058. Allowing an
+independent weight for every forecast target in hindsight gave lower bounds
+of 0.163 and 0.040. A better selection rule could improve Polar's own
+short forecasts within this range, while the independent belt comparison
+constrains how much that would help breathing feedback.
+
+Compare the four weightings as standalone forecasts and add one-quarter
+or one-half of each forecast correction to the vibration-corrected tilt.
+The 20 earlier trials and first breaks selected the half-strength equal
+blend. On 24 reserved trials, r changed from 0.77769 to 0.77300. The best
+reserved adaptive blend was 0.77768. All measured blends passed zero of 12
+low quiet windows for both motion and height. For an upper bound, let
+Vernier in hindsight choose any value between the original vibration level
+and the level with the strongest available forecast correction at each
+tick. The best mean paced r was **0.81445**. At most five of 24 trials could
+reach r ≥ 0.90, and every quiet window failed at least one separate
+feasibility limit for height or motion. This calculation covers the
+tested forecast family and its convex blends.
+
+In the native-packet simulation with varying release delays, all four
+forecasts matched the clean settled heights and retained both 0.06-span
+adjustments. With quantization, noise and an injected movement unrelated
+to the command, the 0.72 s weighting raised fast-breathing r from 0.468 to
+0.792 while the worst fourth-second height error increased from 0.025 to
+0.068 setup spans. Retain the vibration-corrected comparison for wearer
+testing and evaluate whether better measured tilt and shorter actual packet
+delivery improve held levels and timing.

@@ -2872,6 +2872,45 @@ same reconstructed packet times as the preceding replay.
 
 **Sources.** [Reproduce the setup forecast and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_setup_packet_forecast.py) · [Background on lag and jitter in real-time filtering](https://gery.casiez.net/1euro/) · [Plot the vibration-corrected comparison](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
 
+### Can recent Polar packets tell us which forecast to trust?
+
+**Plain language.** Between packets, the tracker can keep the last measured
+breathing height or project it forward using a short or long stretch of
+recent movement. When the next Polar packet arrives, it can compare those
+forecasts with what it actually measured. We tested giving more weight to
+forecasts that had been accurate recently. This helped simulated fast breaths.
+In both recorded final rests, simply keeping the last measurement predicted
+the next Polar levels more accurately than any tested weighting rule.
+
+On 24 reserved trials, the vibration-corrected readout gave **r = 0.778**
+against Vernier. The blend selected on earlier trials reached **0.773**, with
+phase locking of **0.933** and rise and fall gains of **1.001 / 1.001**.
+Both tracked two of 65 uncued pace changes and passed **0 of 12** low quiet
+windows for both height and steadiness. Even choosing the best forecast
+weight using the entire Vernier recording gave an upper bound of **0.814**
+on mean paced correlation. This family of forecasts supplied too little
+correction to reach 0.90.
+
+**Technical calculation.** Use the set-up three-axis breathing tilt and mean
+of the newest 12 samples in each completed 100 Hz packet as the height. The
+existing two cued Polar breaths set the fixed scale. Compare keeping that
+height with fitting slopes to the last 12, 24 or 36 samples. Require the
+slopes to agree with the newest 12-sample trend. Compare each forecast to
+three 12-sample means in the next packet once it arrives. Update a discounted
+squared error with a half-life of 0.72, 2.16 or 7.2 s. Divide the negative
+error by the square of 0.05 setup spans and exponentiate to weight each slope.
+Also compare equal weights. Multiply the combined slope by the age of the
+latest available sample, up to 0.36 s, and limit the added correction to
+±0.25 setup spans. The measured height can move beyond the setup range.
+Add one-quarter or one-half of the correction to the vibration-corrected
+output. The upper bound lets Vernier pick any fraction of the strongest
+available correction separately at each tick. It still rules out every
+low quiet window for meeting both 0.10-span tolerances. The archived pilots
+used Vernier-driven feedback. A live wearer comparison must still test
+intentional high and low holds and changes in depth and pace.
+
+**Sources.** [Reproduce the packet forecast and its limits](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#weight-forecasts-by-recent-polar-packet-errors) · [Forecast weighting by discounted error](https://discovery.ucl.ac.uk/id/eprint/10191316/) · [Plot vibration-corrected tilt against Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can one setup leave enough room for both shallow and deep breaths?
 
 **Plain language.** A deep breath can run out of mechanical travel even when a normal breath fits. We used one mid-point from the normal-breathing setup and kept it through the deep and fast recordings. With the current 15 mm travel budget, the centered 4:1 drive kept the whole measured movement in range and gave a readable setup for **8 of 20** held-out participants. A modeled 30 mm range with a choice of two fixed ratios based on the setup covered **18 of 20**. A 40 mm range with three ratio presets covered **20 of 20**.
