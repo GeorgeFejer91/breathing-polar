@@ -1058,6 +1058,66 @@ height error of 0.057 spans. The simulation tests the defined geometry and its
 failure modes. It does not show that the learned path represents a wearer's
 voluntary breathing at a new pace or after a change of posture.
 
+### Solve for Polar breath height and sideways motion together
+
+Run `uv run analysis/benchmark_polar_inverse_path.py`. Use the same two-breath
+Polar setup, recorded packet clock, forward and sideways coordinates, and
+coupling fit as the rising/falling path comparison. Model `h = x + w*q`,
+`s = f(x,b) + q` and `f(x,b) = A + B*(x-c) + C*b`. The measured coordinates are
+`h` and `s`. The unknowns are breath height `x` and nuisance displacement `q`.
+The fixed setup parameters are coupling `w`, path intercept `A`, slope `B`,
+midpoint `c` and direction offset `C`. Set `C = 0` for a shared path.
+
+Eliminate `q` to obtain `(1-w*B)*x - w*C*b = h-w*(s-A+B*c)`. As in the previous
+screen, `b` is the current distance from the remembered height `p` divided by
+the direction width `d`, bounded to [−1, 1]. In the joint solution, `p` comes from
+the previously recovered `x`. The left side is a monotone piecewise linear
+function. Solve the central branch exactly and use the appropriate outer branch
+if the solution is outside `[p-d, p+d]`. Limit the setup coupling so that
+`|w|*(|B| + |C|/d) <= 0.75`, giving a unique solution with positive slope on each
+branch. After a missing sample, start with `b=0` and a fresh remembered height.
+This changes neither the last emitted value nor the time of its emission. The
+recovered level has no ceiling and a constant measured pair gives a constant
+output with no fading correction.
+
+Apply the change `x-h` to the published sideways half correction. Compare the
+original one-pass correction, a joint solution, and a joint solution whose
+correction is centered by its median during the fixed pre-setup Polar rest.
+This anchor is constant across the later recording. Compare the shared path
+and three directional widths of 0.06, 0.12 and 0.24 spans at half and full
+correction, yielding 24 settings. Choose the top one-pass and joint settings by
+signed Vernier correlation on the 20 chronological earlier trials, then apply
+the anchor to the same selected joint setting. Both families select 0.24 spans
+and full correction. Score the 24 reserved trials on their original Vernier
+clock before display gain.
+
+| Readout | Vernier r | PLV | Peak / trough MAE, spans | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Published sideways half correction | 0.78503 | 0.932 | 0.353 / 0.307 | 0.989 / 1.000 |
+| Directional path, one pass | 0.80076 | 0.933 | 0.426 / 0.474 | 0.932 / 0.938 |
+| Joint directional path | 0.80076 | 0.933 | 0.412 / 0.453 | 0.940 / 0.946 |
+| Joint directional path with fixed rest anchor | 0.80076 | 0.933 | 0.383 / 0.405 | 0.940 / 0.946 |
+
+The anchored joint estimate reduced median low quiet-window height MAE from
+0.350 to 0.311 spans relative to the published baseline. The median Polar
+5th–95th range grew from 0.351 to 0.471 spans, and all 24 variant settings
+passed zero of the 12 low windows. Each selected method recovered one of 65
+measured uncued pace changes, the same count as the baseline. Splitting initial
+rest into two equal parts gave selected path couplings of 0.930 and 2.151 for
+Pilot 1, and −1.377 and −0.357 for Pilot 2. These are associations in the raw
+setup data. They do not establish which motion caused them.
+
+In the matched generated model, with the path and nuisance coupling known, the
+joint solution recovered both 0.06-span adjustments and all four-second held
+levels to numerical precision. The one-pass estimate gave adjustment gains of
+0.68 and 2.54. With 0.01-span independent noise added to the two channels,
+joint gains fell to 0.72 and 0.91. If the true coupling was 0.50 and the setup
+used 0.65, the low adjustment reversed sign despite r of 0.954 during changing
+pace. Reversing the true direction offset gave gains of 2.68 in both directions
+and flat plateaus with up to 0.110 spans of height error. The matched case
+verifies the estimator against its model. Prospective posture-only and combined
+posture-and-breath trials are needed to check the model against wearer motion.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.

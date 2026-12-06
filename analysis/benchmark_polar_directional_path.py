@@ -120,7 +120,7 @@ def calibration_transfer(height, branch, sideways, mode, limit):
     return float(np.sqrt(np.mean(np.square(residuals))))
 
 
-def build_levels(streams, timeline, parent, tracker, settings, diagnostics):
+def pilot_path_observations(streams, timeline, parent, tracker, settings):
     base = pilot_readout(streams, timeline, parent, tracker, settings, [])[
         :, NAMES.index(HALF_STEP_METHOD)
     ]
@@ -132,21 +132,32 @@ def build_levels(streams, timeline, parent, tracker, settings, diagnostics):
     rest = interval(timeline.clock, *timeline.periods["pre_baseline"])
     if setup.stop - setup.start != 20 * HZ or not np.isfinite(height[setup]).all():
         raise ValueError("Two complete Polar setup breaths are required")
+    return base, height, side, setup, rest
+
+
+def rest_coupling(height, residual, path):
+    initial = np.column_stack((height, residual))
+    size = 10 * HZ
+    blocks = initial[: len(initial) // size * size].reshape(-1, size, 2)
+    good = blocks[np.isfinite(blocks).all(axis=(1, 2))]
+    if len(good) < 3:
+        raise ValueError("Expected at least three complete early rest intervals")
+    return coupling_weight(*np.median(good, axis=1).T, path)
+
+
+def build_levels(streams, timeline, parent, tracker, settings, diagnostics):
+    base, height, side, setup, rest = pilot_path_observations(
+        streams, timeline, parent, tracker, settings
+    )
     branches = {width: branch_fraction(height, width) for width in WIDTHS}
     candidates, details = {}, {}
     for mode, width in PATHS:
         branch = branches[width]
         path = fit_path(height[setup], branch[setup], side[setup], mode, width)
         residual = side - path.expected(height, branch)
-        initial = np.column_stack((height[rest], residual[rest]))
-        size = 10 * HZ
-        blocks = initial[: len(initial) // size * size].reshape(-1, size, 2)
-        good = blocks[np.isfinite(blocks).all(axis=(1, 2))]
-        if len(good) < 3:
-            raise ValueError("Expected at least three complete early rest intervals")
-        weight = coupling_weight(*np.median(good, axis=1).T, path)
+        weight = rest_coupling(height[rest], residual[rest], path)
         steady_limit = path.max_slope()
-        active = (timeline.clock >= start + 20) & np.isfinite(residual)
+        active = (np.arange(len(height)) >= setup.stop) & np.isfinite(residual)
         transfer = calibration_transfer(
             height[setup], branch[setup], side[setup], mode, width
         )

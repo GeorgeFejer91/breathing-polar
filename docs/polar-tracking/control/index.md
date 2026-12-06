@@ -2545,6 +2545,38 @@ change. Reproduce with `uv run analysis/benchmark_polar_directional_path.py`.
 
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_directional_path.py) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
 
+### Can Polar solve for breath height and sideways motion together?
+
+**Plain language.** A sideways lean can shift the height the Polar reports and
+change which breathing direction it infers. We calculated the breath height and
+the lean together. In simulation this recovered both **0.06-span** adjustments
+exactly when the setup described the imposed motion. On the 24 reserved pilot
+trials, correlation with Vernier stayed at **0.801** compared with the earlier
+direction-aware correction. Peak and trough errors fell from **0.426 and 0.474**
+to **0.383 and 0.405 setup spans** after fixing the height at the original Polar
+rest level. All **12** low quiet windows still missed the combined height and
+steadiness requirement.
+
+**Technical calculation.** At 10 Hz let the measured breathing coordinate be
+`h = x + w*q` and the measured sideways coordinate be `s = f(x,b) + q`. Here `x`
+is breath height, `q` is sideways motion and `w` is the coupling estimated from
+early Polar rest. Fit `f(x,b)` as a straight path from the existing three-axis
+Polar setup, with an optional offset for the rising or falling direction. Solve
+`x - w*f(x,b) = h - w*s` in the same tick, using the last recovered height state
+to determine `b`. Compare travel widths of 0.06, 0.12 and 0.24 spans and half or
+full correction. The settings chosen on 20 earlier trials used 0.24 spans and
+full correction. The optional rest anchor is one constant measured during setup.
+Tracking uses Polar alone. The reserved scores use concurrent Vernier before gain.
+
+A wrong motion relationship can leave an apparently steady trace at the wrong
+height. Reversing the simulated path inflated both small adjustments to **2.68
+times** their true size. In the archived pilots the fitted motion coupling varied
+between the two halves of early rest. A controlled posture check with independent
+airflow is needed to tell whether this coupling transfers to real voluntary holds.
+Reproduce with `uv run analysis/benchmark_polar_inverse_path.py`.
+
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_inverse_path.py) · [Earlier direction-aware comparison](#does-the-polar-tilt-follow-a-different-path-on-the-rise-and-fall)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

@@ -182,6 +182,12 @@ Preserve usable display headroom separately from the signal representation.
   and zero of 12 low quiet passes. Applying the correction only when the two
   Polar setup breaths supported it gave r = 0.799. The selected full path also
   reversed a small simulated adjustment during an otherwise flat hold.
+  The [joint height and motion calculation](../docs/polar-tracking/control/index.md#can-polar-solve-for-breath-height-and-sideways-motion-together)
+  retained reserved r = 0.801 and reduced peak/trough error from 0.426/0.474
+  to 0.383/0.405 spans. It recovered both simulated 0.06-span adjustments at
+  the known coupling and reversed one when coupling was set to 0.65 instead
+  of 0.50. No setting passed a recorded quiet window. Use the matched posture
+  and depth block to check whether the coupling transfers to measured leans.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials
