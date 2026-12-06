@@ -5158,3 +5158,31 @@ with concurrently recorded Vernier and airflow.
 Within the mixed files, the ordinary segment after setup reached r = 0.637 for iNode and 0.675 for WitMotion. The later varied segment reached 0.318 and 0.424. Even an offline clock shift of up to half a second in either direction raised the whole mixed-file values only to 0.352 and 0.429. The same fixed calculation in two additional iNode wearers reached 0.462 and −0.218. The archive uses a strain gauge and different inertial devices. It does not record airflow, Polar H10 acceleration, or control while viewing Polar feedback.
 
 **Sources.** [Original archive](https://doi.org/10.34808/ray2-4g53) · [Recording protocol](https://www.nature.com/articles/s41597-025-04625-5) · [Reproduce the fixed-scale comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_parallel_waveforms.py)
+
+### Can a Polar mount use forward chest motion alone?
+
+**Plain language.** A chest strap measures stretch around the body. A
+depth camera measures how far a patch of the chest moves toward it.
+In 12 recordings with both measurements, their breathing rhythms agreed
+better early in the recording than later. Turning the measured depth
+into virtual Polar packets barely changed the later waveform agreement.
+
+**Technical calculation.** Use raw distance with its sign reversed and
+raw belt resistance. For the virtual H10, reduce the distance by 4:1,
+drive a 15 mm radius rotor and decode its gravity angle from the last
+sample of each 100 or 360 ms packet. Set each scale from its own early
+data. Use the first 15–55 seconds of optical time to choose a fixed clock
+offset within ±4 seconds. With that offset frozen, later signed
+correlation with the belt was **−0.079** for direct depth, **−0.068** for
+100 ms packets and **−0.056** for 360 ms packets. These are medians
+across the 12 participants after second 85. Faster packets gave median
+rise and fall gains of **0.280** and **0.322** against the belt. None of
+the three readouts kept any of 50 qualifying low windows both steady
+and within **0.10 setup spans** of the belt. There were zero qualifying
+high windows. Even choosing the best fixed offset after seeing each
+later trace gave a maximum raw-depth correlation of **0.319**. The two
+clocks were aligned from the archive and the holds were derived from the
+belt. The physical Polar comparison still needs synchronized Vernier
+and airflow.
+
+**Sources.** [Benchmark and reproduction command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-polar-rotor-driven-by-measured-chest-depth) · [AGH depth and chest belt recordings](https://doi.org/10.58032/AGH/EGVPXQ)

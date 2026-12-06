@@ -10437,3 +10437,59 @@ change. When the observed paths were identical for voluntary and postural
 movement, no timing threshold could distinguish the two. Retain the
 existing replay and record independently measured posture and airflow
 during the three [matched wearer attempts](#record-and-score-a-matched-posture-and-depth-pair).
+
+### Test a Polar rotor driven by measured chest depth
+
+The [AGH depth and respiratory-belt archive](https://doi.org/10.58032/AGH/EGVPXQ)
+contains separate optical-depth and piezoresistive belt streams from 12
+participants. They breathed at rest, increased their breathing rate,
+recovered and attempted a breath hold. Use the original distance and
+resistance columns. The benchmark downloads and verifies the 26 required
+version-1 CSVs. The archive has no Polar recordings or independent airflow.
+
+```powershell
+uv run analysis/benchmark_optical_depth_packet.py .for-ai-local/agh-tof-depth --download
+```
+
+Treat decreasing distance to the camera as positive expansion and keep
+the recorded sign of belt resistance. Use only the latest measurement
+at each 10 Hz scoring tick, expiring measurements after 0.25 s. For the
+virtual H10, drive a 15 mm radius rotor through an ideal 4:1 reduction
+from the optical distance. Sample that drive at 100 Hz, round the two
+gravity components to 1 mg and decode the angle at the last sample of
+each complete 10- or 36-sample packet. No new camera observation reaches
+the model early. This assumes a rigid stand and a perfect transfer of
+the measured displacement. Freeze each sensor's own level scale using
+its 5th–95th percentiles during camera seconds 15–55. Preserve values
+outside that range and accept every available held level.
+
+The optical timestamps are Unix seconds. The nominal belt clock uses
+the archived local session start interpreted in Europe/Warsaw. This
+metadata does not establish hardware synchronization. For an offline
+alignment diagnostic, test constant shifts from −4 to +4 seconds in
+0.1 s steps. Choose the shift that maximizes signed correlation in the
+0.10–0.75 Hz band using seconds 15–55 only. Freeze it and check seconds
+55–85 separately. Score all trackers after second 85 over the same
+18,809 samples. Choose four-second windows inside the archive's
+belt-derived apnea interval, starting at least two seconds after its
+beginning. A candidate window needs a belt median at or below 0.35 or
+at or above 0.65 and a 5th–95th percentile width of at most 0.10 spans.
+Require both the output's width and its MAE against belt to be at most
+0.10 spans. A gap counts against coverage.
+
+| Readout | Later signed belt r | PLV | Peak / trough MAE, spans | Rise / fall gain | Low windows steady and close |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct chest depth | −0.079 | 0.100 | 0.581 / 0.508 | 0.233 / 0.298 | 0/50 |
+| Virtual Polar, 100 ms packets | −0.068 | 0.100 | 0.569 / 0.507 | 0.280 / 0.322 | 0/50 |
+| Virtual Polar, 360 ms packets | −0.056 | 0.208 | 0.575 / 0.529 | 0.218 / 0.222 | 0/50 |
+
+Waveform, phase and gain entries are medians across the 12 sessions
+after the earlier alignment. The earlier alignment gave median band-limited
+r of 0.789 at fit, 0.780 on seconds 55–85 and 0.492 after second 85.
+Raw depth on the nominal clock gave median r of −0.303. Even allowing
+the later raw data to choose each session's most favorable constant
+shift in the same ±4 second range gave median r of 0.063 and a maximum
+of 0.319. There were no qualifying high windows. These clock checks
+cannot separate sensor disagreement from unmeasured clock variation
+or validate the inferred hold labels. They give no support for replacing
+the circumference-driven mount with this single measure of forward depth.
