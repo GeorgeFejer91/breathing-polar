@@ -15,7 +15,7 @@ from polar_paired_readout import PairedPacketReadout
 from polar_voluntary_tracker import OUTLET_LABELS
 from score_wearer_control import load_samples, score
 from test_export_wearer_control import xdf_stream
-from test_polar_packet_readout import PATH, encode
+from test_polar_packet_readout import PATH, encode, gravity
 from test_polar_paired_readout import RATE, START_S, packet, paired_readout
 from wearer_control_identity import verify_scoring_recording
 from wearer_control_markers import CHANNEL, STREAM_TYPE
@@ -41,6 +41,7 @@ class PairedWearerExportTest(unittest.TestCase):
         early_receipt=False,
         wrong_uid=False,
         window_s=None,
+        fitted_offsets=False,
     ):
         model = paired_readout()
         if window_s is not None:
@@ -67,11 +68,41 @@ class PairedWearerExportTest(unittest.TestCase):
             },
         }
         poses = [[0, 0, 1000], [600, 0, 800], [0, 600, 800]]
+        offsets = np.array([[15, -10, 8], [-9, 9, -11]])
+        mark_span = 3 if fitted_offsets else 1
+        sensor_setup = {}
+        locked_poses = {"rotor_locked_mg": poses, "support_locked_mg": poses}
+        if fitted_offsets:
+            axes = 1000 * np.vstack((np.eye(3), -np.eye(3)))
+            locked_poses = {
+                f"{role}_locked_mg": (axes + bias).tolist()
+                for role, bias in zip(ROLES, offsets, strict=True)
+            }
+            anchor_rows = [
+                (gravity(0.5 + mark_span * (level - 0.5)) + offsets[0]).tolist()
+                for level in (0, 0.5, 1)
+            ]
+            model = PairedPacketReadout.from_measurements(
+                asdict(model.calibration.rotor),
+                locked_poses,
+                timing,
+                RATE,
+                RATE,
+                rotor_anchors_mg=anchor_rows,
+                window_s=model.window_s,
+            )
+            sensor_setup = {
+                "sensor_offset_fit": {
+                    "rotor_anchors_mg": anchor_rows,
+                    "offsets_mg": offsets.tolist(),
+                }
+            }
         metadata = {
+            **sensor_setup,
             "calibration": asdict(model.calibration.rotor),
             "feedback_mapping": "paired_rotor",
-            "locked_poses": {"rotor_locked_mg": poses, "support_locked_mg": poses},
-            "support_to_rotor": np.eye(3).tolist(),
+            "locked_poses": locked_poses,
+            "support_to_rotor": model.calibration.support_to_rotor.tolist(),
             "paired_clock": timing,
             "paired_inputs": {
                 role: {
@@ -105,7 +136,14 @@ class PairedWearerExportTest(unittest.TestCase):
         for i in range(71):
             height = 0.5 if i < 18 else 1.8 if i < 44 else -0.7
             frames = [
-                (role, packet(i, support=role == "support", level=height))
+                (
+                    role,
+                    packet(
+                        i,
+                        support=role == "support",
+                        level=0.5 + mark_span * (height - 0.5),
+                    ),
+                )
                 for role in ROLES
                 if role != "support" or not 63 <= i <= 69
             ]
@@ -114,6 +152,10 @@ class PairedWearerExportTest(unittest.TestCase):
                 if role == "rotor" and i == 18:
                     old = packet(i, level=0.5)
                     frame.xyz_mg[:-6] = old.xyz_mg[:-6]
+                if fitted_offsets:
+                    frame = replace(
+                        frame, xyz_mg=frame.xyz_mg + offsets[ROLES.index(role)]
+                    )
                 # The OSC sender stores XYZ as float32.
                 frame = replace(frame, xyz_mg=frame.xyz_mg.astype(np.float32))
                 model.observe(frame, support=role == "support")
@@ -367,6 +409,31 @@ class PairedWearerExportTest(unittest.TestCase):
         self.setup.write_text(json.dumps(setup), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Paired.*replay.*level"):
             self.export()
+
+    def test_paired_replay_refits_the_frozen_sensor_offsets(self):
+        self.recording(fitted_offsets=True)
+        report = self.export()["paired_osc_capture"]["feedback_replay"]
+        self.assertEqual(report["verified_ticks"], 71)
+        self.assertLess(report["max_abs_level_error"], 1e-10)
+        np.testing.assert_allclose(
+            report["sensor_offsets_mg"], [[15, -10, 8], [-9, 9, -11]]
+        )
+        values = load_samples(self.samples)["polar"][:, 1]
+        self.assertAlmostEqual(np.nanmax(values), 1.8, places=5)
+        self.assertAlmostEqual(np.nanmin(values), -0.7, places=5)
+        self.samples.unlink()
+        setup = json.loads(self.setup.read_bytes())
+        setup["sensor_offset_fit"]["offsets_mg"][1][0] += 1
+        self.setup.write_text(json.dumps(setup), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "frozen sensor offsets"):
+            self.export()
+        self.assertFalse(self.samples.exists())
+        setup["sensor_offset_fit"]["offsets_mg"][1][0] -= 1
+        setup["calibration"]["high_angle"] += 0.02
+        self.setup.write_text(json.dumps(setup), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "frozen offset-corrected rotor scale"):
+            self.export()
+        self.assertFalse(self.samples.exists())
 
     def test_support_packet_cannot_be_consumed_before_its_receipt(self):
         self.recording(early_receipt=True)

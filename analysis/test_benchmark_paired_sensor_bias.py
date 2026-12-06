@@ -5,10 +5,10 @@ from benchmark_paired_sensor_bias import (
     CALIBRATION_POSES,
     OFFSET_FIXTURE,
     POSE_NAMES,
-    fit_bias_mg,
     fit_setups,
     validation_error,
 )
+from polar_paired_rotor import fit_bias_mg
 
 
 class PairedSensorBiasTest(unittest.TestCase):

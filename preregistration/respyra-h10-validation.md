@@ -201,8 +201,10 @@ and airflow to assess wearable feedback in a separate recording.
 For a paired mount, use [the fixed-offset comparison](../analysis/README.md#check-fixed-accelerometer-offsets-in-the-paired-setup)
 to plan a bench check with the drum locked at neutral in several separate
 orientations. Also test known high and low holds on a displacement gauge.
-Repeat the separate locked check after a remount. The offset correction
-is currently a simulated candidate for that comparison.
+Repeat the separate locked check after a remount. Compare the optional
+[live offset correction](../analysis/README.md#run-the-sensor-offset-correction-on-a-paired-bench-fixture)
+using the same independent displacement profile. Record which setup
+drives the display and retain the original captures for the packet audit.
 
 For the development comparison, the optional posture setup records four
 lean captures at the instructed middle level. Review the parallel Vernier

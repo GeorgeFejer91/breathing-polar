@@ -12,6 +12,7 @@ import math
 import socket
 import time
 from contextlib import ExitStack
+from dataclasses import asdict
 from pathlib import Path
 
 import pylsl
@@ -115,6 +116,7 @@ def run(
     *,
     start_on_enter=False,
     window_s=SHORT_AVERAGE_S,
+    fit_sensor_offsets=False,
 ):
     sidecar = destination.with_suffix(".setup.json")
     logs = paired_packet_logs(destination.parent, destination.stem)
@@ -129,6 +131,11 @@ def run(
         raise ValueError("Use a Polar-only three-mark rotor-axis setup")
     if rotor["raw_osc_source_id"] == support["raw_osc_source_id"]:
         raise ValueError("The rotor and support need separate raw streams")
+    anchors = rotor.get("rotor_anchors_mg") if fit_sensor_offsets else None
+    if fit_sensor_offsets and anchors is None:
+        raise ValueError(
+            "Repeat the three-mark rotor setup to save its original XYZ captures"
+        )
     readout = PairedPacketReadout.from_measurements(
         rotor["calibration"],
         poses,
@@ -136,7 +143,16 @@ def run(
         rotor["sample_rate_hz"],
         support["sample_rate_hz"],
         window_s=window_s,
+        rotor_anchors_mg=anchors,
     )
+    calibration = readout.calibration
+    if (
+        fit_sensor_offsets
+        and min(calibration.rotor.anchor_gaps_degrees) < rotor["min_anchor_gap_deg"]
+    ):
+        raise ValueError(
+            "The offset-corrected rotor marks are closer than the configured setup minimum"
+        )
     info = pylsl.StreamInfo(
         OUTLET_NAME,
         "PolarControl",
@@ -160,16 +176,21 @@ def run(
                 for key in ("raw_osc_source_id", "axis_stream", "sample_rate_hz")
             }
         metadata = {
-            "calibration": rotor["calibration"],
+            "calibration": asdict(calibration.rotor),
             "windows_lsl_s": rotor["windows_lsl_s"],
             "feedback_mapping": "paired_rotor",
             "output_hz": OUTPUT_HZ,
             "locked_poses": poses,
-            "support_to_rotor": readout.calibration.support_to_rotor.tolist(),
+            "support_to_rotor": calibration.support_to_rotor.tolist(),
             "paired_clock": timing,
             "paired_inputs": paired_inputs,
             "paired_window_s": readout.window_s,
         }
+        if fit_sensor_offsets:
+            metadata["sensor_offset_fit"] = {
+                "rotor_anchors_mg": anchors,
+                "offsets_mg": calibration.sensor_offsets_mg.tolist(),
+            }
         with sidecar.open("x", encoding="utf-8") as file:
             json.dump(metadata, file, indent=2, allow_nan=False)
         file = stack.enter_context(
@@ -207,6 +228,11 @@ def main():
     cli.add_argument("--csv", type=Path, required=True)
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
+        "--fit-sensor-offsets",
+        action="store_true",
+        help="fit fixed XYZ offsets from six or more widely spread locked bench poses",
+    )
+    cli.add_argument(
         "--window-ms",
         type=int,
         choices=PAIRED_WINDOW_MS,
@@ -238,6 +264,7 @@ def main():
             args.duration_s,
             start_on_enter=args.start_on_enter,
             window_s=args.window_ms / 1000,
+            fit_sensor_offsets=args.fit_sensor_offsets,
         )
     except KeyboardInterrupt:
         return 0

@@ -3094,6 +3094,25 @@ using this correction in a wearer session.
 
 **Sources.** [Run the offset comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-fixed-accelerometer-offsets-in-the-paired-setup) · [Stationary IMU calibration study](https://albertopretto.altervista.org/papers/tpm_icra2014.pdf) · [Standing camera and spirometer study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/)
 
+### Can the live paired tracker correct sensor offsets?
+
+**Plain language.** The paired tracker can now use a six-orientation
+setup to correct constant errors in the two sensors. The three marked
+drum levels set the display scale. The correction aims to keep a held
+level steady when the support tips. The mode is available for a bench
+comparison with a displacement gauge.
+
+**Technical calculation.** Fit a fixed XYZ offset per sensor from the
+stationary poses. Refit the rotor scale from the original three
+captures and subtract the offsets before time-matched packet averaging.
+In a Windows loopback, the live tracker held imposed levels of **1.8**
+and **−0.7** for four seconds each within **0.001 setup spans**. The
+generated XDF reproduced all **688** updates, including gaps during
+support loss. Physical fixture performance and voluntary control still
+require recordings with the assembled mount and independent references.
+
+**Sources.** [Run the offset-corrected bench mode](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-sensor-offset-correction-on-a-paired-bench-fixture) · [Audit the paired recording](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#audit-paired-polar-feedback-against-vernier)
+
 ### How can we check that two Polars agree on time?
 
 **Plain language.** Lock the sensors together and tap the mount in the

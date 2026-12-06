@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 from collections import defaultdict
+from dataclasses import asdict
 
 import numpy as np
 from polar_packet_readout import (
@@ -72,15 +73,40 @@ def verify_paired_feedback(polar, decoded, logs, setup):
     if inference[0] < timing["confirmation_not_before_s"]:
         raise ValueError("Paired inference began before clock qualification finished")
     rate = [setup["paired_inputs"][role]["sample_rate_hz"] for role in PAIRED_ROLES]
+    offset_fit = setup.get("sensor_offset_fit")
+    anchors = None if offset_fit is None else offset_fit["rotor_anchors_mg"]
+    if offset_fit is not None and anchors is None:
+        raise ValueError("Offset replay needs the original three rotor setup captures")
     readout = PairedPacketReadout.from_measurements(
         setup["calibration"],
         setup["locked_poses"],
         timing,
         *rate,
         window_s=setup.get("paired_window_s", SHORT_AVERAGE_S),
+        rotor_anchors_mg=anchors,
     )
+    calibration = readout.calibration
+    if offset_fit is not None:
+        recorded_offsets = np.asarray(offset_fit["offsets_mg"], dtype=float)
+        if recorded_offsets.shape != (2, 3) or not np.allclose(
+            calibration.sensor_offsets_mg,
+            recorded_offsets,
+            atol=LEVEL_TOLERANCE,
+            rtol=0,
+        ):
+            raise ValueError("Paired replay disagrees with the frozen sensor offsets")
+        if any(
+            np.shape(value) != np.shape(setup["calibration"][name])
+            or not np.allclose(
+                value, setup["calibration"][name], atol=LEVEL_TOLERANCE, rtol=0
+            )
+            for name, value in asdict(calibration.rotor).items()
+        ):
+            raise ValueError(
+                "Paired replay disagrees with the frozen offset-corrected rotor scale"
+            )
     if not np.allclose(
-        readout.calibration.support_to_rotor,
+        calibration.support_to_rotor,
         setup["support_to_rotor"],
         atol=LEVEL_TOLERANCE,
         rtol=0,
@@ -140,6 +166,8 @@ def verify_paired_feedback(polar, decoded, logs, setup):
             )
         },
     }
+    if offset_fit is not None:
+        report["sensor_offsets_mg"] = calibration.sensor_offsets_mg.tolist()
     return report, alternatives
 
 

@@ -4851,6 +4851,41 @@ offsets better preserved high and low hold heights. Check a physical
 fixture at independently measured nonzero positions as well as neutral.
 [Stationary IMU calibration study](https://albertopretto.altervista.org/papers/tpm_icra2014.pdf) · [Standing camera and spirometer study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13611248/) · [Published comparison](../docs/polar-tracking/control/index.md#can-sensor-offsets-move-the-polar-trace-during-a-hold)
 
+### Run the sensor offset correction on a paired bench fixture
+
+Use the [paired tracker workflow](#show-clock-aligned-feedback-from-two-polars)
+and record a fresh `--rotor-axis-setup` capture with the drum at the low,
+middle and high marks. The rotor setup sidecar saves the original XYZ
+rows from all three windows. With the drum locked at the middle mark,
+use at least six stationary orientations of the assembled fixture that
+spread gravity across all three axes. Put the paired XYZ medians in
+`rotor_locked_mg` and `support_locked_mg` in `locked-poses.json`, using
+the same order and the same settled windows for both sensors.
+
+```powershell
+python analysis/run_paired_polar.py rotor.setup.json support.setup.json clock.json locked-poses.json --csv paired-offset.csv --fit-sensor-offsets --start-on-enter
+python analysis/polar_control_display.py --source-id paired-offset --csv paired-offset-display.csv
+```
+
+The optional mode estimates each device's fixed XYZ offset from the
+locked poses. It applies the offsets to the rotor marks and the locked
+poses before fitting the level scale and support rotation. Live packets
+use the frozen offsets before time-matched averaging. The paired setup
+saves the original inputs and fitted offsets. Preserve the setup, XDF
+and two packet inference logs with the private session files. The
+[paired XDF audit](#audit-paired-polar-feedback-against-vernier) refits
+the offsets and verifies the scale, rotation and emitted ticks. Use a
+new run and compare the ordinary paired setup on the same gauge profile.
+
+In Windows OSC-to-LSL loopbacks, the three marked captures preserved
+their original XYZ medians. Injected offsets were recovered. The live
+output stayed within 0.001 setup spans of both imposed heights, 1.8 and
+−0.7, for four seconds each. It blanked during support loss and recovered
+when matched packets resumed. The generated XDF reproduced all 688
+emitted ticks exactly. Use a displacement gauge and separate reserved
+orientations to qualify the assembled fixture and recheck a remount.
+[Published live check](../docs/polar-tracking/control/index.md#can-the-live-paired-tracker-correct-sensor-offsets)
+
 ### Qualify the relative clocks of two Polar sensors
 
 Lock the drum to the support so both H10s move together. Send each sensor's

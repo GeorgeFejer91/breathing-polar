@@ -7,7 +7,7 @@
 
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -50,72 +50,43 @@ CALIBRATION_POSES = 1000 * Rotation.from_euler(
 RESERVED_POSES = 1000 * Rotation.from_euler(
     "zy", [(a, b) for a in (-35, 0, 35) for b in (-52, -26, 22, 46)], degrees=True
 ).apply([1, 0, 0])
-MIN_SPHERE_SPREAD = 0.10
-
-
-def fit_bias_mg(gravity):
-    """Find the center of the common gravity sphere from still XYZ averages."""
-    gravity = np.asarray(gravity, dtype=float)
-    if (
-        gravity.ndim != 2
-        or gravity.shape[1] != 3
-        or len(gravity) < 4
-        or not np.isfinite(gravity).all()
-    ):
-        raise ValueError("Use four or more finite stationary XYZ orientations")
-    mid = gravity.mean(axis=0)
-    centered = gravity - mid
-    radius_sq = np.sum(centered**2, axis=1)
-    shift, _, rank, singular = np.linalg.lstsq(
-        2 * centered, radius_sq - radius_sq.mean(), rcond=None
-    )
-    if rank != 3 or singular[-1] < MIN_SPHERE_SPREAD * singular[0]:
-        raise ValueError("Use widely spread gravity directions in all three dimensions")
-    return mid + shift
-
-
-@dataclass(frozen=True)
-class OffsetReadout:
-    paired: PairedRotorCalibration
-    offsets_mg: np.ndarray
-
-    def levels(self, rotor_mg, support_mg):
-        return self.paired.levels(
-            rotor_mg - self.offsets_mg[0], support_mg - self.offsets_mg[1]
-        )
 
 
 def fit_setups(offsets_mg):
     raw_anchors = rotate_in_plane(
         np.tile(NEAR_POSES[0], (3, 1)), SETUP_TRAVEL / ROTOR_RADIUS_MM
     )
-    raw_anchors = np.rint(raw_anchors + offsets_mg[0])
+    raw_anchors = np.repeat(
+        np.rint(raw_anchors + offsets_mg[0])[:, None, :], 20, axis=1
+    )
     near = np.rint(np.stack((NEAR_POSES, NEAR_POSES @ MOUNT)) + offsets_mg[:, None, :])
     broad = np.rint(
         np.stack((CALIBRATION_POSES, CALIBRATION_POSES @ MOUNT))
         + offsets_mg[:, None, :]
     )
     none = np.zeros_like(offsets_mg)
-    offsets_fitted = np.stack([fit_bias_mg(poses) for poses in broad])
     methods = (
         (near, none),
         (broad, none),
         (broad, broad.mean(axis=1)),
-        (broad, offsets_fitted),
     )
     models = {}
-    for name, (poses, estimate) in zip(POSE_NAMES, methods, strict=True):
+    for name, (poses, estimate) in zip(POSE_NAMES[:-1], methods, strict=True):
         try:
             rotor = ThreeLevelCalibration.fit(
-                *[np.tile(row, (20, 1)) for row in raw_anchors - estimate[0]],
+                *(raw_anchors - estimate[0]),
                 rotor_axis=True,
             )
             rotor_mg, support_mg = poses - estimate[:, None, :]
-            models[name] = OffsetReadout(
-                PairedRotorCalibration.fit(rotor, support_mg, rotor_mg), estimate
+            models[name] = replace(
+                PairedRotorCalibration.fit(rotor, support_mg, rotor_mg),
+                sensor_offsets_mg=estimate,
             )
         except ValueError:
             models[name] = None
+    models[POSE_NAMES[-1]] = PairedRotorCalibration.fit_sensor_offsets(
+        raw_anchors, broad[1], broad[0]
+    )
     return models
 
 
@@ -127,16 +98,18 @@ def validation_error(models, offsets_mg):
             result[name] = {"accepted": False}
             continue
         errors = []
+        estimate = model.sensor_offsets_mg
         for mount in (MOUNT, SHIFTED_MOUNT):
             levels = model.levels(
-                rotor, np.rint(RESERVED_POSES @ mount + offsets_mg[1])
+                rotor - estimate[0],
+                np.rint(RESERVED_POSES @ mount + offsets_mg[1]) - estimate[1],
             )
             errors.append(float(np.max(abs(level_to_mm(levels, SETUP_TRAVEL)))))
         result[name] = {
             "accepted": True,
             "max_locked_error_mm": errors[0],
             "max_error_after_support_shift_mm": errors[1],
-            "estimated_offsets_mg": model.offsets_mg.tolist(),
+            "estimated_offsets_mg": estimate.tolist(),
         }
     return result
 

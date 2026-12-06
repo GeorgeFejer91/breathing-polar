@@ -763,6 +763,7 @@ def main(args):
             setup["raw_osc_source_id"] = raw_osc_id
         if args.rotor_axis_setup:
             setup["calibration_geometry"] = "rotor_axis"
+            setup["rotor_anchors_mg"] = [np.asarray(rows).tolist() for rows in levels]
         if summary is not None:
             setup[f"{mode}_check"] = summary
             setup["comparison_source_id"] = comparison_id

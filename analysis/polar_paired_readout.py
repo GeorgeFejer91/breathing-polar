@@ -1,7 +1,7 @@
 """Use arrived rotor and support samples on one time axis for live feedback."""
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 import numpy as np
@@ -156,6 +156,7 @@ class PairedPacketReadout:
         support_rate,
         *,
         window_s=SHORT_AVERAGE_S,
+        rotor_anchors_mg=None,
     ):
         if not timing.get("qualified"):
             raise ValueError("Paired feedback needs a qualified clock fit")
@@ -164,16 +165,24 @@ class PairedPacketReadout:
             rotor_reference_recorder_lower_s=timing["rotor_reference_recorder_lower_s"],
             relative_skew_allowance_s=timing["max_skew_s"],
         )
-        calibration = PairedRotorCalibration.fit(
-            ThreeLevelCalibration(**rotor_calibration),
-            poses["support_locked_mg"],
-            poses["rotor_locked_mg"],
+        support, rotor = poses["support_locked_mg"], poses["rotor_locked_mg"]
+        calibration = (
+            PairedRotorCalibration.fit(
+                ThreeLevelCalibration(**rotor_calibration), support, rotor
+            )
+            if rotor_anchors_mg is None
+            else PairedRotorCalibration.fit_sensor_offsets(
+                rotor_anchors_mg, support, rotor
+            )
         )
         return cls(calibration, clock, rotor_rate, support_rate, window_s=window_s)
 
     def observe(self, packet, *, support):
         if not self.clock_reset:
             history = self.support if support else self.rotor
+            offsets = self.calibration.sensor_offsets_mg
+            if offsets is not None:
+                packet = replace(packet, xyz_mg=packet.xyz_mg - offsets[int(support)])
             self.clock_reset = history.observe(packet) == "out_of_order"
 
     def step(self, inference_s):

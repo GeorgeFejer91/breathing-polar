@@ -344,6 +344,12 @@ Preserve usable display headroom separately from the signal representation.
   from 0.216 to 0.062 mm at the imposed offsets. A 2° support shift after
   setup restored 0.544 mm of error at a reserved locked pose. Check both
   neutral and independent high and low holds on the locked mount and gauge.
+- [x] [Run offset correction in the live paired bench tracker](../analysis/README.md#run-the-sensor-offset-correction-on-a-paired-bench-fixture).
+  The optional mode preserves all three raw rotor captures and refits
+  their signed scale after removing fixed XYZ offsets. The Windows
+  loopback held 1.8 and −0.7 for four seconds and the XDF audit
+  reproduced all 688 emitted ticks. Compare both modes on the assembled
+  fixture with a displacement gauge before choosing a wearer setup.
 - [x] [Compare local leads using only co-timed Polar samples](../analysis/README.md#check-a-short-lead-from-paired-samples-that-already-arrived).
   The 40 ms lead raised reserved aligned waveform r from 0.865 to 0.872
   while phase locking fell from 0.868 to 0.812 and depth r decreased.
