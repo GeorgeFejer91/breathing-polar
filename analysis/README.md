@@ -3850,6 +3850,59 @@ Use the lower midline as the first placement in the paired H10, Vernier
 and airflow recording.
 [Published placement comparison](../docs/polar-tracking/control/index.md#does-moving-the-sensor-sideways-help-during-a-lean)
 
+#### Compare how the 30-second range sets height and gain
+
+Run `uv run analysis/benchmark_lower_site_setup_range.py <Munck-v2-folder> --pilots`.
+Use the same recorded setup interval, direction and timestamps for all
+three fits. The lower-site readout averages the last 120 ms of each
+completed packet and uses the existing capped timing advance. Compare
+the current fit, which maps the time median to 0.5 and uses the pooled
+5th–95th percentile width, with these alternatives:
+
+- Set 0.5 halfway between the pooled 5th and 95th percentiles and use
+  their width.
+- Split setup into three consecutive ten-second intervals. Take the
+  median of their percentile midpoints and the median of their widths
+  separately. Require a clear range in at least two intervals.
+
+The three fits keep a fixed, linear scale beyond the setup range. The
+timing advance vanishes on steady input. The array uses modeled 200 Hz
+delivery from the lower-midline accelerometer and the sign fixed on
+the development wearers. Its abdominal belt keeps its own original
+setup median and range for all alternatives. The two H10 pilots use
+the original 100 Hz packets at the original placement, with the early
+marked direction and the same measured Vernier reference across fits.
+The evaluation scores height at the belt's turn times with no fitted
+lag. Belt data from evaluated wearers enter only the scoring.
+
+| Polar setup | Lower-site belt r | Lower-site peak / trough MAE | Pilot Vernier r | Pilot peak / trough MAE | Pilot pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pooled time median | 0.931 | 0.261 / 0.295 | 0.485 | 1.135 / 1.219 | 2/48 |
+| Pooled endpoint midpoint | 0.931 | 0.496 / 0.515 | 0.485 | 1.153 / 1.239 | 2/48 |
+| Three repeated ranges | 0.931 | 0.354 / 0.568 | 0.488 | 2.029 / 1.743 | 6/48 |
+
+Report the median across five reserved array wearers and the equally
+weighted pilot means across 24 reserved trials. The height units are
+the corresponding dataset's reference setup spans. Lower-site phase
+locking was 0.996 with all three fits. The repeated fit amplified the
+pilots' rise and fall gains from 0.861/0.860 to 1.273/1.279. All three
+failed the joint height and steadiness check on all 12 later quiet
+Vernier windows.
+
+Replay generated high and low plateaus at 1.35 and −0.35 with an
+additional 0.12-span adjustment away from the setup range at each end.
+Judge the four settled four-second windows using mean absolute height
+error and 5th–95th width, both at most 0.10 spans. A deliberately
+three-times-deeper final setup interval reduced adjustment gain to
+0.38 with either pooled fit. The repeated fit recovered 1.06 and
+passed four of four holds. When a posture offset affected the final
+two setup intervals and was absent during evaluation, the repeated
+fit preserved the adjustment gain but passed zero of four absolute
+hold checks. These are generated inputs. Keep the pooled fit for the
+first paired lower-site H10 recording and use visibly inconsistent
+practice breaths as a reason to check posture and repeat setup.
+[Published calibration comparison](../docs/polar-tracking/control/index.md#does-repeating-the-breathing-range-improve-calibration)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,

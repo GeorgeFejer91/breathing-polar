@@ -1833,6 +1833,35 @@ display.
 
 [Reproduce the placement comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-nearby-placements-under-the-same-modeled-lean)
 
+### Does repeating the breathing range improve calibration?
+
+**Plain language.** For the first lower-chest H10 test, keep the setup
+in the posture the wearer will use for feedback. Mark the low and high
+positions so that inhaling moves the display up, then collect 30 seconds
+of comfortable breathing. Those samples give the trace a center and
+determine how far it moves for a given tilt. After setup, the scale stays
+fixed. The trace can go higher or lower than the practice breaths and
+can stay there while the sensor stays still.
+
+On five reserved lower-chest recordings, all three setups gave a median
+**r = 0.931** against the study's abdominal belt. The current setup gave
+the smallest errors at the belt's highs and lows, **0.261 and 0.295
+setup spans**. Splitting setup into three ranges increased those errors
+to **0.354 and 0.568**. On the two original H10 pilots, the repeated
+setup followed **6 of 48** later pace changes, up from **2 of 48**.
+It also amplified small movements and increased both height errors.
+
+**Technical calculation.** Using the same Polar setup samples and
+direction, we compared the time median with the midpoint of the
+5th–95th percentile range, then tested the median midpoint and width
+of three ten-second intervals. The repeated fit recovered four
+simulated holds when one interval had unusually deep breaths.
+It missed all four when two intervals shared a temporary posture
+shift. The lower-chest archive uses a different accelerometer and
+belt. The original H10 pilots used Vernier at the original placement.
+
+**Sources.** [Methods and paired results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-how-the-30-second-range-sets-height-and-gain) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

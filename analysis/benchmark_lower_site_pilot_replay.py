@@ -6,6 +6,7 @@
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -74,7 +75,9 @@ def replay_steps(packets, ticks, readers):
         yield step_readouts(readers, tick)
 
 
-def freeze_scale(packets, clock, rate, start, stop, marks, axes):
+def freeze_scale(
+    packets, clock, rate, start, stop, marks, axes, *, fit_range=fit_lower_site_scale
+):
     duration = LOWER_SITE_WARMUP_S + LOWER_SITE_RANGE_S
     if stop < start + duration:
         raise ValueError(
@@ -105,7 +108,7 @@ def freeze_scale(packets, clock, rate, start, stop, marks, axes):
         )
     return tuple(
         {
-            str(ms): fit_lower_site_scale(rows, axis, *marks)
+            str(ms): fit_range(rows, axis, *marks)
             for ms, rows in zip(
                 LOWER_SITE_WINDOWS_MS, np.swapaxes(samples, 0, 1), strict=True
             )
@@ -114,7 +117,9 @@ def freeze_scale(packets, clock, rate, start, stop, marks, axes):
     )
 
 
-def build_levels(streams, timeline, parent, tracker, settings):
+def build_levels(
+    streams, timeline, parent, tracker, settings, *, fit_range=fit_lower_site_scale
+):
     _, rate, sensor, receipts, xyz = native_packets(streams, timeline, tracker)
     packets = [
         Packet(int(ns), stamp, rows)
@@ -133,7 +138,9 @@ def build_levels(streams, timeline, parent, tracker, settings):
     )
     variants = []
     for since, until in ((start, stop), timeline.periods["pre_baseline"]):
-        scales = freeze_scale(packets, clock, rate, since, until, marks, axes)
+        scales = freeze_scale(
+            packets, clock, rate, since, until, marks, axes, fit_range=fit_range
+        )
         readers = tuple(
             reader
             for scale in scales
@@ -148,7 +155,7 @@ def build_levels(streams, timeline, parent, tracker, settings):
     return np.column_stack((established, *variants))
 
 
-def report(data, replay):
+def report(data, replay, *, fit_range=fit_lower_site_scale):
     trials = []
     estimates = {}
     centered_errors = {1: [], 2: []}
@@ -168,7 +175,7 @@ def report(data, replay):
     pilots = read_pilots(
         data,
         replay,
-        build_levels,
+        partial(build_levels, fit_range=fit_range),
         chronological=True,
         observe_trial=observe,
         fixed_columns=tuple(range(2, len(NAMES))),

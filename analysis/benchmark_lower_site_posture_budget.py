@@ -61,12 +61,12 @@ def waveform(model, time, stamps, packets):
     return base + lead
 
 
-def fit_array_site_scale(xyz):
+def fit_array_site_scale(xyz, *, fit_range=fit_lower_site_scale):
     # Use the ends of the earlier sensor range only to orient the axis toward +Y.
     # The sign toward inhalation is determined once on the development wearers.
     projection = xyz @ NOMINAL_AXIS / np.linalg.norm(xyz, axis=1)
     low, high = np.quantile(projection, (0.1, 0.9))
-    return fit_lower_site_scale(
+    return fit_range(
         xyz, NOMINAL_AXIS, xyz[projection <= low], xyz[projection >= high]
     )
 
