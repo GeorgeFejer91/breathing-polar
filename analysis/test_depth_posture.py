@@ -1,9 +1,19 @@
 import unittest
+from unittest.mock import Mock, patch
 
 import numpy as np
 from benchmark_voluntary_anchors import synthetic_posture_report
-from polar_depth_posture import fit_depth_dependent_posture
-from polar_voluntary_tracker import ThreeLevelCalibration, upright_level_variation
+from polar_depth_posture import fit_balanced_posture, fit_depth_dependent_posture
+from polar_packet_readout import Packet
+from polar_voluntary_tracker import (
+    BALANCED_POSTURE_MODE,
+    CausalReadout,
+    ThreeLevelCalibration,
+    arguments,
+    capture_balanced_posture,
+    live,
+    upright_level_variation,
+)
 
 
 def orientations(tilt, cross):
@@ -14,6 +24,17 @@ def orientations(tilt, cross):
 def captures(tilt, cross):
     jitter = np.linspace(-0.0004, 0.0004, 30)
     return orientations(tilt + jitter, cross)
+
+
+def posture_sweep(slopes, scale):
+    leans = {"lean_forward": 0.028, "lean_backward": -0.028, "lean_left": 0.017, "lean_right": -0.017}
+    return tuple(
+        {
+            label: captures(height + slope * cross * scale, cross * scale)
+            for label, cross in leans.items()
+        }
+        for height, slope in zip((-0.025, 0, 0.025), slopes, strict=True)
+    )
 
 
 class DepthDependentPostureTests(unittest.TestCase):
@@ -69,3 +90,81 @@ class DepthDependentPostureTests(unittest.TestCase):
             abs(curve["lower_hold_level_error"]), abs(direct["lower_hold_level_error"])
         )
         self.assertFalse(report["same_as_breath"]["posture_dependent_anchors_fit"])
+
+    def test_balanced_repeats_select_a_depth_specific_map_without_refitting(self):
+        slopes = (-0.08, 0.12, 0.30)
+        fitted = posture_sweep(slopes, 1)
+        held = posture_sweep(slopes, 0.81)
+        models, report = fit_balanced_posture(self.levels, fitted, self.levels, held)
+        self.assertEqual(report["selected"], "depth")
+        self.assertTrue(report["repeat_upright_separated"])
+        self.assertLess(report["validation"]["depth"]["worst_lean_error"],
+                        report["validation"]["direct"]["worst_lean_error"] / 2)
+        _, changed = fit_balanced_posture(
+            self.levels, fitted, self.levels, posture_sweep(-np.array(slopes), 0.81)
+        )
+        self.assertEqual(report["depth_calibration"], changed["depth_calibration"])
+        self.assertEqual(changed["selected"], "direct")
+        self.assertIsNotNone(models["depth"])
+
+    def test_overlapping_upright_repeats_keep_the_original_tracker(self):
+        slopes = (-0.08, 0.12, 0.30)
+        leans = posture_sweep(slopes, 1)
+        held = [captures(0, 0)] * 3
+        _, report = fit_balanced_posture(self.levels, leans, held, leans)
+        self.assertFalse(report["repeat_upright_separated"])
+        self.assertEqual(report["selected"], "direct")
+
+    def test_capture_marks_fit_and_repeat_separately(self):
+        args = arguments(["--stream", "H10 Accelerometer", "--balanced-posture-setup", "--csv", "balanced.csv"])
+        self.assertEqual(args.comparison_mode, BALANCED_POSTURE_MODE)
+        osc = arguments(["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "100",
+                         "--balanced-posture-setup", "--csv", "balanced-osc.csv"])
+        self.assertEqual(osc.comparison_mode, BALANCED_POSTURE_MODE)
+        slopes = (-0.08, 0.12, 0.30)
+        fitted = [rows for group in posture_sweep(slopes, 1) for rows in group.values()]
+        held = [rows for group in posture_sweep(slopes, 0.81) for rows in group.values()]
+        windows = {}
+        captures = [(rows, (float(i * 3), float(i * 3 + 1)))
+                    for i, rows in enumerate([*fitted, *self.levels, *held])]
+        with patch("builtins.input"), patch("polar_voluntary_tracker.capture_anchor", side_effect=captures) as capture:
+            _, report = capture_balanced_posture(None, None, 1.0, windows, self.levels)
+        self.assertEqual(capture.call_count, 27)
+        self.assertTrue(all(call.kwargs["contiguous"] for call in capture.call_args_list))
+        self.assertEqual(windows["fit_low_lean_forward"], (0, 1))
+        self.assertEqual(windows["repeat_low"], (36, 37))
+        self.assertEqual(windows["repeat_low_lean_forward"], (45, 46))
+        self.assertEqual(windows["repeat_high_lean_right"], (78, 79))
+        self.assertEqual(report["selected"], "depth")
+
+    def test_native_packet_readout_shares_ticks_and_blanks_after_loss(self):
+        slopes = (-0.08, 0.12, 0.30)
+        fitted, _ = fit_balanced_posture(
+            self.levels, posture_sweep(slopes, 1), self.levels, posture_sweep(slopes, 0.8)
+        )
+        readouts = tuple(CausalReadout(model, 100) if model else None for model in fitted.values())
+        chosen = readouts[2]
+        self.assertIsNotNone(chosen)
+        xyz = np.repeat(orientations(0.06, 0.015)[None, :], 36, axis=0)
+        pending = [Packet(360_000_000, 0.02, xyz), Packet(720_000_000, 0.38, xyz)]
+        now = 0.0
+
+        def contents():
+            return [pending.pop(0)] if pending and pending[0].received_s <= now else []
+
+        def advance(delay):
+            nonlocal now
+            now += delay
+
+        inlet, outlet, peer = Mock(), Mock(), Mock()
+        inlet.pull_packets.side_effect = contents
+        with patch("polar_voluntary_tracker.time.sleep", side_effect=advance):
+            live(inlet, outlet, lambda: now, Mock(), chosen, 1.5, comparison=(peer, readouts), osc_rate=100)
+        frames = np.asarray([call.args[0] for call in outlet.push_sample.call_args_list])
+        paired = np.asarray([call.args[0] for call in peer.push_sample.call_args_list])
+        valid = np.isfinite(frames[:, 0])
+        self.assertTrue(valid.any())
+        self.assertFalse(valid[-1])
+        self.assertTrue(np.all(frames[valid, 0] > 1))
+        np.testing.assert_array_equal(frames[:, 0], paired[:, 2])
+        np.testing.assert_array_equal(frames[valid, 1:3], np.full((valid.sum(), 2), 0.38))

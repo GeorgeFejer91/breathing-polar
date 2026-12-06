@@ -28,6 +28,8 @@ from polar_posture_correction import (
 )
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import (
+    BALANCED_POSTURE_LEVELS,
+    BALANCED_POSTURE_MODE,
     COMPARISON_LEVELS,
     COMPARISON_MODES,
     COMPARISON_TYPE,
@@ -139,6 +141,7 @@ class WearerExportTest(unittest.TestCase):
         clocks=True,
         feedback=None,
         corrected_available=True,
+        depth_available=True,
         comparison_shift=0,
         mode="posture",
         compressed_margin=None,
@@ -220,6 +223,11 @@ class WearerExportTest(unittest.TestCase):
                 corrected[25:end] = np.nan
                 corrected[end:] = first["median"] + 1.3 * (baseline[end:] - recent["median"])
             estimates = np.column_stack((baseline, corrected))
+            if mode == BALANCED_POSTURE_MODE:
+                depth = polar + 0.1 if depth_available else np.full(len(polar), np.nan)
+                if source_fault == "depth dropout":
+                    depth[10] = np.nan
+                estimates = np.column_stack((estimates, depth))
             if mode == "packet_short":
                 estimates = np.column_stack(
                     (estimates, baseline + 0.1, corrected + 0.1)
@@ -265,6 +273,11 @@ class WearerExportTest(unittest.TestCase):
             setup[f"{mode}_check"] = {
                 "feedback_mapping": feedback,
             }
+            if mode == BALANCED_POSTURE_MODE:
+                setup[f"{mode}_check"].update(
+                    comparison_channels=list(labels),
+                    depth_calibration={} if depth_available else None,
+                )
             if mode in REST_GAIN_MODES:
                 setup[f"{mode}_check"].update(
                     comparison_channels=list(labels),
@@ -822,6 +835,33 @@ class WearerExportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "share every original emission tick"):
             self.export()
         self.assertFalse(self.samples.exists())
+
+    def test_balanced_posture_exports_depth_and_both_same_tick_comparators(self):
+        chosen = BALANCED_POSTURE_LEVELS[2]
+        self.make_recording(
+            feedback=chosen, mode=BALANCED_POSTURE_MODE, corrected_available=False
+        )
+        report = self.export()[f"{BALANCED_POSTURE_MODE}_comparison"]
+        samples = load_samples(self.samples)
+        self.assertEqual(report["feedback_mapping"], chosen)
+        self.assertTrue(report["depth_correction_available"])
+        self.assertFalse(report[f"{BALANCED_POSTURE_MODE}_corrected_available"])
+        np.testing.assert_array_equal(samples[chosen], samples["polar"])
+        blocks = [{"name": "hold", "condition": "synthetic", "start_s": 9, "end_s": 12}]
+        scored = score(samples, blocks, settle=0, max_age=0.25, min_excursion=0.1)
+        self.assertTrue(set(BALANCED_POSTURE_LEVELS) <= scored["blocks"][0]["waveforms"].keys())
+
+    def test_balanced_posture_distinguishes_unavailable_fit_from_dropout(self):
+        chosen = BALANCED_POSTURE_LEVELS[0]
+        self.make_recording(
+            feedback=chosen, mode=BALANCED_POSTURE_MODE, source_fault="depth dropout"
+        )
+        with self.assertRaisesRegex(ValueError, "disagrees with its depth calibration"):
+            self.export()
+        self.make_recording(feedback=chosen, mode=BALANCED_POSTURE_MODE, depth_available=False)
+        report = self.export()[f"{BALANCED_POSTURE_MODE}_comparison"]
+        self.assertFalse(report["depth_correction_available"])
+        self.assertTrue(np.isnan(load_samples(self.samples)[BALANCED_POSTURE_LEVELS[2]][:, 1]).all())
 
     def test_comparison_distinguishes_an_unavailable_correction_from_direct_feedback(
         self,

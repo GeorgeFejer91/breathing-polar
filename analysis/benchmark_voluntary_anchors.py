@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from benchmark_polar_correlation import balanced, load_trials
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
-from polar_depth_posture import fit_depth_dependent_posture
+from polar_depth_posture import fit_balanced_posture, fit_depth_dependent_posture
 from polar_voluntary_tracker import (
     CausalReadout,
     ThreeLevelCalibration,
@@ -53,7 +53,7 @@ def stream_replay(reader, packet, stamps, axes, clock, calibration_end):
     return wave
 
 
-def synthetic_posture_report(*, depth_check=False):
+def synthetic_posture_report(*, depth_check=False, balanced_setup=False):
     """Exercise the actual live tracker on paced, freely timed, and held movements."""
 
     def orientation(breath, side):
@@ -96,13 +96,15 @@ def synthetic_posture_report(*, depth_check=False):
         ),
         "same_as_breath": np.array([[0.025, 0], [-0.025, 0], [0.012, 0], [-0.012, 0]]),
     }
-    if depth_check:
+    if depth_check or balanced_setup:
         poses["depth_dependent_lean"] = poses["distinct_direction"]
         poses["incompatible_depths"] = poses["distinct_direction"]
 
     def at_depth(pose, depth, interaction):
         return pose * (1 + interaction * np.tanh(np.asarray(depth)[..., None] / 0.025))
 
+    depths = (-0.025, 0, 0.025)
+    directions = ("lean_forward", "lean_backward", "lean_left", "lean_right")
     results = {}
     for label, marks in poses.items():
         interaction = {
@@ -117,6 +119,7 @@ def synthetic_posture_report(*, depth_check=False):
         selected, details = fit_posture_calibration(levels, capture)
         fits = {"direct": direct, "selected": selected}
         depth_details = None
+        balanced_details = None
         if depth_check:
             outer = {}
             for target, depth in ((0, -0.025), (1, 0.025)):
@@ -136,6 +139,23 @@ def synthetic_posture_report(*, depth_check=False):
             except ValueError as error:
                 posture_fit_error = str(error)
             fits["posture_dependent_anchors"] = posture_dependent or direct
+        if balanced_setup:
+            def sweep(fraction, interaction=interaction, marks=marks):
+                return [
+                    {
+                        direction: orientation(np.full(30, depth + forward), side)
+                        for direction, (forward, side) in zip(
+                            directions, at_depth(marks * fraction, depth, interaction), strict=True,
+                        )
+                    }
+                    for depth in depths
+                ]
+
+            variants, balanced_details = fit_balanced_posture(
+                levels, sweep(1), levels, sweep(0.8)
+            )
+            fits.update({f"balanced_{name}": fit for name, fit in variants.items() if fit is not None})
+            fits["balanced_selected"] = variants[balanced_details["selected"]]
         fraction = np.interp(
             stamps, [0, 31, 33, 36, 41, 47, 49, 55], [0, 0, 1.2, 1.2, 0, 0, -0.8, -0.8]
         )
@@ -182,6 +202,9 @@ def synthetic_posture_report(*, depth_check=False):
             )
             if posture_fit_error is not None:
                 results[label]["posture_dependent_anchors_error"] = posture_fit_error
+        if balanced_details is not None:
+            results[label]["balanced_default"] = balanced_details["selected"]
+            results[label]["balanced_repeat_validation"] = balanced_details["validation"]
     return results
 
 
@@ -252,5 +275,8 @@ if __name__ == "__main__":
             results["simulated_posture_setup"] = synthetic_posture_report()
             results["simulated_depth_posture_setup"] = synthetic_posture_report(
                 depth_check=True
+            )
+            results["simulated_balanced_posture_setup"] = synthetic_posture_report(
+                balanced_setup=True
             )
         print(json.dumps(results, indent=2, allow_nan=False))

@@ -1,13 +1,15 @@
 """Fit posture-specific anchors while preserving positive breathing gain."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 from polar_voluntary_tracker import (
     ANGLE_SEPARATION,
     POSTURE_NOISE_GAIN,
+    POSTURE_PROMPTS,
     ThreeLevelCalibration,
     anchor_rows,
+    fit_posture_calibration,
     upright_level_variation,
 )
 from scipy.optimize import linprog
@@ -54,6 +56,10 @@ class DepthDependentPostureMap:
 
     def level(self, xyz):
         return float(self.levels(xyz))
+
+    @property
+    def anchor_gaps_degrees(self):
+        return self.calibration.anchor_gaps_degrees
 
 
 def fit_depth_dependent_posture(levels, middle, outer):
@@ -152,3 +158,83 @@ def fit_depth_dependent_posture(levels, middle, outer):
         tuple(fitted.x[:3].tolist()),
         cross_range,
     )
+
+
+def fit_balanced_posture(levels, setup, repeat_levels, repeat):
+    """Fit on one signed sweep and qualify the readouts on a distinct sweep."""
+    heights = ("low", "middle", "high")
+    targets = (0.0, 0.5, 1.0)
+    if len(setup) != 3 or len(repeat) != 3 or len(repeat_levels) != 3 or any(
+        set(captures) != set(POSTURE_PROMPTS) for captures in (*setup, *repeat)
+    ):
+        raise ValueError("Both posture sweeps need four signed leans at each level")
+    low, middle, high = [
+        {f"{height}_{cue}": rows for cue, rows in captures.items()}
+        for height, captures in zip(heights, setup, strict=True)
+    ]
+    outer = {0: low, 1: high}
+    _, single = fit_posture_calibration(levels, middle, outer_postures=outer)
+    direct = ThreeLevelCalibration(**single["baseline_calibration"])
+    corrected = single["corrected_calibration"]
+    models = {
+        "direct": direct,
+        "single": ThreeLevelCalibration(**corrected) if corrected is not None else None,
+    }
+    try:
+        models["depth"] = fit_depth_dependent_posture(levels, middle, outer)
+        depth_error = None
+    except ValueError as error:
+        models["depth"] = None
+        depth_error = str(error)
+
+    def validation(model):
+        upright = np.column_stack(
+            [np.quantile(model.levels(anchor_rows(rows)), (0.25, 0.75)) for rows in repeat_levels]
+        )
+        separated = bool(np.all(upright[1, :-1] < upright[0, 1:]))
+        errors = [
+            [
+                float(np.max(abs(np.quantile(model.levels(anchor_rows(rows)), (0.25, 0.75)) - target)))
+                for rows in captures.values()
+            ]
+            for target, captures in zip(targets, repeat, strict=True)
+        ]
+        return upright, separated, np.asarray(errors)
+
+    base_upright, separated, direct_errors = validation(direct)
+    tolerance = np.ptp(base_upright, axis=0) / 2
+    allowed = direct_errors + tolerance[:, None]
+    best = float(direct_errors.max())
+    selected, checks = "direct", {}
+    for name, model in models.items():
+        if model is None:
+            checks[name] = None
+            continue
+        upright, ordered, errors = validation(model)
+        worst = float(errors.max())
+        within_allowance = bool(np.all(errors <= allowed + 1e-8))
+        accepted = separated and ordered and within_allowance and worst < direct_errors.max() - 1e-8
+        checks[name] = {
+            "upright_quartiles": upright.T.tolist(),
+            "upright_separated": ordered,
+            "worst_lean_error": worst,
+            "lean_errors_by_depth": [
+                dict(zip(captures, values.tolist(), strict=True))
+                for captures, values in zip(repeat, errors, strict=True)
+            ],
+            "within_direct_allowance": within_allowance,
+            "improved_over_direct": bool(accepted),
+        }
+        if accepted and worst < best - 1e-8:
+            selected, best = name, worst
+    return models, {
+        "selected": selected,
+        "repeat_upright_separated": separated,
+        "repeat_upright_noise_allowance": tolerance.tolist(),
+        "baseline_calibration": single["baseline_calibration"],
+        "corrected_calibration": corrected,
+        "depth_calibration": asdict(models["depth"]) if models["depth"] is not None else None,
+        "depth_setup_error": depth_error,
+        "single_setup_error": single["corrected_setup_error"],
+        "validation": checks,
+    }

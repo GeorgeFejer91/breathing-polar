@@ -243,6 +243,13 @@ Preserve usable display headroom separately from the signal representation.
   [marked setup comparison](../docs/polar-tracking/control/index.md#which-polar-setup-should-we-test-next)
   isolates posture at comfortable low and high levels and then checks
   breath depth, pace and holds using independent reference recordings.
+  The opt-in balanced posture recorder now fits all four signed leans
+  at each setup level and uses a separate repeat to select from three
+  simultaneous Polar mappings. A generated depth-dependent lean reduced
+  high-hold error from 0.665 to 0.067 spans. The indistinguishable
+  same-axis simulation retained direct tilt. The pilot proxies lack the
+  required calibration captures. Next verify actual marked leans, airflow
+  and held levels in the synchronized wearer recording.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

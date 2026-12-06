@@ -33,6 +33,7 @@ from polar_posture_correction import (
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_stage_centers import HOLD_RADIUS
 from polar_voluntary_tracker import (
+    BALANCED_POSTURE_MODE,
     COMPARISON_MODES,
     COMPARISON_TYPE,
     OSC_MODES,
@@ -258,6 +259,12 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
+    if mode == BALANCED_POSTURE_MODE:
+        depth_available = setup.get("depth_calibration") is not None
+        if (chosen == labels[2] and not depth_available) or not np.array_equal(
+            np.isfinite(peer[:, 2]), expected & depth_available
+        ):
+            raise ValueError("Balanced posture comparison disagrees with its depth calibration")
     if mode in ("vibration", POSTURE_MODE, *POSE_STEP_MODES) and np.any(
         np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])
     ):
@@ -316,6 +323,7 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         "feedback_mapping": chosen,
         f"{mode}_corrected_available": corrected,
         "max_clock_mismatch_s": float(np.max(np.abs(peer_time - polar_time))),
+        **({"depth_correction_available": depth_available} if mode == BALANCED_POSTURE_MODE else {}),
     }
 
 

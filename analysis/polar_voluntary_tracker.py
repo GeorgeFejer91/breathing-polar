@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from polar_acc_capture import RAW_ACC_NAME, start_capture
 from polar_gravity_correction import nuisance_direction, remove_direction
-from polar_packet_readout import DIRECT_PACKET_MODES
+from polar_packet_readout import DIRECT_PACKET_MODES, PacketCadence
 from polar_pose_step import POSE_MIDPOINT_MODE, POSE_STEP_MODE, POSE_STEP_SIDE
 from polar_posture_correction import POSTURE_MODE
 from polar_repeat_live import TWO_BREATH_MODES, run_two_breath
@@ -33,6 +33,8 @@ OUTLET_LABELS = ("polar_level", "sample_time_s", "receipt_time_s", "inference_ti
 COMPARISON_NAME = "respyra_polar_comparison"
 COMPARISON_TYPE = "PolarControlComparison"
 COMPARISON_LEVELS = ("polar_direct", "polar_posture_corrected")
+BALANCED_POSTURE_MODE = "balanced_posture"
+BALANCED_POSTURE_LEVELS = (*COMPARISON_LEVELS, "polar_depth_posture_corrected")
 MAGNITUDE_LEVELS = ("polar_direct", "polar_magnitude_corrected")
 PACKET_LEVELS = ("polar_direct", "polar_packet_lead")
 SHORT_PACKET_LEVELS = (*PACKET_LEVELS, "polar_packet_short", "polar_packet_short_lead")
@@ -42,6 +44,7 @@ PACKET_MODES = ("packet", "packet_short", *DIRECT_PACKET_MODES)
 TWO_BREATH_LEVELS = TWO_BREATH_MODES["two_breath"]
 COMPARISON_MODES = {
     "posture": COMPARISON_LEVELS,
+    BALANCED_POSTURE_MODE: BALANCED_POSTURE_LEVELS,
     "magnitude": MAGNITUDE_LEVELS,
     "packet": PACKET_LEVELS,
     "packet_short": SHORT_PACKET_LEVELS,
@@ -368,6 +371,10 @@ class CausalReadout:
         self.last_step = None
         self.smoothed = None
 
+    def clear_input(self):
+        self.recent = self.recent[:0]
+        self.sample_time = self.received = self.smoothed = None
+
     def observe(self, received_s, stamps, xyz):
         if not len(stamps):
             return
@@ -447,6 +454,38 @@ def capture_anchor(inlet, clock, duration, *, contiguous=False):
     return rows, (start, stop)
 
 
+def capture_balanced_posture(inlet, clock, duration, windows, levels):
+    """Capture signed posture examples and an independent repeat for selection."""
+    from polar_depth_posture import fit_balanced_posture
+
+    heights = ("low", "middle", "high")
+
+    def mark(key, prompt):
+        input(f"{prompt} When settled, press Enter to sample.")
+        values, windows[key] = capture_anchor(inlet, clock, duration, contiguous=True)
+        return values
+
+    def sweep(prefix):
+        return [
+            {
+                name: mark(
+                    f"{prefix}_{height}_{name}",
+                    f"Return upright and breathe normally before this mark. When ready, "
+                    f"hold a comfortable {height} chest level and lean {cue}.",
+                )
+                for name, cue in POSTURE_PROMPTS.items()
+            }
+            for height in heights
+        ]
+
+    setup = sweep("fit")
+    repeat_levels = [
+        mark(f"repeat_{height}", f"Return upright and repeat the comfortable {height} level.")
+        for height in heights
+    ]
+    return fit_balanced_posture(levels, setup, repeat_levels, sweep("repeat"))
+
+
 def step_readouts(readouts, inference):
     levels = [
         branch.step(inference) if branch is not None else None for branch in readouts
@@ -471,12 +510,15 @@ def live(
     packet_log=None,
     packet_tick_log=False,
     sensor_calibration=None,
+    osc_rate=None,
     output_hz=OUTPUT_HZ,
 ):
     started = clock()
     interval = 1 / output_hz
     readouts = (readout,) if comparison is None else comparison[1]
+    available = tuple(branch for branch in readouts if branch is not None)
     active = readouts.index(readout)
+    cadence = PacketCadence(osc_rate) if osc_rate is not None else None
     missing = float("nan")
     while duration is None or clock() - started < duration:
         scheduled = clock()
@@ -491,13 +533,24 @@ def live(
                     packet_log.writerow(
                         (packet.received_s, packet.sensor_ns, len(packet.xyz_mg))
                     )
+        elif cadence is not None:
+            for packet in inlet.pull_packets():
+                status = cadence.check(packet)
+                if status == "out_of_order":
+                    continue
+                if status != "confirmed":
+                    for branch in available:
+                        branch.clear_input()
+                    continue
+                stamps = packet.received_s + np.arange(1 - len(packet.xyz_mg), 1) / osc_rate
+                for branch in available:
+                    branch.observe(packet.received_s, stamps, packet.xyz_mg)
         else:
             samples, stamps = inlet.pull_chunk(timeout=0, max_samples=512)
             if stamps:
                 received = clock()
-                for branch in readouts:
-                    if branch is not None:
-                        branch.observe(received, stamps, samples)
+                for branch in available:
+                    branch.observe(received, stamps, samples)
         inference = clock()
         levels = step_readouts(readouts, inference)
         level = levels[active]
@@ -542,7 +595,7 @@ def main(args):
         )
     raw_osc_id = f"{args.csv.stem}-raw-acc" if args.record_raw_osc else None
     sensor_calibration = None
-    if mode in OSC_MODES:
+    if args.osc_acc_address is not None:
         import polar_packet_readout as packet_mode
 
         if args.rotor_sensor_calibration is not None:
@@ -641,11 +694,22 @@ def main(args):
                 pylsl.local_clock,
                 args.anchor_s,
                 contiguous=args.rotor_axis_setup
-                or mode in ("magnitude", *PACKET_MODES),
+                or mode in ("magnitude", BALANCED_POSTURE_MODE, *PACKET_MODES),
             )
             levels.append(readings)
         comparison = summary = None
-        if mode == "posture":
+        if mode == BALANCED_POSTURE_MODE:
+            models, summary = capture_balanced_posture(
+                inlet, pylsl.local_clock, args.anchor_s, windows, levels
+            )
+            labels = dict(zip(models, BALANCED_POSTURE_LEVELS, strict=True))
+            default_mapping = labels[summary["selected"]]
+            summary["comparison_channels"] = list(BALANCED_POSTURE_LEVELS)
+            paired_readouts = tuple(
+                CausalReadout(model, sample_rate) if model is not None else None
+                for model in models.values()
+            )
+        elif mode == "posture":
             posture = {}
             for label, cue in POSTURE_PROMPTS.items():
                 input(
@@ -830,6 +894,7 @@ def main(args):
                 packet_log=packet_log,
                 packet_tick_log=raw_osc_id is not None,
                 sensor_calibration=sensor_calibration,
+                osc_rate=sample_rate if args.osc_acc_address is not None and mode == BALANCED_POSTURE_MODE else None,
                 output_hz=args.output_hz,
             )
     except KeyboardInterrupt:
@@ -993,6 +1058,13 @@ def arguments(argv=None):
         help="sample four marked leans during setup",
     )
     modes.add_argument(
+        "--balanced-posture-setup",
+        dest="comparison_mode",
+        action="store_const",
+        const=BALANCED_POSTURE_MODE,
+        help="fit signed leans at three chest levels and check the mapping on a separate repeat",
+    )
+    modes.add_argument(
         "--magnitude-setup",
         dest="comparison_mode",
         action="store_const",
@@ -1021,9 +1093,9 @@ def arguments(argv=None):
     )
     args = cli.parse_args(argv)
     if args.osc_acc_address is not None:
-        if args.osc_acc_rate is None or args.comparison_mode not in (None, *OSC_MODES):
+        if args.osc_acc_rate is None or args.comparison_mode not in (None, BALANCED_POSTURE_MODE, *OSC_MODES):
             cli.error(
-                "OSC packet comparison needs --osc-acc-rate and its packet or two-breath setup"
+                "OSC input needs --osc-acc-rate and a packet, two-breath, or balanced posture setup"
             )
         if (
             not args.osc_acc_address.startswith("/")

@@ -8064,6 +8064,69 @@ The marked low/high lean setup remains unavailable in the paced Polar
 pilots, so there is no new Polar-to-Vernier correlation estimate.
 [Optical recording protocol](https://www.nature.com/articles/sdata201752)
 
+### Record a balanced posture-and-depth setup
+
+The experimental `--balanced-posture-setup` mode works with the native
+Polar OSC stream or an existing three-axis H10 LSL stream. With this mode
+the default mapping comes from the repeated setup checks. An example
+for Polar Stream Mini sending 100 Hz raw acceleration follows.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 100 --record-raw-osc --balanced-posture-setup --csv .for-ai-local/session-polar.csv
+uv run analysis/polar_control_display.py --source-id session-polar --mapping compressed --csv .for-ai-local/session-display.csv
+```
+
+For LSL input, replace the OSC arguments with `--stream` and the actual
+accelerometer outlet name. Fit the strap for the intended sitting
+position. Capture comfortable upright low, middle and high chest levels.
+The tracker then asks for four signed leans at each level, with time to
+return upright and breathe normally before each mark. The repeat starts
+with fresh upright anchors and repeats the four directions at each
+level. The 30 marks take 45 seconds of sampling at the default 1.5
+seconds per mark, plus time to breathe normally and change positions.
+
+The depth-dependent map shifts its three anchors according to current
+sideways tilt. Internally it keeps the anchor spacings positive in the
+calibrated range of sideways movement. Its output continues upward and
+downward past the breathing anchors. It needs independent evidence of
+sideways movement. The repeat check evaluates the median-region error
+against the instructed level, requires disjoint ordered upright repeat
+quartiles and compares each held lean to the direct map plus the
+repeat upright noise allowance. Improvements in the worst lean select
+between the two corrected maps. Direct tilt remains the fallback.
+
+The comparison stream contains `polar_direct`, `polar_posture_corrected`,
+and `polar_depth_posture_corrected`. You can explicitly set
+`--feedback-mapping` to an available readout for a matched research
+comparison. The sidecar stores which mapping passed the repeat, the fixed
+parameters, and the original time windows. If a fit is unavailable, its
+channel stays blank. Both OSC and LSL paths emit available estimates
+together. The synchronized exporter checks the selected channel and
+the comparison's original ticks and dropout masks. The raw OSC capture,
+if selected, also ties emitted feedback back to recorded packet receipts.
+
+For the engineering benchmark run
+`uv run analysis/benchmark_voluntary_anchors.py --simulate-posture-setup`.
+The generated repeat uses leans at 80% of the fitting sweep's magnitude.
+The tracker then follows a separate sequence of levels with irregular
+timing and leans of 120% and 80% of setup during the later holds.
+
+| Generated posture geometry | Chosen by the repeat | Direct high / low error | Selected high / low error |
+|---|---|---:|---:|
+| One distinct lean direction | Depth-specific map | 0.382 / 0.128 | 0.062 / <0.001 |
+| Two different lean directions | Single correction | 0.644 / 0.064 | 0.574 / 0.060 |
+| Lean effect changes with chest depth | Depth-specific map | 0.665 / 0.033 | 0.067 / 0.041 |
+| Opposing correction needed at low and high | Depth-specific map | 1.022 / 0.086 | 0.326 / 0.023 |
+| Lean in the same direction as breathing | Direct tilt | 0.596 / 0.191 | 0.596 / 0.191 |
+
+Errors are absolute level differences in setup spans. Even the direct
+waveforms gave r from 0.969 to 0.993 in these generated sequences.
+The hold errors and results when leaning in the breathing direction
+show the differences that waveform correlation misses. Both original
+pilot archives lack the independent marked calibration sweeps. The
+pace-defined proxy captures fail setup separation in all six configurations
+for both pilots. [Score recorded holds, changes in depth, and pace against Vernier](#score-a-wearer-directed-recording).
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

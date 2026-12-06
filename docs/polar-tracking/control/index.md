@@ -2855,6 +2855,37 @@ whole-body orientation from local chest movement. Their breathing-rate
 results are a different endpoint from absolute height or held level.
 [Multi-IMU breathing study](https://doi.org/10.1007/s13239-023-00657-3) · [Matched wearer comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#wearer-directed-bio-responsiveness-development-block)
 
+### What does the balanced posture setup record?
+
+**Plain language.** The new setup samples forward, back, left and right
+leans at comfortable low, middle and high chest levels. A second sweep
+checks the three possible mappings with fresh captures. The recorder can
+display one mapping and records all fitted alternatives on the same clock.
+If the repeated upright levels overlap or the new mapping fails the
+repeat check, the tracker defaults to direct Polar tilt.
+
+**Technical calculation.** The first sweep uses only the Polar H10's
+three accelerometer axes to fit a direct map, a single posture correction
+and a map whose low, middle and high anchors move separately with
+sideways tilt. The two corrected maps are eligible for automatic selection
+when the repeat's upright interquartile ranges remain ordered and
+disjoint and the worst held lean error drops. Each repeat-lean error must
+stay within the direct map's error plus half the repeat upright
+interquartile width at that level. Freeze the selected parameters before
+tracking. The output extends linearly beyond the breathing anchors and
+leaves gaps during stale input. The repeat is a setup check. Separate
+wearer-directed attempts establish agreement with Vernier and voluntary
+control while viewing Polar feedback.
+
+In the generated depth-dependent lean, the selected map reduced high-hold
+error from **0.665 to 0.067** setup spans. Low-hold error rose from
+**0.033 to 0.041**. When the simulated lean and breath shared one axis,
+the direct map stayed selected. The two archived pilots lack the repeated
+marked leans needed to fit this setup. Start the experimental recorder
+with `--balanced-posture-setup`.
+
+**Sources.** [Acquisition and recording instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-a-balanced-posture-and-depth-setup) · [Fitting and independent repeat check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_depth_posture.py) · [Simulation and pilot setup audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_voluntary_anchors.py)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before
