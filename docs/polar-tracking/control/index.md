@@ -2113,6 +2113,32 @@ deliberate four-second holds.
 
 **Sources.** [Reproduce the transfer and amplitude scoring](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-the-chest-and-waist-drive-to-a-separate-respiratory-archive) · [PhysioNet expiratory occlusion archive](https://doi.org/10.13026/d767-e709)
 
+### Does the mount preserve the level between breaths?
+
+**Plain language.** A trace can follow individual breaths while missing a
+lasting change in their starting height. We compared chest and waist movement
+with measured lung aeration as breathing continued under changing mask
+pressure. In the simulated Polar mount, giving the chest and waist equal
+weight reduced error in that lasting height change from **0.333 to 0.155 setup
+spans**. Within-breath correlation rose from **0.892 to 0.902**. With the
+equal-weight mount fixed at 2:1, it reached **0.914**. The output still
+recovered only about two-thirds of each breath's rise and fall.
+
+**Technical calculation.** Qualify 20-second windows from the recorded mask
+pressure. Compare the median level at the aeration troughs with each
+wearer's unpressurized baseline. Use one fixed gain and center from early
+motion. On 216 matched windows and 813 breaths from 13 reserved wearers,
+the 180 ms model with equal weights gave **0.978 peak phase locking** and
+rise/fall gains of **0.665 / 0.664**. Estimating areas from circumference
+gave similar performance. In a separate simulated four-second step test,
+with 0.10 mm of drum play, a 2:1 gear kept **58%** of the smaller outer
+reversal, versus **12%** at 4:1. Both gears held their settled height. The
+correlation here is against lung aeration using recorded tape motion and
+simulated hardware. The wearer test uses actual Polar feedback with
+independent Vernier and airflow.
+
+**Sources.** [Reproduce the level and waveform comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-level-between-breaths-as-pressure-changes) · [Pressure, tape, and aeration archive](https://doi.org/10.13026/d767-e709)
+
 ### Can setup motion choose how much chest and waist movement to use?
 
 **Plain language.** We tested whether a short period of normal breathing

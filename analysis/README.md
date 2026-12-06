@@ -3666,6 +3666,86 @@ correlation result does not establish accurate gains or physical
 H10 performance. The source has no Vernier recordings or
 wearer-directed holds.
 
+### Check the level between breaths as pressure changes
+
+Run `uv run analysis/benchmark_circumference_baselines.py <transfer-archive>`
+on the full checksummed CSVs from the [PhysioNet expiratory occlusion archive](https://doi.org/10.13026/d767-e709).
+Unlike the first-minute transfer comparison, this command reads beyond the
+initial unpressurized block. Use the original first acquisition segment and
+the release's alignment for electrical impedance tomography (EIT) aeration.
+Verify the offset with the same unique 100-sample pressure and tape signature.
+Form a 20 Hz comparison clock. Use past tape measurements at most 40 ms old
+and require an EIT bracket of at most 70 ms. EIT supplies the scoring waveform
+and turning points. No reference enters the tape or virtual Polar setup.
+
+Freeze each channel's median and 5th–95th percentile scale in seconds 2–20.
+Compare chest fractions from zero to one in 0.25 steps, an area estimate
+that gives equal segment lengths to the chest and abdomen, and its linear
+approximation. The area estimate sums squared circumferences after subtracting
+their initial squares. The linear approximation weights each tape by its
+initial circumference divided by the combined initial circumference. Both
+use only completed tape measurements. The area estimate assumes a fixed
+cross-section shape for each region. It is a proxy for expansion.
+
+Use seconds 24–54 as the later unpressurized baseline. From second 90 onward,
+check nonoverlapping 20-second windows, starting a new one every 25 seconds.
+Require the four five-second median pressures to span at most 0.65 cmH₂O.
+Retain elevated windows at least 1.0 cmH₂O above baseline. A return window
+after the last elevated interval must sit within 0.75 cmH₂O of baseline.
+These are scoring conditions, independent of the estimate. Subjects
+continued breathing in these windows. Keep at least three complete EIT
+breaths per window and at least three elevated windows per wearer. Compare
+within-breath waveform and turn gain, absolute turn heights, and the change
+in the median EIT-defined trough height from baseline. Report the latter
+gain on reference changes of at least 0.25 setup spans in either direction.
+
+Thirty-seven of 80 recordings supported the comparison. Five lacked usable
+EIT or alignment, four lacked adequate setup, and 34 lacked the required
+shared scoring windows. Among the 13 usable development cases with IDs
+divisible by three, select lowest settled change error while allowing a
+decline of up to 0.02 in waveform r relative to 25% chest. Chest alone was
+selected. On the other 24 wearers (383 windows, 1,499 breaths), it reached
+r = 0.933 and settled change error of 0.299 setup spans. The 25% chest blend
+reached r = 0.952 and 0.390 spans. Equal weighting reached r = 0.960 and
+0.320 spans. The chest-only settled change gain was 0.976, compared with
+1.577 at 25% chest. The 12 wearers with comparable return windows had median
+return errors of 0.723 for chest alone and 0.445 for the equal blend.
+
+In the virtual H10 comparison, set gain and offset from the early motion.
+Use the latest tape observation on a 100 Hz grid, a 40 mm drum,
+0.10 mm of modeled play, whole-mg rotor samples and 180 ms packets.
+Select the largest of 2:1, 3:1 and 4:1 with at least 5° of observed setup
+motion. Use the matched 216 windows and 813 breaths from 13 reserved wearers
+with coverage across all modeled readouts. Blank readings outside the drum's
+physical travel. The estimates use the same fixed setup scale throughout.
+
+| Virtual input | Within-breath EIT r | Peak phase locking | Rise / fall gain | Settled change MAE (spans) |
+| --- | ---: | ---: | ---: | ---: |
+| 25% chest | 0.892 | 0.981 | 0.645 / 0.613 | 0.333 |
+| 50% chest | 0.902 | 0.978 | 0.665 / 0.664 | 0.155 |
+| Chest alone | 0.878 | 0.976 | 0.629 / 0.654 | 0.304 |
+| Equal segment contributions by area | 0.904 | 0.977 | 0.673 / 0.657 | 0.170 |
+| Fixed slopes from setup circumference | 0.903 | 0.978 | 0.676 / 0.655 | 0.172 |
+
+Equal weighting recovered much of the sustained level signal in this
+matched subset. The nonlinear area term had little effect relative to the
+fixed slopes. On those same 216 windows, fix the equal-weight mount at 2:1.
+Within-breath r rose from 0.902 to 0.914 and peak phase locking from 0.978
+to 0.981. Settled change error was 0.157 spans, compared with 0.155 at the
+setup-selected ratio. The 2:1 rise and fall gains were 0.671 and 0.665,
+and the gain on sustained level changes was 1.324. Bringing both breath
+gains within 10% of one would require a fixed multiplier from about 1.35
+to 1.64. Bringing sustained change gain within the same tolerance would
+require a multiplier from 0.68 to 0.83. One fixed scale cannot reconcile
+these median gains. In a separate noiseless four-second step simulation with
+100 ms packets, both 2:1 and 4:1 gears had zero settled drift at the high
+and low positions. With 0.10 mm of play, the smaller recovered outer
+reversal was 58% of a 0.48 mm input at 2:1 and 12% at 4:1. With zero play,
+both recovered at least 95%. The recording measures pressure-related
+shifts while breathing. The modeled result motivates a direct comparison
+with synchronized Polar, Vernier, and airflow during wearer-selected
+holds. [Reproduce the comparison](benchmark_circumference_baselines.py)
+
 ### Set chest and waist weights from setup motion alone
 
 ```powershell

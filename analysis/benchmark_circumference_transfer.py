@@ -38,12 +38,12 @@ EIT_SHIFTS = (-0.25, 0, 0.25)
 WEIGHTS = (0, CHEST_WEIGHT, 0.5, 0.75, 1)
 
 
-def verified_csv(directory, manifest, label, columns):
+def verified_csv(directory, manifest, label, columns, *, rows=7000):
     with (directory / Path(label).name).open("rb") as source:
         if hashlib.file_digest(source, "sha256").hexdigest() != manifest.get(label):
             raise ValueError(f"{label} does not match the release SHA-256 manifest")
         source.seek(0)
-        return pd.read_csv(source, usecols=columns, nrows=7000).to_numpy()
+        return pd.read_csv(source, usecols=columns, nrows=rows).to_numpy()
 
 
 def venturi_flow(inspiratory_pressure, expiratory_pressure):
@@ -311,23 +311,28 @@ def summarize(rows):
     return output
 
 
-def source_recordings(directory):
-    manifest = dict(
-        (name, digest)
+def source_recordings(directory, *, rows=7000):
+    manifest = {
+        name: digest
         for digest, name in (
             line.split(maxsplit=1)
             for line in (directory / "SHA256SUMS.txt").read_text().splitlines()
         )
-    )
+    }
     for subject in COHORT:
         raw = verified_csv(
-            directory, manifest, f"PQ_rawData/Subject{subject}.csv", list(range(6))
+            directory,
+            manifest,
+            f"PQ_rawData/Subject{subject}.csv",
+            list(range(6)),
+            rows=rows,
         )
         published = verified_csv(
             directory,
             manifest,
             f"Processed_Dataset/ProcessedData_Subject{subject:02d}.csv",
             None,
+            rows=rows,
         )
         yield subject, raw, published
 
