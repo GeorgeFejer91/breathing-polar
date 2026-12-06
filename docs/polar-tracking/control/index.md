@@ -4850,6 +4850,18 @@ The recorded remount check reserves a third sideways pose to test the fit. It us
 
 **Sources.** [Replay procedure and full scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#restore-the-accelerometer-frame-after-a-remount) · [HOPE-R archive](https://doi.org/10.5281/zenodo.17565754) · [HOPE-R sensor and activity labels](https://doi.org/10.1038/s41597-026-06703-8) · [Least-squares rotation fit](https://doi.org/10.1107/S0567739476001873)
 
+### Can a sideways step correct a height error?
+
+**Plain language.** A sideways shift can move the Polar estimate even when the wearer's breathing level stays steady. We tested keeping the height correction fixed between detected shifts. The replay shows a version that applies half the estimated correction after a detected shift.
+
+**Technical calculation.** At 10 Hz, compare two 0.8 s windows separated by 0.3 s. Require both windows to be steady relative to the shift, a sideways median difference of at least 0.90 Polar sideways setup spans, and a height shift of 50–150% of the error predicted from earlier Polar rest. Use the latest confirmed side position to update the fixed correction. Use Vernier to score the output.
+
+On 24 reserved H10 trials, the half correction raised signed correlation from **0.778 to 0.785** and kept phase locking near **0.932**. It reduced typical later quiet height error from **0.470 to 0.350 setup spans**. Across all 18 quiet windows in the leaderboard, error fell from **0.474 to 0.460 setup spans**. It passed **0 of 12** later quiet-window checks, reproduced **99%** of Vernier's rises and **100%** of its falls, and recovered **1 of 65** eligible changes in uncued pace, compared with two for the original trace.
+
+In simulation, the full correction restored the intended height within a four-second hold after a sideways shift introduced a known error. When an imposed voluntary breath change produced the same Polar motion as a posture shift, the full correction removed the intended change and the half correction removed half. In 15 independent later seated chest recordings, the confirmation rule detected no shifts, so all confirmed versions gave identical results to the fixed projection. The H10 pilots used Vernier-driven feedback.
+
+**Sources.** [Replay the half correction](../../?plot=control&readout=control_packet_coupling&readout=control_pose_step_half&pilot=1&condition=deep_no_feedback&repeat=5#waveform-comparison) · [Full comparison and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-height-after-a-detected-sideways-step) · [Independent chest recording archive](https://doi.org/10.24432/C53890) · [Chest accelerometry under changing posture](https://doi.org/10.1088/1361-6579/abf01f)
+
 ### Known-input holds and independent recordings
 
 In a simulated H10 recording, five progressively higher held angles

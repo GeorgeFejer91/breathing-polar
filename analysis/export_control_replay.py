@@ -58,13 +58,14 @@ PACKET_MEAN_COLUMNS = (
 )
 POSTURE_COLUMNS = ("control_posture_half", "control_posture_full")
 RECALIBRATION_COLUMNS = ("control_setup_median_span", "control_setup_consensus_direction")
+POSE_STEP_COLUMN = "control_pose_step_half"
 CONTROL_FORMAT = "respyra-control-traces-v2"
 COLUMNS = (
     *TILT_COLUMNS, "control_repeat_setup", "control_repeat_setup_gain",
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
     "control_stage_range", "control_stage_cue", "control_stage_pause", "control_stage_normal_center",
     "control_hold_stable", COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS,
-    *RECALIBRATION_COLUMNS,
+    *RECALIBRATION_COLUMNS, POSE_STEP_COLUMN,
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -316,6 +317,9 @@ def build(data, replay):
     from benchmark_packet_endpoint import replay_packet_means
     from benchmark_polar_pose_recalibration import METHODS as POSE_METHODS
     from benchmark_polar_pose_recalibration import pilot_readouts as pose_readouts
+    from benchmark_polar_pose_steps import HALF_STEP_METHOD
+    from benchmark_polar_pose_steps import NAMES as STEP_METHODS
+    from benchmark_polar_pose_steps import pilot_readout as pose_step_readout
     from verify_rest_gain_live import incremental_parent
 
     observed = load_trials(replay, include_setup=True)
@@ -362,7 +366,13 @@ def build(data, replay):
         )
         published = [POSE_METHODS.index(name) for name in ("median_span", "consensus_direction")]
         recalibration = recalibration[:, published]
-        packet_readouts = np.column_stack((coupling, means, half, full, recalibration))
+        pose_steps = pose_step_readout(streams, timeline, parent, tracker, settings, [])
+        np.testing.assert_allclose(
+            pose_steps[:, 0], coupling, atol=1e-12, rtol=0, equal_nan=True,
+        )
+        packet_readouts = np.column_stack((
+            coupling, means, half, full, recalibration, pose_steps[:, STEP_METHODS.index(HALF_STEP_METHOD)],
+        ))
         values = np.column_stack((control_values(*inputs), packet_readouts[:len(clock)]))
         groups, plotted, changes = quiet_rest_windows(
             folder, values, scored, pilot, streams, timeline, reference, packet_readouts,

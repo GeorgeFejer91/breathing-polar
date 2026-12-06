@@ -360,7 +360,7 @@ def summarize_external(results):
 def quiet_levels(reference, values):
     used = len(reference) // (4 * HZ) * (4 * HZ)
     belt = reference[:used].reshape(-1, 4 * HZ)
-    waves = values[:used].reshape(-1, 4 * HZ, len(MODES))
+    waves = values[:used].reshape(-1, 4 * HZ, values.shape[1])
     reference_range = np.ptp(np.quantile(belt, (0.05, 0.95), axis=1), axis=0)
     qualify = (reference_range <= PRIMARY) & (np.abs(np.median(belt, axis=1)) >= 0.15)
     error = np.mean(np.abs(waves - belt[:, :, None]), axis=1)

@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=polar-setup-v1';
+import {createQuietReplay} from './quiet-windows.js?v=pose-step-v1';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -80,12 +80,14 @@ export const CONTROL_CHANNELS = [
     color: '#a44128', shape: WINNER_STYLES[5][1]},
   {id: 'control_setup_consensus_direction', label: 'Multiple Polar setups · shared direction', method: 'control-setup-consensus-direction',
     color: '#15624c', shape: WINNER_STYLES[1][1]},
+  {id: 'control_pose_step_half', label: 'Detected sideways step · half correction', method: 'control-pose-step-half',
+    color: '#785016', shape: WINNER_STYLES[3][1]},
 ];
 const CONTROL_FORMAT = 'respyra-control-traces-v2';
-const CONTROL_VERSION = 'polar-setup-v1';
+const CONTROL_VERSION = 'pose-step-v1';
 const PACKET_MEANS = ['control_packet_mean_30ms', 'control_packet_mean_60ms', 'control_packet_mean_120ms'];
 const POSTURE_CORRECTIONS = ['control_posture_half', 'control_posture_full'];
-const SETUP_CORRECTIONS = ['control_setup_median_span', 'control_setup_consensus_direction'];
+const SETUP_CORRECTIONS = ['control_setup_median_span', 'control_setup_consensus_direction', 'control_pose_step_half'];
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REST_GAIN_PARENT = 'control_stage_normal_center';

@@ -10069,3 +10069,85 @@ two poses stayed the same. A separate generated take passed the pose check
 while reproducing only 60% of Vernier's high-to-low difference. Both held
 heights failed the height criterion despite zero drift. The integration
 tests also reject missing packets and unverified holds.
+
+### Correct height after a detected sideways step
+
+```powershell
+uv run analysis/benchmark_polar_pose_steps.py --dalia <PPG-DaLiA-folder>
+uv run analysis/export_control_replay.py
+```
+
+Keep the vibration-corrected H10 level and its fixed scale. Normalize
+sideways tilt by its 5th–95th percentile span from the two Polar gain
+setup breaths. Estimate the coupling from sideways motion to primary
+height with one-second means from the 180 s pre-task Polar rest, centering
+each 30 s group. Use ridge penalty 0.1 and limit the absolute coupling to
+3 height spans per sideways span. The fitted couplings were +0.447 and
+−0.078 in the two pilots. Use the same preceding ten-second rest as the
+level comparator to set a lateral anchor in each trial or rest block.
+
+At 10 Hz, compare two completed 0.8 s windows with a 0.3 s gap. Require
+their sideways median difference to exceed the selected threshold and the
+full sideways range of each window to be no more than 45% of that
+difference. Leave at least 1.6 s between updates. The verified variants
+also require the recorded height step to have the predicted sign and
+50–150% of the predicted height magnitude. After detection, subtract
+the estimated bias from the output using the most recent accepted side
+position relative to the marked rest. A constant accepted position holds
+the correction fixed. The next detected step or marked rest can update
+it. A packet gap cannot supply evidence of a shift. Compare three step
+thresholds, a continuous one-second trailing lateral correction, and
+half and quarter strengths at the middle confirmed threshold. All setup
+and tracking calculations use Polar alone.
+
+| Polar readout | Vernier r | PLV | One-second RMSE | Rise / fall gain | Peak / trough MAE | Later quiet MAE | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.7777 | 0.9328 | 0.441 | 0.991 / 1.006 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Continuous lateral correction | 0.6383 | 0.8959 | 0.411 | 0.602 / 0.607 | 0.389 / 0.367 | 0.563 | 0/65 |
+| Sideways step, 0.45 | 0.7111 | 0.8754 | 0.410 | 0.828 / 0.901 | 0.381 / 0.299 | 0.485 | 0/65 |
+| Sideways step, 0.90 | 0.7559 | 0.9017 | 0.401 | 0.928 / 0.995 | 0.372 / 0.282 | 0.485 | 0/65 |
+| Sideways step, 1.50 | 0.7530 | 0.9216 | 0.432 | 0.944 / 0.999 | 0.352 / 0.320 | 0.513 | 2/65 |
+| Confirmed step, 0.45 | 0.7563 | 0.9177 | 0.417 | 0.937 / 0.992 | 0.358 / 0.301 | 0.363 | 0/65 |
+| Confirmed step, 0.90 | 0.7808 | 0.9275 | 0.404 | 0.989 / 1.002 | 0.352 / 0.293 | 0.484 | 0/65 |
+| Confirmed step, 1.50 | 0.7790 | 0.9328 | 0.433 | 0.991 / 1.009 | 0.363 / 0.319 | 0.476 | 1/65 |
+| Confirmed step, 0.90, half correction | 0.7850 | 0.9320 | 0.415 | 0.989 / 1.000 | 0.353 / 0.307 | 0.350 | 1/65 |
+| Confirmed step, 0.90, quarter correction | 0.7824 | 0.9327 | 0.426 | 0.989 / 1.002 | 0.359 / 0.315 | 0.367 | 1/65 |
+
+Use the first 20 chronological trials for the development selection,
+which chose the unconfirmed 0.90 step. The half correction is an exploratory
+comparison among the reserved outcomes. Report the two pilot means with
+equal weight across 24 reserved trials on the same Vernier clock. All
+rows passed zero of 12 later low, quiet windows for both height and
+steadiness and zero of 24 trials for joint height and excursion tolerances.
+Across the 18 quiet windows in the leaderboard, the median level error
+was 0.474 for the original and 0.460 for the half correction.
+The [half correction replay](https://georgefejer91.github.io/breathing-polar/?plot=control&readout=control_packet_coupling&readout=control_pose_step_half&pilot=1&condition=deep_no_feedback&repeat=5#waveform-comparison)
+uses the original trial scale and displays the comparator and Vernier
+alongside the new estimate.
+
+The simulation imposes high and low four-second levels with 0.12-span
+adjustments. A sideways change of 1.20 spans produces a spurious 0.96-span
+height step. The full confirmed correction detects it after 0.7 s in the
+specified clean input, restores the held levels, and preserves both small
+voluntary adjustments. The half correction retains an error of 0.48
+spans during the altered posture. The confirmation protects against a
+sideways change with zero height bias. It cannot resolve the simulated
+case where a genuine 0.96-span change has the same sideways motion and
+predicted height increment. The full and half corrections remove all
+and half of that intended change. Both preserve an ordinary step along
+the primary axis in the absence of sideways evidence.
+
+For the [independent PPG-DaLiA archive](https://doi.org/10.24432/C53890), use the
+same packet model and native chest accelerometer and inductive belt on
+their common clock. Use seconds 5–35 of the initial seated period to set
+the Polar axis and the independent reference scale. Fit the lateral
+coupling on seconds 35–95 of that initial segment. Use seconds 5–15 of
+the later seated period as a surrogate marked rest and its seconds
+15–75 for scoring. All 15 people qualified. The unconfirmed thresholds
+0.45, 0.90 and 1.50 detected eight, one and zero changes. All confirmed
+thresholds detected zero changes. The fixed-axis and confirmed variants
+shared median signed r = 0.261 and rise and fall gains of 0.122 and 0.076.
+One steady belt window qualified at least 0.15 spans from setup. All
+step versions and the fixed projection passed that single window.
+The archive records ordinary seated movement and has no labels for
+deliberate sideways shifts during a breath hold.
