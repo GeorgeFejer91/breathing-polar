@@ -2772,6 +2772,8 @@ Reproduce with `uv run analysis/benchmark_polar_range_transfer.py`.
 
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_range_transfer.py) · [Original Polar timing and setup](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_stage_centers.py) · [Vernier calibration reconstruction](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/reconstruct_pilot_feedback.py)
 
+[Plot the fixed midpoint shift with Vernier](../../?readout=control_pose_step_midpoint#waveform-comparison) · [Find it on the standard leaderboard](../../#feedback-benchmark)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

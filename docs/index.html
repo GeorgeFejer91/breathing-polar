@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=vernier-all-leaders"></script>
+  <script type="module" src="replay/replay.js?v=pose-midpoint-v1"></script>
 </head>
 <body>
   <main>
@@ -604,6 +604,11 @@
       <p><strong>Technical calculation.</strong> At 10 Hz compare two completed 0.8 s buffers separated by 0.3 s. Require a sideways change of at least 0.90 setup spans and a simultaneous height change between half and one and a half times the predicted error. The coupling comes from earlier Polar rest. Across 24 reserved trials, signed Vernier correlation was 0.785 and phase locking was 0.932.</p>
       <p><strong>Sources.</strong> <a href="polar-tracking/control/#can-a-sideways-step-correct-a-height-error">Held-level and pace results</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_pose_steps.py">Benchmark code</a> · <a href="?plot=control&amp;readout=control_packet_coupling&amp;readout=control_pose_step_half&amp;pilot=1&amp;condition=deep_no_feedback&amp;repeat=5#waveform-comparison">Plot with Vernier</a></p>
       <p class="note"><a href="polar-tracking/control/#can-polar-learn-which-height-to-trust-from-another-wearer">Cross-wearer test of a learned Polar height selector</a> · <a href="polar-tracking/control/#can-polar-stay-close-to-vernier-without-inventing-motion">Limits of the measured Polar heights and steps</a> · <a href="polar-tracking/control/#can-polar-only-setup-improve-height-without-shrinking-breaths">Polar-only height calibration comparison</a></p>
+
+      <h4 id="control-pose-step-midpoint">Sideways step · fixed midpoint shift</h4>
+      <p><strong>Plain language.</strong> Uses the same H10 readings as the sideways half correction. Two completed Polar setup breaths set a fixed height shift. Every later rise, fall and hold keeps the same size and timing. Vernier scores the result.</p>
+      <p><strong>Technical calculation.</strong> On the 10 Hz Polar clock, take the midpoint of the 10th and 90th percentiles of the gain-adjusted readings over the final 20-second setup. Add 0.5 minus that midpoint to every later sideways half-correction output. Keep missing ticks blank and leave the output range open. On the 24 reserved trials, signed Vernier correlation was 0.785 and level RMSE was 0.337 setup spans.</p>
+      <p><strong>Sources.</strong> <a href="polar-tracking/control/#can-polar-only-setup-improve-height-without-shrinking-breaths">Calibration and held-level results</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_pose_step.py">Tracker and setup code</a> · <a href="?readout=control_pose_step_midpoint#waveform-comparison">Plot with Vernier</a></p>
 
       <h4 id="control-harmonic-guard">Paced waveform with a motion guard</h4>
       <p><strong>Plain language.</strong> Reduces the displayed movement when both Polar tilt signals become quiet. It uses the same setup and frozen harmonic fit.</p>

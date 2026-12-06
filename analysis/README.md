@@ -11811,6 +11811,23 @@ uv run analysis/polar_voluntary_tracker.py --pose-step-setup --osc-acc-address /
 uv run analysis/polar_control_display.py --source-id session-polar --csv .for-ai-local/session-display.csv
 ```
 
+For blocks comparing height calibration, use the same setup and capture
+both variants on every inferred tick. The extra trace adds the fixed
+Polar midpoint shift calculated from the completed gain setup.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --pose-midpoint-setup --osc-acc-address /H10_ACC --osc-acc-rate 100 --record-raw-osc --feedback-mapping polar_pose_step_midpoint --csv .for-ai-local/session-polar.csv
+uv run analysis/polar_control_display.py --mapping compressed --source-id session-polar --csv .for-ai-local/session-display.csv
+```
+
+In the matched original-height session, use the same `--pose-midpoint-setup`
+and select `--feedback-mapping polar_pose_step_half`. The two options emit
+and record both signals. The setup JSON saves the two setup percentiles
+and the shift. Synchronized export verifies the original sideways correction
+from the motion and rest logs, then verifies the fixed relation between both
+signals and the displayed selection. The display's compressed mode keeps
+responding when the raw signal moves beyond the inner display interval.
+
 Follow the [rest and gain setup](#try-the-live-gain-and-marked-rest-adjustment).
 The tracker fits the sideways coupling from the completed three-minute
 uncued Polar rest. Two normal-depth gain breaths set the sideways scale,

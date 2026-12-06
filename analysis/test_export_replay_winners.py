@@ -8,6 +8,7 @@ from export_control_replay import (
     COLUMNS,
     COUPLING_COLUMN,
     PACKET_MEAN_COLUMNS,
+    POSE_MIDPOINT_COLUMN,
     POSE_STEP_COLUMN,
     POSTURE_COLUMNS,
     RECALIBRATION_COLUMNS,
@@ -26,7 +27,9 @@ class WinnerReplayTest(unittest.TestCase):
         previous = read("winners-harmonic")
         scores = read("control-scores")
         normal_setup = [COLUMNS.index(name) for name in ("control_stage_normal_center", "control_hold_stable")]
-        rest_anchored = [COLUMNS.index(name) for name in (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS, *RECALIBRATION_COLUMNS, POSE_STEP_COLUMN)]
+        rest_anchored = [COLUMNS.index(name) for name in (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS, *RECALIBRATION_COLUMNS, POSE_STEP_COLUMN, POSE_MIDPOINT_COLUMN)]
+        parent, centered = map(COLUMNS.index, (POSE_STEP_COLUMN, POSE_MIDPOINT_COLUMN))
+        shifts = {1: -0.1023472186568126, 2: -0.27618742120242623}
         coupling_unavailable = {(t["pilot"], t["condition"], t["repeat"])
                                 for t in read("rest-gain")["trials"] if t["recent_rest"] is None}
         setup_trials = []
@@ -54,6 +57,7 @@ class WinnerReplayTest(unittest.TestCase):
                 if (pilot, trial["condition"], trial["repeat"]) in coupling_unavailable:
                     expected_mask[:, rest_anchored] = False
                 np.testing.assert_array_equal(finite, expected_mask)
+                np.testing.assert_allclose(values[:, centered], values[:, parent] + shifts[pilot], atol=1e-6)
                 usable = values[np.isfinite(values[:, 0])]
                 for standard, high in pairs:
                     np.testing.assert_allclose(usable[:, high] - 0.5, (usable[:, standard] - 0.5) * 1.75, atol=2e-6)

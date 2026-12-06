@@ -12,8 +12,11 @@ from unittest.mock import Mock, patch
 import numpy as np
 from polar_packet_readout import Packet
 from polar_pose_step import (
+    POSE_MIDPOINT_LEVEL,
+    POSE_MIDPOINT_MODE,
     POSE_STEP_LEVEL,
     POSE_STEP_MODE,
+    POSE_STEP_MODES,
     POSE_STEP_SIDE,
     ConfirmedPoseStep,
 )
@@ -23,6 +26,7 @@ from polar_repeat_live import (
     MATCHED_LEVELS,
     NORMAL_LEVELS,
     PAUSE_LEVELS,
+    POSE_MIDPOINT_LEVELS,
     POSE_STEP_LEVELS,
     POSTURE_CORRECTION_LEVELS,
     REST_GAIN_LEVELS,
@@ -115,6 +119,7 @@ class RepeatLiveTests(unittest.TestCase):
             ("--posture-correction-setup", "posture_correction", POSTURE_CORRECTION_LEVELS, 3, "polar_posture_half"),
             ("--posture-correction-setup", "posture_correction", POSTURE_CORRECTION_LEVELS, 4, "polar_posture_full"),
             ("--pose-step-setup", POSE_STEP_MODE, POSE_STEP_LEVELS, 3, POSE_STEP_LEVEL),
+            ("--pose-midpoint-setup", POSE_MIDPOINT_MODE, POSE_MIDPOINT_LEVELS, 5, POSE_MIDPOINT_LEVEL),
         )
         for flag, mode, labels, chosen, request in cases:
             with self.subTest(mode=mode, mapping=request), tempfile.TemporaryDirectory() as folder:
@@ -134,7 +139,7 @@ class RepeatLiveTests(unittest.TestCase):
                     ]
                 )
                 feed = SimulatedMini({})
-                feed.add_vibration = mode in ("vibration", "posture_correction", POSE_STEP_MODE)
+                feed.add_vibration = mode in ("vibration", "posture_correction", *POSE_STEP_MODES)
                 primary, peer = Mock(), Mock()
 
                 def setup(inlet, source, clock, windows, cues, **options):
@@ -187,8 +192,8 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertGreater(details["parameters"]["pause_gain"], 0)
                     self.assertEqual(len(details["parameters"]["pause_coefficients"]), 10)
                     self.assertEqual(details["midpoint_rules"][labels[0]], details["midpoint_rules"][labels[1]])
-                normal_modes = (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS, VIBRATION_LEVELS, POSTURE_CORRECTION_LEVELS, POSE_STEP_LEVELS)
-                recenter = mode in ("rest_gain", "vibration", "posture_correction", POSE_STEP_MODE)
+                normal_modes = (NORMAL_LEVELS, HOLD_STABLE_LEVELS, REST_GAIN_LEVELS, VIBRATION_LEVELS, POSTURE_CORRECTION_LEVELS, POSE_STEP_LEVELS, POSE_MIDPOINT_LEVELS)
+                recenter = mode in ("rest_gain", "vibration", "posture_correction", *POSE_STEP_MODES)
                 new_pair = labels in normal_modes and chosen > 0
                 if labels in normal_modes:
                     self.assertEqual(w["normal_paced_setup"] == w["paced_setup"], not new_pair)
@@ -212,7 +217,7 @@ class RepeatLiveTests(unittest.TestCase):
                     self.assertEqual(adjust["gain_setup"], w["gain_setup"])
                     self.assertGreater(adjust["gain"], 0)
                     actions = (args.csv.parent / details["rest_actions"]).read_text()
-                    if mode == POSE_STEP_MODE:
+                    if mode in POSE_STEP_MODES:
                         self.assertEqual(json.loads(actions)["event"], "pose_tracking_started")
                     else:
                         self.assertEqual(actions, "")
@@ -253,10 +258,14 @@ class RepeatLiveTests(unittest.TestCase):
                         self.assertEqual(details["posture_correction"]["model"], "emowear-back-reference-v1")
                         np.testing.assert_allclose(waves[:, 3], (waves[:, 2] + waves[:, 4]) / 2, atol=1e-12)
                         self.assertTrue(np.any(abs(waves[:, 4] - waves[:, 2]) > 1e-5))
-                    if mode == POSE_STEP_MODE:
+                    if mode in POSE_STEP_MODES:
                         self.assertEqual(w[details["pose_step"]["training_window"]], w["uncued_rest"])
                         self.assertEqual(len(details["pose_step"]["side_axis"]), 3)
                         np.testing.assert_array_equal(waves[:, 3], waves[:, 2])
+                    if mode == POSE_MIDPOINT_MODE:
+                        midpoint = details["pose_midpoint"]
+                        self.assertAlmostEqual(midpoint["shift"], 0.5 - np.mean(midpoint["p10_p90"]))
+                        np.testing.assert_array_equal(waves[:, 5], waves[:, 3] + midpoint["shift"])
 
     def test_sideways_audit_channel_cannot_drive_the_display(self):
         argv = ["--pose-step-setup", "--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "100"]

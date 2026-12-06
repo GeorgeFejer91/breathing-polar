@@ -164,7 +164,7 @@ function vernierPreviewOrder(data, winners) {
 export async function loadFeedbackAgreement(winnerCatalog, onRankChange, showVernierLeaders) {
   try {
     const [response, winners] = await Promise.all([
-      fetch(new URL('pilot-feedback-agreement.json?v=reserved-replay', import.meta.url)), winnerCatalog,
+      fetch(new URL('pilot-feedback-agreement.json?v=pose-midpoint-v1', import.meta.url)), winnerCatalog,
     ]);
     if (!response.ok) throw new Error('Scores unavailable');
     const data = await response.json();

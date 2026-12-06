@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=pose-step-v1';
+import {createQuietReplay} from './quiet-windows.js?v=pose-midpoint-v1';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -82,12 +82,14 @@ export const CONTROL_CHANNELS = [
     color: '#15624c', shape: WINNER_STYLES[1][1]},
   {id: 'control_pose_step_half', label: 'Detected sideways step · half correction', method: 'control-pose-step-half',
     color: '#785016', shape: WINNER_STYLES[3][1]},
+  {id: 'control_pose_step_midpoint', label: 'Sideways step · fixed midpoint shift', method: 'control-pose-step-midpoint',
+    color: '#584a88', shape: 'M6 0L12 6L6 12L0 6Z M6 2.8L2.8 6L6 9.2L9.2 6Z'},
 ];
 const CONTROL_FORMAT = 'respyra-control-traces-v2';
-const CONTROL_VERSION = 'pose-step-v1';
+const CONTROL_VERSION = 'pose-midpoint-v1';
 const PACKET_MEANS = ['control_packet_mean_30ms', 'control_packet_mean_60ms', 'control_packet_mean_120ms'];
 const POSTURE_CORRECTIONS = ['control_posture_half', 'control_posture_full'];
-const SETUP_CORRECTIONS = ['control_setup_median_span', 'control_setup_consensus_direction', 'control_pose_step_half'];
+const SETUP_CORRECTIONS = ['control_setup_median_span', 'control_setup_consensus_direction', 'control_pose_step_half', 'control_pose_step_midpoint'];
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REST_GAIN_PARENT = 'control_stage_normal_center';

@@ -148,7 +148,7 @@ gain metadata, run `uv run analysis/export_reserved_leaderboard.py`. The
 default group uses repetitions 5 and 6 for each pilot and condition,
 the [paced study's shared sample windows](../docs/polar-tracking/correlation/index.md),
 and the existing six measures. Score the 16 catalog trackers, the three
-harmonic variants, all 27 fixed-scale estimates, and Vernier on the same
+harmonic variants, all 28 fixed-scale estimates, and Vernier on the same
 samples. Verify correlations before gain against the published reports.
 If gain flattens a waveform, publish its valid count with null aggregate
 metrics and joint rank. The same command exports

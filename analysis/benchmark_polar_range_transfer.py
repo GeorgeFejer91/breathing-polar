@@ -24,6 +24,7 @@ from benchmark_quiet_levels import PRIMARY
 from benchmark_quiet_packet_band import quantile_width
 from benchmark_rotor_axis_setup import ADJUSTED_HOLDS_S, FULL_HOLDS_S, PROFILE_S
 from benchmark_volitional_feedback import belt_extrema
+from polar_pose_step import pose_midpoint_setup
 from polar_stage_centers import components
 from reconstruct_pilot_feedback import (
     CALIBRATION_SECONDS,
@@ -121,8 +122,7 @@ def polar_setup(timeline, parent, tracker, settings, begin, end):
     range_level = first_rest + gain * (raw - first_rest)
     normal = timeline.windows[settings["gain_setup_trial"] - 1]
     normal_ticks = interval(clock, normal[-2], normal[-2] + 20)
-    normal_level = first_rest + gain * (parent[normal_ticks] - first_rest)
-    normal_anchors = np.quantile(normal_level, (0.10, 0.90))
+    normal_anchors = pose_midpoint_setup(parent[normal_ticks], first_rest, gain)["p10_p90"]
     midpoint = float(np.mean(normal_anchors))
     starts = np.linspace(begin, end - CALIBRATION_SECONDS, len(THREE))
     windows = [

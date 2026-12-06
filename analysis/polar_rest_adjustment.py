@@ -3,12 +3,12 @@
 from copy import deepcopy
 
 import numpy as np
-from polar_pose_step import POSE_STEP_MODE
+from polar_pose_step import POSE_STEP_MODES
 from polar_posture_correction import POSTURE_MODE
 from polar_repeat_setup import HZ
 
 REST_GAIN_LEVELS = ("polar_stage_normal_center", "polar_rest_gain")
-REST_GAIN_MODES = ("rest_gain", "vibration", POSTURE_MODE, POSE_STEP_MODE)
+REST_GAIN_MODES = ("rest_gain", "vibration", POSTURE_MODE, *POSE_STEP_MODES)
 REST_GAIN_EPOCH = "polar_rest_gain_epoch"
 REST_SECONDS = 10
 QUANTILES = (0.1, 0.3, 0.5, 0.7, 0.9)

@@ -27,6 +27,7 @@ from benchmark_volitional_gravity import calibrate, corrected_inputs
 from benchmark_volitional_posture import posture_bank
 from benchmark_volitional_smoothing import FAST_CORRECTED, smoothing_candidates
 from export_replay_winners import REPEATS, trial_rows, write_json
+from polar_pose_step import POSE_MIDPOINT_COLUMN, pose_midpoint_setup
 from polar_repeat_setup import MATCHED_TIMING
 from polar_setup_tempo import normal_center_shift
 from polar_stage_centers import (
@@ -65,7 +66,7 @@ COLUMNS = (
     "control_projection_matched", *MOTION_COLUMNS, "control_repeated_axis",
     "control_stage_range", "control_stage_cue", "control_stage_pause", "control_stage_normal_center",
     "control_hold_stable", COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS,
-    *RECALIBRATION_COLUMNS, POSE_STEP_COLUMN,
+    *RECALIBRATION_COLUMNS, POSE_STEP_COLUMN, POSE_MIDPOINT_COLUMN,
 )
 RECIPES = [(0.12, None, 0.03, gain, "fixed") for gain in (0.8, 1.4)]
 GRAVITY_RECIPE = FIXED_CENTER_RECIPES[1]
@@ -370,8 +371,12 @@ def build(data, replay):
         np.testing.assert_allclose(
             pose_steps[:, 0], coupling, atol=1e-12, rtol=0, equal_nan=True,
         )
+        gain_start = timeline.windows[settings["gain_setup_trial"] - 1][-2]
+        gain_ticks = (timeline.clock >= gain_start) & (timeline.clock < gain_start + 20)
+        midpoint = pose_midpoint_setup(parent[gain_ticks], settings["first_rest"], settings["gain"])
+        half_step = pose_steps[:, STEP_METHODS.index(HALF_STEP_METHOD)]
         packet_readouts = np.column_stack((
-            coupling, means, half, full, recalibration, pose_steps[:, STEP_METHODS.index(HALF_STEP_METHOD)],
+            coupling, means, half, full, recalibration, half_step, half_step + midpoint["shift"],
         ))
         values = np.column_stack((control_values(*inputs), packet_readouts[:len(clock)]))
         groups, plotted, changes = quiet_rest_windows(

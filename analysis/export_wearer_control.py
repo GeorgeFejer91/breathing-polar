@@ -22,7 +22,7 @@ from polar_paired_readout import (
     PAIRED_ROLES,
     paired_packet_logs,
 )
-from polar_pose_step import POSE_STEP_MODE, POSE_STEP_SIDE
+from polar_pose_step import POSE_MIDPOINT_MODE, POSE_STEP_MODES, POSE_STEP_SIDE
 from polar_posture_correction import (
     POSTURE_MODE,
     POSTURE_MODEL,
@@ -258,16 +258,28 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
         raise ValueError(
             "Polar comparison disagrees with the active mapping or its dropout mask"
         )
-    if mode in ("vibration", POSTURE_MODE, POSE_STEP_MODE) and np.any(
+    if mode in ("vibration", POSTURE_MODE, *POSE_STEP_MODES) and np.any(
         np.isfinite(peer[:, 2]) & ~np.isfinite(peer[:, 1])
     ):
         raise ValueError(
             "Vibration feedback requires a current, armed rest-gain estimate"
         )
-    if mode == POSE_STEP_MODE and not np.array_equal(
+    if mode in POSE_STEP_MODES and not np.array_equal(
         np.isfinite(peer[:, 3]), np.isfinite(peer[:, 2])
     ):
         raise ValueError("Sideways-step feedback must share vibration readout coverage")
+    if mode == POSE_MIDPOINT_MODE:
+        midpoint = setup.get("pose_midpoint", {})
+        edges = np.asarray(midpoint.get("p10_p90") if isinstance(midpoint, dict) else None, dtype=float)
+        shift = midpoint.get("shift") if isinstance(midpoint, dict) else None
+        if (
+            edges.shape != (2,)
+            or not np.isfinite(edges).all()
+            or edges[0] >= edges[1]
+            or shift != 0.5 - edges.mean()
+            or not np.array_equal(peer[:, 3] + shift, peer[:, 5], equal_nan=True)
+        ):
+            raise ValueError("Midpoint-shifted feedback disagrees with its fixed Polar offset")
     if mode == POSTURE_MODE:
         calibration = setup.get("posture_correction")
         if (
@@ -527,7 +539,7 @@ def export_xdf(
                 polar_clock,
                 polar_time,
                 tolerance,
-                pose=peer[:, 2:5] if mode == POSE_STEP_MODE else None,
+                pose=peer[:, 2:5] if mode in POSE_STEP_MODES else None,
             )
             comparison.update(rest_report)
             # Zero marks a disarmed interval; each later successful recenter

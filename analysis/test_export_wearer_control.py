@@ -11,9 +11,12 @@ import numpy as np
 from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
 from polar_pose_step import (
+    POSE_MIDPOINT_LEVEL,
+    POSE_MIDPOINT_MODE,
     POSE_STEP_LEVEL,
     POSE_STEP_MODE,
     POSE_STEP_MODEL,
+    POSE_STEP_MODES,
     POSE_STEP_SIDE,
     ConfirmedPoseStep,
 )
@@ -202,7 +205,7 @@ class WearerExportTest(unittest.TestCase):
                         "rest": recent,
                     },
                 ]
-                if mode == POSE_STEP_MODE:
+                if mode in POSE_STEP_MODES:
                     actions[-1]["sideways_median"] = 0.0
                     actions.insert(0, {
                         "event": "pose_tracking_started",
@@ -223,7 +226,7 @@ class WearerExportTest(unittest.TestCase):
                 )
                 if source_fault == "short dropout":
                     estimates[10, 2] = np.nan
-            if mode in ("vibration", POSTURE_MODE, POSE_STEP_MODE):
+            if mode in ("vibration", POSTURE_MODE, *POSE_STEP_MODES):
                 vibration = corrected + 0.04
                 vibration[10] = np.nan
                 estimates = np.column_stack((estimates, vibration))
@@ -231,7 +234,7 @@ class WearerExportTest(unittest.TestCase):
                 estimates = np.column_stack((estimates, vibration - 0.03, vibration - 0.06))
                 if source_fault == "posture half mismatch":
                     estimates[12, 3] -= 0.02
-            if mode == POSE_STEP_MODE:
+            if mode in POSE_STEP_MODES:
                 side = np.where(np.arange(len(polar)) >= end + 10, 1.2, 0.0)
                 vibration[end:] = 0.2 + 0.8 * side[end:]
                 vibration[-1] = np.nan
@@ -244,6 +247,10 @@ class WearerExportTest(unittest.TestCase):
                 estimates = np.column_stack((baseline, corrected, vibration, stepped, side))
                 if source_fault == "incorrect pose check":
                     estimates[-4, 3] -= 0.02
+                if mode == POSE_MIDPOINT_MODE:
+                    estimates = np.column_stack((estimates, estimates[:, 3] - 0.25))
+                    if source_fault == "midpoint mismatch":
+                        estimates[-4, 5] += 0.02
             polar = estimates[:, labels.index(feedback)].copy()
             comparison = xdf_stream(
                 4,
@@ -278,7 +285,7 @@ class WearerExportTest(unittest.TestCase):
                     "weights": list(REPLAY_CHEST_WEIGHTS),
                     "smoothing_s": SMOOTH_S,
                 }
-            if mode == POSE_STEP_MODE:
+            if mode in POSE_STEP_MODES:
                 setup[f"{mode}_check"]["pose_step"] = {
                     "model": POSE_STEP_MODEL,
                     "training_window": "uncued_rest",
@@ -287,6 +294,8 @@ class WearerExportTest(unittest.TestCase):
                     "coupling": 0.8,
                     "first_rest_side": 0.0,
                 }
+            if mode == POSE_MIDPOINT_MODE:
+                setup[f"{mode}_check"]["pose_midpoint"] = {"p10_p90": [0.5, 1.0], "shift": -0.25}
             if mode in ("projection_matched", "stage_centers", "pause_augmented", "normal_midpoint", "hold_stable"):
                 setup[f"{mode}_check"]["comparison_channels"] = list(labels)
             if mode == "normal_midpoint":
@@ -629,6 +638,25 @@ class WearerExportTest(unittest.TestCase):
             self.export()
         self.make_recording(feedback=POSE_STEP_LEVEL, mode=POSE_STEP_MODE, record_from=4)
         with self.assertRaisesRegex(ValueError, "first sideways-step inference tick"):
+            self.export()
+
+    def test_midpoint_export_and_score_preserve_both_same_tick_readouts(self):
+        self.make_recording(feedback=POSE_MIDPOINT_LEVEL, mode=POSE_MIDPOINT_MODE)
+        result = self.export()[f"{POSE_MIDPOINT_MODE}_comparison"]
+        samples = load_samples(self.samples)
+        self.assertEqual(result["feedback_mapping"], POSE_MIDPOINT_LEVEL)
+        np.testing.assert_array_equal(samples[POSE_MIDPOINT_LEVEL][:, 1], samples["polar"][:, 1])
+        np.testing.assert_array_equal(samples[POSE_STEP_LEVEL][:, 1] - 0.25, samples[POSE_MIDPOINT_LEVEL][:, 1])
+        blocks = [{"name": "hold", "condition": "synthetic", "start_s": 20, "end_s": 21}]
+        report = score(samples, blocks, settle=0, max_age=0.25, min_excursion=0.1)
+        self.assertIn(POSE_MIDPOINT_LEVEL, report["blocks"][0]["waveforms"])
+        self.assertIn(POSE_STEP_LEVEL, report["blocks"][0]["waveforms"])
+
+    def test_midpoint_export_rejects_an_offset_that_changes_during_tracking(self):
+        self.make_recording(
+            feedback=POSE_MIDPOINT_LEVEL, mode=POSE_MIDPOINT_MODE, source_fault="midpoint mismatch"
+        )
+        with self.assertRaisesRegex(ValueError, "disagrees with its fixed Polar offset"):
             self.export()
 
     def test_sideways_step_export_checks_the_logged_sideways_rest_anchor(self):

@@ -7,8 +7,12 @@ import numpy as np
 from polar_repeat_setup import HZ, unit
 
 POSE_STEP_MODE = "pose_step"
+POSE_MIDPOINT_MODE = "pose_step_midpoint"
+POSE_STEP_MODES = (POSE_STEP_MODE, POSE_MIDPOINT_MODE)
 POSE_STEP_LEVEL = "polar_pose_step_half"
 POSE_STEP_SIDE = "polar_pose_step_sideways"
+POSE_MIDPOINT_LEVEL = "polar_pose_step_midpoint"
+POSE_MIDPOINT_COLUMN = "control_pose_step_midpoint"
 POSE_STEP_MODEL = "confirmed-sideways-half-v1"
 WINDOW = 8
 TRANSITION = 3
@@ -18,6 +22,21 @@ PATH_NOISE_FLOOR = 0.06
 HALF_STEP_THRESHOLD = 0.90
 MAX_TICK_GAP_S = 1.5 / HZ
 TIME_TOLERANCE_S = 1e-8
+
+
+def pose_midpoint_setup(parent, first_rest, gain):
+    """Freeze a height-only shift from the completed two-breath Polar gain setup."""
+    data = np.asarray(parent, dtype=float)
+    if (
+        data.shape != (20 * HZ,)
+        or not np.isfinite(data).all()
+        or not np.isfinite([first_rest, gain]).all()
+        or gain <= 0
+    ):
+        raise ValueError("Expected complete Polar midpoint setup and positive gain")
+    values = first_rest + gain * (data - first_rest)
+    edges = np.quantile(values, (0.10, 0.90))
+    return {"p10_p90": edges.tolist(), "shift": float(0.5 - edges.mean())}
 
 
 def fit_sideways_coupling(height, side):

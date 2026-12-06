@@ -21,6 +21,7 @@ from benchmark_polar_inverse_path import METHODS as INVERSE_METHODS
 from benchmark_polar_inverse_path import build_levels
 from benchmark_quiet_levels import PRIMARY
 from benchmark_volitional_feedback import OUTCOMES, vernier_scores
+from polar_pose_step import POSE_MIDPOINT_COLUMN
 from reconstruct_pilot_feedback import ROOT
 from scipy.optimize import linprog, nnls
 from score_wearer_control import PACE_TURN_TOLERANCE_S
@@ -92,7 +93,9 @@ def closest_height_weights(bank, reference, *, full_range=False):
 
 def load_bank(data, replay, trials, *, full_native=False, observe_setup=None):
     release = json.loads((replay / "pilot-winners-control.json").read_bytes())
-    columns = release["columns"]
+    # Keep the original measured-height bank when reproducing the mix studies.
+    # A translated copy of an existing trace changes its attainable height envelope.
+    columns = [name for name in release["columns"] if name != POSE_MIDPOINT_COLUMN]
     estimates, methods = released_estimates(replay, trials, control_projection=release)
     if methods[: len(columns)] != columns:
         raise ValueError("The published fixed-scale readouts are out of order")
@@ -199,7 +202,7 @@ def mix(bank, weights):
 
 def quiet_banks(replay, columns, native):
     asset = json.loads((replay / "pilot-quiet-windows.json").read_bytes())
-    if asset["columns"] != columns:
+    if asset["columns"][: len(columns)] != columns:
         raise ValueError("Published quiet-bank column order changed")
     rests = [{r["name"]: r for r in rest} for _, rest in native]
     for window in asset["windows"]:
@@ -207,7 +210,7 @@ def quiet_banks(replay, columns, native):
             continue
         pilot = window["pilot"]
         rest = rests[pilot - 1][str(window["after"])]
-        values = np.asarray(window["polar"], dtype=float).T
+        values = np.asarray(window["polar"][: len(columns)], dtype=float).T
         y = np.asarray(window["vernier"], dtype=float)
         t = window["start_s"] + np.array(window["t"])
         begin = int(np.argmin(abs(rest["time"] - t[0])))

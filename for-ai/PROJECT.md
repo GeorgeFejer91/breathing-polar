@@ -95,7 +95,7 @@ paced Polar-only setup. Keep the paired calibration as an offline comparison.
   versus 0.938 for Vernier. Guarded target correlation across all 70
   post-setup trials was 0.887. Removing the paced cycle left a guarded
   Polar–Vernier correlation of 0.077 on the reserved repetitions.
-- [x] Rank all 46 plotted Polar candidates in the standard replay and
+- [x] Rank all 47 plotted Polar candidates in the standard replay and
   leaderboard using signed Vernier correlation before gain on the same
   24 reserved trials. Use these measured scores for marker order across
   table sorts, trial scopes and gain settings. Show undefined
@@ -231,6 +231,10 @@ Preserve usable display headroom separately from the signal representation.
   permitted strict hindsight turn fits in 1/12 and 12/12 trials by pilot.
   Every causal variant still passed zero low quiet windows. Test held
   height under posture and independent airflow in the wearer comparison.
+  The fixed shift is selectable in All and in the wearer recorder. The
+  midpoint recorder emits both sideways readouts together and the XDF
+  exporter verifies their fixed relation. Run the preflight with the
+  physical sensors before using either selection for scored blocks.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

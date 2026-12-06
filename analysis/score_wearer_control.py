@@ -16,7 +16,7 @@ import numpy as np
 from polar_box_cues import BOX_PHASE_S, BOX_PHASES
 from polar_packet_readout import UNCORRECTED_SENSOR_SOURCE
 from polar_paired_readout import ROTOR_COMPARISON_SOURCES
-from polar_pose_step import POSE_STEP_MODE, POSE_STEP_SIDE
+from polar_pose_step import POSE_MIDPOINT_MODE, POSE_STEP_MODES, POSE_STEP_SIDE
 from polar_posture_correction import POSTURE_MODE, check_posture_levels
 from polar_rest_adjustment import REST_GAIN_EPOCH, REST_GAIN_MODES
 from polar_voluntary_tracker import COMPARISON_MODES, PACKET_MODES
@@ -1018,7 +1018,7 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             raise ValueError(
                 "Rest-gain calibration revisions disagree with paired output coverage"
             )
-        if mode in ("vibration", POSTURE_MODE, POSE_STEP_MODE) and np.any(
+        if mode in ("vibration", POSTURE_MODE, *POSE_STEP_MODES) and np.any(
             np.isfinite(samples[comparisons[2]][:, 1]) & ~np.isfinite(adjusted)
         ):
             raise ValueError(
@@ -1026,10 +1026,17 @@ def score(samples, blocks, *, settle, max_age, min_excursion):
             )
         if mode == POSTURE_MODE:
             check_posture_levels(*(samples[name][:, 1] for name in comparisons[2:]))
-        if mode == POSE_STEP_MODE and not np.array_equal(
+        if mode in POSE_STEP_MODES and not np.array_equal(
             np.isfinite(samples[comparisons[2]][:, 1]), np.isfinite(samples[comparisons[3]][:, 1])
         ):
             raise ValueError("Sideways-step feedback must share vibration readout coverage")
+        if mode == POSE_MIDPOINT_MODE:
+            base, centered = (samples[name][:, 1] for name in comparisons[3:])
+            finite = np.isfinite(base)
+            if not np.array_equal(finite, np.isfinite(centered)) or (
+                finite.any() and np.ptp(centered[finite] - base[finite]) > FLOAT_TOLERANCE
+            ):
+                raise ValueError("Midpoint-shifted feedback must retain its fixed offset")
     elif epochs is not None:
         raise ValueError(
             "Unexpected rest-gain calibration revisions without the paired readouts"
