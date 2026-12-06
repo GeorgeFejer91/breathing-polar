@@ -5871,6 +5871,22 @@ Vernier height check after the wearer returns to the setup posture.
 
 [Reproduce the steady-height check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-steady-height-in-recurring-and-unfamiliar-postures)
 
+### Does Polar return to the same height after a lean?
+
+The wearer makes separate four-second holds high and low, breathes while
+shifting position, then repeats both holds after returning to the starting
+posture. An independent angle sensor verifies the shift and return.
+Airflow verifies the four holds. Vernier measures their height while the
+Polar calibration stays fixed.
+
+In a generated recording, the scorer verified a **4°** lean and measured
+a **0.18-span** error on return even though the high-to-low separation
+was preserved. It also checks the actual screen, where clipping can
+reduce how much of that separation the wearer can see. The test is ready
+for a synchronized wearer recording.
+
+[Operator markers and scoring procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-holds-after-returning-to-the-starting-posture)
+
 ### Can a fixed sternum sensor follow breathing during speech?
 
 **Plain language.** A separate recording lets us compare an upper-sternum

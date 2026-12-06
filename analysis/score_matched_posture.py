@@ -2,24 +2,28 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy==2.4.2", "scipy==1.17.0", "pyxdf==1.17.5"]
 # ///
-"""Score matched depth, posture and combined attempts from one wearer recording."""
+"""Score matched movements and returns to the starting posture in a wearer recording."""
 
 import argparse
 import csv
 import json
 from collections import defaultdict
 from dataclasses import asdict, dataclass, fields
-from itertools import combinations
+from itertools import combinations, pairwise
 from pathlib import Path
 
 import numpy as np
 from polar_rest_adjustment import REST_GAIN_EPOCH
 from score_wearer_control import (
+    COMPARISON_SOURCES,
     FLOAT_TOLERANCE,
+    SIGNED_HOLD_S,
     SOURCES,
     continuous_output,
     interval,
     load_samples,
+    observed_at,
+    plateau_reading,
     reference_complete,
 )
 from wearer_control_identity import sha256_file, verify_scoring_recording
@@ -29,6 +33,8 @@ ENDPOINT_S = 0.5
 QUIET_STEP_MAX = 0.05
 QUIET_PEAK_MAX = 0.10
 VERNIER_MATCH_TOLERANCE = 0.05
+RETURN_CONDITION = "posture-return"
+RETURN_HOLDS = ("high-before", "low-before", "high-after", "low-after")
 
 
 @dataclass(frozen=True)
@@ -140,6 +146,171 @@ def calibration_revision(samples, start, end):
     if first < 0 or first != last or epochs[first, 1] <= 0:
         return 0
     return int(epochs[first, 1])
+
+
+def steady_output(samples, bounds, clock, reference, max_age):
+    start, end = bounds
+    left, right = np.searchsorted(samples[:, 0], bounds)
+    observed = observed_at(samples, clock, max_age)
+    covered = continuous_output(samples, start, end, max_age, include_end=False)
+    result = plateau_reading(observed, covered and np.isfinite(observed).all())
+    result["clipped_frames"] = int(samples[left:right, 2].sum())
+    result.update(height_mae=None, steady_and_close=False)
+    if result["complete"]:
+        entry = np.searchsorted(samples[:, 0], start, side="right") - 1
+        width = float(np.ptp(np.quantile(samples[entry:right, 1], (0.05, 0.95))))
+        error = float(np.mean(abs(observed - reference)))
+        result.update(
+            motion_range=width,
+            height_mae=error,
+            steady_and_close=max(width, error) <= QUIET_PEAK_MAX + FLOAT_TOLERANCE,
+        )
+    return result
+
+
+def score_posture_return(samples, block, posture, limits):
+    """Compare separate reviewed four-second holds around one confirmed reposition."""
+    holds = {}
+    report = {"block": block["name"], "holds": holds, "outputs": {}}
+    vernier = samples["vernier"]
+    block_bounds = (block["start_s"], block["end_s"])
+    names = (*SOURCES[1:], *(name for name in COMPARISON_SOURCES if name in samples))
+    reviewed = defaultdict(list)
+    for event in block.get("events", []):
+        if event["kind"] == "hold":
+            reviewed[event["label"]].append(event)
+    rejected = {
+        event["label"]
+        for event in block.get("rejected_opportunities", [])
+        if event["kind"] == "hold"
+    }
+    for label in RETURN_HOLDS:
+        events = reviewed[label]
+        if len(events) != 1:
+            status = (
+                "review_rejected"
+                if not events and label in rejected
+                else "missing_or_ambiguous"
+            )
+            holds[label] = {"status": status}
+            continue
+        event = events[0]
+        (start, finish), _ = interval(event, vernier[:, 0], block_bounds)
+        end = start + SIGNED_HOLD_S
+        hold = holds[label] = {"start_s": start, "end_s": end}
+        if event.get("airflow_verified") is not True:
+            hold["status"] = "airflow_unverified"
+            continue
+        if finish < end - FLOAT_TOLERANCE:
+            hold["status"] = "shorter_than_four_seconds"
+            continue
+        left, right = np.searchsorted(vernier[:, 0], (start, end))
+        clock, levels = vernier[left:right, :2].T
+        ref = plateau_reading(levels, reference_complete(clock, levels, start, end))
+        hold["vernier"] = ref
+        if (
+            not ref["complete"]
+            or ref["motion_range"] > QUIET_PEAK_MAX + FLOAT_TOLERANCE
+        ):
+            hold["status"] = "vernier_not_steady_or_missing"
+            continue
+        hold["status"] = "eligible"
+        hold["outputs"] = {
+            name: steady_output(
+                samples[name], (start, end), clock, levels, limits.max_output_age_s
+            )
+            for name in names
+        }
+
+    if any(hold["status"] != "eligible" for hold in holds.values()):
+        return {**report, "reference_status": "holds_incomplete"}
+    before = sorted(
+        (holds[label] for label in RETURN_HOLDS[:2]), key=lambda h: h["start_s"]
+    )
+    after = sorted(
+        (holds[label] for label in RETURN_HOLDS[2:]), key=lambda h: h["start_s"]
+    )
+    ordered = before + after
+    if any(a["end_s"] > b["start_s"] + FLOAT_TOLERANCE for a, b in pairwise(ordered)):
+        return {**report, "reference_status": "holds_out_of_order_or_overlap"}
+    start, end = ordered[0]["start_s"], ordered[-1]["end_s"]
+    if calibration_revision(samples, start, end) == 0:
+        return {**report, "reference_status": "calibration_changed"}
+    angles = select(posture, start, end)
+    if (
+        not len(angles)
+        or not np.isfinite(angles).all()
+        or np.max(np.diff(np.r_[start, angles[:, 0], end]))
+        > limits.max_posture_gap_s + FLOAT_TOLERANCE
+    ):
+        return {**report, "reference_status": "posture_coverage_missing"}
+    windows = [
+        np.searchsorted(angles[:, 0], (hold["start_s"], hold["end_s"]))
+        for hold in ordered
+    ]
+    if any(right - left < 2 for left, right in windows):
+        return {**report, "reference_status": "posture_coverage_missing"}
+    first, stop = windows[0]
+    baseline = np.median(angles[first:stop, 1:], axis=0)
+    for hold, (left, right) in zip(ordered, windows, strict=True):
+        angles_in_hold = angles[left:right, 1:]
+        hold["peak_posture_from_start_deg"] = float(
+            np.max(np.linalg.norm(angles_in_hold - baseline, axis=1))
+        )
+    if any(
+        h["peak_posture_from_start_deg"] > limits.stable_posture_deg + FLOAT_TOLERANCE
+        for h in ordered
+    ):
+        return {**report, "reference_status": "posture_not_restored"}
+
+    movement = select(angles, before[-1]["end_s"], after[0]["start_s"])
+    distances = np.linalg.norm(movement[:, 1:] - baseline, axis=1)
+    report["reposition_peak_deg"] = float(max(distances, default=0.0))
+    away = np.flatnonzero(distances >= limits.min_posture_change_deg - FLOAT_TOLERANCE)
+    runs = np.split(away, np.flatnonzero(np.diff(away) > 1) + 1)
+    if not any(
+        len(run)
+        and movement[run[-1], 0] - movement[run[0], 0] >= ENDPOINT_S - FLOAT_TOLERANCE
+        for run in runs
+    ):
+        return {**report, "reference_status": "reposition_unconfirmed"}
+
+    ref = {label: item["vernier"]["level"] for label, item in holds.items()}
+    depth = {
+        stage: ref[f"high-{stage}"] - ref[f"low-{stage}"]
+        for stage in ("before", "after")
+    }
+    changes = {
+        state: ref[f"{state}-after"] - ref[f"{state}-before"]
+        for state in ("high", "low")
+    }
+    report.update(vernier_depth=depth, vernier_return_change=changes)
+    if any(
+        abs(change) > VERNIER_MATCH_TOLERANCE + FLOAT_TOLERANCE
+        for change in changes.values()
+    ):
+        return {**report, "reference_status": "vernier_levels_differ"}
+    if min(depth.values()) < limits.min_depth_change:
+        return {**report, "reference_status": "vernier_depth_unconfirmed"}
+    for name in names:
+        levels = {
+            label: item["outputs"][name]["level"] for label, item in holds.items()
+        }
+        metrics = {}
+        for state, change in changes.items():
+            earlier, later = levels[f"{state}-before"], levels[f"{state}-after"]
+            metrics[f"{state}_return_error"] = (
+                later - earlier - change
+                if earlier is not None and later is not None
+                else None
+            )
+        for stage, span in depth.items():
+            high, low = levels[f"high-{stage}"], levels[f"low-{stage}"]
+            metrics[f"depth_gain_{stage}"] = (
+                (high - low) / span if high is not None and low is not None else None
+            )
+        report["outputs"][name] = metrics
+    return {**report, "reference_status": "confirmed"}
 
 
 def score_attempt(samples, block, posture, limits):
@@ -346,24 +517,32 @@ def score_files(samples, annotations, audit, reference, limits):
         raise ValueError("The review reference CSV differs from the blinded export")
     posture_id = annotations["recording"].get("posture_source_id")
     posture = load_posture(reference) if posture_id else np.empty((0, 3))
-    for block in annotations["blocks"]:
-        if "matched_posture" not in block:
+    blocks = annotations["blocks"]
+    for block in blocks:
+        if (
+            "matched_posture" not in block
+            and block.get("condition") != RETURN_CONDITION
+        ):
             continue
         for event in block.get("events", []):
             if (
-                event["kind"] == "posture_match"
+                event["kind"] in ("hold", "posture_match")
                 and event.get("airflow_verified") is True
                 and not event.get("airflow_coverage")
             ):
                 raise ValueError(
-                    "An airflow-verified matched event needs finalized native airflow coverage"
+                    "An airflow-verified posture event needs finalized native airflow coverage"
                 )
-    pairs = matched_reports(
-        load_samples(samples), annotations["blocks"], posture, limits
-    )
-    if not pairs:
+    observations = load_samples(samples)
+    pairs = matched_reports(observations, blocks, posture, limits)
+    returns = [
+        score_posture_return(observations, block, posture, limits)
+        for block in blocks
+        if block.get("condition") == RETURN_CONDITION
+    ]
+    if not pairs and not returns:
         raise ValueError(
-            "The review contains no matched posture and depth opportunities"
+            "The review contains no matched posture or posture return opportunities"
         )
     return {
         "recording": {**recording, "posture_source_id": posture_id},
@@ -374,6 +553,7 @@ def score_files(samples, annotations, audit, reference, limits):
             "mixed_vernier_match_tolerance": VERNIER_MATCH_TOLERANCE,
         },
         "matched_posture_depth_pairs": pairs,
+        **({"posture_return_blocks": returns} if returns else {}),
     }
 
 

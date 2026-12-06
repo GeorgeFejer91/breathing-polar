@@ -296,6 +296,19 @@ depth-only step error. Keep unmatched, unreviewed and unavailable
 attempts in the accounting. Use the separate airflow-verified hold scoring
 for claims about four uninterrupted seconds.
 
+### Posture return check
+
+In the wearer-directed development block, start from the calibrated
+feedback posture and record separate comfortable high and low four-second
+holds. Ask the wearer to breathe normally, make a small repositioning and
+return to the starting posture, then record separate high and low holds again.
+Keep the same Polar setup and display assignment throughout. Verify the
+excursion and the returned posture from the independent angle stream.
+The reviewer uses Vernier and airflow to verify separately matched held
+levels while blinded to Polar. Score absolute height, steadiness and the
+recovery of high-to-low separation on the emitted and displayed outputs.
+[Return marker, review and scoring procedure](../analysis/README.md#score-holds-after-returning-to-the-starting-posture)
+
 ### Wearer-directed scoring
 
 Evaluate signed Pearson correlation and phase locking against the original

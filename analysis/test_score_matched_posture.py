@@ -1,5 +1,6 @@
 import json
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -7,8 +8,13 @@ import numpy as np
 from export_wearer_control import export_xdf
 from polar_control_display import DISPLAY_CHANNELS
 from polar_rest_adjustment import REST_GAIN_EPOCH
-from polar_voluntary_tracker import OUTLET_LABELS
-from score_matched_posture import MatchLimits, matched_reports, score_files
+from polar_voluntary_tracker import ORDER_BALANCED_LEVELS, OUTLET_LABELS
+from score_matched_posture import (
+    MatchLimits,
+    matched_reports,
+    score_files,
+    score_posture_return,
+)
 from score_wearer_control import SOURCES, load_samples, score
 from test_export_wearer_control import native_clock, xdf_chunk, xdf_stream
 from wearer_control_markers import (
@@ -22,6 +28,12 @@ from wearer_control_markers import (
 )
 
 LIMITS = MatchLimits(0.15, 0.06, 0.5, 2.0, 0.10)
+RETURN_HOLDS = (
+    ("high-before", 2, 6),
+    ("low-before", 7, 11),
+    ("low-after", 21, 25),
+    ("high-after", 26, 30),
+)
 
 
 def scenarios():
@@ -57,7 +69,138 @@ def scenarios():
     return t, depth, p, pose
 
 
+def return_scenario():
+    time = np.arange(351) / 10
+    reference = np.interp(
+        time, [0, 2, 6, 7, 25, 26, 30, 35], [0.5, 0.8, 0.8, 0.24, 0.24, 0.8, 0.8, 0.5]
+    )
+    estimate = reference + 0.18 * (time >= 20)
+    pose_time = np.arange(1751) / 50
+    angle = np.interp(pose_time, [0, 12, 13, 16, 18, 35], [0, 0, 4, 4, 0, 0])
+    posture = np.column_stack((pose_time, angle, 0 * pose_time))
+    return time, reference, estimate, posture
+
+
 class MatchedPostureTest(unittest.TestCase):
+    def test_return_preserves_a_large_steady_but_wrong_height_error(self):
+        t, ref, polar, posture = return_scenario()
+        samples = {
+            "vernier": np.column_stack((t, ref, 0 * t)),
+            "polar": np.column_stack((t, polar, 0 * t)),
+            "display": np.column_stack((t, np.minimum(polar, 0.9), polar > 0.9)),
+            ORDER_BALANCED_LEVELS[0]: np.column_stack((t, polar, 0 * t)),
+            ORDER_BALANCED_LEVELS[1]: np.column_stack((t, ref, 0 * t)),
+        }
+        block = {
+            "name": "R1",
+            "condition": "posture-return",
+            "start_s": 1,
+            "end_s": 31,
+            "events": [
+                {
+                    "kind": "hold",
+                    "label": label,
+                    "start_s": start,
+                    "end_s": end,
+                    "airflow_verified": True,
+                }
+                for label, start, end in RETURN_HOLDS
+            ],
+        }
+        result = score_posture_return(samples, block, posture, LIMITS)
+        self.assertEqual(result["reference_status"], "confirmed")
+        self.assertAlmostEqual(result["reposition_peak_deg"], 4.0)
+        high = result["holds"]["high-after"]["outputs"]
+        self.assertAlmostEqual(high["polar"]["motion_range"], 0.0)
+        self.assertAlmostEqual(high["polar"]["height_mae"], 0.18)
+        self.assertFalse(high["polar"]["steady_and_close"])
+        self.assertEqual(high["display"]["clipped_frames"], 40)
+        self.assertAlmostEqual(result["outputs"]["polar"]["high_return_error"], 0.18)
+        self.assertAlmostEqual(result["outputs"]["polar"]["depth_gain_after"], 1.0)
+        self.assertAlmostEqual(result["outputs"]["display"]["depth_gain_after"], 6 / 7)
+        self.assertAlmostEqual(
+            result["outputs"][ORDER_BALANCED_LEVELS[0]]["low_return_error"], 0.18
+        )
+        self.assertAlmostEqual(
+            result["outputs"][ORDER_BALANCED_LEVELS[1]]["low_return_error"], 0.0
+        )
+        ending = posture.copy()
+        ending[ending[:, 0] == 30, 1] = 4
+        self.assertEqual(
+            score_posture_return(samples, block, ending, LIMITS)["reference_status"],
+            "confirmed",
+        )
+
+        outage = samples["display"].copy()
+        outage = np.insert(
+            outage, np.searchsorted(t, 22.05), [22.05, np.nan, 0], axis=0
+        )
+        result = score_posture_return(
+            samples | {"display": outage}, block, posture, LIMITS
+        )
+        self.assertEqual(result["reference_status"], "confirmed")
+        self.assertIsNone(result["outputs"]["display"]["depth_gain_after"])
+        self.assertAlmostEqual(result["outputs"]["polar"]["depth_gain_after"], 1.0)
+
+        unavailable = [
+            (
+                samples,
+                posture
+                + np.column_stack(
+                    (0 * posture[:, 0], 0 * posture[:, 0], 0.8 * (posture[:, 0] >= 21))
+                ),
+                "posture_not_restored",
+            ),
+            (samples, posture * [1, 0, 1], "reposition_unconfirmed"),
+            (
+                samples
+                | {
+                    "vernier": samples["vernier"]
+                    + np.column_stack((0 * t, 0.08 * (t >= 21), 0 * t))
+                },
+                posture,
+                "vernier_levels_differ",
+            ),
+            (
+                samples | {REST_GAIN_EPOCH: np.array([[0, 1, 0], [15, 2, 0]])},
+                posture,
+                "calibration_changed",
+            ),
+        ]
+        for data, angles, status in unavailable:
+            with self.subTest(status=status):
+                result = score_posture_return(data, block, angles, LIMITS)
+                self.assertEqual(result["reference_status"], status)
+                self.assertEqual(result["outputs"], {})
+
+        shorter = {**block["events"][0], "end_s": block["events"][0]["end_s"] - 0.1}
+        result = score_posture_return(
+            samples,
+            block | {"events": [shorter, *block["events"][1:]]},
+            posture,
+            LIMITS,
+        )
+        self.assertEqual(result["reference_status"], "holds_incomplete")
+        self.assertEqual(
+            result["holds"]["high-before"]["status"], "shorter_than_four_seconds"
+        )
+        result = score_posture_return(
+            samples,
+            block
+            | {
+                "events": block["events"][1:],
+                "rejected_opportunities": [{"kind": "hold", "label": "high-before"}],
+            },
+            posture,
+            LIMITS,
+        )
+        self.assertEqual(result["holds"]["high-before"]["status"], "review_rejected")
+        omit = (posture[:, 0] >= 26) & (posture[:, 0] < 30)
+        result = score_posture_return(
+            samples, block, posture[~omit], replace(LIMITS, max_posture_gap_s=5.0)
+        )
+        self.assertEqual(result["reference_status"], "posture_coverage_missing")
+
     def test_operator_pairs_one_blind_review_opportunity_per_block(self):
         recorder = MarkerProtocol()
         recorder.accept(8, "match-start quiet1 depth")
@@ -189,6 +332,11 @@ class MatchedPostureTest(unittest.TestCase):
         with TemporaryDirectory() as temp:
             root = Path(temp)
             t, ref, polar, posture = scenarios()
+            return_t, return_ref, return_polar, return_pose = return_scenario()
+            t = np.r_[t, 30 + return_t]
+            ref, polar = np.r_[ref, return_ref], np.r_[polar, return_polar]
+            return_pose[:, 0] += 30
+            posture = np.vstack((posture, return_pose))
             force = 25 + np.where(ref < 0.5, -10, -20) * (ref - 0.5)
             emitted = t + 0.025
             markers = MarkerProtocol()
@@ -199,8 +347,11 @@ class MatchedPostureTest(unittest.TestCase):
                 (18, "end"),
                 (20, "match-start q mixed"),
                 (24, "end"),
-                (26, "complete"),
+                (31, "block posture-return R1"),
             ]
+            for label, start, end in RETURN_HOLDS:
+                schedule.extend(((30 + start, f"hold {label}"), (30 + end, "end")))
+            schedule.extend(((61, "end"), (63, "complete")))
             payload = [
                 [json.dumps(markers.accept(stamp, command))]
                 for stamp, command in schedule
@@ -247,9 +398,14 @@ class MatchedPostureTest(unittest.TestCase):
                     "flow",
                     ("L/s",),
                     posture[:, 0],
-                    (0.32 * ((posture[:, 0] % 12 > 9) & (posture[:, 0] % 12 < 10)))[
-                        :, None
-                    ],
+                    (
+                        0.32
+                        * (
+                            (posture[:, 0] < 28)
+                            & (posture[:, 0] % 12 > 9)
+                            & (posture[:, 0] % 12 < 10)
+                        )
+                    )[:, None],
                 )
                 + xdf_stream(
                     6,
@@ -305,12 +461,13 @@ class MatchedPostureTest(unittest.TestCase):
             draft = review / "review.json"
             data = json.loads(draft.read_bytes())
             for block in data["review_blocks"]:
-                block["opportunities"][0]["review"] = {
-                    "status": "accepted",
-                    "start_s": block["start_s"],
-                    "end_s": block["end_s"],
-                    "airflow_verified": True,
-                }
+                for opportunity in block["opportunities"]:
+                    opportunity["review"] = {
+                        "status": "accepted",
+                        "start_s": opportunity["start_mark_s"],
+                        "end_s": opportunity["end_mark_s"],
+                        "airflow_verified": True,
+                    }
             draft.write_text(json.dumps(data))
             events = root / "events.json"
             finalize(review, events, max_airflow_gap_s=0.05)
@@ -342,6 +499,15 @@ class MatchedPostureTest(unittest.TestCase):
             mixed_output = comparison["outputs"]["display"]
             self.assertAlmostEqual(mixed_output["posture_adjusted_control_gain"], 0.5)
             self.assertAlmostEqual(mixed_output["interaction_error"], -0.12)
+            returned = scored["posture_return_blocks"][0]
+            self.assertEqual(returned["reference_status"], "confirmed")
+            self.assertAlmostEqual(returned["reposition_peak_deg"], 4.0)
+            self.assertAlmostEqual(
+                returned["outputs"]["display"]["low_return_error"], 0.18
+            )
+            self.assertAlmostEqual(
+                returned["outputs"]["display"]["depth_gain_after"], 1.0
+            )
             reference.write_text(reference.read_text() + "\n")
             with self.assertRaisesRegex(ValueError, "reference CSV differs"):
                 score_files(samples, annotated, audit, reference, LIMITS)

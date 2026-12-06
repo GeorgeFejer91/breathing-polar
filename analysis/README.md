@@ -11478,6 +11478,48 @@ step reduced the combined gain to 0.50 and exposed an interaction error of
 starting levels, mismatched depth, display dropout and a new calibration.
 Physical wearer evidence remains pending.
 
+### Score holds after returning to the starting posture
+
+Use the same [synchronized posture and depth workflow](#record-and-score-a-matched-posture-and-depth-pair).
+Keep the independent torso orientation, Vernier force, airflow, emitted
+Polar and actual display in one XDF. With the setup frozen and the wearer
+in the intended feedback posture, start the marker block with
+`block posture-return R01`. Use `hold high-before` and `hold low-before`,
+closing each opportunity with `end`. Let the wearer breathe normally
+while shifting position and settling back. Mark two further opportunities
+with `hold high-after` and `hold low-after`. The two levels can occur in
+either order within each stage. End the last opportunity and then the block.
+Use a unique block name for each planned attempt.
+
+Review the four holds separately with the blinded reference export and
+finalize the observations with qualified native airflow gap coverage.
+Run the same [matched posture scorer](#record-and-score-a-matched-posture-and-depth-pair)
+on the reviewed XDF export and read `posture_return_blocks`. Each hold
+contributes its first four complete seconds. The scorer requires continuous
+posture coverage across both stages, an orientation change held for at
+least half a second between them, and all four hold windows within the
+stable-angle limit of the first hold's median orientation. Each high and
+low level must return within 0.05 Vernier setup spans, and the two levels
+must meet the configured minimum separation in both stages. A gain
+revision during this sequence disqualifies the block.
+
+Report actual held height error, native output width and clipped frames
+for every eligible hold. The joint criterion is 0.10 spans for both width
+and mean absolute height error. The signed return error subtracts the
+measured Vernier change from the change in output for that same level.
+Report high-minus-low gain separately before and after the shift. Both
+Polar calibration channels can be compared on the same recorded clock
+when the nine-mark setup is used. Retain the actual displayed result and
+repeat the block with the other display assignment to test wearer control.
+Missing or rejected observations stay in the report.
+
+A generated XDF returned to its original orientation after a 4° lean.
+The scorer recovered a 0.18-span residual height above the reference,
+even though the high-to-low separation was preserved exactly. A separate
+generated display logged clipping and recovered about 86% of that
+separation. The physical comparison awaits synchronized wearer recordings.
+[Replay documentation](../docs/polar-tracking/control/index.md#does-polar-return-to-the-same-height-after-a-lean)
+
 ### Separate fast and sustained Polar errors
 
 ```powershell
