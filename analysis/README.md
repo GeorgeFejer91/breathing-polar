@@ -8570,3 +8570,46 @@ quiet windows were ruled out by the height or steadiness bound alone.
 These are bounds for a correction applied to the archived vibration
 readout. The calculation does not establish a causal rule that achieves
 them. Keep the existing comparator for the wearer-directed test.
+
+### Separate breathing height, swing size, and timing errors
+
+```powershell
+uv run --script analysis/benchmark_breath_error_components.py
+```
+
+Rebuild the vibration-corrected Polar readout using the existing completed
+packet history, two cued Polar setup breaths and rest marks. On the common
+10 Hz clock, find Vernier trough-to-trough intervals with one prominent peak.
+Use a 0.10-setup-span prominence threshold and a maximum reference gap of
+0.25 s. Require paired Polar coverage including both troughs. Score the
+opening trough through the last tick before the closing trough. This kept
+7,459 of 9,579 paired ticks in 85 cycles across the 24 reserved paced trials
+and 5,844 of 6,602 ticks in 98 cycles from the six later uncued blocks.
+
+For each breath, write recorded mean squared error as
+`(mean(Polar) - mean(Vernier))² + (SD(Polar) - SD(Vernier))² +
+2 × (SD(Polar) × SD(Vernier) - covariance(Polar, Vernier))` using population
+statistics. Weight these contributions by ticks within each block, give
+blocks equal weight within a wearer, and average the two wearers. The paced
+error shares are 77.4% center, 10.6% swing size, and 12.0% shape and timing.
+For uncued breaths they are 63.4%, 27.1% and 9.6%.
+
+Use Vernier to match just the breath mean, fit an offset and nonnegative
+least-squares gain, or additionally choose one integer shift from the
+specified range at 0.1 s intervals. Each fit minimizes squared error on
+the same Vernier ticks. The shifted source must be fully observed on the
+original clock. The retained paced samples gave r = 0.784 as recorded and
+0.853 with offset and gain (mean block RMSE fell from 0.402 to 0.136 setup
+spans). An earlier-only shift of up to 1.0 s gave r = 0.866. Allowing later
+samples also gave 0.897 at ±0.5 s and 0.907 at ±1.0 s. The last fit used later
+Polar for 56 of 85 breaths, earlier Polar for 26, and the original time for
+three. Its uncued correlation was 0.848. These fits use Vernier throughout
+each reserved breath and serve only to diagnose error.
+
+Separately, subtract the median Polar-minus-Vernier error from each of the
+12 later low quiet windows. This gives the best constant offset for mean
+absolute height error and leaves the Polar percentile spread unchanged.
+Median height error fell from 0.470 to 0.103 setup spans. Six windows then
+met the 0.10-span height tolerance, and zero passed both the height and
+spread tolerances. The wearer validation still requires concurrent Vernier,
+airflow and actual on-screen Polar feedback to test held levels and timing.

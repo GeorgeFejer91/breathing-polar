@@ -148,6 +148,56 @@ while the wearer watches Polar-driven feedback.
 
 **Sources.** [Reproduce the bounds and the Polar-only remap](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#bound-what-an-increasing-polar-height-curve-can-recover) · [Isotonic regression and least squares](https://doi.org/10.1080/01621459.1972.10481216)
 
+### How much error comes from breathing height, swing size, and timing?
+
+**Plain language.** We compared the vibration-corrected Polar line with the
+Vernier belt over 85 complete breaths from the 24 reserved paced trials and
+98 breaths from six uncued breaks or rests. In the paced breaths, differences
+in average height accounted for **77%** of squared error, differences in
+swing size for **11%**, and remaining shape and timing differences for **12%**.
+Matching the average height of every breath cut the typical scale of the
+paced error by about half. Even matching height and swing with help from
+Vernier left correlation at **0.853** on the original clock.
+
+| Fit for each breath | Paced r | Uncued r |
+|---|---:|---:|
+| Recorded Polar waveform | 0.784 | 0.350 |
+| Match average height | 0.837 | 0.468 |
+| Fit height and swing | 0.853 | 0.762 |
+| Also allow up to 1 s of earlier Polar data | 0.866 | 0.773 |
+| Also allow up to 0.5 s earlier or later | 0.897 | 0.827 |
+| Also allow up to 1 s earlier or later | 0.907 | 0.848 |
+
+The 0.907 fit used later Polar samples for **56 of 85** paced breaths.
+These are hindsight comparisons using the full Vernier recordings. A height
+offset alone also left the Polar line moving too much in all 12 low quiet
+windows, even though it brought six within 0.10 setup spans of belt height.
+The archived quiet windows measure agreement when Vernier was steady. The
+wearer still needs to demonstrate chosen high and low holds and changes in
+pace while watching live Polar feedback.
+
+**Technical calculation.** Use the three-axis Polar tilt and 5–30 Hz vibration
+correction from five completed packets. Two cued Polar breaths set the fixed
+scale and train the vibration correction on observed Polar movement. The
+recorded Polar calculation then uses arrived packets and marked rests. Use
+Vernier to find one prominent peak between adjacent troughs, with prominence
+of at least 0.10 setup spans. Require continuous Polar coverage through the
+closing trough.
+On the original 10 Hz clock, score each breath up to the closing trough so a
+shared trough is counted once. The squared error splits into the squared
+difference in means, the squared difference in standard deviations, and
+twice the difference between the standard-deviation product and covariance.
+For each timing row, choose a shift in 0.1 s steps and fit a per-breath
+offset and nonnegative gain to minimize squared error against Vernier.
+Every fit is evaluated on the same Vernier timestamps. Compute signed
+Pearson r over the retained samples in each trial or rest, then average
+blocks within wearer and weight the two wearers equally. In the 12 later
+four-second quiet windows, subtract the median Polar-minus-Vernier error
+from Polar and compare mean absolute error and the 5th–95th percentile
+spread with the same 0.10-span tolerance.
+
+**Sources.** [Reproduce the error breakdown and hindsight fits](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-breathing-height-swing-size-and-timing-errors) · [Vibration-corrected Polar replay](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.
