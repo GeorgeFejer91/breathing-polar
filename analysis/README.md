@@ -3987,6 +3987,79 @@ pressure changes. These comparisons use a virtual Polar mount and
 provide no evidence of deliberately selected high and low holds
 while viewing actual Polar feedback.
 
+### Keep chest and waist motion separate through the feedback calculation
+
+```powershell
+uv run analysis/benchmark_circumference_separate_gain.py <transfer-archive>
+```
+
+Use the [pressure, tape, and aeration archive](https://doi.org/10.13026/d767-e709)
+and the same pressure windows as the equal-weight 2:1 test. Score the
+recorded tapes directly and then model each tape driving its own 2:1
+Polar rotor. The rotors have 0.10 mm of modeled play, whole-mg samples
+at 100 Hz, and synchronous 180 ms packets. Compare both rotors with the
+single equal-weight virtual mount on matching samples. In the raw tape
+test, the comparator blends equal millimeters before setup scaling. In
+both tests, scale the input channels separately from seconds 2–20 and
+hold their setup scales fixed. Aeration has its own early scoring scale.
+
+Compare a single curve for the already-combined signal, separate
+linear gains, separate piecewise-linear curves, and curves that also
+use the smaller and larger of the two setup-scaled tape readings.
+For nonlinear maps, add nondecreasing ramps at −1, −0.5, 0, 0.5, 1,
+and 2 setup spans to the linear terms. Subtract each feature's early
+median. Both independent inputs retain a minimum gain of 0.10, and
+the scalar model retains a minimum gain of 0.20. The mapping has no
+memory or output ceiling while its inputs are in the readable range.
+
+Fit nonnegative coefficients using least squares with a 0.01 ridge
+penalty. Compare fits using whole-window levels alone and fits giving
+equal weight to those levels, rise/fall changes, and later shifts in
+mean trough height. Give wearers equal weight. Choose the model with
+leave-one-wearer-out scoring on seven development wearers for raw tapes
+and six for virtual rotors. The selection maximizes whole-window r
+among candidates within 0.02 of the comparator's within-breath r and
+phase locking, within 0.10 setup spans of its absolute level errors,
+and within 0.10 of its worst log gain error. Freeze all coefficients
+for the 13 reserved wearers. Their scores cover the same 216 elevated
+pressure windows, 813 breaths, and 97,000 whole-window samples in both
+tests. Compute signed whole-window r on the pooled accepted windows
+for each wearer and take the median across wearers. Between-breath
+scoring uses the change in median trough height from baseline.
+
+| Input and map | Whole-window r | Within-breath r | Peak PLV | Rise / fall gain | Sustained change gain | Sustained change MAE, spans |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Raw tapes, equal-weight blend | 0.878 | 0.968 | 0.987 | 0.714 / 0.724 | 1.243 | 0.163 |
+| Raw tapes, separate linear, level and changes | 0.864 | 0.961 | 0.987 | 0.626 / 0.597 | 1.032 | 0.211 |
+| Virtual single rotor, equal-weight blend | 0.841 | 0.914 | 0.981 | 0.671 / 0.665 | 1.324 | 0.157 |
+| Virtual pair, separate linear, level and changes | 0.863 | 0.913 | 0.982 | 0.491 / 0.491 | 0.990 | 0.187 |
+
+Development selection retained the equal-weight comparator in both
+tests. The frozen two-rotor linear map fit to levels and changes had
+the highest whole-window r among the tested virtual maps. Its peak and
+trough errors were 0.248 and 0.275 spans, versus 0.263 and 0.273 for the
+single rotor. A hindsight multiplier of about 1.35 for that two-rotor
+map balances the smallest and largest median gains around 1, but
+still leaves about 34% error in each. Across all virtual maps, even
+the smallest achievable worst median gain error was 21.4% after
+rescaling. Fitting a separate curve with
+chest, waist, minimum, and maximum terms to each reserved wearer's own
+reference produced median whole-window r of 0.898 on raw tapes and
+0.893 on virtual rotors. Only six of 13 reached 0.90 in each test, even
+with this per-wearer hindsight fit and with the gain floor removed.
+
+For the two-rotor linear map, identical simulated high or low inputs
+produced the same output over four seconds and after approaching from
+either direction. A 0.06-span input rise at either height produced
+0.033 output spans for chest alone and 0.013 for waist alone. Swapping
+0.12 spans from waist to chest raised the output by 0.041 spans even
+though the sum of their setup-scaled readings stayed fixed. These tests
+isolate the software response. Actual hold stability also depends on
+tape travel, rotor play, delivery, and the wearer's breathing mechanics.
+The recorded reference here is aeration during continued breathing,
+and the protocol did not test volitional control with Polar feedback.
+Keep the simpler single-mount blend for the physical comparison.
+
 ### Set chest and waist weights from setup motion alone
 
 ```powershell

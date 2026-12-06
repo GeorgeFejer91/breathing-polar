@@ -2745,6 +2745,32 @@ breathing under mask pressure.
 
 **Sources.** [Reproduce the gain and delivery comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#amplify-small-mount-movements-while-preserving-held-levels) · [Pressure, tape, and aeration archive](https://doi.org/10.13026/d767-e709)
 
+### Does reading chest and waist motion separately preserve breath height?
+
+**Plain language.** Keeping the two movements separate let each
+independently move the feedback up or down. When both readings stayed
+steady, the feedback held its height. In simulation, a separate readout
+for each tape improved agreement over the full recording windows, but
+it captured only about half the height of each rise and fall.
+
+**Technical calculation.** Compare a single equal-weight virtual mount
+with two independent virtual 2:1 rotors releasing readings every
+180 ms. Scale each input from its own simulated motion in seconds 2–20.
+Fit the positive weights on development wearers, then use current
+rotor readings alone with frozen weights. Across 13 reserved wearers,
+the best two-rotor median whole-window correlation was **0.863** versus
+**0.841** for the single mount. Peak phase locking was **0.982** and **0.981**. The
+two-rotor rise and fall gains were **0.491 / 0.491** on a scale where 1
+matches the reference. Its gain for sustained level changes was
+**0.990**. A fixed multiplier still left about **34%** error on the
+most under- and overestimated median gains. Development scoring selected
+the equal-weight mount. The recorded reference was measured aeration
+during pressure changes. The two rotors and four-second holds were
+simulated, and the physical Polar–Vernier test with wearer-directed
+feedback remains pending.
+
+**Sources.** [Reproduce the separate chest and waist comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#keep-chest-and-waist-motion-separate-through-the-feedback-calculation) · [Pressure, tape, and aeration archive](https://doi.org/10.13026/d767-e709)
+
 ### Can setup motion choose how much chest and waist movement to use?
 
 **Plain language.** We tested whether a short period of normal breathing
