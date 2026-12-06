@@ -7326,6 +7326,79 @@ the two endpoints, and the two 0.48 mm movements settled at 0.477 and
 0.468 mm. Each settled range was below 0.034 mm. The readout blanked
 during a packet gap and recovered at the commanded neutral position.
 
+### Separate drum quantization, packet variation, and linkage play
+
+```powershell
+uv run analysis/benchmark_rotor_quantization.py
+```
+
+Use the 15 mm drum over ±20 mm of travel. Compare shafts inclined
+0°, 30°, and 60° from horizontal, with the shaft aligned to one Polar
+axis or equally inclined to all three axes. For each of three static
+sensor zero offsets, solve for every drum angle where any gravity
+component crosses a half-milligravity boundary. The intervals between
+crossings produce identical rounded XYZ codes. Across all intervals
+sharing a code, the midpoint between their extreme angles minimizes
+the worst position error if only that code is known.
+
+| Shaft inclination | Largest indistinguishable drum change | Worst ordinary angle error | Worst code-midpoint error |
+| --- | ---: | ---: | ---: |
+| 0° | 0.021 mm | 0.011 mm | 0.011 mm |
+| 30° | 0.024 mm | 0.013 mm | 0.012 mm |
+| 60° | 0.042 mm | 0.022 mm | 0.021 mm |
+
+These are worst cases across both sensor orientations and the three
+static offsets. At 60° the same code hid a 0.020 mm move at up to 29%
+of uniformly spaced start positions. Aligning the shaft diagonally
+made little difference to the worst ambiguous width. The clean model
+knows the shaft geometry and sensor zero. Code-midpoint decoding is
+a bound on this clean model rather than a tested solution to noise
+or physical dead travel.
+
+Extract native XYZ from the marked early rest in each original Polar
+pilot. Remove a quadratic trend over 151 samples (1.51 s) within
+continuous runs, then reuse contiguous sequences of 24 completed
+36-sample packets. This preserves variation in the packet means.
+The recorded residual RMS was 2.2–3.6 mg across axes for Pilot 1 and
+4.8–10.4 mg for Pilot 2. After averaging whole packets it was
+0.36–0.99 and 0.79–1.66 mg. These residuals include real chest
+motion. They are added to the modeled gravity vector before rounding
+and do not measure analog sensor noise on a fixed shaft.
+
+At 100 Hz, average the final 30, 120, or 360 ms of each complete
+packet and read the angle in the known shaft plane. Simulate 0.15 s
+reversals in both directions near −19.5, 0, and +19.5 mm, with a
+matched fixed-length control using the same residual sequence.
+Each setting has 72 pairs per pilot. Command lengths are expressed
+as ideal drum travel before play. Begin on the loaded flank so that
+reversing consumes the full play before moving the drum. Check
+movement and control medians in the fourth second, requiring gain
+from 0.80 to 1.20 and absolute control movement ≤20% of the command.
+For a timely pass, half the requested movement must also appear on
+two consecutive packet outputs by one second, with no corresponding
+false step in the control. Release occurs at packet completion in
+this model, before any additional BLE or screen delay.
+
+| Modeled reversal play | 0.240 mm command, 30 ms average | 0.240 mm command, 120 ms average | 0.240 mm command, 360 ms average |
+| --- | ---: | ---: | ---: |
+| 0.000 mm | 109 / 144 | 132 / 144 | 141 / 144 |
+| 0.025 mm | 91 / 144 | 122 / 144 | 135 / 144 |
+| 0.050 mm | 52 / 144 | 56 / 144 | 46 / 144 |
+| 0.100 mm | 1 / 144 | 0 / 144 | 0 / 144 |
+
+The table gives timely passes for the cardinal shaft at 30°. With
+0.050 mm play and whole-packet averaging, the 0.320 mm command
+passed 131/144, compared with 46/144 for 0.240 mm. These commands
+are the ideal drum displacements of the same 0.48 mm tape step
+through 3:2 and 2:1 reduction, respectively. With 0.100 mm play,
+the 2:1 option retained about 58% of that step and the 3:2 option
+about 69%. Retaining 80% in the ideal play model allows at most
+0.048 mm at 2:1 or 0.064 mm at 3:2 before allowing for sampling
+and support motion. Measure actual play with independent gauges on
+the tape and drum, then compare the packet averages from the same
+raw recording. This does not establish a Polar–Vernier waveform
+score or an actual wearer hold.
+
 ### Correct drum height from the tilt along its shaft
 
 ```powershell

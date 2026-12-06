@@ -139,6 +139,28 @@ comparison, repeat the same marked setup and measured moves with the
 standard three-level command, omitting `--rotor-axis-setup`.
 [Inclined-shaft simulation](../../analysis/README.md#calibrate-the-drum-around-its-measured-shaft)
 
+### Measure small reversals before changing the readout
+
+Use the existing reversal and fixed-length programs with independent
+travel measurements on the tape and the drum. At each low, middle,
+and high position, approach from the opposite direction first to load
+the linkage, make the reversal, and hold the new position. Run the
+matching fixed-length control with the same support motion. Save the
+raw Polar packets with both gauges so the 30, 120 and 360 ms averages
+can be compared on the same recorded inputs at 100 Hz. At another
+native rate, use the same time spans up to the completed packet length.
+
+A 0.48 mm tape reversal gives an ideal 0.24 mm drum movement at 2:1
+or 0.32 mm at 3:2. An 80% retained movement corresponds to 0.192 mm
+or 0.256 mm at the drum. In the simple reversal play model, the
+corresponding maximum losses are 0.048 and 0.064 mm. Check both the
+actual retained travel and the difference between Polar and drum
+height. A loss already visible on the drum occurs before the Polar
+readout. Use the fixed-length controls
+to detect apparent movement added by mounting motion or the readout.
+These benchmarks use a 0.15 s change followed by a four-second hold.
+[Resolution and reversal simulation](../../analysis/README.md#separate-drum-quantization-packet-variation-and-linkage-play)
+
 ### Check the H10 position relative to the axle
 
 Start with the sensor housing centered on the shaft. Use the same

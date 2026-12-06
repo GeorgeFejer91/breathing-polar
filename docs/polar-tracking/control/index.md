@@ -4304,6 +4304,27 @@ pending.
 
 **Sources.** [Simulation and calibration](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#calibrate-the-drum-around-its-measured-shaft) · [Bench recording command](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-the-wide-drum-at-an-inclined-shaft)
 
+### How small a reversal can the Polar drum resolve?
+
+**Plain language.** A small change in breath height first has to move
+the drum, then the Polar has to pick up that movement. Mechanical
+play can absorb the first part of a reversal before the drum turns.
+At a 30° shaft inclination, rounding alone could hide up to **0.024 mm**
+of modeled drum travel. Giving the linkage **0.050 mm** of play had a
+larger effect on the small reversals we tested.
+
+**Technical calculation.** Round each predicted gravity component to
+whole milligravity across ±20 mm of modeled drum travel. Replay
+variation from the two original 100 Hz Polar rest recordings and
+average the samples in each completed 360 ms packet. For an ideal
+**0.240 mm** reversal, **135 of 144** paired tests passed with 0.025 mm
+of play and **46 of 144** with 0.050 mm. Passing requires a timely
+turn, 80–120% of the command at the held level, and a quiet
+fixed-length control. The commands and the fixture movement were
+simulated. The physical comparison uses separate tape and drum gauges.
+
+**Sources.** [Reproduce the reversal and resolution benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-drum-quantization-packet-variation-and-linkage-play) · [Bench comparison](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#measure-small-reversals-before-changing-the-readout)
+
 ### Can tilt along the shaft distinguish a lean from a breath?
 
 **Plain language.** A breath turns the drum around its shaft, leaving the
