@@ -21,6 +21,7 @@ from benchmark_chest_array import (
     paired_depth_correlations,
     polar_rate_grid,
 )
+from benchmark_lower_site_pilot_replay import MARKED_LEAD_READOUT
 from benchmark_lower_site_pilot_replay import report as pilot_report
 from benchmark_lower_site_posture_budget import (
     TOLERANCE,
@@ -34,7 +35,6 @@ from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT
 from threadpoolctl import threadpool_limits
 
 FITS = ("pooled time median", "pooled endpoint midpoint", "three repeated ranges")
-PILOT_READOUT = "marked range / marked direction / polar_lower_120ms_lead"
 
 
 class InsufficientRepeatRange(ValueError):
@@ -212,5 +212,7 @@ if __name__ == "__main__":
                     ROOT / "docs/replay",
                     fit_range=partial(fit_setup, recipe=recipe),
                 )
-                result["pilot"][recipe] = replay["held_out_readouts"][PILOT_READOUT]
+                result["pilot"][recipe] = replay["held_out_readouts"][
+                    MARKED_LEAD_READOUT
+                ]
     print(json.dumps(result, indent=2, allow_nan=False))

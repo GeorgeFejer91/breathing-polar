@@ -1862,6 +1862,36 @@ belt. The original H10 pilots used Vernier at the original placement.
 
 **Sources.** [Methods and paired results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-how-the-30-second-range-sets-height-and-gain) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
 
+### Where does the lower-chest height error come from?
+
+**Plain language.** The lower-chest trace can rise and fall with the
+belt while sitting too high or too low. Across five reserved chest
+recordings, the difference in average height accounted for **74%**
+of squared error. Fitting a height offset and gain afterward
+reduced typical error from **0.346 to 0.118 setup spans**. Finding
+the best fixed timing shift afterward left the typical error at
+**0.118**. Those retrospective fits used the belt throughout each
+recording.
+
+A center and gain borrowed from four other wearers made the
+reserved breathing swings about **two-thirds** as tall as the
+belt's. Keeping each wearer's Polar center and applying a smaller
+gain correction brought the swing closer to the belt. The
+correction increased peak-height error and passed **7 of 10**
+simulated high and low hold checks with small adjustments, compared
+with **10 of 10** for the current setup.
+
+**Technical calculation.** We froze the transferred coefficients on
+the development wearers. A variant that also used sideways tilt
+reduced reserved **r from 0.931 to 0.891**. The hindsight analysis
+searched within **±0.6 seconds** on identical reference ticks.
+The lower-chest archive used a separate accelerometer and belt.
+In the original H10 trials, even fitting gain, offset and timing
+afterward brought the vibration-corrected signal to median
+**Vernier r = 0.841**.
+
+**Sources.** [Paired calibration and timing methods](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-lower-chest-height-error-from-timing) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

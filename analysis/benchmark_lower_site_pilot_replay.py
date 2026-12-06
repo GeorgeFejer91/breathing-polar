@@ -37,6 +37,7 @@ from threadpoolctl import threadpool_limits
 
 SETUPS = ("marked range", "opening quiet")
 AXES = ("fixed X", "marked direction")
+MARKED_LEAD_READOUT = f"{SETUPS[0]} / {AXES[1]} / {LOWER_SITE_LEVELS[-1]}"
 NAMES = (
     BASE,
     VIBRATION,

@@ -3903,6 +3903,71 @@ first paired lower-site H10 recording and use visibly inconsistent
 practice breaths as a reason to check posture and repeat setup.
 [Published calibration comparison](../docs/polar-tracking/control/index.md#does-repeating-the-breathing-range-improve-calibration)
 
+#### Separate lower-chest height error from timing
+
+Run `python analysis/benchmark_lower_site_height_error.py <Munck-v2-folder> --pilots`.
+Start with the same signed lower-midline signal, 30-second setup,
+modeled 200 Hz delivery and 120 ms average with bounded lead. Use
+the abdominal belt only as a comparison on the evaluated wearers.
+On the four development recordings, fit the following maps to the
+belt using equally weighted least squares per wearer. Freeze them
+before applying to any reserved recording.
+
+- Fit one shared center and positive gain.
+- Add the sideways angle to that fit. Compute it from the same
+  smoothed packet and express it in the wearer's Polar setup spans.
+  Let its signed coefficient range from −1 to +1.
+- Keep each wearer's Polar center. Fit the shared gain from signals
+  centered separately within the development recordings, then limit
+  that gain to 0.90–1.10. This limits the height change due to the
+  gain adjustment to 0.10 spans within one span of center.
+
+The three maps use only completed Polar packets in evaluation.
+They keep their slopes beyond the setup range. The full shared
+fit assigned a gain of 0.614. The center-preserving fit selected
+0.90, and the sideways fit used a sideways coefficient of 0.574.
+
+| Mapping, five reserved lower-chest recordings | Belt r | Peak / trough MAE | Rise / fall gain | Generated holds and adjustments without lean | With ±0.25° in-plane lean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Current Polar-only setup | 0.931 | 0.261 / 0.295 | 1.100 / 1.086 | 10/10 | 8/20 |
+| Shared center and gain | 0.931 | 0.183 / 0.353 | 0.675 / 0.666 | 0/10 | 0/20 |
+| Shared scale and sideways tilt | 0.891 | 0.401 / 0.305 | 0.767 / 0.770 | 0/10 | 0/20 |
+| Fixed center and limited gain | 0.931 | 0.331 / 0.265 | 0.990 / 0.977 | 7/10 | 6/20 |
+
+Score peaks and troughs at the independent belt's turn times with
+no lag adjustment. In the generated cases, a pass requires both
+accurate, steady hold height and 80%–120% recovery of the subsequent
+0.12-span adjustment. With the four quality-excluded wearers restored,
+median waveform r was 0.924 for the current scale and the two fits
+that changed only center or gain, and 0.891 with the sideways feature.
+
+Separately, diagnose the current readout with reference-assisted
+fits. Remove six ticks from each edge so all shifts compare the
+same reference samples. Partition the original squared error into
+the squared mean-height difference, squared standard-deviation
+difference, and the remaining shape and timing component. Average
+those energies across wearers before computing proportions. The
+five reserved lower-chest recordings gave **74.1%** mean height,
+**8.4%** swing size and **17.4%** shape and timing. Fitting one
+offset and nonnegative gain to the full evaluation from each
+wearer lowered median RMSE from **0.346 to 0.118**. Searching one
+fixed shift within ±0.6 s per recording left median r and RMSE
+at **0.931** and **0.118**, respectively. The diagnostic uses
+the evaluation belt and can use later Polar samples.
+
+On the original H10 pilots, run the same diagnostic within each
+of the 24 reserved trials using measured Vernier and actual 100 Hz
+Polar packets. On the common trimmed ticks, the 120 ms lead with
+marked direction reached median r of 0.568 and RMSE of 1.306.
+The hindsight gain, offset and shift gave r of 0.728 and RMSE of
+0.183. Vibration-corrected tilt reached 0.806 originally and 0.841
+with hindsight. These are medians after edge trimming. The shared
+lower-chest maps were evaluated only on the chest-array recordings.
+Keep the current lower-site candidate for the paired physical
+recording, with an independent check of actual starting and held
+height.
+[Published calibration and timing comparison](../docs/polar-tracking/control/index.md#where-does-the-lower-chest-height-error-come-from)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,
