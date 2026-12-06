@@ -8694,6 +8694,56 @@ waveform r still rounds to 0.974 before and after the correction. Keep
 the method experimental and check the whole maneuver with synchronized
 Vernier and independent airflow during wearer validation.
 
+#### Check upright calibration marks in reverse order
+
+Capture low, middle, high, high, middle, low, then one final middle mark
+in the intended feedback posture. The two captures at each depth are
+separated by different amounts of time. Estimate one common drift vector
+by regressing each paired change in the Polar gravity direction on its
+elapsed time. Accept the correction only when all three pair residuals
+are within 6.5% of the measured low-to-high displacement and the drift
+predicts the fresh middle direction within the same tolerance. Move the
+other marks to the final mark time before fitting the standard static
+three-level calibration. The display scale is frozen after setup.
+
+If the checks disagree, use a single pass only when its middle reading
+matches the final middle and is closer than the other pass by more than
+the tolerance. Otherwise keep the pooled fit. This needs just the Polar
+accelerometer and no lean maneuver. The two passes deliberately vary
+depth and keep the posture as steady as possible.
+
+```powershell
+python analysis/benchmark_order_balanced_calibration.py
+```
+
+The paired simulation uses 48 setups per condition, the two original
+pilot packet clocks, and 1.5-second marks starting three seconds apart.
+It compares two increasing passes with an increasing and a decreasing
+pass. Both use the same seven marks and final middle anchor. Test
+conditions include slow linear tilt drift in two directions, a
+0.23-span upward shift of every second-pass mark, and a 45% wider
+second-pass breathing range around the same middle. Score ten later
+four-second holds at a fixed known posture, including levels outside
+the marked range. One setup span is the comfortable low-to-high range.
+
+| Simulated calibration | Reversed order, pooled low / high error | Reversed order with both checks, low / high error | Drift accepted / single pass, of 48 |
+|---|---:|---:|---:|
+| Settled | 0.001 / 0.001 | 0.002 / 0.002 | 48 / 0 |
+| Linear drift | 0.174 / 0.277 | 0.002 / 0.002 | 48 / 0 |
+| Second pass shifted upward | 0.398 / 0.239 | 0.002 / 0.001 | 0 / 48 |
+| Second pass used a wider range | 0.197 / 0.235 | 0.197 / 0.235 | 0 / 0 |
+
+With the upward shift, checking paired changes alone accepted the wrong
+drift for 24 of 48 same-order setups and zero reverse-order setups. The
+final middle check selected the original pass in all 48 with either order.
+It could not identify which ends were more accurate when only the range
+changed and both middle readings agreed. Median minimum beyond-guide
+gain in that condition was 0.706 with the reversed setup, even though
+median waveform r was 0.997. Both figures use the simulated truth.
+The original pilots do not contain matching seven-mark captures. To test
+transfer to a wearer, use independent Vernier and airflow and inspect
+both later peak and trough heights and four-second holds.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

@@ -3176,6 +3176,28 @@ whether the held breath changed during the lean.
 
 [Same-breath benchmark and procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-lean-with-the-upright-readings-in-the-same-breath-hold)
 
+### Can reversing the depth marks separate drift from breathing?
+
+While seated in the intended feedback posture, mark low, middle, and
+high, then go back from high through middle to low. Finish with one
+more middle mark. A slow tilt drift should build up more between the
+two low marks than between the two adjacent high marks. The final
+middle reading checks where the fitted drift would place the wearer
+at the end of setup.
+
+With slow simulated drift, the checked fit reduced low-hold error from
+**0.174 to 0.002** of the setup range and high-hold error from
+**0.277 to 0.002**. The final middle reading also helped choose the
+first pass when all three levels shifted in the second pass. When only
+the second pass's range widened, both middle readings still agreed and
+the hold errors stayed at **0.197** and **0.235**.
+
+The original pilots provided the timing for these simulations. Keep
+the fit experimental. A wearer comparison needs synchronized Vernier
+and independent airflow across all seven marks and the later holds.
+
+[Reverse-order calibration benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-upright-calibration-marks-in-reverse-order)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

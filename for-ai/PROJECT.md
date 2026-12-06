@@ -334,6 +334,12 @@ Preserve usable display headroom separately from the signal representation.
   holds started at different depths. When depth changed during the lean
   and recovered on return, all accepted corrections worsened their held
   levels. Require independent reference coverage through the lean itself.
+  The [reverse-order upright check](../analysis/README.md#check-upright-calibration-marks-in-reverse-order)
+  reduced simulated low/high hold errors from 0.174/0.277 to 0.002/0.002
+  spans with linear tilt drift. A final middle mark identified a shifted
+  pass in all 48 setups. If only the second pass's range changed, errors
+  stayed at 0.197/0.235 despite r = 0.997. Compare marked ranges and
+  later holds against the independent wearer references.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

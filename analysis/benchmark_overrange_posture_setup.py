@@ -124,10 +124,12 @@ def simulated_probes(clock, condition, rng):
     return sweeps
 
 
-def score_readouts(readouts, changing_gain):
+def score_readouts(
+    readouts, changing_gain, *, lean_angles=(-0.045, 0.045), jitter=0, side_jitter=0
+):
     rate = 100
     heights = np.tile([-0.44, -0.20, 0.5, 1.20, 1.44], 2)
-    sides = np.repeat([-0.045, 0.045], 5)
+    sides = np.repeat(lean_angles, 5)
     starts = np.arange(len(heights)) * 6
     holds = np.column_stack((starts, starts + 4)).ravel()
     ticks = np.arange(0, len(heights) * 6, 0.1)
@@ -135,7 +137,7 @@ def score_readouts(readouts, changing_gain):
     times = arrivals[:, None] + np.arange(-29, 1) / rate
     levels = np.interp(times, holds, np.repeat(heights, 2))
     positions = np.interp(times, holds, np.repeat(sides, 2))
-    xyz = simulate_posture(levels, positions, changing_gain)
+    xyz = simulate_posture(levels, positions, changing_gain, jitter, side_jitter)
     truth = np.interp(ticks, holds, np.repeat(heights, 2))
     steady = (ticks[:, None] - starts >= 1) & (ticks[:, None] - starts < 4)
     scores = {}
