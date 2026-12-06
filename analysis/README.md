@@ -7502,6 +7502,35 @@ from an actual H10. Gauge-measured holds and the Polar-feedback wearer
 test still need to be recorded.
 [Stationary capture format and check](../experiment/polar-linkage-bench/README.md#calibrate-using-stationary-poses-without-measured-angles)
 
+### Run the rotor sensor correction on live packets
+
+Send the stationary calibration audit output to `--rotor-sensor-calibration`
+with `--rotor-axis-setup` on the single-H10 OSC tracker. The tracker
+subtracts the frozen XYZ bias and applies the response matrix to each
+setup capture and to each received packet. Averaging, freshness checks and
+the three-mark angular mapping then use the corrected rows. The setup
+JSON preserves the frozen coefficients, the original three marked
+captures and the angular scale. The raw LSL outlet preserves the OSC bytes
+before correction, with the original packet receipt times and device
+timestamps.
+
+The bench scorer and wearer export rebuild the corrected angular scale
+from the three raw setup captures. A mismatch with the recorded scale
+invalidates exact replay. The audit applies the same correction to each
+packet at the recorded inference tick and verifies the selected level,
+comparison levels, availability and receipt times. This makes the live
+correction directly testable against a synchronized physical gauge and,
+in a wearer session, against Vernier and independent airflow.
+
+A local OSC-to-LSL rehearsal supplied 200 Hz packets with imposed axis
+errors and ±12° shaft motion. On the same packets and measured tracker
+ticks, settled hold error at the 95th percentile fell from 1.56 to 0.085 mm.
+The two commanded 0.48 mm reversals were read as 0.490 and 0.498 mm. The
+XDF audit reproduced all 1,519 captured tracker ticks exactly, including
+missing values during the simulated packet gap. The drum travel was
+generated in software.
+[Live setup and capture command](../experiment/polar-linkage-bench/README.md#calibrate-using-stationary-poses-without-measured-angles)
+
 ### Separate drum quantization, packet variation, and linkage play
 
 ```powershell

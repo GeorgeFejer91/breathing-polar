@@ -12,7 +12,11 @@ from pathlib import Path
 import numpy as np
 from check_rest_gain_recording import verify_rest_gain
 from convert_xdf_to_csv import channel_labels
-from packet_feedback_audit import verify_packet_feedback, verify_paired_feedback
+from packet_feedback_audit import (
+    recorded_packet_setup,
+    verify_packet_feedback,
+    verify_paired_feedback,
+)
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
 from polar_paired_readout import (
@@ -35,7 +39,6 @@ from polar_voluntary_tracker import (
     OSC_MODES,
     OUTLET_LABELS,
     PACKET_MODES,
-    ThreeLevelCalibration,
 )
 from pyxdf import load_xdf
 from reconstruct_pilot_feedback import correct_clock
@@ -274,7 +277,9 @@ def check_comparison(polar_time, polar, peer_time, peer, setup, mode, tolerance)
             or calibration.get("weights") != list(REPLAY_CHEST_WEIGHTS)
             or calibration.get("smoothing_s") != SMOOTH_S
         ):
-            raise ValueError("The recorded posture calibration does not identify the frozen model")
+            raise ValueError(
+                "The recorded posture calibration does not identify the frozen model"
+            )
         check_posture_levels(*peer[:, 2:5].T)
     if mode == "normal_midpoint":
         shift = setup.get("parameters", {}).get("normal_output_shift")
@@ -500,15 +505,17 @@ def export_xdf(
                 )
             if np.any(correct_clock(polar[:, 3], polar_clock) > polar_time + tolerance):
                 raise ValueError("A recorded Polar inference time follows its emission")
+            calibration, correction = recorded_packet_setup(setup)
             raw_capture["feedback_replay"] = verify_packet_feedback(
                 polar,
                 peer,
                 decoded,
                 setup_path.with_name(packet_name),
-                ThreeLevelCalibration(**setup["calibration"]),
+                calibration,
                 setup["sample_rate_hz"],
                 labels.index(packet_setup["feedback_mapping"]),
                 mode=mode,
+                sensor_calibration=correction,
             )
         if mode in REST_GAIN_MODES:
             rest_report, (epochs_time, epochs) = verify_rest_gain(

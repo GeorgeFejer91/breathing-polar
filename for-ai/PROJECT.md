@@ -651,6 +651,11 @@ Preserve usable display headroom separately from the signal representation.
   held simulated error at about 0.10 mm from 0° to 8° of pose placement
   error and recovered at least 0.477 mm of a 0.48 mm reversal. Capture
   unlabeled stationary poses and compare height to the physical drum gauge.
+  The [live OSC tracker and exact packet audit](../analysis/README.md#run-the-rotor-sensor-correction-on-live-packets)
+  now accept the frozen correction, retain the original packets and rebuild
+  the marked scale. The software loopback reproduced 1,519 captured ticks
+  exactly and reduced simulated hold error from 1.56 to 0.085 mm on the
+  same received packets. The physical gauge comparison remains pending.
 - [x] [Separate drum quantization, packet variation, and linkage play](../analysis/README.md#separate-drum-quantization-packet-variation-and-linkage-play).
   Worst clean code ambiguity was 0.024 mm at a 30° shaft inclination.
   In a replay of residuals from both original Polar recordings, a

@@ -4375,6 +4375,27 @@ feedback still need to be measured.
 
 **Sources.** [Simulation and fit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-drum-sensor-calibration-without-measured-pose-angles) · [Stationary capture procedure](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-using-stationary-poses-without-measured-angles) · [Ellipsoid calibration method](https://www.st.com/resource/en/design_tip/dt0059-ellipsoid-or-sphere-fitting-for-sensor-calibration-stmicroelectronics.pdf)
 
+### Can the live tracker apply that calibration?
+
+**Plain language.** The OSC tracker can load the H10's stationary calibration
+before fitting the three drum marks. It then uses the same fixed correction
+on each packet while tracking. The recording keeps the original accelerometer
+readings so the displayed values can be checked later.
+
+**Technical calculation.** Apply the saved XYZ offset and response matrix
+to the raw setup captures and each completed packet. At 200 Hz, the 30 ms
+readout averages the six latest corrected samples. At each 50 Hz tracker
+update, the angular map uses the original three marked positions
+to scale the latest available measurement. The XDF audit rebuilds the
+setup and checks the emitted levels on the recorded inference clock.
+
+In a software rehearsal using the live OSC input, error during simulated
+holds fell from **1.56 mm to 0.085 mm** on the same recorded packets. The
+audit reproduced **all 1,519 captured tracker updates** exactly. The next
+check measures the actual drum's travel with an independent gauge.
+
+**Sources.** [Live tracker and exact replay](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-rotor-sensor-correction-on-live-packets) · [Bench recording command](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-using-stationary-poses-without-measured-angles)
+
 ### How small a reversal can the Polar drum resolve?
 
 **Plain language.** A small change in breath height first has to move

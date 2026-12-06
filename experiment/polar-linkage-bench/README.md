@@ -180,16 +180,28 @@ contains at least 12 finite XYZ rows in milligravity. Run the audit from the
 repository root.
 
 ```powershell
-uv run analysis/benchmark_sensor_affine.py --stationary stationary-poses.json
+uv run analysis/benchmark_sensor_affine.py --stationary stationary-poses.json > stationary-calibration.json
 ```
 
 Save the fit and the raw captures together. Compare the worst gravity error
 before and after correction on the reserved poses. Review drift and movement
 within each stationary window. If the geometry check rejects the capture,
 repeat with poses spread across all three axes and include the edge directions.
-Use the independent displacement gauge to compare raw and corrected drum
-height through holds and reversals. The gravity check measures magnitude.
-The subsequent three-mark setup determines the drum's reading direction.
+Apply the frozen audit result to the same H10. Record the three drum marks
+at −4, 0, and +4 mm and run the independent displacement gauge alongside
+the tracker. In LabRecorder, include the primary Polar, comparison and raw
+OSC outlets with the gauge. Keep the `.setup.json` and `.packets.csv`
+beside the XDF for exact replay.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --rotor-axis-setup --rotor-sensor-calibration stationary-calibration.json --packet-hold-comparison --feedback-mapping polar_packet_short --output-hz 50 --record-raw-osc --csv rotor-calibrated.csv
+```
+
+Use the independent displacement gauge to compare drum height through
+holds and reversals. Run the same gauge program on a separate take with
+the calibration option omitted and a different CSV filename. The gravity
+audit measures magnitude. The three drum marks give the readout its
+direction and scale.
 [Simulation and scoring](../../analysis/README.md#fit-drum-sensor-calibration-without-measured-pose-angles)
 
 ### Measure small reversals before changing the readout

@@ -26,6 +26,17 @@ def anchor(angle):
 
 
 class OutputCadenceTest(unittest.TestCase):
+    def test_selects_frozen_sensor_correction_for_the_osc_rotor(self):
+        preset = ["--rotor-sensor-calibration", "sensor.json", "--csv", "test.csv"]
+        osc = ["--osc-acc-address", "/H10_ACC", "--osc-acc-rate", "200"]
+        args = arguments(
+            [*osc, "--rotor-axis-setup", "--packet-hold-comparison", *preset]
+        )
+        self.assertEqual(args.rotor_sensor_calibration.name, "sensor.json")
+        with redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit):
+            arguments([*osc, *preset])
+        self.assertIn("requires --rotor-axis-setup and OSC", errors.getvalue())
+
     def test_selects_live_120_ms_feedback_with_the_hold_comparison(self):
         args = arguments(
             [

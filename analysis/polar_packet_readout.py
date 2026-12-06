@@ -4,7 +4,7 @@ import socket
 import struct
 import threading
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -29,6 +29,41 @@ class Packet:
     sensor_ns: int
     received_s: float
     xyz_mg: np.ndarray
+
+
+@dataclass(frozen=True)
+class SensorCalibration:
+    bias_mg: np.ndarray
+    inverse_response: np.ndarray
+
+    @classmethod
+    def from_report(cls, report):
+        bias = np.asarray(report["bias_mg"], dtype=float)
+        inverse = np.asarray(report["inverse_response"], dtype=float)
+        if (
+            bias.shape != (3,)
+            or inverse.shape != (3, 3)
+            or not np.isfinite(bias).all()
+            or not np.isfinite(inverse).all()
+            or np.linalg.slogdet(inverse)[0] <= 0
+            or np.linalg.matrix_rank(inverse) < 3
+        ):
+            raise ValueError(
+                "Expected a finite XYZ bias and invertible positive sensor response"
+            )
+        return cls(bias, inverse)
+
+    def as_report(self):
+        return {
+            "bias_mg": self.bias_mg.tolist(),
+            "inverse_response": self.inverse_response.tolist(),
+        }
+
+    def apply(self, xyz):
+        return (np.asarray(xyz) - self.bias_mg) @ self.inverse_response
+
+    def correct_packet(self, packet):
+        return replace(packet, xyz_mg=self.apply(packet.xyz_mg))
 
 
 class PacketCadence:

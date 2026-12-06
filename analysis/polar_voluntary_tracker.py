@@ -112,8 +112,19 @@ class ThreeLevelCalibration:
     high_angle: float
 
     @classmethod
-    def fit(cls, low, middle, high, *, projection=None, rotor_axis=False):
+    def fit(
+        cls,
+        low,
+        middle,
+        high,
+        *,
+        projection=None,
+        rotor_axis=False,
+        sensor_calibration=None,
+    ):
         captures = [anchor_rows(samples) for samples in (low, middle, high)]
+        if sensor_calibration is not None:
+            captures = [sensor_calibration.apply(rows) for rows in captures]
         low_point, center, high_point = [
             direction(np.median(samples, axis=0)) for samples in captures
         ]
@@ -459,6 +470,7 @@ def live(
     comparison=None,
     packet_log=None,
     packet_tick_log=False,
+    sensor_calibration=None,
     output_hz=OUTPUT_HZ,
 ):
     started = clock()
@@ -471,6 +483,8 @@ def live(
         if packet_log is not None:
             batch = inlet.pull_packets()
             for packet in batch:
+                if sensor_calibration is not None:
+                    packet = sensor_calibration.correct_packet(packet)
                 for branch in readouts:
                     branch.observe_packet(packet)
                 if not packet_tick_log:
@@ -527,9 +541,19 @@ def main(args):
             "Use a new session filename. Existing recordings are preserved."
         )
     raw_osc_id = f"{args.csv.stem}-raw-acc" if args.record_raw_osc else None
+    sensor_calibration = None
     if mode in OSC_MODES:
         import polar_packet_readout as packet_mode
 
+        if args.rotor_sensor_calibration is not None:
+            try:
+                sensor_calibration = packet_mode.SensorCalibration.from_report(
+                    json.loads(args.rotor_sensor_calibration.read_bytes())
+                )
+            except (OSError, KeyError, TypeError, ValueError) as error:
+                raise SystemExit(
+                    f"Invalid rotor sensor calibration: {error}"
+                ) from error
         sample_rate = args.osc_acc_rate
         axis_source = args.osc_acc_address
         inlet = packet_mode.PolarOscInlet(
@@ -682,7 +706,9 @@ def main(args):
             )
         elif mode in PACKET_MODES:
             calibration = ThreeLevelCalibration.fit(
-                *levels, rotor_axis=args.rotor_axis_setup
+                *levels,
+                rotor_axis=args.rotor_axis_setup,
+                sensor_calibration=sensor_calibration,
             )
             paired_readouts = packet_mode.packet_readouts(
                 calibration, sample_rate, mode
@@ -715,7 +741,7 @@ def main(args):
                     short_trend_blocks=packet_mode.SHORT_BLOCKS,
                     short_advance_s=paired_readouts[-1].short_block_s / 2,
                 )
-            else:
+            elif mode in DIRECT_PACKET_MODES:
                 default_mapping = PACKET_AVERAGE_LEVELS[0]
                 summary.update(
                     comparison_channels=list(COMPARISON_MODES[mode]),
@@ -767,6 +793,8 @@ def main(args):
         if args.rotor_axis_setup:
             setup["calibration_geometry"] = "rotor_axis"
             setup["rotor_anchors_mg"] = [np.asarray(rows).tolist() for rows in levels]
+        if sensor_calibration is not None:
+            setup["rotor_sensor_calibration"] = sensor_calibration.as_report()
         if summary is not None:
             setup[f"{mode}_check"] = summary
             setup["comparison_source_id"] = comparison_id
@@ -801,6 +829,7 @@ def main(args):
                 comparison=comparison,
                 packet_log=packet_log,
                 packet_tick_log=raw_osc_id is not None,
+                sensor_calibration=sensor_calibration,
                 output_hz=args.output_hz,
             )
     except KeyboardInterrupt:
@@ -845,6 +874,11 @@ def arguments(argv=None):
         "--rotor-axis-setup",
         action="store_true",
         help="fit the drum's rotation plane from the three Polar-only marks",
+    )
+    cli.add_argument(
+        "--rotor-sensor-calibration",
+        type=Path,
+        help="frozen XYZ calibration JSON from this H10's stationary capture audit",
     )
     cli.add_argument(
         "--min-anchor-gap-deg",
@@ -969,7 +1003,9 @@ def arguments(argv=None):
         choices=(
             "setup-choice",
             *dict.fromkeys(
-                label for labels in COMPARISON_MODES.values() for label in labels
+                label
+                for labels in COMPARISON_MODES.values()
+                for label in labels
                 if label != POSE_STEP_SIDE
             ),
         ),
@@ -1004,6 +1040,12 @@ def arguments(argv=None):
     if args.rotor_axis_setup and args.comparison_mode not in (None, *PACKET_MODES):
         cli.error(
             "--rotor-axis-setup requires the plain three-level or OSC packet setup"
+        )
+    if args.rotor_sensor_calibration is not None and (
+        not args.rotor_axis_setup or args.comparison_mode not in PACKET_MODES
+    ):
+        cli.error(
+            "--rotor-sensor-calibration requires --rotor-axis-setup and OSC packets"
         )
     requested = args.feedback_mapping
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())

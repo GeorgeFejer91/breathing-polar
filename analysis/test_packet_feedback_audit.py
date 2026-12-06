@@ -2,7 +2,7 @@ import base64
 import csv
 import json
 import unittest
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -56,7 +56,7 @@ class PacketFeedbackAuditTests(unittest.TestCase):
             * np.column_stack((np.cos(angles), np.sin(angles), np.zeros_like(angles)))
         ).astype(np.float32)
 
-    def capture_levels(self, readers=None, selected=3):
+    def capture_levels(self, readers=None, selected=3, *, source=None):
         if readers is None:
             readers = [
                 PacketReadout(self.calibration, 200, short=short, lead=lead)
@@ -64,8 +64,9 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                 for lead in (False, True)
             ]
         polar, peers = [], []
+        source = self.raw if source is None else source
         batches = {
-            row[3]: packet for row, (_, packet) in zip(self.rows, self.raw, strict=True)
+            row[3]: packet for row, (_, packet) in zip(self.rows, source, strict=True)
         }
         for tick in self.ticks:
             if tick in batches:
@@ -123,7 +124,7 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     self.check_replay()
 
-    def write_recording(self, mode="packet_short"):
+    def write_recording(self, mode="packet_short", *, rotor=None, replay_packets=None):
         root = self.journal.parent
         xdf, samples = root / "session.xdf", root / "samples.csv"
         setup, display = root / "session.setup.json", root / "screen.display.json"
@@ -144,13 +145,16 @@ class PacketFeedbackAuditTests(unittest.TestCase):
                         self.calibration, 200, lead=False, terminal_average_s=0.12
                     )
                 )
-            polar, peers = self.capture_levels(readers, selected=len(readers) - 1)
+            polar, peers = self.capture_levels(
+                readers, selected=len(readers) - 1, source=replay_packets
+            )
         setup.write_text(
             json.dumps(
                 {
                     "axis_stream": PATH,
                     "sample_rate_hz": 200,
                     "calibration": asdict(self.calibration),
+                    **(rotor or {}),
                     "raw_osc_source_id": "raw",
                     "comparison_source_id": "peers",
                     "windows_lsl_s": {
@@ -260,6 +264,40 @@ class PacketFeedbackAuditTests(unittest.TestCase):
             report["raw_osc_capture"]["feedback_replay"]["verified_ticks"], 5
         )
         self.assertEqual(report["linked_display_frames"], 3)
+
+    def test_export_replays_frozen_sensor_correction_and_rejects_changed_anchors(self):
+        bias = np.array([18, -13, 9])
+        gain = np.array([0.75, 1.25, 1.0])
+        corrected = [
+            (seq, replace(p, xyz_mg=(p.xyz_mg - bias) * gain)) for seq, p in self.raw
+        ]
+        anchors = [np.tile(self.axes(angle)[-1], (20, 1)) for angle in (-0.25, 0, 0.25)]
+        self.calibration = ThreeLevelCalibration.fit(
+            *((capture - bias) * gain for capture in anchors), rotor_axis=True
+        )
+        rotor = {
+            "calibration_geometry": "rotor_axis",
+            "rotor_anchors_mg": [capture.tolist() for capture in anchors],
+            "rotor_sensor_calibration": {
+                "bias_mg": bias.tolist(),
+                "inverse_response": np.diag(gain).tolist(),
+            },
+        }
+        xdf, setup, display, samples = self.write_recording(
+            "packet_hold", rotor=rotor, replay_packets=corrected
+        )
+        report = export_xdf(xdf, setup, display, samples, 0.001)
+        replay = report["raw_osc_capture"]["feedback_replay"]
+        self.assertEqual(replay["max_abs_level_error"], 0)
+        self.assertEqual(
+            replay["rotor_sensor_calibration"], rotor["rotor_sensor_calibration"]
+        )
+        tampered = json.loads(setup.read_bytes())
+        for row in tampered["rotor_anchors_mg"][2]:
+            row[1] += 30
+        setup.write_text(json.dumps(tampered), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "frozen sensor-corrected rotor scale"):
+            export_xdf(xdf, setup, display, samples.with_name("changed.csv"), 0.001)
 
     def test_export_and_bench_audit_the_live_60_ms_selection(self):
         xdf, setup_path, display, samples = self.write_recording("packet_averages")

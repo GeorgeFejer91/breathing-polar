@@ -11,6 +11,7 @@ from polar_packet_readout import (
     PACKET_TICK_COLUMNS,
     SHORT_AVERAGE_S,
     PacketReadout,
+    SensorCalibration,
     packet_readouts,
 )
 from polar_paired_readout import (
@@ -22,6 +23,37 @@ from polar_voluntary_tracker import ThreeLevelCalibration, step_readouts
 
 LEVEL_TOLERANCE = 1e-10
 UNCORRECTED_PAIRED_SOURCE = "paired_without_sensor_offsets"
+
+
+def recorded_packet_setup(setup):
+    calibration = ThreeLevelCalibration(**setup["calibration"])
+    correction = setup.get("rotor_sensor_calibration")
+    if correction is None:
+        return calibration, None
+    anchors = setup.get("rotor_anchors_mg")
+    if (
+        setup.get("calibration_geometry") != "rotor_axis"
+        or anchors is None
+        or len(anchors) != 3
+    ):
+        raise ValueError(
+            "Sensor-corrected replay needs the three raw rotor setup captures"
+        )
+    correction = SensorCalibration.from_report(correction)
+    rebuilt = ThreeLevelCalibration.fit(
+        *anchors, rotor_axis=True, sensor_calibration=correction
+    )
+    if any(
+        np.shape(saved) != np.shape(value)
+        or not np.allclose(saved, value, atol=LEVEL_TOLERANCE, rtol=0)
+        for saved, value in zip(
+            asdict(calibration).values(), asdict(rebuilt).values(), strict=True
+        )
+    ):
+        raise ValueError(
+            "Polar replay disagrees with the frozen sensor-corrected rotor scale"
+        )
+    return calibration, correction
 
 
 def read_batches(payload, decoded, inference, *, contiguous=False):
@@ -213,6 +245,7 @@ def verify_packet_feedback(
     selected,
     *,
     mode=None,
+    sensor_calibration=None,
 ):
     report, _ = audit_packet_feedback(
         polar,
@@ -223,6 +256,7 @@ def verify_packet_feedback(
         sample_rate,
         selected,
         mode=mode,
+        sensor_calibration=sensor_calibration,
     )
     return report
 
@@ -238,6 +272,7 @@ def audit_packet_feedback(
     *,
     mode=None,
     terminal_average_s=None,
+    sensor_calibration=None,
 ):
     """Verify recorded outputs and optionally compute a direct terminal average."""
     averages = (
@@ -253,6 +288,7 @@ def audit_packet_feedback(
         selected,
         mode=mode,
         averages=averages,
+        sensor_calibration=sensor_calibration,
     )
     return report, levels.get("terminal")
 
@@ -268,6 +304,7 @@ def audit_packet_averages(
     *,
     mode,
     averages,
+    sensor_calibration=None,
 ):
     """Verify the original replay and compute named averages from its consumed packets."""
     inference = polar[:, 3]
@@ -293,6 +330,8 @@ def audit_packet_averages(
     alternative_levels = {name: np.full(len(inference), np.nan) for name in averages}
     for i, tick in enumerate(inference):
         for packet in batches.get(tick, ()):
+            if sensor_calibration is not None:
+                packet = sensor_calibration.correct_packet(packet)
             for readout in readers:
                 readout.observe_packet(packet)
         levels[i] = step_readouts(readouts, tick)
@@ -344,4 +383,6 @@ def audit_packet_averages(
         else None,
         "packet_log_sha256": hashlib.sha256(payload).hexdigest(),
     }
+    if sensor_calibration is not None:
+        report["rotor_sensor_calibration"] = sensor_calibration.as_report()
     return report, alternative_levels
