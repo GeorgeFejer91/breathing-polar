@@ -1969,6 +1969,58 @@ added to the input, its widest final second covered 0.200 spans versus
 not restore correct held heights. The pilots used Vernier-driven
 feedback. Deliberate holds with Polar-driven feedback remain to be tested.
 
+### Learn packet jitter from earlier Polar rest
+
+Run `uv run analysis/benchmark_packet_noise_fit.py` on the native pilot
+exports. Take the last 60 seconds of the three-minute uncued baseline
+before the first trial. Project completed packet means with the frozen
+Polar tilt geometry after setup. From each packet sequence, subtract a
+centered 13-packet quadratic fit and discard the six edge residuals on
+both sides. This filter uses both sides only within the completed setup
+record. Estimate lag covariance from the remaining residuals, using the
+same denominator at every lag. Keep 80% of that covariance and mix in
+20% independent noise at the same variance. The two setups contributed
+157 residuals each and had estimated raw standard deviations of 0.042
+and 0.108 spans. [Noise-weighted polynomial filters](https://arxiv.org/abs/1912.08341)
+
+On each 10 Hz inference tick, use the latest sequence of four, six, or
+eight distinct completed packets. Fit a line or quadratic using their
+actual reconstructed timestamps. Read the fitted value at the latest
+packet time. Compare independent and correlated noise weighting. Both
+weightings reproduce constant levels and clean ramps on the original
+scale. The quadratic also reproduces a clean quadratic input. For six
+and eight packets, test limiting the new correction to 1.5 or 3 estimated
+standard deviations of the difference from the latest read. Use the same
+empirical covariance and the original gain to compute that spread. The
+bound applies only to the correction. Hold the correction across repeated
+ticks within each packet. A gap restarts the fit and emits the baseline
+while the packet history fills. No target rhythm or reference enters the
+correction during wearer setup or tracking.
+
+Use the existing chronological 20-trial development and 24-trial reserved
+split, with Vernier for scoring. The development rule selected the independent
+six-packet line. The correlation-maximizing choice on the reserved set among
+all four-, six- and eight-packet fits also scored below the baseline.
+
+| Reserved readout | Vernier r | PLV | Peak / trough MAE (spans) | Quiet width (spans) | Small movements in correct direction | Uncued pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.367 / 0.323 | 0.351 | 19/51 | 2/65 |
+| Six-packet line, independent weights | 0.772 | 0.928 | 0.383 / 0.336 | 0.342 | 24/51 | 1/65 |
+| Six-packet line, rest covariance | 0.773 | 0.931 | 0.379 / 0.334 | 0.342 | 24/51 | 1/65 |
+| Six-packet line, rest covariance and 1.5 SD correction limit | 0.775 | 0.932 | 0.375 / 0.328 | 0.376 | 21/51 | 1/65 |
+
+All readouts passed zero of 12 later low, quiet Vernier windows under the
+joint height and steadiness criterion. The limited six-packet fit had rise
+and fall gains of 1.051 and 1.040 at Vernier turns. In simulation with
+periodic jitter at 0.93 Hz and Gaussian noise, that fit narrowed the worst
+last-second hold width from 0.111 to 0.029 setup spans and increased the
+worst first-second hold error from 0.057 to 0.080 spans. When the tracking
+jitter moved to 0.64 Hz after setup, the widths were 0.104 and 0.055 spans.
+Clean holds at 3 and −2 setup units and both 0.06-span adjustments
+settled at their commanded heights. The pilots used live Vernier feedback.
+Keep the vibration-corrected readout as the single-H10 comparator.
+[Source and simulation](benchmark_packet_noise_fit.py)
+
 ### Can nonlinear corrections transfer across wearers?
 
 Run `uv run analysis/benchmark_volitional_nonlinear.py`. The output is

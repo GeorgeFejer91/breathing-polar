@@ -1499,6 +1499,31 @@ absolute error of up to **0.115 setup spans** in the clean simulation.
 
 **Sources.** [Reproduce the trailing trend comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-trailing-trends-without-changing-the-polar-setup-scale) · [Penalized least-squares smoothing](https://doi.org/10.1021/ac034173t) · [Play Polar and Vernier on a reserved trial](../../?plot=control&readout=control_packet_coupling&pilot=2&condition=normal&repeat=5#waveform-comparison)
 
+### Can early rest help filter Polar jitter?
+
+**Plain language.** We measured how Polar readings jittered during the
+minute before the first trial and used that pattern to smooth later
+readings. On 24 reserved trials, a six-packet line with the learned jitter
+weights and a limit on the correction scored **0.775** against Vernier,
+compared with **0.778** for the original. It moved in the right direction
+on **21 of 51** small uncued movements, up from **19 of 51**. Both readouts
+passed **0 of 12** low, quiet windows for both height and steadiness.
+
+**Technical calculation.** Estimate correlations between successive
+packet residuals from the earlier Polar baseline. Use those correlations
+to fit the latest completed measurements at their actual packet times.
+Test four, six, or eight packets with lines and quadratics. Limit the
+six-packet correction in the highlighted comparison to 1.5 estimated
+standard deviations from the latest read. The estimate retains its fixed
+level scale and can exceed the setup range. In simulation this setting
+reduced the worst final-second hold width from **0.111 to 0.029 setup
+spans** with matching jitter. When the jitter frequency changed after
+setup, the width fell from **0.104 to 0.055 spans**. It took longer to
+reach the simulated held levels. The original vibration-corrected tilt
+remains the stronger trial comparator.
+
+**Sources.** [Reproduce the jitter comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#learn-packet-jitter-from-earlier-polar-rest) · [Noise-weighted polynomial filters](https://arxiv.org/abs/1912.08341)
+
 ### Can more samples make each Polar packet less noisy?
 
 **Plain language.** The live readout averages the last 12 measurements in each 36-sample H10 packet. We tried fitting a line across the whole packet and reading it at the midpoint of those same 12 measurements. This uses more samples without waiting for another packet. The fit chosen on earlier data reached **r = 0.759** against Vernier, up from **0.757**. Its feedback moved more when Vernier was steady and followed two fewer changes in uncued pace.
