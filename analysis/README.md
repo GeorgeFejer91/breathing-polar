@@ -7394,6 +7394,66 @@ the two endpoints, and the two 0.48 mm movements settled at 0.477 and
 0.468 mm. Each settled range was below 0.034 mm. The readout blanked
 during a packet gap and recovered at the commanded neutral position.
 
+### Check axis gain and cross-axis errors on the Polar drum
+
+```powershell
+uv run analysis/benchmark_sensor_affine.py
+uv run analysis/benchmark_sensor_affine.py --captures six-face.json
+```
+
+Take the median XYZ reading in each of six stationary orientations. Average
+the face medians to estimate the sensor zero, and use half the difference
+between each opposite pair to estimate its one-gravity response. Test four
+fixed corrections, from leaving the readings as measured to subtracting the
+zero and inverting the full three-axis response. Fit the three rotor marks
+at −4, 0, and +4 mm after correcting XYZ. Both setup and live tracking use
+Polar alone. [Analog Devices six-position calibration](https://www.analog.com/en/resources/app-notes/an-1057.html)
+
+The simulation imposes zero offsets of `[18, -13, 9]` mg and multiplies
+ideal gravity row vectors by the following response matrix before adding
+2 mg sample noise and rounding to whole mg. These are imposed stress
+parameters. Measurements from a physical H10 are still needed.
+
+```text
+[[ 1.035,  0.017, -0.022],
+ [ 0.024,  0.968,  0.011],
+ [-0.015,  0.019,  1.020]]
+```
+
+Compare nominal, 1° and 3° errors in placing each training face, with the
+error direction drawn independently for each face. Reserve four oblique
+gravity directions to check the correction. Use the same drum movements
+and delivery clock for all modes, with 36 samples per packet at 200 Hz,
+50 Hz display updates and the latest 30 ms of the completed packet. The
+table gives median results across eight runs when inclination varies from
+18° to 42°. Each run measures the 95th-percentile absolute height error in
+the settled portions of the ±20 mm holds and the smaller of the two
+observed changes after a commanded 0.48 mm reversal.
+
+| Setup face error | Raw hold error | Offset and gains hold error | Full correction hold error | Full correction retained reversal |
+| --- | ---: | ---: | ---: | ---: |
+| 0° | 0.889 mm | 0.418 mm | 0.100 mm | 0.478 mm |
+| 1° | 0.889 mm | 0.406 mm | 0.212 mm | 0.438 mm |
+| 3° | 0.889 mm | 0.416 mm | 0.526 mm | 0.354 mm |
+
+Waveform correlation was about 0.999 across corrections. At 1°, full
+correction reduced the range within the held endpoints from 0.345 to
+0.097 mm and increased the smaller measured reversal from 0.401 to
+0.438 mm. Choosing the correction with the smallest worst direction error
+in the reserved poses selected full correction in 7 of 8 runs at 1° and
+the simpler offset and gains in 7 of 8 runs at 3°. That choice yielded
+median hold errors of 0.260 and 0.416 mm, respectively.
+
+In a second simulation, 24 held-out recorded Vernier traces drove the
+virtual drum as known displacement at 8 mm per displayed span. Full
+correction raised the simulated sensor's signed Vernier correlation from
+0.9871 to 0.9887 and PLV from 0.9989 to 0.9995. Peak and trough errors on
+Vernier turns fell from 0.024 and 0.019 spans to 0.022 and 0.014 spans. This
+isolates errors introduced by the virtual rotor and accelerometer. It leaves
+the transfer from breathing to physical drum motion and the wearer's
+control with Polar feedback to be measured.
+[Physical capture procedure](../experiment/polar-linkage-bench/README.md#audit-the-sensor-in-six-stationary-orientations)
+
 ### Separate drum quantization, packet variation, and linkage play
 
 ```powershell

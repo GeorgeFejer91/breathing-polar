@@ -139,6 +139,32 @@ comparison, repeat the same marked setup and measured moves with the
 standard three-level command, omitting `--rotor-axis-setup`.
 [Inclined-shaft simulation](../../analysis/README.md#calibrate-the-drum-around-its-measured-shaft)
 
+### Audit the sensor in six stationary orientations
+
+Use a fixture with known orientations and record the marked H10's raw
+XYZ readings in milligravity while it is stationary. Label opposite
+orientations by the signed acceleration expected on their own axis. For
+example, `x+` points the stationary acceleration along positive sensor X.
+Also record stationary oblique orientations with independently measured
+directions that were kept out of the six-face fit.
+
+Save `six-face.json` with a `faces` object keyed by `x+`, `x-`, `y+`,
+`y-`, `z+`, and `z-`. Each entry is an array of at least 12 finite XYZ
+rows in milligravity. Add a `validation` array of oblique poses with
+`direction_g` for the expected unit XYZ vector and `samples_mg` for the
+recorded rows. Run the audit from the repository root.
+
+```powershell
+uv run analysis/benchmark_sensor_affine.py --captures six-face.json
+```
+
+Save the output with the raw captures. Compare the worst angular and
+gravity magnitude errors across the reserved poses. The audit reports
+which correction matched the reserved directions most closely. Verify its
+effect on physical holds and small reversals with the independent drum
+gauge before using it for feedback.
+[Simulation and scoring](../../analysis/README.md#check-axis-gain-and-cross-axis-errors-on-the-polar-drum)
+
 ### Measure small reversals before changing the readout
 
 Use the existing reversal and fixed-length programs with independent

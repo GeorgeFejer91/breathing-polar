@@ -642,6 +642,11 @@ Preserve usable display headroom separately from the signal representation.
   The identical simulated four-second inputs stayed steady. Keep the
   simpler equal-weight mount for simultaneous physical Vernier and
   airflow validation.
+- [x] [Test six-face sensor calibration for the single-H10 drum](../analysis/README.md#check-axis-gain-and-cross-axis-errors-on-the-polar-drum).
+  With 1° simulated setup-pose error, full correction reduced changing-inclination
+  hold error from 0.889 to 0.212 mm. At 3°, offset and axis gains gave 0.416 mm
+  against 0.526 mm with full correction. Check reserved oblique poses and
+  gauge-measured holds on the actual unit before applying a correction live.
 - [x] [Separate drum quantization, packet variation, and linkage play](../analysis/README.md#separate-drum-quantization-packet-variation-and-linkage-play).
   Worst clean code ambiguity was 0.024 mm at a 30° shaft inclination.
   In a replay of residuals from both original Polar recordings, a

@@ -4331,6 +4331,28 @@ pending.
 
 **Sources.** [Simulation and calibration](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#calibrate-the-drum-around-its-measured-shaft) · [Bench recording command](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-the-wide-drum-at-an-inclined-shaft)
 
+### Can a six-face calibration preserve held drum height?
+
+**Plain language.** A waveform can follow the timing of the breath closely
+while showing the wrong height during a hold. In a simulated drum with
+changing shaft angle, waveform correlation stayed near **0.999**, while a
+six-face sensor calibration reduced held-height error from **0.889 mm** to
+**0.212 mm** with 1° of setup-pose error. It retained **0.438 mm** of a
+**0.48 mm** reversal. With 3° of setup-pose error, correcting only the
+sensor zero and each axis's gain gave **0.416 mm** hold error, compared
+with **0.526 mm** for the full correction.
+
+**Technical calculation.** Use six stationary directions to estimate the
+accelerometer's zero, axis gains and cross-axis response. Check the fit
+on separate known directions before using it on a live sensor. In a
+separate simulation, 24 reserved Vernier waveforms drove the virtual drum
+as known displacement. Correlation between simulated Polar output and
+that displacement rose from **0.9871 to 0.9887**. The next physical check
+uses stationary poses, measured drum travel and holds. Wearer control
+still needs a session with Polar feedback.
+
+**Sources.** [Simulation code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_sensor_affine.py) · [Six-face simulation and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-axis-gain-and-cross-axis-errors-on-the-polar-drum) · [Physical capture procedure](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#audit-the-sensor-in-six-stationary-orientations)
+
 ### How small a reversal can the Polar drum resolve?
 
 **Plain language.** A small change in breath height first has to move
