@@ -4353,6 +4353,28 @@ still needs a session with Polar feedback.
 
 **Sources.** [Simulation code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_sensor_affine.py) · [Six-face simulation and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-axis-gain-and-cross-axis-errors-on-the-polar-drum) · [Physical capture procedure](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#audit-the-sensor-in-six-stationary-orientations)
 
+### Can Polar calibrate without measuring the setup angles?
+
+**Plain language.** When the H10 is resting, turning it changes how gravity
+is divided among its three axes. The total strength should stay the same.
+The new fit uses that fact to correct the sensor from 18 stationary readings
+without measuring their angles. With **8°** of pose placement error in
+simulation, held drum-height error was **0.100 mm** with this fit and
+**1.333 mm** with the six-face correction that used the nominal angles.
+The new fit measured **0.477 mm** of a **0.48 mm** reversal.
+
+**Technical calculation.** Fit a three-dimensional ellipsoid to the median
+XYZ readings. Subtract its center and use its shape to scale measurements
+back to constant gravity strength. The three marked drum positions define
+the tracking axis after that correction. Scores use the 95th percentile of
+absolute error during the settled portions of four-second holds at ±20 mm,
+then the median across eight simulations. Separately, using the 24 reserved
+Vernier traces as the virtual drum's input gave **r = 0.9888** and
+**PLV = 0.9996**. Physical drum accuracy and wearer control with Polar
+feedback still need to be measured.
+
+**Sources.** [Simulation and fit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-drum-sensor-calibration-without-measured-pose-angles) · [Stationary capture procedure](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-using-stationary-poses-without-measured-angles) · [Ellipsoid calibration method](https://www.st.com/resource/en/design_tip/dt0059-ellipsoid-or-sphere-fitting-for-sensor-calibration-stmicroelectronics.pdf)
+
 ### How small a reversal can the Polar drum resolve?
 
 **Plain language.** A small change in breath height first has to move

@@ -7454,6 +7454,54 @@ the transfer from breathing to physical drum motion and the wearer's
 control with Polar feedback to be measured.
 [Physical capture procedure](../experiment/polar-linkage-bench/README.md#audit-the-sensor-in-six-stationary-orientations)
 
+### Fit drum sensor calibration without measured pose angles
+
+```powershell
+uv run analysis/benchmark_sensor_affine.py
+uv run analysis/benchmark_sensor_affine.py --stationary stationary-poses.json
+```
+
+A stationary accelerometer should read the same gravity magnitude in any
+orientation. Fit a surface to the median XYZ readings from 18 stationary
+poses. The simulation uses six face directions and 12 edge directions,
+with independent placement errors on all 18. The fitter receives only the
+readings. The six labeled poses also feed the earlier full correction,
+which expects the stated directions to be exact.
+
+In units of gravity, solve `xᵀQx + lᵀx = 1` for the six entries of the
+symmetric quadratic matrix `Q` and three entries of `l`. The center is
+`b = −Q⁻¹l/2`. Subtract it and multiply by the positive square root of
+`Q / (1 + bᵀQb)` to convert the fitted ellipsoid into a sphere. Reject
+rank-deficient layouts, a singular value ratio above 100 in the pose
+design, or a nonpositive quadratic form. The fit identifies the calibrated
+magnitudes and angles between readings up to a common rotation. The three
+rotor marks define the readout in the corrected axes, so a common rotation
+of all three marks and later readings leaves the reported drum angle
+unchanged. [Ellipsoid calibration method](https://www.st.com/resource/en/design_tip/dt0059-ellipsoid-or-sphere-fitting-for-sensor-calibration-stmicroelectronics.pdf)
+
+Use the same imposed sensor response, eight runs, 200 Hz packets, latest
+30 ms readout, four-second holds, 0.48 mm reversals and changing shaft
+inclination as the six-face test. The reserve set has four oblique poses
+omitted from fitting. The six-face comparator and magnitude fit use six
+and 18 training poses respectively.
+
+| Pose placement error | Raw hold error | Six-face full correction hold error | Magnitude fit hold error | Magnitude fit retained reversal |
+| --- | ---: | ---: | ---: | ---: |
+| 0° | 0.889 mm | 0.100 mm | 0.103 mm | 0.478 mm |
+| 1° | 0.889 mm | 0.212 mm | 0.100 mm | 0.477 mm |
+| 3° | 0.889 mm | 0.526 mm | 0.099 mm | 0.478 mm |
+| 8° | 0.889 mm | 1.333 mm | 0.100 mm | 0.477 mm |
+
+Across those settings, the median worst gravity-magnitude error in the
+four reserved poses was 0.53 to 0.74 mg. In the 24-trial Vernier-driven
+simulation at 1° setup-pose error, the magnitude fit reached signed r of
+0.9888 and PLV of 0.9996, with rise and fall gains of 0.958 and 0.955. Peak
+and trough errors were 0.022 and 0.014 spans. These are virtual drum
+results. The bench audit can report fit quality on stationary readings
+from an actual H10. Gauge-measured holds and the Polar-feedback wearer
+test still need to be recorded.
+[Stationary capture format and check](../experiment/polar-linkage-bench/README.md#calibrate-using-stationary-poses-without-measured-angles)
+
 ### Separate drum quantization, packet variation, and linkage play
 
 ```powershell

@@ -647,6 +647,10 @@ Preserve usable display headroom separately from the signal representation.
   hold error from 0.889 to 0.212 mm. At 3°, offset and axis gains gave 0.416 mm
   against 0.526 mm with full correction. Check reserved oblique poses and
   gauge-measured holds on the actual unit before applying a correction live.
+  The [18-pose gravity-magnitude fit](../analysis/README.md#fit-drum-sensor-calibration-without-measured-pose-angles)
+  held simulated error at about 0.10 mm from 0° to 8° of pose placement
+  error and recovered at least 0.477 mm of a 0.48 mm reversal. Capture
+  unlabeled stationary poses and compare height to the physical drum gauge.
 - [x] [Separate drum quantization, packet variation, and linkage play](../analysis/README.md#separate-drum-quantization-packet-variation-and-linkage-play).
   Worst clean code ambiguity was 0.024 mm at a 30° shaft inclination.
   In a replay of residuals from both original Polar recordings, a
