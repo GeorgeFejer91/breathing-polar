@@ -2893,11 +2893,11 @@ direct tilt for that setup.
 
 ### Would wider setup leans help during breath holds?
 
-**Plain language.** It helped when the sensor's posture response kept
-growing past the original setup leans. When that response had already
-leveled off, the standard setup estimated held levels more accurately.
-In both cases the wearer used the same three comfortable breathing
-levels. Only the range of leans changed.
+**Plain language.** In simulation, a wider setup helped when the sensor's
+posture response kept growing past the original setup leans. When that
+response had already leveled off, the standard setup estimated held
+levels more accurately. Both setups used the same three comfortable
+breathing levels. Only the range of leans changed.
 
 **Technical calculation.** Four generated responses agree inside the
 original ±0.030 radian setup range and differ beyond it. A wider setup
