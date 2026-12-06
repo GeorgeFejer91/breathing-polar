@@ -5851,6 +5851,26 @@ positive direction and a check of height after posture changes.
 
 **Sources.** [Reproduce the comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-whether-a-breathing-calibration-transfers-across-postures) · [ASPEN archive](https://doi.org/10.6084/m9.figshare.33399838.v1) · [Acquisition and validation study](https://www.mdpi.com/2413-4155/8/9/233)
 
+### Can posture calibration hold the right height?
+
+In the ASPEN recordings, both elastic bands stayed steady and low for
+**1,934 four-second intervals**. Across three wearers, none of the five
+accelerometer mappings was both steady and close to the first band in
+any of those intervals. Both tests used a tolerance of **0.10** of the
+initial calibration range. The recordings contained zero qualifying high
+intervals.
+
+The two bands were within 0.10 of each other on their normalized scales
+in **338** of the low intervals, all from one wearer. Of those, 201
+were in unfamiliar postures.
+The mapping that picked the closest saved posture was steady in **131 of
+201** and passed the combined height and steadiness check in **0 of 201**.
+The result comes from a garment accelerometer during sleep. The live
+Polar comparison still needs airflow-verified high and low holds and a
+Vernier height check after the wearer returns to the setup posture.
+
+[Reproduce the steady-height check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-steady-height-in-recurring-and-unfamiliar-postures)
+
 ### Can a fixed sternum sensor follow breathing during speech?
 
 **Plain language.** A separate recording lets us compare an upper-sternum

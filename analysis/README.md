@@ -7709,6 +7709,34 @@ device during sleep and never viewed Polar feedback. Signed direction and
 turn heights remain necessary in the wearer-directed test.
 [Source calculations](benchmark_aspen_posture.py)
 
+### Check steady height in recurring and unfamiliar postures
+
+The same ASPEN command reports `reserved_steady_levels` from the quiet
+minutes in the second half. Split each minute into nonoverlapping
+four-second windows. Both elastic bands must be complete and each band's
+5th–95th percentile width must be at most 0.10 of its own first-setup span.
+Each band uses its own fixed scale, centered at zero with setup percentiles
+at −0.5 and 0.5. Call a window low when both medians are at or below −0.4,
+and high when both are at or above 0.4. The candidates remain the five
+accelerometer-only mappings. A pass requires complete output, width at
+most 0.10, and mean absolute height error at most 0.10 against the first
+band. The JSON counts missing candidate outputs separately and summarizes
+errors by wearer before taking the median across wearers.
+
+All five mappings passed **0 of 1,934** low windows from three
+wearers. There were 3 in the original pose, 1,129 in recurring secondary
+poses and 802 in unfamiliar poses. Two other windows qualified for
+steadiness and none qualified as high. Restricting the low windows to
+those with band-to-band height error at most 0.10 left 137 in recurring
+secondary poses and 201 in unfamiliar poses, all from one wearer. None
+passed. The saved projections were steady in 131 of the 201 unfamiliar-pose
+windows while failing the height criterion. Time windows within a wearer
+are repeated observations. The channels measure garment expansion during
+sleep, and the archive lacks airflow and marked holds. For the H10
+wearer comparison, keep posture return, settled display width and absolute
+Vernier height as separate checks.
+[Published comparison](../docs/polar-tracking/control/index.md#can-posture-calibration-hold-the-right-height)
+
 ### Check a fixed sternum axis during quiet breathing and speech
 
 One example recording from Saygin et al. contains simultaneous upper-sternum

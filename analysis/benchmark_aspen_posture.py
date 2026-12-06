@@ -29,6 +29,9 @@ METHODS = (
     "stored pose projections",
 )
 GROUPS = ("original pose", "other setup pose", "unseen pose")
+LEVELS = ("low", "low with bands close", "other", "high")
+QUIET_TICKS = 4 * HZ
+LEVEL_TOLERANCE = 0.10
 DEVELOPMENT = (1, 2)
 # The released file numbered 005 duplicates 007 and conflicts with its own header.
 RESERVED = (3, 4, 6, 7)
@@ -200,12 +203,66 @@ def score_window(belt, waves):
     return result, len(a)
 
 
+def score_steady_windows(belts, waves):
+    """Use both reference bands to find four-second windows, even if a readout is absent."""
+    count = len(belts) // QUIET_TICKS
+    belts = belts[: count * QUIET_TICKS].reshape(count, QUIET_TICKS, 2)
+    waves = waves[: count * QUIET_TICKS].reshape(count, QUIET_TICKS, waves.shape[1])
+    complete = np.isfinite(belts).all(axis=(1, 2))
+    belts, waves = belts[complete], waves[complete]
+    widths = np.ptp(np.quantile(belts, (0.05, 0.95), axis=1), axis=0)
+    steady = (widths <= LEVEL_TOLERANCE).all(axis=1)
+    belts, waves = belts[steady], waves[steady]
+    heights = np.median(belts, axis=1)
+    low, high = (heights <= -0.4).all(axis=1), (heights >= 0.4).all(axis=1)
+    bands_close = np.mean(np.abs(belts[:, :, 0] - belts[:, :, 1]), axis=1)
+
+    readout_width = np.ptp(np.quantile(waves, (0.05, 0.95), axis=1), axis=0)
+    height_mae = np.mean(np.abs(waves - belts[:, :, :1]), axis=1)
+    scores = np.stack((readout_width, height_mae), axis=-1)
+    scores[~np.isfinite(waves).all(axis=1)] = np.nan
+    return {
+        "low": scores[low],
+        "low with bands close": scores[low & (bands_close <= LEVEL_TOLERANCE)],
+        "other": scores[~(low | high)],
+        "high": scores[high],
+    }
+
+
+def summarize_steady(wearers, methods=METHODS):
+    scores = np.concatenate(wearers)
+    output = {"windows": len(scores), "wearers": sum(bool(len(w)) for w in wearers)}
+    by_method = {}
+    for column, name in enumerate(methods):
+        windows = scores[:, column]
+        complete = np.isfinite(windows).all(axis=1)
+        steady = complete & (windows[:, 0] <= LEVEL_TOLERANCE)
+        typical = []
+        for wearer in wearers:
+            values = wearer[:, column]
+            valid = np.isfinite(values).all(axis=1)
+            if valid.any():
+                typical.append(np.median(values[valid], axis=0))
+        width, error = np.median(typical, axis=0) if typical else (None, None)
+        by_method[name] = {
+            "available": int(complete.sum()),
+            "steady": int(steady.sum()),
+            "steady_and_close": int(
+                (steady & (windows[:, 1] <= LEVEL_TOLERANCE)).sum()
+            ),
+            "median_width": width,
+            "median_height_mae": error,
+        }
+    return {**output, "methods": by_method}
+
+
 def score_recording(orientation, reference, quiet, calibration, cutoff, sign):
     waves = sign * readouts(orientation, calibration)
     first = calibration[0][0]
     references = reference_scale(reference, first)
     centers = np.stack([center for _, center in calibration])
     group = {name: [] for name in GROUPS}
+    quiet_levels = {name: {level: [] for level in LEVELS} for name in GROUPS}
     available = dict.fromkeys(GROUPS, 0)
     complete_reference = dict.fromkeys(GROUPS, 0)
     for index, center in quiet:
@@ -219,6 +276,9 @@ def score_recording(orientation, reference, quiet, calibration, cutoff, sign):
             else "unseen pose"
         )
         available[name] += 1
+        steady_windows = score_steady_windows(references[index], waves[index])
+        for level, metrics in steady_windows.items():
+            quiet_levels[name][level].append(metrics)
         first_belt, second_belt = references[index].T
         if not np.isfinite(first_belt).all() or np.ptp(first_belt) <= 1e-10:
             continue
@@ -229,7 +289,22 @@ def score_recording(orientation, reference, quiet, calibration, cutoff, sign):
         both = np.isfinite(second_belt).all() and np.ptp(second_belt) > 1e-10
         band_agreement = np.corrcoef(first_belt, second_belt)[0, 1] if both else np.nan
         group[name].append((result, turns_count, band_agreement))
-    return group, available, complete_reference
+    return (
+        group,
+        available,
+        complete_reference,
+        {
+            name: {
+                level: (
+                    np.concatenate(segments)
+                    if segments
+                    else np.empty((0, len(METHODS), 2))
+                )
+                for level, segments in levels.items()
+            }
+            for name, levels in quiet_levels.items()
+        },
+    )
 
 
 def median_or_nan(rows, axis=0):
@@ -284,6 +359,7 @@ def benchmark(folder):
     results = []
     availability = []
     references = []
+    quiet_levels = []
     counts = []
     for n in (*DEVELOPMENT, *RESERVED):
         acceleration, reference = load_recording(folder / f"G-ID{n:03}.hea")
@@ -302,12 +378,13 @@ def benchmark(folder):
         if not development or not np.isfinite(development).all():
             raise ValueError("Missing independent development polarity")
         sign = float(np.copysign(1, sum(development)))
-        rows, available, complete_reference = score_recording(
+        rows, available, complete_reference, steady = score_recording(
             orientation, reference, quiet, calibration, cutoff, sign
         )
         results.append(rows)
         availability.append(available)
         references.append(complete_reference)
+        quiet_levels.append(steady)
         counts.append(len(calibration))
     if not results:
         raise ValueError("Missing reserved recordings with a quiet setup")
@@ -315,6 +392,13 @@ def benchmark(folder):
         "development_polarity_r": development,
         "setup_pose_counts": counts,
         "reserved": summary(results, availability, references),
+        "reserved_steady_levels": {
+            group: {
+                level: summarize_steady([row[group][level] for row in quiet_levels])
+                for level in LEVELS
+            }
+            for group in GROUPS
+        },
         "simulated_holds": simulate_holds(),
     }
 
