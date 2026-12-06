@@ -2372,6 +2372,33 @@ Voluntary holds still need a wearer-directed recording.
 
 **Sources.** [Reproduce the timing and height limits](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-how-much-timing-can-repair-with-fixed-polar-heights) · [See the measured quiet windows in Data Replay](../../?plot=control&quiet=control_packet_coupling&quietZoom=1#quiet-window-replay)
 
+### How much delay can the measured breathing waveform tolerate?
+
+**Plain language.** Give an ideal sensor the same breath heights that
+the Vernier belt recorded, then delay them. In the paced trials the
+correlation stayed above 0.90 through **600 ms** of delay, but by that
+point the peak error was already **0.108 setup spans**. In the two
+uncued recordings, the last tested delay at or above 0.90 was
+**400 ms**. In a simulated four-second hold, a 500 ms delay caused up
+to **0.378 spans** of first-second height error. The held level and a
+small further movement were fully visible by the fourth second.
+
+**Technical calculation.** Compare constant delays in 100 ms steps
+on the measured belt waveform. Replay an ideal height sensor on the
+inferred Polar packet clock with a final 120 ms mean, 10 Hz updates
+and a 750 ms sample-age limit. Adding 250 ms of modeled delivery time
+gave **r = 0.937** on 24 paced trials and **0.896** in the two final
+uncued intervals. Using the last ideal packet sample at that same
+delay gave uncued **r = 0.916** and about **81%** of the belt's rise
+and fall. In the same paced windows, the recorded Polar
+readout gave **r = 0.799**. Advancing it 200 ms in hindsight gave
+**0.807**. Letting each trial choose its own shift reached **0.828**.
+The best per-recording shifts in the uncued data gave **0.741**.
+The packet replay assumes exact height samples. The equipment test
+measures actual delay from the device through the display.
+
+**Sources.** [Reproduce the delay and hold checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-packet-timing-from-polar-waveform-error-against-vernier) · [Shared-clock equipment protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#equipment-timing-and-recording)
+
 ### Can a short timing correction preserve breath holds?
 
 **Plain language.** A small boost based on recent movement made the

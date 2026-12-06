@@ -9047,6 +9047,74 @@ rotor at a higher sample rate and the raw belt as input. Keep the primary
 comparison on a shared Polar–Vernier clock with the wearer seeing Polar
 feedback and airflow recorded separately.
 
+### Separate packet timing from Polar waveform error against Vernier
+
+```powershell
+uv run analysis/benchmark_vernier_delay.py
+```
+
+Use the two original Polar and Vernier recordings with the existing
+calibration and clock reconstruction. Keep the 24 reserved trials and
+the final uncued interval in each recording. Test the following readouts
+against the same recorded Vernier levels. Use the longest common
+contiguous span of at least 30 seconds in each window. Exclude samples
+within 1.5 seconds of the tracking boundaries so shifts stay within
+the same interval. There are 8,886 common trial ticks and 1,671
+and 1,670 final uncued ticks from the two pilots after the ten-second
+rest mark. Balance the paced results by pilot and condition, and
+average the two uncued results equally.
+
+- **Fixed delay of the measured reference.** Read the original
+  Vernier waveform with delay from 0 to 1.5 seconds in 0.1-second
+  steps. This measures timing sensitivity with exact chest height as the input.
+- **Ideal transducer on the recorded packet schedule.** At the
+  native Polar sample times, give a virtual transducer the
+  calibration-scaled Vernier level interpolated between recorded
+  force samples within 300 ms. Use the last sample or the final
+  120 ms average of each 36-sample packet. Make a packet eligible
+  at its inferred completion plus the modeled delivery delay.
+  At each 10 Hz tick, use the latest eligible packet, with a
+  750 ms maximum sample age. The original acquisition lacks an
+  independent host receipt or photodiode trace.
+- **Timing sensitivity of the recorded Polar readout.** Reconstruct
+  the confirmed sideways half correction with the original
+  Polar-only setup and marked rest offsets. Compare a single
+  advance or delay up to 1.5 seconds in 0.1-second steps.
+  Also let each trial choose its best shift after scoring.
+  Positive advances use later samples and serve as retrospective diagnostics.
+
+On the paced trials, a 500 ms fixed delay gave **r = 0.935** and
+peak/trough errors of **0.097/0.051** setup spans. At 600 ms,
+r was **0.912** while peak error rose to **0.108** spans. Correlation
+fell below 0.90 at 700 ms. In the two final uncued intervals,
+correlation fell below 0.90 at 500 ms. These are tested sensitivities
+to a total fixed delay, with no amplitude or sensor error introduced.
+
+| Readout | Paced signed r | Uncued signed r |
+| --- | ---: | ---: |
+| Ideal final 120 ms packet mean, zero additional delay | 0.980 | 0.970 |
+| Ideal final 120 ms packet mean, 200 ms additional delay | 0.947 | 0.915 |
+| Ideal final 120 ms packet mean, 250 ms additional delay | 0.937 | 0.896 |
+| Ideal last packet sample, 250 ms additional delay | 0.948 | 0.916 |
+| Recorded Polar, original timestamps | 0.799 | 0.572 |
+| Recorded Polar, hindsight shift per trial or uncued recording | 0.828 | 0.741 |
+
+The best single hindsight shift in the paced trials advanced Polar by
+200 ms and moved r from 0.799 to 0.807. Six of 24 trials reached r = 0.90
+with their own favorable shift. With the ideal 120 ms average and
+250 ms extra delivery delay, uncued phase locking was **0.993** while
+rise/fall gains were **0.777/0.775**. Using the last ideal sample at
+the same delay gave uncued gains of **0.809/0.805**.
+
+In the separate synthetic sequence, include four-second high and low
+holds, both outside setup, and an additional **0.06-span** adjustment
+from the low level. A 500 ms delay caused worst first-second mean
+absolute height error of **0.378 spans** across holds. By the fourth
+second the estimate had no height error and retained the entire
+small adjustment. The simulation tests the effects of delay on a known
+input. Qualify actual timing and held height together in the
+[shared-clock wearer protocol](../preregistration/respyra-h10-validation.md#equipment-timing-and-recording).
+
 ### Test a timing advance that preserves held height
 
 ```powershell

@@ -476,6 +476,12 @@ Preserve usable display headroom separately from the signal representation.
   same-session r = 0.061 and rise/fall gains of 0.024/0.029.
   The opposite-session control gave r = 0.019. Carry forward the
   original-clock H10, Vernier, and airflow comparison for wearer validation.
+- [x] [Separate packet timing from measured Polar waveform error](../analysis/README.md#separate-packet-timing-from-polar-waveform-error-against-vernier).
+  An ideal height sensor on the pilot packet schedule with 250 ms added
+  delivery scored r = 0.937 paced and 0.896 uncued. Pure delay preserved
+  r ≥ 0.90 through 600 ms paced and 400 ms uncued. Even per-trial
+  retrospective shifts gave r = 0.828 for the measured Polar signal.
+  Check capture, screen timing and held height together on the physical mount.
 - [x] Compare [direct and timing-adjusted feedback live](../analysis/README.md#compare-packet-timing-during-live-tracking) using Polar Stream Mini OSC notifications, a shared three-level setup and paired emissions. Software loopbacks verified four-second over-range holds and dropout.
 - [x] [Compare repeated attempts at the same cue](../analysis/README.md#does-polar-follow-differences-between-two-attempts-at-the-same-cue). Magnitude correction gave difference r = 0.196 and gain = 0.214 in 12 pairs. Training on the other wearer gave r = 0.087. [Live reversal detection](../docs/polar-tracking/control/index.md#can-a-live-detector-confirm-a-turn) recovered 9/21 depth changes with packet history and produced 434 extra turns in six uncued breaks. Matched timing recovered [4/79 spontaneous changes in breath duration](../docs/polar-tracking/control/index.md#did-polar-follow-changes-in-breathing-pace-without-a-cue) using independently marked complete cycles.
 - [x] [Plot both final three-minute baselines](../analysis/README.md#three-minute-relaxation-baselines) with the previously frozen fast settings. Vernier r was 0.570 and 0.630 and mean level error was +0.927 and +0.105 setup units.
