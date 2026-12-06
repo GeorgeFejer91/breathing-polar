@@ -250,6 +250,11 @@ Preserve usable display headroom separately from the signal representation.
   same-axis simulation retained direct tilt. The repeat also requires
   separated levels within each lean. It rejects a generated correction
   that lowered the worst hold error and reversed an increase in depth.
+  The [posture range comparison](../docs/polar-tracking/control/index.md#would-wider-setup-leans-help-during-breath-holds)
+  gives worst generated hold error of 0.263 spans after wider setup,
+  down from 0.499. A depth-dependent case retains just 34% of a change
+  despite r of 0.959. Compare setup ranges with independent posture and
+  hold marks before choosing how much lean correction to use.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

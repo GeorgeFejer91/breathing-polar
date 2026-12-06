@@ -6,14 +6,24 @@
 
 import argparse
 import json
+from functools import partial
 from itertools import product
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from benchmark_polar_correlation import balanced, load_trials
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
-from polar_depth_posture import fit_balanced_posture, fit_depth_dependent_posture
+from polar_depth_posture import (
+    anchor_weights,
+    fit_balanced_posture,
+    fit_depth_dependent_posture,
+    tilt_coordinates,
+)
 from polar_voluntary_tracker import (
+    ANGLE_SEPARATION,
+    POSTURE_NOISE_GAIN,
+    POSTURE_PROMPTS,
     CausalReadout,
     ThreeLevelCalibration,
     fit_posture_calibration,
@@ -208,6 +218,116 @@ def synthetic_posture_report(*, depth_check=False, balanced_setup=False):
     return results
 
 
+def guarded_posture_extension(model, row, blend, keep_relative_slopes):
+    """Investigate continued anchor motion while bounding the adjacent spacing."""
+    tilt, side = tilt_coordinates(model.calibration, row)
+    edge = np.clip(side, *model.cross_range)
+    slopes = np.asarray(model.slopes)
+    anchors = model.anchor_tilt + (edge - model.anchor_cross_tilt) * slopes
+    excess = side - edge
+    extension = np.full(3, excess * slopes[1])
+    if keep_relative_slopes:
+        fitted_width = np.diff(model.anchor_tilt)
+        minimum = np.maximum(ANGLE_SEPARATION, fitted_width / POSTURE_NOISE_GAIN)
+        maximum = fitted_width * POSTURE_NOISE_GAIN
+        change = excess * np.diff(slopes)
+        allowance = np.where(change > 0, maximum, minimum) - np.diff(anchors)
+        fractions = np.divide(allowance, change, out=np.ones_like(change), where=change != 0)
+        extension += np.clip(fractions.min(), 0, 1) * excess * (slopes - slopes[1])
+    low, middle, high = anchors + blend * extension
+    width = high - middle if tilt >= middle else middle - low
+    return 0.5 + 0.5 * (tilt - middle) / width
+
+
+def synthetic_posture_range_report():
+    """Compare extrapolation and wider calibration on identical four-second holds."""
+    slopes = np.array([0.18, 0.48, 0.23])
+    leans = dict(zip(POSTURE_PROMPTS, (0.03, -0.03, 0.017, -0.017), strict=True))
+    setup_levels = (0, 0.5, 1)
+
+    def samples(level, side, scenario, jitter=0):
+        beta = (anchor_weights(np.asarray(level).ravel()) @ slopes).reshape(np.shape(level))
+        edge = np.clip(side, -0.03, 0.03)
+        extra = {
+            "saturation": 0,
+            "common_shift": slopes[1],
+            "depth_coupling": beta,
+            "asymmetric_shift": (0.24 + 0.27 * beta) * np.where(side >= 0, 1, 0.6),
+        }[scenario]
+        tilt = (level - 0.5) * 0.05 + edge * beta + (side - edge) * extra + jitter
+        x, y = np.broadcast_arrays(np.tan(tilt), np.tan(side))
+        xyz = np.stack((x, y, np.ones_like(x)), axis=-1)
+        return xyz * (1000 / np.linalg.norm(xyz, axis=-1, keepdims=True))
+
+    def sweep(strength, scenario):
+        return [
+            {cue: samples(level, amount * strength, scenario, jitter) for cue, amount in leans.items()}
+            for level in setup_levels
+        ]
+
+    jitter = np.linspace(-0.0002, 0.0002, 31)
+    upright = [samples(level, 0, "saturation", jitter) for level in setup_levels]
+    fitted, chosen = fit_balanced_posture(
+        upright, sweep(1, "saturation"), upright, sweep(0.8, "saturation")
+    )
+    depth = fitted["depth"]
+    readouts = {
+        "direct": fitted["direct"],
+        "single_correction": fitted["single"],
+        "setup_choice": fitted[chosen["selected"]],
+        **{
+            name: SimpleNamespace(level=partial(
+                guarded_posture_extension, depth, blend=blend, keep_relative_slopes=relative
+            ))
+            for name, blend, relative in (
+                ("continue_midpoint", 1, False),
+                ("guarded_extension", 1, True),
+                ("half_guarded_extension", 0.5, True),
+            )
+        },
+    }
+    rate = 100
+    packets = np.arange(0, 55, 0.30)
+    stamps = packets[:, None] + np.arange(-29, 1) / rate
+    ticks = np.arange(0, 54, 0.10)
+    heights = np.array([0.46, -0.20, 0.26, 1.15, 0.42, 1.10, 0.64, -0.15, 0.48])
+    positions = np.array([0, 0.058, 0.058, 0.058, 0.058, -0.064, -0.064, -0.064, -0.064])
+    starts = np.arange(len(heights)) * 6
+    knots = np.column_stack((starts, starts + 4)).ravel()
+    truth = np.interp(ticks, knots, np.repeat(heights, 2))
+    breath = np.interp(stamps, knots, np.repeat(heights, 2))
+    side = np.interp(stamps, knots, np.repeat(positions, 2))
+    since_hold = ticks[:, None] - starts
+    steady = (since_hold >= 1) & (since_hold < 4)
+    early = steady & (since_hold < 2)
+    late = steady & (since_hold >= 3)
+    same_lean = np.diff(positions) == 0
+    result = {}
+    for scenario in ("saturation", "common_shift", "depth_coupling", "asymmetric_shift"):
+        wide, wide_choice = fit_balanced_posture(
+            upright, sweep(2.2, scenario), upright, sweep(1.82, scenario)
+        )
+        xyz = samples(breath, side, scenario)
+        scores = {}
+        for key, model in {**readouts, "wider_setup": wide[wide_choice["selected"]]}.items():
+            signal = stream_replay(CausalReadout(model, rate), packets, stamps, xyz, ticks, 0)
+            holds = np.array([np.mean(signal[mask]) for mask in steady.T])
+            error = holds[1:] - heights[1:]
+            gains = np.diff(holds)[same_lean] / np.diff(heights)[same_lean]
+            drift = [np.mean(signal[end]) - np.mean(signal[start])
+                     for start, end in zip(early.T[1:], late.T[1:], strict=True)]
+            scores[key] = {
+                "signed_r": float(np.corrcoef(truth, signal)[0, 1]),
+                "worst_hold_error": float(np.max(np.abs(error))),
+                "hold_rmse": float(np.sqrt(np.mean(error**2))),
+                "min_same_lean_gain": float(np.min(gains)),
+                "max_same_lean_gain": float(np.max(gains)),
+                "max_hold_drift": float(np.max(np.abs(drift))),
+            }
+        result[scenario] = {"wider_selected": wide_choice["selected"], "scores": scores}
+    return {"standard_selected": chosen["selected"], "scenarios": result}
+
+
 def report(data, replay):
     trials = load_trials(replay)
     outcomes = {setting: [] for setting in SETTINGS}
@@ -279,4 +399,5 @@ if __name__ == "__main__":
             results["simulated_balanced_posture_setup"] = synthetic_posture_report(
                 balanced_setup=True
             )
+            results["simulated_balanced_posture_range"] = synthetic_posture_range_report()
         print(json.dumps(results, indent=2, allow_nan=False))

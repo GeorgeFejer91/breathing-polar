@@ -2,7 +2,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
-from benchmark_voluntary_anchors import synthetic_posture_report
+from benchmark_voluntary_anchors import (
+    guarded_posture_extension,
+    synthetic_posture_report,
+)
 from polar_depth_posture import fit_balanced_posture, fit_depth_dependent_posture
 from polar_packet_readout import Packet
 from polar_voluntary_tracker import (
@@ -62,6 +65,19 @@ class DepthDependentPostureTests(unittest.TestCase):
         np.testing.assert_array_equal(
             model.levels(np.tile(fixed, (40, 1))), np.full(40, model.level(fixed))
         )
+
+    def test_benchmarked_extensions_preserve_gain_and_keep_the_original_fit_inside_setup(self):
+        model = fit_depth_dependent_posture(self.levels, self.middle, self.outer)
+        for blend, relative in ((1.0, False), (1.0, True), (0.5, True)):
+            for cross in (-0.25, 0.015, 0.25):
+                with self.subTest(blend=blend, relative=relative, cross=cross):
+                    motion = orientations(np.linspace(-1, 1, 80), cross)
+                    estimates = [guarded_posture_extension(model, row, blend, relative) for row in motion]
+                    self.assertTrue(np.all(np.diff(estimates) > 0))
+                    self.assertLess(estimates[0], 0)
+                    self.assertGreater(estimates[-1], 1)
+                    if cross == 0.015:
+                        np.testing.assert_allclose(estimates, model.levels(motion))
 
     def test_fitted_medians_respect_the_direct_error_allowance(self):
         model = fit_depth_dependent_posture(self.levels, self.middle, self.outer)

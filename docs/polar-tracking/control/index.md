@@ -2891,6 +2891,27 @@ direct tilt for that setup.
 
 **Sources.** [Acquisition and recording instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#record-a-balanced-posture-and-depth-setup) · [Fitting and independent repeat check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_depth_posture.py) · [Simulation and pilot setup audit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_voluntary_anchors.py)
 
+### Would wider setup leans help during breath holds?
+
+**Plain language.** It helped when the sensor's posture response kept
+growing past the original setup leans. When that response had already
+leveled off, the standard setup estimated held levels more accurately.
+In both cases the wearer used the same three comfortable breathing
+levels. Only the range of leans changed.
+
+**Technical calculation.** Four generated responses agree inside the
+original ±0.030 radian setup range and differ beyond it. A wider setup
+reached ±0.066 radians and used a separate repeat to select the mapping.
+Over the eight leaned four-second holds in each simulation, its largest
+error across scenarios was **0.263 setup spans**, compared with **0.499**
+for the standard setup. Half of a spacing-constrained correction beyond
+the original range gave **0.260**. Extending the full correction made
+results worse when the sensor response leveled off. When posture effects
+grew differently by depth, the smallest gain with wider setup was **34%**
+of the imposed depth change, even with waveform r = **0.959**.
+
+[Simulation protocol and per-scenario errors](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-wider-posture-setup-with-extrapolation)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

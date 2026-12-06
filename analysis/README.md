@@ -8134,6 +8134,43 @@ calibration sweeps. The pace-defined proxy captures fail setup separation
 in all six configurations
 for both pilots. [Score recorded holds, changes in depth, and pace against Vernier](#score-a-wearer-directed-recording).
 
+#### Compare a wider posture setup with extrapolation
+
+Run the same `--simulate-posture-setup` benchmark and read
+`simulated_balanced_posture_range`. Four generated sensor responses agree
+inside the standard setup range of ±0.030 radians. Beyond it, posture
+effects either stop growing, continue together at all depths, continue
+differently by depth, or grow more on one side. Each case replays the
+same four-second holds, including breaths past both calibration levels.
+The large leans are +0.058 and −0.064 radians. For the wider setup use the
+same three levels and four named directions, with the largest lean at
+±0.066 radians and repeat leans reaching ±0.055 radians. The repeats pick
+the depth-specific map in each case.
+
+The alternatives extend the midpoint alone, extend the three anchors
+while preserving the fitted spacing bounds, or apply half of that
+bounded extension. The midpoint shifts all anchors equally after the
+relative adjustment reaches its bound. The original mapping stops
+adjusting for posture at the edge of setup. All retain positive breathing
+gain at fixed measured lateral tilt and extend beyond the breathing anchors.
+
+| Generated response past setup | Standard setup | Half extension | Wider setup |
+|---|---:|---:|---:|
+| Stops growing | 0.016 | 0.255 | 0.108 |
+| Grows equally at every depth | 0.499 | 0.260 | 0.077 |
+| Growth depends on depth | 0.487 | 0.247 | 0.263 |
+| Growth differs by side | 0.235 | 0.093 | 0.133 |
+
+Entries are the largest absolute held-level errors in setup spans across
+eight leaned holds, scored from one to four seconds into each hold. The
+wider setup performed best of these three on average across the four
+generated responses. When growth depended on depth, the wider setup
+still reproduced only 34% of one depth change despite a
+waveform r of 0.959. The half-extension scores are for an experimental
+comparator. For a wearer test, compare setup leans that cover the
+comfortable postures used during feedback and record independent
+Vernier levels and airflow throughout the later holds.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it
