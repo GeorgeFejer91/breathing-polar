@@ -242,6 +242,20 @@ blocks, assess low and high errors separately and include leans of
 different sizes and in directions held out of the depth captures.
 [Low and high posture checks](../analysis/README.md#check-posture-correction-at-low-and-high-levels)
 
+### Same-site remount check
+
+For a separate same-site remount comparison, keep Vernier and airflow
+running on the same recorded clock before and after refitting the H10.
+Mark neutral, forward and sideways poses and comfortable high and low
+holds in both blocks. Use neutral and forward to recover the original
+Polar coordinates and reserve sideways for the independent check of the
+fit. Keep the original gain and rest throughout this comparison. Hide
+feedback during the remount check. Review the holds using the independent
+references and compare the qualified
+settled Polar heights and depth against Vernier. Record the emitted and
+displayed waveforms in the wearer-directed trials for an observation of
+control while viewing feedback. [Guided recording and remount scorer](../analysis/README.md#qualify-a-recorded-polar-remount)
+
 ### Matched posture and depth check
 
 In the wearer-directed development block, pair a deliberate change in chest

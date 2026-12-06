@@ -10013,3 +10013,59 @@ The external clips test real differences in how a pose was repeated.
 The remount itself is modeled. The data contain no prescribed high and low
 holds or deliberate sensor remounts for validating wearer control.
 [Sensors and labeled activities](https://doi.org/10.1038/s41597-026-06703-8)
+
+### Qualify a recorded Polar remount
+
+Start the [live vibration comparison](#record-the-vibration-corrected-comparison-live)
+with `--record-raw-osc` and keep its original setup JSON. In the same XDF,
+record the marker guide, raw H10 packets, Vernier force and independent
+airflow. Include the original low, middle and high reference marks used
+by the tracker. Leave the Vernier belt in place during the Polar refit.
+
+```powershell
+uv run analysis/wearer_control_markers.py record .for-ai-local/remount-marks.csv --guide-remount
+uv run analysis/wearer_control_markers.py draft session.xdf remount-marks .for-ai-local/remount-review --clock-tolerance-s 0.005 --airflow-source-id measured-flow --airflow-channel Flow
+uv run analysis/wearer_control_markers.py finalize .for-ai-local/remount-review .for-ai-local/remount-events.json --max-airflow-gap-s 0.05
+uv run analysis/qualify_polar_remount.py session.xdf session-polar.setup.json remount-marks .for-ai-local/remount-events.json --clock-tolerance-s 0.005
+```
+
+In the recording, follow the guide for both the original and refitted
+mount. Record neutral, forward and sideways poses, then comfortable high
+and low holds. The neutral and forward poses fit the correction. The
+sideways pose checks the fit. Use four or more settled seconds for each
+setup pose while breathing comfortably. Mark a stable pose instead of
+including the movement into it. Repeat the same orientations and refit at
+the same marked site. Keep feedback hidden during this diagnostic so a
+misaligned display cannot influence the paired holds. Review the high and
+low holds in the [blinded review](#record-and-review-wearer-control-events)
+before finalizing. Use the
+qualified clock tolerance and airflow gap for the actual instruments in
+place of the example values.
+
+The scorer reads native packet receipts and checks the XDF fingerprint of
+the review. At 10 Hz it uses the final 120 ms of the latest completed,
+cadence-confirmed packet. A pose is the median gravity direction over its
+final four seconds. The pose criterion requires a 95th-percentile spread
+within 3°, setup directions separated by 15° to 165°, and a verification
+pose at least 10° outside the setup plane. The primary-anchored correction
+must bring the reserved sideways directions within 2°. The angles are
+engineering gates for the recorded pose check.
+
+For each independently verified four-second hold, evaluate the settled
+normal-midpoint projection in the original coordinates and apply the gain
+and first rest from the original setup. Keep the Vernier scaling fixed
+from the original marks. Report first- and fourth-second height errors,
+fourth-second width and drift, and the fraction of Vernier's settled
+high-to-low difference reproduced. A fourth-second height-and-steadiness
+pass requires mean absolute error and 5th-to-95th percentile width each
+within 0.10 setup spans. Score after-remount holds only after the pose check
+qualifies. The [display scorer](#score-a-wearer-directed-recording) evaluates
+the emitted and displayed waveforms during actual wearer feedback.
+
+A generated XDF with a 50° sensor twist recovered the imposed 1.40 and
+−0.40 levels on the original scale. A lean rotated out of its intended
+plane failed the third-pose check even though the angle between the first
+two poses stayed the same. A separate generated take passed the pose check
+while reproducing only 60% of Vernier's high-to-low difference. Both held
+heights failed the height criterion despite zero drift. The integration
+tests also reject missing packets and unverified holds.

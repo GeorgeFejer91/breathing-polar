@@ -4846,6 +4846,8 @@ In the known-input simulation, a 30° pair with up to 3° repeat error retained 
 
 In six independent HOPE-R recordings, the standing-to-lying angle differed by about **7°** between recordings. After an imposed +50° remount, holding the primary pose exact reduced the error relative to the original accelerometer trace from **1.163 to 0.384 setup spans**. Correction still gave median signed **r = −0.472** against independently recorded thoracic impedance. This archive used a Shimmer accelerometer and ordinary standing and lying activity, with no physically marked remounts or deliberate holds.
 
+The recorded remount check reserves a third sideways pose to test the fit. It uses the original Polar scale to score separate airflow-verified high and low holds against Vernier. In a generated recording, the sideways pose exposed a wrong lean direction that left the angle between the two setup poses unchanged. In a separate generated recording the pose check passed while the recovered breathing depth was only **60%** of Vernier's. [Guided recording and remount scorer](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#qualify-a-recorded-polar-remount)
+
 **Sources.** [Replay procedure and full scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#restore-the-accelerometer-frame-after-a-remount) · [HOPE-R archive](https://doi.org/10.5281/zenodo.17565754) · [HOPE-R sensor and activity labels](https://doi.org/10.1038/s41597-026-06703-8) · [Least-squares rotation fit](https://doi.org/10.1107/S0567739476001873)
 
 ### Known-input holds and independent recordings

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["numpy==2.4.2", "pylsl==1.18.2", "pyxdf==1.17.5"]
+# dependencies = ["numpy==2.4.2", "pylsl==1.18.2", "pyxdf==1.17.5", "scipy==1.17.1"]
 # ///
 """Mark wearer-directed opportunities and prepare a review without Polar outputs."""
 
@@ -23,6 +23,9 @@ REVIEW_SCHEMA = "wearer-control-review-v1"
 POSTURE_TYPE = "WearerPostureReference"
 POSTURE_LABELS = ("posture_forward_deg", "posture_lateral_deg")
 MATCH_ROLES = ("depth", "posture")
+REMOUNT_POSES = ("primary", "forward", "side")
+REMOUNT_HOLDS = ("high", "low")
+REMOUNT_MOUNTS = ("before", "after")
 COMMANDS = (
     "block <condition> <name> | cycles <condition> <name> | "
     "box-start <pair-id> <smaller|larger> | match-start <pair-id> <depth|posture> | "
@@ -178,6 +181,33 @@ class MarkerProtocol:
                 "The recorder did not capture an explicit session completion marker"
             )
         return self.blocks
+
+
+def remount_guidance():
+    """Mark the same calibration and evaluation order around a same-site refit."""
+    starts = (
+        "Mark the before block once the original Polar setup finishes.",
+        "Mark the after block once the Polar is refitted at the same marked site.",
+    )
+    prompts = (
+        "Mark the stable neutral pose with ordinary breathing.",
+        "Mark the stable forward lean with ordinary breathing.",
+        "Mark the stable sideways verification pose with ordinary breathing.",
+        "Mark the cue for a comfortable high four-second hold.",
+        "Mark the cue for a comfortable low four-second hold.",
+    )
+    for phase, instruction in zip(REMOUNT_MOUNTS, starts, strict=True):
+        yield instruction, f"block remount {phase}"
+        for label, cue in zip((*REMOUNT_POSES, *REMOUNT_HOLDS), prompts, strict=True):
+            yield cue, f"hold {label}"
+            finish = (
+                "End the pose after at least four seconds of stable measurement."
+                if label in REMOUNT_POSES
+                else "End the mark after breathing resumes."
+            )
+            yield finish, "end"
+        yield f"End the {phase} block.", "end"
+    yield "Finish the remount marker stream.", "quit"
 
 
 def operator_commands(guidance):
@@ -502,6 +532,11 @@ def main():
     mode = parser.add_subparsers(dest="mode", required=True)
     capture = mode.add_parser("record")
     capture.add_argument("marker_log", type=Path)
+    capture.add_argument(
+        "--guide-remount",
+        action="store_true",
+        help="prompt for the same-site remount comparison",
+    )
     draft = mode.add_parser("draft")
     draft.add_argument("xdf", type=Path)
     draft.add_argument("marker_source_id")
@@ -523,7 +558,10 @@ def main():
     args = parser.parse_args()
     try:
         if args.mode == "record":
-            record(args.marker_log)
+            record(
+                args.marker_log,
+                guidance=remount_guidance() if args.guide_remount else None,
+            )
         elif args.mode == "draft":
             if not np.isfinite(args.clock_tolerance_s) or args.clock_tolerance_s <= 0:
                 raise ValueError("The clock tolerance must be positive and finite")
