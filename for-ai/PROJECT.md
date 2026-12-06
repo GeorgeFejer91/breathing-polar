@@ -158,6 +158,11 @@ Preserve usable display headroom separately from the signal representation.
   candidates. The 46 readouts retained their signed r on the 24 reserved
   trials. Full posture least squares lowered RMSE from 0.374 to 0.232
   spans while reducing rise and fall gains to 0.267/0.274.
+  The [independent turn diagnostic](../analysis/README.md#align-independently-detected-polar-and-vernier-turns)
+  matched 41 of 85 reference breaths for unguarded harmonic tracking and
+  12 for sideways half correction at one second. On their respective
+  matched ticks, alignment changed r from 0.900 to 0.911 and from 0.820
+  to 0.815. Complete-turn coverage and original timing remain necessary.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

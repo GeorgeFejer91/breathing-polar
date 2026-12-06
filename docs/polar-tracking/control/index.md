@@ -5529,6 +5529,28 @@ show what fixed height adjustments can achieve.
 
 **Sources.** [Fit and held-out comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-fixed-height-corrections-on-later-trials) · [Diagnostic code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_pilot_height_transfer.py)
 
+### How much does aligning individual breaths help?
+
+**Plain language.** We paired the highs and lows detected independently
+in Polar and Vernier, then aligned the paired breaths for an offline
+comparison. Unguarded harmonic tracking had a complete match within one
+second on **41 of 85** Vernier breaths. On that subset, correlation went
+from **0.900 to 0.911** after alignment. The sideways half correction
+matched **12 of 85**, with correlation **0.820 before** and **0.815 after**.
+
+**Technical calculation.** Accept a trough–peak–trough pair only when
+each of the three turns matches in order and belongs to the same complete
+breath. Stretch or compress the inhale and exhale intervals separately
+and score on the same recorded ticks before and after. The test retains
+the Polar values at the turns and uses the later recorded landmarks to
+diagnose timing. At a two-second tolerance the unguarded harmonic matched
+**60 of 85** breaths, with rise and fall gains of **0.449 and 0.481**.
+Its full-window correlation on the original clock was **0.864** in the
+leaderboard. A new wearer session is needed to score deliberate changes
+in pace and actual holds.
+
+**Sources.** [Paired-turn comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#align-independently-detected-polar-and-vernier-turns) · [Diagnostic code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_pilot_turn_alignment.py)
+
 ### Does the feedback reach a held level and stay there?
 
 **Plain language.** A trace can reach the right height by the end of a

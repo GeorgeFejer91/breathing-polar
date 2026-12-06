@@ -1959,6 +1959,47 @@ changed peak/trough bias from +0.240/+0.231 to −0.099/−0.107 spans. This
 diagnostic separates level calibration from waveform timing and shape.
 The fitted parameters are outside the Polar-only tracking comparison.
 
+#### Align independently detected Polar and Vernier turns
+
+```powershell
+uv run analysis/benchmark_pilot_turn_alignment.py
+```
+
+Use the 46 published traces before trial gain and the same 24 reserved
+windows. Detect complete trough–peak–trough cycles separately in each
+trace. Require at least 0.10 setup spans of movement on each leg and
+continuous coverage on the original clock. Match peaks and troughs in
+order within 0.5, 1 or 2 seconds, maximizing the number of matches and
+then minimizing total absolute timing differences. Accept a paired breath
+when its three matches are the three turns of a single Polar breath.
+
+For each paired breath, map the reference inhale and exhale intervals
+linearly to the corresponding Polar intervals. The operation retains
+the measured Polar heights at its turns. Compare signed Pearson r on
+the exact same pooled reference ticks before and after alignment. Shared
+trough ticks count once in the waveform calculation. The reported
+rise and fall gains use the paired turn heights for each breath. Each
+method has its own matched subset and the report gives its coverage.
+
+| Readout | Detected Polar breaths | Matched of 85 Vernier breaths within 1 s | Original r on matched ticks | Aligned r on those ticks |
+| --- | ---: | ---: | ---: | ---: |
+| Paced harmonic · Unguarded | 68 | 41 | 0.900 | 0.911 |
+| Multiple Polar setups · median gain | 139 | 17 | 0.795 | 0.771 |
+| Posture correction · full | 168 | 13 | 0.787 | 0.784 |
+| Detected sideways step · half correction | 169 | 12 | 0.820 | 0.815 |
+
+With a two-second tolerance, unguarded harmonic matched 60 of 85 breaths.
+Its r went from 0.866 to 0.910 on those ticks, and its matched rise and
+fall gains were 0.449 and 0.481. The stricter one-second subset was
+already at r = 0.900 before alignment. On that subset, the median signed
+lag of the Polar peak was +0.10 s and the median absolute lag was 0.40 s.
+Median rise and fall durations differed by +0.30 s and −0.30 s from
+Vernier's. The three fixed-scale readouts
+in the table had more detected cycles than the belt and far fewer fully
+matched breaths. These are exploratory waveform diagnostics using the
+later recorded turns. The whole-window leaderboard uses original timing,
+and the wearer study still needs to test holds and voluntary pace.
+
 #### Score response timing after a hold
 
 Use `after_hold` for a transition marked as a release. The `hold_release`
