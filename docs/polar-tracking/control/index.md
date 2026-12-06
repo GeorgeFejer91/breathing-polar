@@ -2607,6 +2607,35 @@ model on the recorded data. Reproduce with
 
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_coupling_transfer.py) · [Joint breath-height and motion model](#can-polar-solve-for-breath-height-and-sideways-motion-together)
 
+### Can combining Polar waveforms close the Vernier gap?
+
+**Plain language.** We combined 28 causal Polar waveforms that all use a fixed
+height scale. A blend trained on the other pilot reduced peak and trough errors
+from **0.353 and 0.307** to **0.330 and 0.293 setup spans**, with essentially the
+same correlation (**0.785**). It still missed all **12** low quiet-window
+checks. Even choosing a new positive blend after seeing Vernier for each trial
+reached only **0.824** across the 24 trials.
+
+**Technical calculation.** At each 10 Hz tick, combine the 26 released
+fixed-scale readouts and two research readouts from the joint height experiment.
+Freeze the weights using the other wearer's earlier trials. Compare positive
+weights fit to height or centered waveform and a signed correction to the
+sideways half correction. The signed version keeps weights summing to one and
+allows at most 0.25 summed negative weight. It adds no time shift, gain changes
+or clipping. Use the same 24 reserved Vernier spans before gain for scoring.
+
+The hindsight calculation projects each centered Vernier trial onto the set of
+positive mixtures. Unrestricted subtraction reached **0.936** in hindsight,
+with a median sum of absolute weights above **157,000**. Those weights are
+sensitive to tiny differences between the computed traces. When fitted on the
+other wearer with bounded subtraction, the two settings reached **0.785 and
+0.784**. A separate hindsight fit could keep **2 of 12** low quiet windows within
+0.10 spans of Vernier on average, with movement of at most 0.10 spans across
+all four seconds. These windows needed individually chosen weights. Reproduce
+with `uv run analysis/benchmark_polar_waveform_mix.py`.
+
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_waveform_mix.py) · [Earlier 16-readout transfer comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_feedback_mix.py)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

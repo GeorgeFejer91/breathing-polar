@@ -1172,6 +1172,70 @@ how much one calibration can pull the correction, but correlated errors in both
 calibrations can still move the display the wrong way. Verify measured posture,
 depth changes and holds in the proposed matched wearer block.
 
+### Mix the fixed-scale Polar waveforms on their original clock
+
+Run `uv run analysis/benchmark_polar_waveform_mix.py`. Use the 26 released
+fixed-scale tracks plus the one-pass and anchored joint research traces from
+the 0.24-span directional recipe. Exclude paired-calibrated trackers, the
+recorded cue and the fixed-pace harmonic traces. Reconstruct the two research
+traces on the exact trial ticks, validate the sideways half correction against
+the release and align the same 12 later low windows. The quiet-window release
+uses four-decimal plotted values. Appended research values use full precision.
+
+Fit each receiving wearer's weights on complete trials recorded before the
+other wearer's first reserved trial. There were 12 eligible donor trials for
+the blend applied to Pilot 1 and eight for the blend applied to Pilot 2. Compare
+nonnegative unit-sum weights fitted to normalized raw level error with weights
+fitted to each trial's centered waveform. Normalize each shape trial by the
+Vernier norm and weight its available conditions equally. At replay a weight
+stays constant and an unavailable contributing trace makes the combined value
+unavailable. The receiving wearer's belt does not enter setup or tracking.
+
+Also fit signed weights on centered differences from the sideways half
+correction, with ridge penalties of 0.001 and 0.01 times the squared norm of the
+normalized training reference. Give the baseline the remaining weight so the
+sum stays one. If the fitting step yields more than 0.25 total negative weight,
+move the entire weight vector toward the baseline until the negative sum is
+0.25. Identical movements across all inputs then pass through at unit gain.
+That property does not guarantee positive gain when the inputs disagree.
+
+| Readout | Vernier r | PLV | Peak / trough MAE, spans | Rise / fall gain | Complete matches of 85 within 1 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sideways half correction | 0.7850 | 0.932 | 0.353 / 0.307 | 0.989 / 1.000 | 12 |
+| Other wearer, positive level fit | 0.7586 | 0.932 | 0.496 / 0.669 | 0.749 / 0.774 | 17 |
+| Other wearer, positive shape fit | 0.7554 | 0.930 | 0.352 / 0.521 | 0.656 / 0.636 | 26 |
+| Other wearer, bounded signed fit, 0.001 | 0.7847 | 0.931 | 0.330 / 0.293 | 0.960 / 0.971 | 13 |
+| Other wearer, bounded signed fit, 0.01 | 0.7836 | 0.931 | 0.315 / 0.291 | 0.927 / 0.936 | 13 |
+| Best positive shape on each trial in hindsight | 0.8237 | 0.938 | 0.435 / 0.473 | 0.942 / 0.956 | 20 |
+
+Weights in the final row use the reserved Vernier trace. For centered outputs
+`X` and Vernier `y`, project `y` onto the cone of nonnegative combinations of
+`X` by nonnegative least squares. The residual is orthogonal to the projection
+and has a nonpositive inner product with all vectors in the cone. The projection
+therefore maximizes signed Pearson correlation when nonzero. Rescale its weights
+to sum to one for the absolute-level scores above. This provides a per-trial
+bound for this waveform bank with fixed nonnegative weights. It leaves out
+varying weights and different sensor measurements.
+
+An unrestricted signed projection on the reserved trace gave r = 0.936, with
+20 of 24 trials at or above 0.90. Its median sum of absolute coefficients was
+157,176. Dropping singular directions below 0.001 of the largest singular value
+gave 0.925. Neither projection tests transfer or absolute-height fidelity. The
+frozen, bounded alternatives above test transfer and retain a common level
+scale. Their later quiet-window movement and height errors remained above the
+joint limit in all 12 windows.
+
+In hindsight a separate fixed positive blend per quiet window can achieve
+height MAE of at most 0.10 spans in eight of 12 windows. Impose a full
+maximum-minus-minimum range of at most 0.10 spans as well and two windows are
+feasible. That movement limit is stricter than the regular 5th–95th criterion.
+Even changing the weights per tick can meet the height requirement in only
+nine windows because Vernier can lie outside the range of all input estimates.
+In a generated variable-pace box waveform, fixed weights of 0.75 and 0.25
+removed equal-and-opposite weighted disturbances and maintained the held level.
+Shared disturbances survived with late hold error of 0.108 spans and r of
+0.919 during varying pace. These comparisons leave wearer control unvalidated.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.

@@ -194,6 +194,12 @@ Preserve usable display headroom separately from the signal representation.
   reserved Vernier reached r = 0.802 per wearer or 0.815 per trial and passed
   no quiet windows even with individual fitting. This limits the payoff of
   improving the coupling alone in the measured geometry.
+  The [fixed waveform mix](../docs/polar-tracking/control/index.md#can-combining-polar-waveforms-close-the-vernier-gap)
+  found r = 0.824 for the best per-trial positive mixture in hindsight across
+  28 tracks. Allowing unrestricted signed weights raised it to 0.936 with
+  median total absolute weight above 157,000. A bounded signed fit transferred
+  from the other wearer reduced peak/trough error from 0.353/0.307 to
+  0.330/0.293 at r = 0.785, but passed none of 12 quiet windows.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials
