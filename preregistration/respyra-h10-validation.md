@@ -237,6 +237,32 @@ blocks, assess low and high errors separately and include leans of
 different sizes and in directions held out of the depth captures.
 [Low and high posture checks](../analysis/README.md#check-posture-correction-at-low-and-high-levels)
 
+### Matched posture and depth check
+
+In the wearer-directed development block, pair a deliberate change in chest
+level at stable posture with a small controlled repositioning while the
+wearer aims to maintain the same chest level. Use the existing comfortable
+hold procedure. Include opposite directions and both lower and higher
+starting levels when available. Choose the order before recording. Keep
+the display assignment, Polar setup, placement and scale fixed across the
+pair. Record any refit or recalibration as a separate block. Mark each
+instruction and the paired condition on the common recording clock.
+
+Record an independent torso or strap orientation observation on that
+clock. Review actual movement using that observation, Vernier and airflow
+while blinded to the measured and displayed Polar levels. Keep all
+scheduled attempts in the report. Record mixed movements and missing
+coverage separately when the references cannot verify the intended
+contrast. Compare similar apparent Polar step sizes as an exploratory
+analysis, using the [pilot matching procedure](../analysis/README.md#match-apparent-polar-steps-against-vernier).
+For the depth change, report direction, gain and the retained height on
+the subsequent plateau. For the posture-only control, report peak and
+settled false movement against the measured Vernier level. Score the
+recorded Polar signal and the actual display separately. The independent
+observations provide scoring evidence and stay outside the Polar tracker.
+
+### Wearer-directed scoring
+
 Evaluate signed Pearson correlation and phase locking against the original
 Vernier time base. Report gains and level errors separately for rises and
 falls, large and small movements, and both recorded and displayed levels.

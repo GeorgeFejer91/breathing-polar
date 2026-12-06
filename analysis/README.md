@@ -8718,3 +8718,56 @@ A sustained offset across entire packets during a high hold left the
 worst fourth-second error at 0.455 spans. These are imposed motion cases.
 The archived quiet windows do not identify the source of the mismatch or
 establish that a wearer can hold the feedback at a chosen level.
+
+### Match apparent Polar steps against Vernier
+
+```powershell
+uv run --script analysis/benchmark_matched_polar_steps.py
+```
+
+Use the frozen Polar setup and the original 10 Hz output clock. Take
+disjoint four-second windows in the two later breaks and final rest of
+each pilot. Begin scoring after the marked rest adjustment and require
+complete native-source coverage. Subtract the mean of the first five
+ticks from the mean of the last five. The same constant rest offset
+cancels in all three Polar steps. Subtract the direct step from live
+rest + gain to obtain its timing contribution. Subtract live rest +
+gain from vibration-corrected tilt to obtain the vibration contribution.
+
+Include apparent steps of at least 0.10 setup spans on vibration-corrected
+tilt. Call Vernier quiet when its 5th–95th percentile spread is at most
+0.10 spans and its absolute endpoint step is below 0.05. A comparison
+window must have at least 0.10 spans of Vernier movement in the same
+direction as Polar. Match within a wearer but across different blocks.
+Require the two Polar steps to share a sign and differ by at most 0.15
+spans. Maximize the number of unique pairs before minimizing the total
+absolute difference in steps. Repeat with cutoffs of 0.075 and 0.25 spans.
+
+Each wearer had 80 covered windows. Three and four quiet-belt windows,
+respectively, contained a qualifying apparent Polar step. For the first
+wearer, direct tilt alone was already farther than 0.05 spans from the
+Vernier step in all three. No convex blend of the three Polar readouts
+could meet that tolerance there. For the second wearer, direct tilt
+passed two, and a blend fitted separately for each window could pass
+three. For all five unique pairs, which persisted at all three matching
+cutoffs, the median absolute step difference was 0.033 spans on Polar
+and 0.278 spans on Vernier.
+
+For each pair, check with linear programming whether a shared blend can
+keep the quiet endpoint step within 0.05 spans of Vernier and keep 80–120%
+of the same-direction Vernier step in the other window. Compare direct
+to vibration-corrected blending or include live rest + gain in the blend.
+Both passed one of five pairs. When allowed separate weights for the
+two windows in hindsight, the full three-way blend could still meet
+both requirements in only one of five pairs. These bounds apply to a
+constant weighting within each observed episode and to these readouts.
+
+The synthetic case rotates the measurement by the same angle in two
+scenarios. One changes the breath-level reference by 0.18 spans, while
+the other shifts posture at a fixed reference level. Their whole-mg XYZ
+samples are identical. A common endpoint prediction must have at least
+0.09 spans of error in one scenario. The control simulation with a false
+change in the timing term alone passes with direct tilt. The pilot windows
+provide descriptive evidence because they have no independent posture
+record or verified airflow holds. The [paired wearer comparison](../preregistration/respyra-h10-validation.md#matched-posture-and-depth-check)
+specifies how to record and review the two types separately.

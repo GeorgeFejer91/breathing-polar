@@ -1555,6 +1555,44 @@ We asked whether the original acceleration samples could distinguish those same 
 
 **Sources.** [Native packet calculation and sensitivity to history length](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_tilt_neighbors.py) · [Pilot 1 plot](../../replay/similar-tilt-pilot-1.svg) · [Pilot 2 plot](../../replay/similar-tilt-pilot-2.svg)
 
+### Can reducing timing correction separate two similar Polar steps?
+
+**Plain language.** In seven of 160 four-second windows, the Polar line
+moved by at least 0.10 setup spans while Vernier stayed nearly flat. We
+matched five of those windows with separate windows from the same wearer
+where Polar moved about the same amount and Vernier also moved. In the
+closest pair, Polar fell **0.179 and 0.170 spans**. Vernier fell **0.008
+and 0.286 spans**. The Polar line alone made two different measured changes
+look alike.
+
+Removing all timing correction left direct tilt close to Vernier in **2 of
+7** quiet-belt windows. Even choosing a separate blend of direct tilt and
+the two timing readouts for each window in hindsight could match the quiet
+step in only **3 of 7**. In the five paired comparisons, only **1 of 5**
+could both suppress the apparent step during quiet and preserve the real
+step to within 20% of Vernier. The saved recordings show where the readings
+disagreed. Identifying a strap shift requires a separate measurement.
+
+**Technical calculation.** In the six later uncued blocks, take disjoint
+four-second windows with native Polar and Vernier coverage. Subtract the
+mean of the first half-second from the mean of the last half-second on
+the shared 10 Hz clock. A quiet-belt window requires less than 0.05 spans
+of Vernier endpoint change and at most 0.10 spans of Vernier percentile
+spread. Match each quiet step to a same-direction Polar step within 0.15
+spans in a different block with at least 0.10 spans of same-direction
+Vernier movement. Use each comparison once. Blend the direct three-axis
+tilt, live rest + gain, and 5–30 Hz vibration-corrected tilt with
+nonnegative weights that sum to one. Test whether the blended step
+comes within 0.05 spans of the quiet-belt step and keeps 80–120% of the
+Vernier movement in the other window. Use the fixed scale from two cued
+Polar setup breaths throughout. In a separate gravity-only simulation, a
+rigid rotation and a breath-related tilt change produced identical 100 Hz
+XYZ samples even though their reference steps were 0 and 0.18 spans.
+Testing that ambiguity on a wearer requires independent observations of
+both posture and airflow.
+
+**Sources.** [Reproduce the matched steps and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#match-apparent-polar-steps-against-vernier) · [Research on posture effects in chest accelerometry](https://doi.org/10.1088/1361-6579/abf01f)
+
 ### Can smoothing steady the trace and preserve voluntary changes?
 
 **Plain language.** We tried smoothing the incoming Polar readings, smoothing the displayed height, and reducing the timing correction when two successive tilt changes pointed in different directions. Each method still lets a maintained tilt settle at its own level. On the later pilot intervals, none of the alternatives below made Polar steady when Vernier was low and steady. Stronger smoothing also made a small commanded change appear later in simulation.
