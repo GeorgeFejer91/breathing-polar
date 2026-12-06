@@ -1551,6 +1551,23 @@ absolute error of up to **0.115 setup spans** in the clean simulation.
 
 **Sources.** [Reproduce the trailing trend comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-trailing-trends-without-changing-the-polar-setup-scale) · [Penalized least-squares smoothing](https://doi.org/10.1021/ac034173t) · [Play Polar and Vernier on a reserved trial](../../?plot=control&readout=control_packet_coupling&pilot=2&condition=normal&repeat=5#waveform-comparison)
 
+### Can a small correction smooth Polar enough to reach 0.90?
+
+I tested eight short fits that limit how much each reading can change.
+They retained clean simulated high and low holds and both small depth
+adjustments. On the recorded Polar pilots, the selected fit made quiet
+windows slightly steadier. Correlation with Vernier slipped from **0.778
+to 0.777**, and it recovered zero of the 65 uncued pace changes, compared
+with two for the existing vibration-corrected readout.
+
+The largest tested correction was 0.08 setup spans at any reading.
+Even allowing the whole Vernier recording to choose each correction
+afterward, the highest mean correlation across 24 reserved trials was
+**0.885**. A correction range of at least **±0.0983 spans** was needed
+before 0.90 became possible under that idealized calculation. At 0.08
+spans, at least one of the height and steadiness requirements was already
+impossible in eleven of twelve quiet windows. [Benchmark and correction limits](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-trailing-fit-with-absolute-slope-penalties)
+
 ### Can early rest help filter Polar jitter?
 
 **Plain language.** We measured how Polar readings jittered during the

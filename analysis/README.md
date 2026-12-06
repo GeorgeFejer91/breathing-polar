@@ -8523,3 +8523,50 @@ levels and both 0.06-span adjustments by the fourth second in the clean
 case. With 0.02-span Gaussian noise, the worst fourth-second absolute
 error rose from 0.034 to 0.040 spans with this design. Preserve the
 uncorrected readout for the physical wearer comparison.
+
+### Test a trailing fit with absolute slope penalties
+
+```powershell
+uv run --script analysis/benchmark_trailing_trend_filter.py
+```
+
+At each 10 Hz output tick, fit to the last 7 or 13 available consecutive
+vibration-corrected levels by minimizing squared error plus an absolute
+difference penalty. Use first differences for total variation or second
+differences for L1 trend filtering. Try penalty weights of 0.02 and 0.08
+setup spans. The fit emits its newest value and restarts after missing
+data. The first six or twelve ticks after a gap use the measured level
+while the window fills. Filter strength and setup stay fixed within each
+run. Vernier enters only when comparing performance.
+[Total variation](https://lcondat.github.io/publis/Condat-fast_TV-SPL-2013.pdf) · [L1 trend filtering](https://web.stanford.edu/~boyd/papers/pdf/l1_trend_filter.pdf)
+
+The second-difference penalty is zero for a constant slope. Both
+penalties are zero on constant holds. In the bounded dual, the last
+coefficient gives the change from the newest measured level. The change
+is at most the penalty weight at any height. Unit tests exercised high
+and low levels outside setup, clean rising inputs and interrupted feedback.
+A 13-tick slope fit took 0.48 ms median and 1.02 ms at the 99th percentile
+across 3,001 synthetic updates on the analysis PC. These are solver times.
+
+Earlier trials selected the seven-tick total-variation fit with weight
+0.02. On 24 reserved trials it changed signed r from 0.7777 to 0.7766 and
+phase locking from 0.9328 to 0.9334. Typical motion in low, quiet
+windows fell from 0.351 to 0.335 setup spans. Both readings passed zero
+of 12 windows for height and steadiness. The original followed two of
+65 uncued pace changes and the selected fit followed zero. None of the
+eight variants improved signed r. In the clean simulation, all variants
+held their original levels and retained both 0.06-span adjustments by
+the fourth second. With injected spikes and noise, the seven-tick slope
+fit with weight 0.02 increased the worst fourth-second absolute error
+from 0.184 to 0.202 spans.
+
+Run with `--bounds-only` to allow every tick an independent correction
+of up to the same penalty weight and use Vernier in hindsight to choose
+the best possible waveform. At 0.02 spans the mean correlation ceiling
+was 0.811. At 0.08 spans it was **0.885**. A correction range of at least
+**±0.0983 setup spans** was required before the 0.90 mean was even
+feasible in this relaxed calculation. At ±0.08 spans, eleven of twelve
+quiet windows were ruled out by the height or steadiness bound alone.
+These are bounds for a correction applied to the archived vibration
+readout. The calculation does not establish a causal rule that achieves
+them. Keep the existing comparator for the wearer-directed test.
