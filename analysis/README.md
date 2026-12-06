@@ -9454,6 +9454,57 @@ fixed middle when input resumed. Both display and Polar CSVs were
 recorded. Physical screen timing and wearer-directed comparison with
 Vernier still need to be verified in the lab.
 
+#### Choose fixed display headroom from Polar practice
+
+Record a short unscored practice block with the intended Polar tracker
+and mounting. Include comfortable depth changes in both directions
+and steady high and low levels. For a comparison of two calibrations,
+include both Polar outputs in the practice inputs and use one resulting
+display scale for both scored takes.
+
+```powershell
+python analysis/benchmark_practice_display.py --practice practice-first.csv practice-repeated.csv
+```
+
+The command reads only the `polar` rows. It takes the 0.5th and 99.5th
+percentiles, allows another 0.10 spans on each side, and rounds outward
+to quarter spans. The linear interval includes at least −1 to 2. Use
+the reported bounds as `--lower` and `--upper` in the compressed
+display, with the reported 1.5-span outer margin. These settings are
+fixed before scoring, including during holds. The transform acts on
+the current level and does not change the Polar estimator.
+
+Run the same script without `--practice` for the archived comparison.
+The benchmark fits both ranges using Polar from trials before trial 19
+and the first uncued break. It separately scores reserved repetitions
+5 and 6, the two later breaks, and the final rest. For changes of at
+least 0.10 spans that stay above the high or below the low setup guide,
+it measures the displayed-to-raw gain and movement below one logical
+pixel at the minimum 400-pixel window height.
+
+| Pilot | Practice linear bounds | Reserved ticks in the outer margins, default → practice | Later uncued median displayed gain, default → practice | Later uncued steps below one logical pixel, default → practice |
+|---|---|---:|---:|---:|
+| 1 | −1.50 to 2.25 | 456 → 57 of 4,791 | 0.65 → 0.90 | 22 → 20 of 324 |
+| 2 | −1.00 to 3.50 | 29 → 0 of 4,788 | 1.00 → 1.00 | 7 → 0 of 424 |
+
+Wider bounds reduced the minimum-window distance between the low and
+high setup guides from 38.7 logical pixels to 34.4 and 30.9. A margin
+of one span increased Pilot 1's subpixel steps to 38. A three-span
+margin lowered that count to five and reduced the distance between
+setup guides further. The practice command keeps the default
+compressed display's 1.5-span margin.
+
+In the native Qt software render at 420 × 400, an imposed change from
+2.35 to 2.55 moved the dot by zero pixels with clipping, five with
+default compression, and five and six with the practice settings.
+A change from −1.15 to −1.35 moved the dots by zero, six, seven and four
+pixels respectively. These are rendered logical pixels, and wearer
+visibility still needs checking during setup. In the archived later
+uncued data, the practice-selected display increased error relative
+to Vernier on both pilots, from 1.376 to 1.428 spans and from 0.741 to
+0.809. It preserved more of the Polar signal, including its errors.
+No new wearer or box-hold data enter this benchmark.
+
 #### Keep the full drum travel linear on the display
 
 For the wide drum with −4, 0 and +4 mm setup marks, the ±20 mm physical

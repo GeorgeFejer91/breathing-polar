@@ -3083,6 +3083,28 @@ so the wearer-visible error stayed the same.
 
 [Instructions for scoring both recorded takes](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-two-takes-with-different-displayed-calibrations)
 
+### Can Polar practice give the display more room?
+
+An unscored Polar practice block can set wider fixed display bounds.
+The display keeps the same scale during the scored take. It starts to
+compress movement farther beyond the setup guides, so the dot can
+show more of a deep breath before movement becomes hard to see.
+
+Across the reserved trials, the number of Polar ticks in the
+compression margins fell from **456 to 57** in Pilot 1 and from
+**29 to 0** in Pilot 2. In the later uncued periods, Pilot 1's median
+displayed gain for changes of at least 0.10 spans beyond a setup guide
+rose from **0.65 to 0.90**. Fewer later steps fell below one logical
+pixel in both pilots. The wider view also brought the setup guides
+closer together.
+
+This preserves more of the measured Polar movement. In the later
+uncued periods it increased level error against Vernier in both
+pilots. The next wearer recording needs to check both display
+visibility and agreement with the belt.
+
+[Practice command and archived comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#choose-fixed-display-headroom-from-polar-practice)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

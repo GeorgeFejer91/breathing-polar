@@ -309,6 +309,12 @@ Preserve usable display headroom separately from the signal representation.
   0.20-span improvement in tracker hold error and no displayed gain with
   clipping. Use the paired scorer with an unchanged belt mounting in the
   synchronized wearer comparison.
+  The [Polar-only practice display bounds](../analysis/README.md#choose-fixed-display-headroom-from-polar-practice)
+  reduced compression in reserved pilot trials from 456 to 57 ticks
+  and from 29 to zero. Later Pilot 1 median displayed gain rose from
+  0.65 to 0.90 while Vernier level error increased in both pilots.
+  Use the same fixed bounds for both wearer takes and check visible
+  movement at the planned depth extremes before scoring.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.
