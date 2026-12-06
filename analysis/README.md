@@ -8272,6 +8272,38 @@ different failures. These results use the same generated poses for both
 capture orders. A paired wearer test can measure whether the order itself
 changes how people repeat the leans.
 
+#### Check how short a calibration mark can be
+
+Run `uv run analysis/benchmark_setup_packet_coverage.py` to check packet
+coverage. It uses both original 100 Hz Polar exports, which group samples
+in packets of 36. It treats the archived packet ends as receipt-time
+proxies and supplies nominal device intervals because the archive lacks
+native device endpoints. Eight candidate mark starts per interval give
+166,967 tested starts. It counts only rows timestamped in the mark from
+confirmed packets available by the mark deadline.
+
+The native OSC recorder now keeps packet timing context between marks
+while discarding the old samples. This lets the first new packet count
+when it follows the previous packet at the expected device cadence. A gap
+still requires the recorder to confirm the new cadence. On the archived
+timing, the minimum for fitting an anchor is 12 rows, and the two-packet
+column shows how often those marks received samples from more than one
+packet.
+
+| Mark duration | At least 12 rows, first packet discarded | At least 12 rows, cadence retained | At least two packets, cadence retained |
+|---|---:|---:|---:|
+| 0.50 s | 40.9% | 98.8% | 40.9% |
+| 0.60 s | 67.8% | 99.997% | 67.8% |
+| 0.75 s | 99.6% | 100% | 99.6% |
+| 1.00 s | 100% | 100% | 100% |
+| 1.50 s | 100% | 100% | 100% |
+
+With cadence retained, each one-second mark had at least 48 rows in the
+timing replay. `--anchor-s 1.0` saves 27 seconds of sampling over 54 marks
+compared with the 1.5-second default. The packet audit measures coverage.
+Check breathing and posture stability separately before qualifying a
+shorter setup in a wearer session.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

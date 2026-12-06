@@ -2964,6 +2964,24 @@ show whether they reproduce those poses in either order.
 
 [Recording option and paired comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#stop-the-repeat-early-when-all-corrections-fail)
 
+### Can each calibration mark be shorter?
+
+**Plain language.** Polar sends its accelerometer samples in batches.
+The recorder now remembers the timing of the earlier batches so it can
+recognize the first fresh one after you start a mark. Only samples within
+the mark count toward calibration.
+
+**Packet timing replay.** Across **166,967** possible starts from the two
+pilot exports, a one-second mark received samples from at least two
+batches every time with the timing history retained, up from **80.2%**
+when the first fresh batch was discarded. At half a second, **98.8%** of
+starts had enough samples to fit a level. At one second all starts met
+that sample minimum. The timing check establishes sample coverage.
+Whether a wearer can hold each level reliably over that shorter window
+still needs a separate test.
+
+[Packet timing benchmark and shorter setup option](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-how-short-a-calibration-mark-can-be)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

@@ -188,6 +188,37 @@ class PacketReadoutTest(unittest.TestCase):
         self.assertEqual(first_capture[0].sensor_ns, DEVICE_START_NS + 1)
         self.assertEqual(second_capture[0].xyz_mg.shape, (36, 3))
 
+    def test_setup_flush_keeps_packet_cadence_without_reusing_old_samples(self):
+        observations = Queue()
+        arrivals = iter((100.0, 100.36, 100.72, 102.0, 102.36))
+        inlet = PolarOscInlet(
+            PATH, 100, lambda: next(arrivals), port=0,
+            capture=lambda packet, datagram: observations.put(packet),
+        )
+        self.addCleanup(inlet.close_stream)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+            target = ("127.0.0.1", inlet.port)
+
+            def send(offset, level):
+                sender.sendto(encode(DEVICE_START_NS + round(offset * 1e9), gravity(level)), target)
+                observations.get(timeout=1)
+
+            send(0, 0.1)
+            send(0.36, 0.2)
+            inlet.flush()
+            self.assertEqual(inlet.pull_chunk(timeout=0, max_samples=512), ([], []))
+            send(0.72, 0.8)
+            rows, stamps = inlet.pull_chunk(timeout=0, max_samples=512)
+            np.testing.assert_allclose(rows, gravity(0.8), rtol=1e-6)
+            np.testing.assert_allclose(stamps, 100.37 + np.arange(36) / 100, atol=1e-10)
+
+            inlet.flush()
+            send(2.0, 0.9)
+            self.assertEqual(inlet.pull_chunk(timeout=0, max_samples=512), ([], []))
+            send(2.36, 1.0)
+            rows, _ = inlet.pull_chunk(timeout=0, max_samples=512)
+            np.testing.assert_allclose(rows, gravity(1.0), rtol=1e-6)
+
     def test_pmd_differences_determine_slope_and_local_receipt_determines_availability(
         self,
     ):

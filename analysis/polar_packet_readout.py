@@ -204,7 +204,9 @@ class PolarOscInlet:
 
     def flush(self):
         self.setup_rows.clear()
-        self.pull_packets()
+        # Keep the cadence context while dropping the samples before a setup mark.
+        for packet in self.pull_packets():
+            self.setup_cadence.check(packet)
 
     def pull_chunk(self, *, timeout, max_samples):
         """Setup only. Backdate each row from local receipt at the declared rate."""

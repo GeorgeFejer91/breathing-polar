@@ -272,6 +272,12 @@ Preserve usable display headroom separately from the signal representation.
   every full-repeat selection. Dropping smaller repeats routinely
   selected worse held levels in 48 setups. Keep the smaller repeat for
   each correction that can still qualify and record capture order.
+  The [packet coverage benchmark](../analysis/README.md#check-how-short-a-calibration-mark-can-be)
+  now models setup marks on the two recorded pilot receipt clocks. The
+  native recorder retains cadence across marks and excludes old rows.
+  All 166,967 one-second replay starts gave at least two contributing
+  packets. Compare the shorter mark against the full setup in a wearer
+  recording before treating it as equivalent for level and hold accuracy.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

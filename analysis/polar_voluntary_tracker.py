@@ -25,6 +25,7 @@ from polar_vibration import VIBRATION_HZ
 
 OUTPUT_HZ = 10
 MAX_INPUT_AGE_S = 0.75
+MIN_ANCHOR_SAMPLES = 12
 ANGLE_SEPARATION = 0.002
 MIN_ROTOR_SAGITTA = 0.005
 MIN_ROTOR_GRAVITY_FRACTION = 0.20
@@ -82,10 +83,10 @@ def anchor_rows(samples):
     if (
         rows.ndim != 2
         or rows.shape[1] != 3
-        or len(rows) < 12
+        or len(rows) < MIN_ANCHOR_SAMPLES
         or not np.isfinite(rows).all()
     ):
-        raise ValueError("Each setup capture needs at least 12 finite XYZ samples")
+        raise ValueError(f"Each setup capture needs at least {MIN_ANCHOR_SAMPLES} finite XYZ samples")
     return rows
 
 
