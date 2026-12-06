@@ -340,6 +340,11 @@ Preserve usable display headroom separately from the signal representation.
   pass in all 48 setups. If only the second pass's range changed, errors
   stayed at 0.197/0.235 despite r = 0.997. Compare marked ranges and
   later holds against the independent wearer references.
+  The [fresh low and high checks](../analysis/README.md#check-both-ends-of-the-upright-calibration-range)
+  selected the intended range in all 48 simulations when both marks
+  repeated it. They selected the wider pass in all 48 when both marks
+  repeated that error. Conflicting marks left 45 of 48 setups
+  unqualified. Check every setup mark with independent wearer references.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

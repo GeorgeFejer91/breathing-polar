@@ -8744,6 +8744,53 @@ The original pilots do not contain matching seven-mark captures. To test
 transfer to a wearer, use independent Vernier and airflow and inspect
 both later peak and trough heights and four-second holds.
 
+#### Check both ends of the upright calibration range
+
+After the two passes, add fresh low and high captures before the final
+middle mark. Candidate scales come from the drift fit, the pooled fit,
+and each eligible single pass on the original captures.
+The drift fit needs the previous pair and final middle checks. The
+other fits need their earlier middle readings to agree with the final
+one. Translate the two fresh captures to the final mark time only for
+the drift fit, using its frozen drift vector.
+
+A scale qualifies if it reads both fresh marks within 0.065 spans of
+their intended 0 and 1 levels. Choose the qualifying scale with the
+smallest error at its worse end. If none qualifies, label the setup
+unqualified and retain the original estimate for scoring when available.
+The extra marks select a mapping fitted on the previous captures. That
+mapping keeps its slopes and extends beyond the feedback guides.
+
+```powershell
+python analysis/benchmark_order_balanced_calibration.py --check-endpoints
+```
+
+Test the same 48 generated setups with archived packet timing and
+match all readouts on ten later four-second holds. Compare the version
+using the final middle only with the one that also uses the fresh low
+and high. Both use the same final middle at the same time. To check a
+failure of the new method, repeat the second pass's 45% wider range
+in the fresh marks, or give the fresh low and high readings different
+degrees of widening.
+
+| Reverse-order simulation | Median low / high error with middle check | Median low / high error with fresh endpoints | Choices by the endpoint check, out of 48 |
+|---|---:|---:|---|
+| Settled | 0.003 / 0.002 | 0.002 / 0.001 | All qualified |
+| Linear drift | 0.002 / 0.003 | 0.002 / 0.003 | 48 drift fits |
+| Second pass shifted upward | 0.002 / 0.002 | 0.002 / 0.002 | 48 first passes |
+| Second pass wider, original range repeated | 0.197 / 0.235 | 0.002 / 0.002 | 48 first passes |
+| Second pass wider, wider range repeated | 0.197 / 0.235 | 0.255 / 0.254 | 48 second passes |
+| Second pass wider, mixed range in the fresh marks | 0.197 / 0.235 | 0.197 / 0.235 | 3 pooled fits, 45 unqualified |
+
+Both comparisons in the table provide an estimate in every setup. The
+unadjusted pooled fit is unavailable in 11 of the 48 reverse-order
+drift setups because its marked levels overlap. The drift fit qualifies
+in all 48. In the repeated-wider case, the minimum gain beyond the
+guide fell from 0.705 to 0.688, while waveform r rose from 0.997 to 0.998.
+These are simulated levels. Use Vernier and independent airflow during
+every setup mark and later held level in the wearer comparison. The fit
+and its qualification can remain Polar-only.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

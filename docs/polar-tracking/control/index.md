@@ -3198,6 +3198,27 @@ and independent airflow across all seven marks and the later holds.
 
 [Reverse-order calibration benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-upright-calibration-marks-in-reverse-order)
 
+### Can fresh low and high marks check breathing depth?
+
+After the two calibration passes, make fresh low and high marks before
+the final middle mark. Each fitted scale has to read both ends correctly
+to qualify. The fresh marks help choose a scale. Feedback still responds
+to deeper breaths beyond the marks.
+
+When a simulated second pass used a wider range, fresh marks matching
+the original range cut median low-hold error from **0.197 to 0.002** and
+high-hold error from **0.235 to 0.002** of the setup range. Fresh marks
+that repeated the wider range increased those errors to **0.255** and
+**0.254**. When the two fresh marks disagreed about the range, 45 of 48
+setups had no qualifying fit.
+
+The original pilots provide timing for this simulation. The fresh marks
+check repeatability. A wearer recording with synchronized Vernier and
+independent airflow is needed to tell whether the repeated depths were
+accurate and whether the feedback follows later holds and depth changes.
+
+[Upright range check and simulation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-both-ends-of-the-upright-calibration-range)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

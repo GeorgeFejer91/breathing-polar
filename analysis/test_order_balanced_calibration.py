@@ -54,3 +54,66 @@ class OrderBalancedSetupTest(unittest.TestCase):
         self.assertFalse(accepted["final"])
         self.assertEqual(accepted["fallback"], "pooled")
         self.assertIs(fits["final_check"], fits["pooled"])
+
+    def test_fresh_low_and_high_select_the_pass_that_repeated_both(self):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        rows = [
+            capture(0.5 + (depth - 0.5) * (1 if t < 3 else 1.45))
+            for t, depth in enumerate(order)
+        ]
+        for expected, checked_levels in (
+            ("first", (0, 1)),
+            ("second", (-0.225, 1.225)),
+            ("unqualified", (-0.1125, 1.225)),
+        ):
+            with self.subTest(expected=expected):
+                fits, accepted = fit_anchors(
+                    order,
+                    np.arange(6.0),
+                    rows,
+                    8,
+                    capture(0.5),
+                    endpoint_checks=(
+                        (6, capture(checked_levels[0])),
+                        (7, capture(checked_levels[1])),
+                    ),
+                )
+                self.assertEqual(accepted["endpoints"], expected)
+                if expected == "first":
+                    values = fits["endpoint_check"].levels(capture(1.40))
+                    np.testing.assert_allclose(values, 1.40)
+                if expected == "unqualified":
+                    self.assertIs(fits["endpoint_check"], fits["final_check"])
+
+    def test_a_real_drift_transports_fresh_endpoints_to_the_final_middle_time(self):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        drift = 0.004
+        rows = [capture(depth, drift * t) for t, depth in enumerate(order)]
+        fits, accepted = fit_anchors(
+            order,
+            np.arange(6.0),
+            rows,
+            8,
+            capture(0.5, drift * 8),
+            endpoint_checks=((6, capture(0, drift * 6)), (7, capture(1, drift * 7))),
+        )
+        self.assertEqual(accepted["endpoints"], "drift")
+        self.assertIs(fits["endpoint_check"], fits["final_check"])
+
+    def test_overlap_in_unadjusted_marks_does_not_skip_the_qualified_drift_fit(self):
+        order = (0, 0.5, 1, 1, 0.5, 0)
+        drift = 0.0045
+        rows = [capture(depth, drift * t) for t, depth in enumerate(order)]
+        fits, accepted = fit_anchors(
+            order,
+            np.arange(6.0),
+            rows,
+            8,
+            capture(0.5, drift * 8),
+            endpoint_checks=((6, capture(0, drift * 6)), (7, capture(1, drift * 7))),
+        )
+        self.assertIsNone(fits["pooled"])
+        self.assertEqual(accepted["endpoints"], "drift")
+        self.assertAlmostEqual(
+            fits["endpoint_check"].level(capture(1.40, drift * 8)[0]), 1.40, places=2
+        )
