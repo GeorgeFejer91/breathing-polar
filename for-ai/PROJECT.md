@@ -351,6 +351,11 @@ Preserve usable display headroom separately from the signal representation.
   four-second holds and recovered after packet loss. Use the synchronized
   export to score both mappings. Counterbalance which mapping drives the
   wearer display and preserve the independent reference scale across takes.
+  The [paired scorer](../analysis/README.md#score-two-takes-with-different-displayed-calibrations)
+  now verifies both nine-mark display assignments. In generated XDFs,
+  endpoint checks reduced tracker high-hold error by 0.20 spans and
+  displayed error by 0.092 with a compressed margin. With hard clipping
+  the displayed error stayed the same. Score both outputs in wearer takes.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

@@ -10,7 +10,13 @@ import numpy as np
 import test_export_wearer_control as xdf_fixture
 from compare_upright_wearer_takes import compare_takes
 from export_wearer_control import export_xdf
-from polar_voluntary_tracker import UPRIGHT_COMPARISON_LEVELS, UPRIGHT_COMPARISON_MODE
+from polar_voluntary_tracker import (
+    COMPARISON_MODES,
+    ORDER_BALANCED_LEVELS,
+    ORDER_BALANCED_MODE,
+    UPRIGHT_COMPARISON_LEVELS,
+    UPRIGHT_COMPARISON_MODE,
+)
 from wearer_control_identity import sha256_file
 from wearer_control_markers import CHANNEL, STREAM_TYPE, draft_review, finalize
 
@@ -26,7 +32,16 @@ class CompareUprightTakesTest(unittest.TestCase):
         self.earlier = self.take("earlier", REPEATED, (30, 25, 15), "a")
         self.later = self.take("later", FIRST, (31, 27, 19), "b")
 
-    def take(self, name, mapping, anchors, fingerprint):
+    def take(
+        self,
+        name,
+        mapping,
+        anchors,
+        fingerprint,
+        *,
+        mode=UPRIGHT_COMPARISON_MODE,
+        endpoint_selection="first",
+    ):
         root = self.root / name
         root.mkdir()
         samples, review, audit = (
@@ -43,14 +58,21 @@ class CompareUprightTakesTest(unittest.TestCase):
         reference = 0.5 + 0.5 * (force - middle) / np.where(
             force > middle, middle - low, high - middle
         )
-        displayed = height + (0.25 if mapping == FIRST else 0)
+        labels = COMPARISON_MODES[mode]
+        baseline, candidate = labels[-2:]
+        displayed = height + (0.25 if mapping == baseline else 0)
+        comparison = {"feedback_mapping": mapping}
+        if mode == ORDER_BALANCED_MODE:
+            comparison["endpoint_selection"] = endpoint_selection
         outputs = {
             "vernier": reference,
             "polar": displayed,
             "display": displayed,
-            **{name: height for name in UPRIGHT_COMPARISON_LEVELS[:-2]},
-            FIRST: height + 0.25,
-            REPEATED: height,
+            **{name: height for name in labels[:-2]},
+            baseline: height + 0.25,
+            candidate: height
+            if endpoint_selection != "unqualified"
+            else [""] * len(height),
         }
         with samples.open("w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
@@ -112,7 +134,7 @@ class CompareUprightTakesTest(unittest.TestCase):
                     "vernier_force_anchors": dict(
                         zip(("low", "middle", "high"), anchors, strict=True)
                     ),
-                    "upright_comparison_comparison": {"feedback_mapping": mapping},
+                    f"{mode}_comparison": comparison,
                 }
             ),
             encoding="utf-8",
@@ -140,6 +162,61 @@ class CompareUprightTakesTest(unittest.TestCase):
         self.assertAlmostEqual(paired["high_hold_mae"], -0.25)
         self.assertAlmostEqual(paired["low_hold_mae"], -0.25)
         self.assertIsNotNone(paired["phase_locking"])
+
+    def test_compare_reverse_order_assignments_on_the_first_recordings_scale(self):
+        middle, endpoint = ORDER_BALANCED_LEVELS
+        earlier = self.take(
+            "endpoint", endpoint, (30, 25, 15), "d", mode=ORDER_BALANCED_MODE
+        )
+        later = self.take(
+            "middle",
+            middle,
+            (31, 27, 19),
+            "e",
+            mode=ORDER_BALANCED_MODE,
+            endpoint_selection="unqualified",
+        )
+        result = compare_takes(
+            earlier, later, settle=0.25, max_age=0.2, min_excursion=0.1
+        )
+        self.assertEqual(result["display_order"], [endpoint, middle])
+        self.assertEqual(result["reference"]["xdf_sha256"], "d" * 64)
+        paired = result["paired_blocks"][0]
+        for field in ("high_hold_mae", "low_hold_mae", "level_rmse"):
+            self.assertAlmostEqual(
+                paired["endpoint_minus_middle"]["display"][field], -0.25
+            )
+        self.assertAlmostEqual(
+            paired["vernier_hold_levels"][middle]["states"]["high"]["median_level"], 1.2
+        )
+        self.assertAlmostEqual(
+            paired["vernier_hold_levels"][middle]["states"]["low"]["median_level"], -0.2
+        )
+        self.assertEqual(result["takes"][middle]["endpoint_selection"], "unqualified")
+
+    def test_different_comparison_modes_and_unqualified_endpoint_assignments_are_rejected(
+        self,
+    ):
+        middle, endpoint = ORDER_BALANCED_LEVELS
+        single = self.take(
+            "middle", middle, (30, 25, 15), "d", mode=ORDER_BALANCED_MODE
+        )
+        with self.assertRaisesRegex(ValueError, "same upright comparison mode"):
+            compare_takes(
+                self.earlier, single, settle=0.25, max_age=0.2, min_excursion=0.1
+            )
+        unqualified = self.take(
+            "endpoint",
+            endpoint,
+            (30, 25, 15),
+            "e",
+            mode=ORDER_BALANCED_MODE,
+            endpoint_selection="unqualified",
+        )
+        with self.assertRaisesRegex(ValueError, "needs a qualified endpoint"):
+            compare_takes(
+                single, unqualified, settle=0.25, max_age=0.2, min_excursion=0.1
+            )
 
     def test_reject_same_recording_wrong_display_and_changed_samples(self):
         path = self.later[2]
@@ -181,7 +258,7 @@ class CompareUprightTakesTest(unittest.TestCase):
         report = json.loads(completed.stdout)
         self.assertEqual(report["takes"][FIRST]["recording"]["xdf_sha256"], "b" * 64)
 
-    def test_scored_export_distinguishes_tracker_gain_from_a_clipped_display(self):
+    def xdf_display_comparison(self, mode, *, compressed_margin=None):
         takes = []
         commands = (
             "block reference vernier-scale",
@@ -198,11 +275,23 @@ class CompareUprightTakesTest(unittest.TestCase):
             [json.dumps({"sequence": i, "command": command})]
             for i, command in enumerate(commands, 1)
         ]
-        for mapping in (FIRST, REPEATED):
+        for mapping in COMPARISON_MODES[mode][-2:]:
             fixture = xdf_fixture.WearerExportTest()
             fixture.setUp()
             self.addCleanup(fixture.doCleanups)
-            fixture.make_recording(feedback=mapping, mode=UPRIGHT_COMPARISON_MODE)
+            fixture.make_recording(
+                feedback=mapping, mode=mode, compressed_margin=compressed_margin
+            )
+            if compressed_margin is not None:
+                display = json.loads(fixture.display.read_bytes())
+                display.update(
+                    display_range=[-1 - compressed_margin, 2 + compressed_margin],
+                    linear_range=[-1, 2],
+                    display_mapping="compressed",
+                    outer_margin_spans=compressed_margin,
+                    raw_ruler_spans=6,
+                )
+                fixture.display.write_text(json.dumps(display), encoding="utf-8")
             fixture.add_review_streams()
             with fixture.xdf.open("ab") as file:
                 file.write(
@@ -250,7 +339,10 @@ class CompareUprightTakesTest(unittest.TestCase):
             finalize(review_dir, events_path, max_airflow_gap_s=0.11)
             takes.append((fixture.samples, events_path, audit_path))
 
-        report = compare_takes(*takes, settle=0.25, max_age=0.2, min_excursion=0.1)
+        return compare_takes(*takes, settle=0.25, max_age=0.2, min_excursion=0.1)
+
+    def test_scored_export_distinguishes_tracker_gain_from_a_clipped_display(self):
+        report = self.xdf_display_comparison(UPRIGHT_COMPARISON_MODE)
         change = report["paired_blocks"][0]["repeated_minus_first"]
         self.assertAlmostEqual(change["polar"]["high_hold_mae"], -0.20)
         self.assertAlmostEqual(change["display"]["high_hold_mae"], 0)
@@ -261,3 +353,22 @@ class CompareUprightTakesTest(unittest.TestCase):
             ],
             0,
         )
+
+    def test_reverse_order_pair_verifies_both_xdf_assignments_and_keeps_screen_error(
+        self,
+    ):
+        report = self.xdf_display_comparison(ORDER_BALANCED_MODE)
+        self.assertEqual(report["display_order"], list(ORDER_BALANCED_LEVELS))
+        paired = report["paired_blocks"][0]["endpoint_minus_middle"]
+        self.assertAlmostEqual(paired["polar"]["high_hold_mae"], -0.20)
+        self.assertAlmostEqual(paired["display"]["high_hold_mae"], 0)
+        self.assertEqual(
+            report["takes"][ORDER_BALANCED_LEVELS[1]]["endpoint_selection"], "first"
+        )
+
+    def test_reverse_order_pair_shows_the_hold_improvement_with_display_headroom(self):
+        report = self.xdf_display_comparison(ORDER_BALANCED_MODE, compressed_margin=1.5)
+        self.assertEqual(report["display_scale"]["display_mapping"], "compressed")
+        paired = report["paired_blocks"][0]["endpoint_minus_middle"]
+        self.assertAlmostEqual(paired["polar"]["high_hold_mae"], -0.20)
+        self.assertAlmostEqual(paired["display"]["high_hold_mae"], -0.0922600619)

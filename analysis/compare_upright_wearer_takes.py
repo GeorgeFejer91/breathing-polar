@@ -11,11 +11,19 @@ from pathlib import Path
 
 import numpy as np
 from export_wearer_control import ANCHORS, vernier_force_scale, vernier_level
-from polar_voluntary_tracker import UPRIGHT_COMPARISON_LEVELS, UPRIGHT_COMPARISON_MODE
+from polar_upright_calibration import ENDPOINT_FITS
+from polar_voluntary_tracker import (
+    COMPARISON_MODES,
+    ORDER_BALANCED_MODE,
+    UPRIGHT_COMPARISON_MODE,
+)
 from score_wearer_control import load_samples, score
 from wearer_control_identity import verify_scoring_recording
 
-FIRST, REPEATED = UPRIGHT_COMPARISON_LEVELS[-2:]
+PAIRED_DIFFERENCES = {
+    UPRIGHT_COMPARISON_MODE: "repeated_minus_first",
+    ORDER_BALANCED_MODE: "endpoint_minus_middle",
+}
 SOURCES = ("polar", "display")
 DISPLAY_SCALE_FIELDS = (
     "display_mapping",
@@ -29,6 +37,7 @@ DISPLAY_SCALE_FIELDS = (
 
 @dataclass(frozen=True)
 class WearerTake:
+    mode: str
     mapping: str
     samples: dict
     blocks: list
@@ -43,13 +52,28 @@ def read_take(paths):
     recording = verify_scoring_recording(samples_path, annotations, audit)
     if not audit.get("vernier_reference_marker_id"):
         raise ValueError("Expected independent Vernier reference marks in both takes")
-    mapping = audit.get(f"{UPRIGHT_COMPARISON_MODE}_comparison", {}).get(
-        "feedback_mapping"
-    )
-    if mapping not in (FIRST, REPEATED):
+    modes = [mode for mode in PAIRED_DIFFERENCES if f"{mode}_comparison" in audit]
+    if len(modes) != 1 or not isinstance(
+        report := audit[f"{modes[0]}_comparison"], dict
+    ):
+        raise ValueError("Each take needs one audited upright comparison mode")
+    mode = modes[0]
+    baseline, candidate = COMPARISON_MODES[mode][-2:]
+    mapping = report.get("feedback_mapping")
+    if mapping not in (baseline, candidate):
         raise ValueError(
             "Each take must display one of the two audited upright mappings"
         )
+    if mode == ORDER_BALANCED_MODE:
+        selection = report.get("endpoint_selection")
+        if mapping == candidate and selection not in ENDPOINT_FITS:
+            raise ValueError(
+                "An endpoint-checked display take needs a qualified endpoint fit"
+            )
+        if selection not in (*ENDPOINT_FITS, "unqualified"):
+            raise ValueError(
+                "The reverse-order comparison needs its audited endpoint decision"
+            )
     samples = load_samples(samples_path)
     if (
         mapping not in samples
@@ -59,7 +83,7 @@ def read_take(paths):
         raise ValueError(
             "The audited upright mapping must match the Polar trace shown to the wearer"
         )
-    return WearerTake(mapping, samples, annotations["blocks"], audit, recording)
+    return WearerTake(mode, mapping, samples, annotations["blocks"], audit, recording)
 
 
 def block_key(block):
@@ -124,15 +148,15 @@ def block_metrics(block, source):
     return result
 
 
-def paired_results(reports):
+def paired_results(reports, mode):
     by_mapping = {
         mapping: {block_key(block): block for block in report["blocks"]}
         for mapping, report in reports.items()
     }
-    first, repeated = by_mapping[FIRST], by_mapping[REPEATED]
-    common = first.keys() & repeated.keys()
+    baseline, candidate = COMPARISON_MODES[mode][-2:]
+    common = by_mapping[baseline].keys() & by_mapping[candidate].keys()
     pairs = []
-    for key in first:
+    for key in by_mapping[baseline]:
         if key not in common:
             continue
         metrics = {
@@ -141,10 +165,10 @@ def paired_results(reports):
         }
         differences = {
             source: {
-                name: metrics[REPEATED][source][name] - value
-                if value is not None and metrics[REPEATED][source][name] is not None
+                name: metrics[candidate][source][name] - value
+                if value is not None and metrics[candidate][source][name] is not None
                 else None
-                for name, value in metrics[FIRST][source].items()
+                for name, value in metrics[baseline][source].items()
             }
             for source in SOURCES
         }
@@ -153,7 +177,7 @@ def paired_results(reports):
                 "condition": key[0],
                 "name": key[1],
                 "metrics": metrics,
-                "repeated_minus_first": differences,
+                PAIRED_DIFFERENCES[mode]: differences,
                 "vernier_hold_levels": {
                     mapping: blocks[key]["signed_plateau_contrast"]["sources"][
                         "vernier"
@@ -177,9 +201,13 @@ def compare_takes(earlier, later, *, settle, max_age, min_excursion):
     reference_xdf = takes[0].recording["xdf_sha256"]
     if reference_xdf == takes[1].recording["xdf_sha256"]:
         raise ValueError("The two display assignments need distinct recordings")
-    if set(mappings) != {FIRST, REPEATED}:
+    mode = takes[0].mode
+    if mode != takes[1].mode:
+        raise ValueError("Both takes must use the same upright comparison mode")
+    baseline, candidate = COMPARISON_MODES[mode][-2:]
+    if set(mappings) != {baseline, candidate}:
         raise ValueError(
-            "Expected one first-attempt and one repeated-upright display take"
+            f"Expected one display take with {baseline} and one with {candidate}"
         )
     display_scales = [
         {key: take.audit.get(key) for key in DISPLAY_SCALE_FIELDS} for take in takes
@@ -202,7 +230,11 @@ def compare_takes(earlier, later, *, settle, max_age, min_excursion):
             min_excursion=min_excursion,
         )
         reports[take.mapping] = {"recording": take.recording, **scored}
-    pairs, unmatched = paired_results(reports)
+        if mode == ORDER_BALANCED_MODE:
+            reports[take.mapping]["endpoint_selection"] = take.audit[
+                f"{mode}_comparison"
+            ]["endpoint_selection"]
+    pairs, unmatched = paired_results(reports, mode)
     return {
         "display_order": mappings,
         "display_scale": display_scales[0],

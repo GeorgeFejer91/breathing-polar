@@ -8526,6 +8526,17 @@ setup spans. Both high holds clipped on the display and the displayed
 error stayed the same. Check the wearer-visible result before attributing
 an improvement in voluntary control to a better tracker output.
 
+The same command accepts two takes recorded with `--order-balanced-setup`.
+Use the middle-checked mapping for one take and the qualified
+endpoint-checked mapping for the other. The score is `endpoint_minus_middle`
+regardless of recording order. An unqualified endpoint is retained in
+the audit of a middle-checked take, where its comparison trace is blank.
+The endpoint-checked display assignment itself requires qualification.
+In generated nine-mark XDF pairs the tracker high-hold error fell by
+0.20 spans. It fell by 0.092 spans on the compressed display and stayed
+the same when both displayed heights hit the hard ceiling. These are
+checks of the comparison pipeline on generated data.
+
 #### Try a robust fit when some calibration leans disagree
 
 The existing table uses the measured height at each marked lean. It
@@ -8819,9 +8830,10 @@ feedback, Vernier, and independent airflow. Use the existing
 The export preserves the endpoint decision, and the scorer compares
 held heights on the shared Vernier samples. Assign the other mapping
 in a separate take to test how seeing it changes voluntary breathing.
-Keep the reference scale fixed across assignments. Independent Vernier
-and airflow can also evaluate whether each of the nine requested levels
-was actually repeated.
+Use the [paired-take scorer](#score-two-takes-with-different-displayed-calibrations)
+to compare on one independent Vernier scale. Independent Vernier and
+airflow can also evaluate whether each of the nine requested levels was
+actually repeated.
 
 A software loopback sent native-rate generated OSC packets and recorded
 40 shared ticks on each of two four-second plateaus. The endpoint-checked

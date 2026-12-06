@@ -3081,6 +3081,13 @@ In a generated pair, the repeated setup lowered the tracker high-hold
 error by **0.20** of the setup range. Both holds hit the display ceiling,
 so the wearer-visible error stayed the same.
 
+The same scorer compares the middle-checked and endpoint-checked
+nine-mark setups. In generated recordings the fresh endpoint check
+reduced high-hold error by **0.20** setup spans in the tracker and by
+**0.092** with a compressed display margin. The displayed error stayed
+the same with hard clipping. A paired wearer recording is still needed
+to measure how people change their breathing with each assignment.
+
 [Instructions for scoring both recorded takes](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-two-takes-with-different-displayed-calibrations)
 
 ### Can Polar practice give the display more room?
