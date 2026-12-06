@@ -6,6 +6,7 @@ from benchmark_weighted_translation import (
     SCENARIOS,
     apparent_angles,
     lateral_acceleration,
+    select_mount,
 )
 
 
@@ -45,6 +46,28 @@ class WeightedTranslationTest(unittest.TestCase):
         after = apparent_angles(motion)
         np.testing.assert_array_equal(before[:80], after[:80])
         self.assertGreater(np.max(abs(before[80:] - after[80:])), 0.01)
+
+    def test_selects_mount_for_its_worst_motion_and_load_in_development(self):
+        balanced = {
+            "0.1": {
+                "25 samples": {
+                    "0.0": {"pairs_passing": 201},
+                    "0.05": {"pairs_passing": 197},
+                }
+            }
+        }
+        high_average = {
+            "0.1": {
+                "25 samples": {
+                    "0.0": {"pairs_passing": 228},
+                    "0.05": {"pairs_passing": 190},
+                }
+            }
+        }
+        training = {"existing": high_average, "candidate": balanced}
+        self.assertEqual(select_mount(training), "candidate")
+        training["existing"] = balanced
+        self.assertEqual(select_mount(training), "existing")
 
 
 if __name__ == "__main__":

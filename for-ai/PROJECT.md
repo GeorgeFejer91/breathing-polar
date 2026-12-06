@@ -301,7 +301,12 @@ Preserve usable display headroom separately from the signal representation.
   of modeled starting torque lowered loaded passes from 412 to 356
   of 444 and introduced eight false controls. Standing correlation
   stayed near 0.84 against spirometry. Measure starting torque at
-  the working preload before choosing the mount damping.
+  the working preload. In a [12-setting screen](../analysis/README.md#select-a-weighted-mount-setting-with-bearing-friction),
+  the 50 mm balance offset led on all tested development configurations.
+  Increasing damping from 0.50 to 0.80 improved development and lost
+  two passes on the shorter, loaded reserved condition at 0.40 mN·m.
+  Compare the two damping levels after measuring the assembled carrier's
+  starting torque and chassis coupling.
 - [x] [Check the relative clock fit on a third shared motion sequence](../analysis/README.md#qualify-the-relative-clocks-of-two-polar-sensors).
   Generated two-H10 XDFs recovered 375 ppm of relative drift and rejected
   a 30 ms jump on the reserved sequence without changing the fit. Use the

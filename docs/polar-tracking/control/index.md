@@ -4198,6 +4198,21 @@ The bench protocol measures starting torque and tests whether the
 assembled mount preserves small adjustments through a four-second
 hold. [Simulation and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-how-bearing-friction-affects-a-weighted-polar-mount)
 
+### Does adding damping help when the mount sticks?
+
+Among 12 simulated settings, a center of mass **50 mm** below the pivot
+gave better results than **25 mm** in the development recordings.
+Heavier damping also improved the worst development result, from
+**168 to 174 of 228** passing adjustment-and-hold pairs.
+
+That damping advantage disappeared in the reserved recordings. With
+the shorter motion estimate, opposing cord load, and **0.40 mN·m**
+of starting friction, passes fell from **356 to 354 of 444** and false
+steps during fixed-length holds increased from **8 to 13**. Waveform
+correlation against spirometry stayed near **0.84**. The bench procedure
+now measures how strongly the cord housings pull the carrier as the
+chassis tilts. [Selection and test results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#select-a-weighted-mount-setting-with-bearing-friction)
+
 ### How can the weighted pivot be tested with a real H10?
 
 **Plain language.** Two printable parts attach a weighted support to the

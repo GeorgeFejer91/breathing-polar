@@ -5803,6 +5803,57 @@ before choosing a damping setting or drawing a conclusion about a
 wearer. The model omits different starting and sliding torque and
 uncertainty in the carrier's angle before each motion.
 
+### Select a weighted mount setting with bearing friction
+
+```powershell
+python analysis/benchmark_weighted_translation.py --optics <standing-archive> --choose-mount
+```
+
+In the bearing-friction model, cross 25 and 50 mm center-of-mass
+offsets with damping ratios 0.20, 0.50 and 0.80 and two assumed
+stiffnesses coupling the chassis to the carrier. At the 25 mm offset,
+the lower and original stiffnesses transmit 2% and 8% of a static
+chassis tilt to the carrier in the friction-free model. These shares
+specify the hardware spring term. The longer offset increases gravity
+restoring torque, which reduces chassis transfer for the same spring.
+The reduced stiffness is a sensitivity case for a less constrained
+cord housing. The study has no measurements of the spring term on an
+assembled pivot.
+
+On the eight development wearers, replay the 25-sample translation
+profile with starting torque of 0.10 or 0.40 mN·m and opposing load
+of zero or 0.050 mN·m. Choose the configuration with the most passes
+in its worst condition. A tie favors the existing 50 mm, 0.50 damping
+setting before the remaining grid order. Test the chosen and existing
+settings on the same recorded motion from 13 reserved wearers, both
+translation profiles, and a zero-friction comparison. In the waveform
+test, run both settings at 0.40 mN·m of starting torque and without an
+additional cord load on common standing spirometry trials.
+
+All six 50 mm configurations outscored all six 25 mm configurations
+in the weakest development condition. At 50 mm, a damping ratio of
+0.80 and the original stiffness won with 174 of 228 passes in that
+condition. The earlier 0.50 setting passed 168. The best setting with
+the reduced stiffness passed 171.
+
+| Starting torque (mN·m) | Earlier damping, 25 samples, unloaded / loaded | Selected damping, 25 samples, unloaded / loaded | Earlier damping, 41 samples, unloaded / loaded | Selected damping, 41 samples, unloaded / loaded |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 435 / 412 | 429 / 407 | 444 / 439 | 443 / 431 |
+| 0.10 | 423 / 399 | 416 / 404 | 441 / 423 | 432 / 418 |
+| 0.40 | 387 / 356 | 383 / 354 | 397 / 376 | 392 / 376 |
+
+Each reserved condition has 444 pairs. For the shorter, loaded motion
+with 0.40 mN·m of starting torque, false steps during fixed-length
+holds increased from 8 to 13 with the selected damping. Its smallest
+retained movement was 0.141 mm versus 0.148 mm for the earlier
+damping. Repeating this case with 2.5 ms integration steps gave 355
+and 352 passes for the earlier and selected settings, respectively,
+with the same counts of false steps. Unloaded waveform agreement on the 39 standing trials stayed
+near r = 0.840, with phase locking of 0.872. Keep both damping levels
+for direct fixture comparison and use the earlier setting as the main
+comparator. Measure the starting torque and effective chassis coupling
+at the working preload before interpreting the simulated settings.
+
 ### Score a loaded reversal and its fixed-length control
 
 Use `analysis/check_pivot_load.py` with the same XDF, Polar setup and

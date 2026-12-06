@@ -7,6 +7,7 @@
 import argparse
 import json
 from functools import partial
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +29,7 @@ from benchmark_weighted_support import (
     DAMPING,
     DISPLAY_HZ,
     RATE,
+    SPRING_SHARE,
     expose_angle,
     fixed_holds,
     observe,
@@ -56,6 +58,8 @@ LOADS_MNM = (0, 0.025, 0.05, 0.075, 0.10)
 FORCE_MOTIONS = {"roll only": None, "25 samples": 1, "41 samples": 2}
 DAMPING_CANDIDATES = (LIGHT_DAMPING, 0.10, 0.35, 0.50)
 STARTING_TORQUES_MNM = (0.0, 0.05, 0.10, 0.20, 0.40, 0.80)
+DESIGN_TORQUES_MNM = (0.10, 0.40)
+REFERENCE_MOUNT = (50, 0.50, SPRING_SHARE)
 
 
 def lateral_acceleration(position_mm, left, window):
@@ -169,13 +173,16 @@ def loaded_readout(
     )
 
 
-def shift_center_standing(time, displacement, support, _anchors, phase, *, geometries):
+def shift_center_standing(
+    time, displacement, support, _anchors, phase, *, geometries, angle_model=pivot_angle
+):
     waves = {"optical width": displacement}
     for name, (offset, damping) in geometries.items():
         angle = apparent_angles(
             support,
             scenarios={name: (damping, 1)},
             center_of_mass_m=offset / 1000,
+            angle_model=angle_model,
         )[:, 0]
         ticks, level = expose_angle(displacement, angle, phase, "jitter")
         waves[name] = previous_sample(ticks, level, np.round(time, 9))
@@ -336,7 +343,103 @@ def friction_report(held_out, blocks):
     }
 
 
-def report(optics, *, cord_load=False, bearing_friction=False):
+def minimum_pair_count(cases):
+    return min(
+        row["pairs_passing"]
+        for motions in cases.values()
+        for loads in motions.values()
+        for row in loads.values()
+    )
+
+
+def select_mount(development):
+    return max(development, key=lambda mount: minimum_pair_count(development[mount]))
+
+
+def mount_screen(held_out, blocks, development):
+    """Choose physical settings with the best worst-case development result."""
+    if not development:
+        raise ValueError("No complete development motion blocks")
+    mounts = list(
+        dict.fromkeys(
+            (
+                REFERENCE_MOUNT,
+                *product(PIVOT_OFFSETS_MM, (0.20, 0.50, 0.80), (0.02, SPRING_SHARE)),
+            )
+        )
+    )
+
+    def run(cases, motion_columns, torques, geometry):
+        offset, damping, spring_share = geometry
+        return {
+            str(torque): load_scores(
+                cases,
+                offset,
+                damping,
+                motion_columns,
+                (0.0, 0.05),
+                angle_model=partial(
+                    pivot_angle_with_starting_torque,
+                    starting_torque_mnm=torque,
+                    spring_share=spring_share,
+                ),
+            )
+            for torque in torques
+        }
+
+    training = {
+        mount: run(development, {"25 samples": 1}, DESIGN_TORQUES_MNM, mount)
+        for mount in mounts
+    }
+    selected = select_mount(training)
+    heldout_motions = {"25 samples": 1, "41 samples": 2}
+    comparisons = {"earlier setting": REFERENCE_MOUNT, "selected setting": selected}
+
+    def waves(time, displacement, support, anchors, phase):
+        readings = {}
+        for name, (offset, damping, spring_share) in comparisons.items():
+            readings.update(
+                shift_center_standing(
+                    time,
+                    displacement,
+                    support,
+                    anchors,
+                    phase,
+                    geometries={name: (offset, damping)},
+                    angle_model=partial(
+                        pivot_angle_with_starting_torque,
+                        starting_torque_mnm=max(DESIGN_TORQUES_MNM),
+                        spring_share=spring_share,
+                    ),
+                )
+            )
+        return readings
+
+    return {
+        "development_blocks": len(development),
+        "development_configuration_count": len(training),
+        "selected_mount": selected,
+        "reference_mount": REFERENCE_MOUNT,
+        "development_passes_in_weakest_condition": [
+            {"mount": choice, "pairs": minimum_pair_count(training[choice])}
+            for choice in mounts
+        ],
+        "reserved": {
+            name: run(blocks, heldout_motions, (0.0, *DESIGN_TORQUES_MNM), geometry)
+            for name, geometry in comparisons.items()
+        },
+        "standing_without_added_load_at_high_starting_torque": standing_scores(
+            held_out,
+            0,
+            build_waves=waves,
+            modes=("optical width", *comparisons),
+            setup_transfer=0,
+            motion_columns=MOTION_COLUMNS,
+        ),
+    }
+
+
+def report(optics, *, cord_load=False, bearing_friction=False, choose_mount=False):
     development, held_out = cohorts(optics, axles=(AXLE_DEG,), track_reader=read_motion)
     traces = [
         motion[:end, 1:]
@@ -347,6 +450,14 @@ def report(optics, *, cord_load=False, bearing_friction=False):
     blocks = complete_blocks(held_out)
     if not blocks:
         raise ValueError("No complete eight-second standing motion blocks")
+    if choose_mount:
+        return clean(
+            {
+                "source": DATASET,
+                "reserved_motion_blocks": len(blocks),
+                **mount_screen(held_out, blocks, complete_blocks(development)),
+            }
+        )
     if bearing_friction:
         return clean(
             {
@@ -411,6 +522,11 @@ if __name__ == "__main__":
         action="store_true",
         help="compare carrier starting torques",
     )
+    mode.add_argument(
+        "--choose-mount",
+        action="store_true",
+        help="select mount parameters under friction",
+    )
     args = cli.parse_args()
     with threadpool_limits(limits=1):
         print(
@@ -419,6 +535,7 @@ if __name__ == "__main__":
                     args.optics,
                     cord_load=args.cord_load,
                     bearing_friction=args.bearing_friction,
+                    choose_mount=args.choose_mount,
                 ),
                 indent=2,
                 allow_nan=False,

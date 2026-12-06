@@ -1013,6 +1013,17 @@ threshold alongside each free-carrier trial and keep the same hardware
 for the fixed-length controls. The measurements belong to the bench
 validation. [Bearing starting torque](https://vehicleaftermarket.skf.com/binaries/pub12/Images/0901d196802809de-Rolling-bearings---17000_1-EN_tcm_12-121486.pdf#page=135) · [Friction sensitivity in the mount model](../../analysis/README.md#test-how-bearing-friction-affects-a-weighted-polar-mount)
 
+To estimate how much the assembled cord housings pull the carrier
+around, repeat the two signed pulls at two measured chassis angles.
+Keep the carrier at the same starting angle relative to gravity for
+both tests, with the drum position and cord preload fixed. At each
+chassis angle, average the two signed starting torques. Take the
+magnitude of the change in that average per radian of chassis angle to
+estimate the effective stiffness linking chassis and carrier. Record
+both the midpoint and the starting-friction half-width. Repeat with
+the other housing route at the same preload before changing the
+damper. [Mount settings comparison](../../analysis/README.md#select-a-weighted-mount-setting-with-bearing-friction)
+
 ### Check cord load on a weighted pivot
 
 Use this check if the back-strap fixture's drum carrier has its own
