@@ -1146,3 +1146,40 @@ support motion before reusing the design. These are bench loads.
 The wearer configuration and its independent Vernier reference
 require their own instrumented recording.
 [Modeled loads and transfer results](../../analysis/README.md#replay-recorded-strap-tension-through-a-polar-rotor)
+
+### Check cable routing under low and high tension
+
+Use the spring tension fixture on a fixed stand as the laboratory
+comparison. If the support must move, compare it with the
+[weighted pivot](#assemble-the-adjustable-weighted-pivot). Keep the
+same spring, drum and known loads. Record the chassis angle,
+carrier angle and applied load independently of the Polar.
+
+At each of the 1 and 19 N levels, hold the drive load steady while
+moving the cable housing between two marked routes. Repeat the same
+housing motion while increasing the low load by 0.20 N or decreasing
+the high load by 0.20 N. Follow each change with a four-second hold.
+Use a common change marker and match the housing motion and support
+tilt in both takes of each pair. The fixed-load take shows apparent
+force. The change take shows whether a small real adjustment remains
+visible.
+
+Measure steady carrier-angle change at constant chassis angle to estimate
+residual torque. Use the assembly's measured restoring stiffness, or
+measure torque directly with a known lever arm. The modeled 50 mm
+pivot has a 0.094 mN·m static budget at 19 N after reserving 0.018 N
+for play. Measure the installed torque and report it alongside observed
+delay, gain and held height. The equivalent 4.94 μm moment arm expresses
+net torque from the cable path. Use the measured torque or carrier
+angle to qualify the assembled routing. A cable that holds a steady
+display can still hide a small load change at high tension.
+
+Record both pairs in one XDF after a single calibration. Include a
+baseline plateau immediately before each small change and mark its
+destination as a reversal in the load file. Run the same
+`check_polar_tension.py` command with those plateau timestamps.
+Review the first second against the change marker using the raw
+emissions. The known loads provide the calibration and bench
+reference. The separately worn Vernier and airflow channels provide
+references for the later wearer test.
+[Recorded-motion stress test](../../analysis/README.md#check-tension-reversals-during-recorded-torso-motion)

@@ -8125,6 +8125,86 @@ even though the signal stayed steady. Wearer validation still requires
 concurrent independent Vernier and airflow on the common acquisition
 clock.
 
+### Check tension reversals during recorded torso motion
+
+Run `uv run analysis/benchmark_tension_pivot.py --optics <standing-archive>`
+on the [Handley et al. marker archive](https://doi.org/10.17866/rd.salford.32587968.v3).
+Use the front-to-back shaft selected in the earlier eight-person
+placement comparison. Read the back-frame roll and the estimate of
+lateral acceleration from the 25-frame derivative window. Use
+223 complete four-second motion blocks from 13 reserved people.
+Impose known forces of 1 and 19 N as separate engineering inputs.
+After a 1.5 s warmup, pair each fixed-load control with a 0.20 N
+change over 0.5 s in the same recorded motion. Increase from 1 N
+and decrease from 19 N. The participants supplied torso motion.
+The force changes in this test were imposed by the simulation.
+
+Keep the 0.6 N/mm spring, 15 mm rotor and independent three-load
+calibration. Model 0.03 mm of play and 40 ms of settling. Compare a
+stationary stand, a rigid support moving with the torso, and the
+existing 75 g weighted support with its center of mass 25 or 50 mm
+below the pivot. Use the existing small-angle gravity and lateral
+acceleration model. At 25 mm, chassis stiffness is 8% of the total
+restoring stiffness. Keep the same chassis stiffness when moving
+the center of mass to 50 mm.
+
+The residual moment arm represents unbalanced torque at the cable
+guide after calibration. It is an effective value inferred from
+torque divided by force. Compare zero, 2.5, 5 and 10 μm where listed.
+Ramp the arm over the same half-second on the control and reversal
+takes. Use its sign to oppose the change. Multiply by the current
+force to obtain the extra torque. A 5 μm residual at 19 N gives
+0.095 mN·m. The same residual at 1 N gives 0.005 mN·m.
+Neither the optical posture nor the fixture's actual applied load
+enters the H10 inference code. [Measured cable friction](https://doi.org/10.1109/ICRA.2014.6907732)
+
+Cycle among three packet start phases. Model 36-sample packets at
+200 Hz with repeated delivery jitter, using the last 30 ms and
+50 Hz display updates. Use the same packet phase for each pair.
+For a pass, the control must have mean height error and 5th–95th
+percentile width at most 0.10 N and show no false 0.16 N step.
+The motion must reach at least 0.16 N in the commanded direction
+for 0.20 s within the first second, settle with gain from 0.8 to
+1.2, and be within 0.10 N of the true final level on average.
+
+| Support and residual arm | Paired passes at 1 N | Paired passes at 19 N | Fixed 19 N controls passed | Median high reversal gain |
+|---|---:|---:|---:|---:|
+| Fixed stand | 223 | 223 | 223 | 0.954 |
+| Rigid body support | 90 | 101 | 138 | 0.980 |
+| 25 mm pivot, balanced | 211 | 214 | 220 | 0.966 |
+| 25 mm pivot, 2.5 μm | 208 | 145 | 220 | 0.860 |
+| 50 mm pivot, balanced | 212 | 213 | 218 | 0.966 |
+| 50 mm pivot, 2.5 μm | 210 | 193 | 218 | 0.911 |
+| 50 mm pivot, 5 μm | 210 | 139 | 218 | 0.858 |
+| 50 mm pivot, 10 μm | 206 | 36 | 217 | 0.749 |
+| 50 mm pivot, 2.5 μm, selected damping | 214 | 198 | 220 | 0.916 |
+
+Each cell is out of 223 pairs or controls, except the gain column.
+Only the three packet start phases vary for the fixed stand. Its
+repeated counts use the same matched denominator as the moving
+supports.
+The main comparison uses damping ratio 0.20. On 119 separate
+motion blocks from eight development participants, compare damping
+0.05, 0.10, 0.20 and 0.35 at 19 N with the 50 mm pivot and 2.5 μm
+residual. They pass 73, 97, 101 and 103 pairs. Freeze 0.35 for the
+last row. The pivot case at 10 μm misses many small changes even as
+217 fixed loads look steady and accurate. The rigid support also
+produces controls that look quiet at the wrong absolute height.
+
+A separate static budget starts with 0.04 N allowable loss
+for a 0.20 N reversal. Subtract the 0.018 N due to 0.03 mm of
+play. The remaining force error corresponds to 0.140° at the
+drum. The modeled pendulum admits 0.049 mN·m at 25 mm ballast
+offset and 0.094 mN·m at 50 mm. At 19 N these equal residual
+arms of 2.57 and 4.94 μm. This budget assumes all remaining
+error is static torque. The packet replay includes dynamic
+errors and missed early responses. Qualify the actual cable
+path and damping under load. A fixed stand is the laboratory
+comparison for the spring rotor. The model fixes its support
+and applies known force directly, so a separate test still
+needs to measure what a moving wearer's strap transmits.
+[Cable-routing bench check](../experiment/polar-linkage-bench/README.md#check-cable-routing-under-low-and-high-tension)
+
 ### Audit paired radar and Vernier force recordings
 
 From the [version 2 file manifest](https://api.figshare.com/v2/articles/33286755/versions/2),

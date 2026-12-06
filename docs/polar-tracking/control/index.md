@@ -2327,6 +2327,31 @@ support angle independently before any wearer test.
 
 **Sources.** [Vernier's strap tension measurement](https://www.vernier.com/manuals/gdx-rb/) · [Reproduce the spring comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-recorded-strap-tension-through-a-polar-rotor) · [Bench setup and known-load check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#bench-test-strap-tension-with-a-return-spring)
 
+### Can a weighted pivot preserve small tension changes?
+
+**Plain language.** A weighted pivot lets the Polar mount hang more
+nearly upright as the body moves. I tested it using recorded torso
+motion and a simulated **0.20 N** change in strap tension. With the
+cable forces balanced, the weighted pivot preserved **213 of 223**
+high-tension changes and their matched holds. A small imbalance
+reduced that to **139 of 223**, even though **218 of 223** fixed-load
+controls still passed. A quiet display can therefore miss a real
+change. A simulated fixed stand passed every check at both loads.
+
+**Technical calculation.** Use four-second motion intervals from
+13 reserved participants. Apply measured roll and estimated lateral
+acceleration to the 0.6 N/mm spring and 15 mm rotor model. Impose
+paired fixed loads and half-second reversals at 1 and 19 N. Read the
+latest 30 ms of each 200 Hz Polar packet. With the center of mass
+50 mm below the pivot, compare a balanced cable with residual
+torque equal to tension times an effective 5 μm moment arm. Score
+height, steadiness, direction, size, and response time. Earlier
+motion records selected damping of 0.35. At a smaller 2.5 μm
+imbalance, that setting passed **198 of 223** high-load pairs.
+The motion was recorded. The loads, support, and H10 were modeled.
+
+**Sources.** [Original torso-motion recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Reproduce the tension and movement comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-tension-reversals-during-recorded-torso-motion) · [Bench check for the cable and pivot](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#check-cable-routing-under-low-and-high-tension)
+
 ### Can archived radar independently verify Vernier holds?
 
 **Plain language.** A public archive pairs contactless chest-motion radar
