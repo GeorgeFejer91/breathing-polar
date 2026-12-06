@@ -1770,6 +1770,28 @@ for simultaneous H10, Vernier and airflow recording on a wearer.
 
 [Setup commands and recording procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-lower-site-packet-comparison-live)
 
+### Does the lower-site calculation transfer to the original pilots?
+
+On the original Polar placement and 100 Hz packets, the 120 ms
+calculation reached **r = 0.474** against Vernier. Learning the tilt
+direction from the first two setup breaths raised it to **0.485**
+across 24 reserved trials. The vibration-corrected comparator reached
+**0.778** on those same trials.
+
+With the learned direction and an opening quiet-breath setup, direct
+120 ms feedback reproduced **98% of the belt's rises and 100% of its
+falls**. The typical absolute height error increased. For the best
+waveform setting, giving each trial the best constant height shift in
+hindsight still left **0.350 setup spans** of error. It matched both
+height and steadiness in **0 of 12** low quiet intervals.
+
+Keep the vibration-corrected comparator for the original placement.
+Testing the lower placement at 200 Hz with a wearer watching Polar
+feedback will answer whether the higher correlation seen in the chest
+array carries over to the H10 and Vernier.
+
+[Reproduce the original-pilot comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-the-live-calculation-on-the-original-h10-pilots)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

@@ -3724,6 +3724,50 @@ were separated by 1.10 times the independently scaled reference range
 between those same holds.
 [Live comparison summary](../docs/polar-tracking/control/index.md#can-i-try-the-lower-site-readout-live)
 
+#### Replay the live calculation on the original H10 pilots
+
+Run `uv run analysis/benchmark_lower_site_pilot_replay.py` on the two
+expanded pilot recordings and the published trial metadata. Use the
+original 100 Hz H10 packets in their recorded order, the inferred
+delivery times and the original 10 Hz inference grid. Run the same
+60 ms and 120 ms direct and bounded-lead code as the live tracker
+with six and twelve measured samples per window, respectively. These
+recordings used the original sensor placement and Vernier feedback.
+
+Compare first marking the range with using the opening quiet block.
+In each, allow five seconds of smoothing warm-up and fit the next
+30 seconds. Use the first two guided setup breaths as proxies for
+the new live low and high marks. Compare using the device's X axis
+with learning the direction between those two Polar readings.
+Freeze the fit before scoring. The candidate waveforms use the same
+fixed scales throughout later trials and rests. Vernier supplies
+only evaluation samples.
+
+| Setup and tracker | Vernier r | PLV | Height RMSE | Offline RMSE after a constant shift per trial |
+| --- | ---: | ---: | ---: | ---: |
+| Vibration-corrected tilt | 0.778 | 0.933 | 0.398 | 0.231 |
+| Marked range, fixed X, 120 ms lead | 0.474 | 0.896 | 1.379 | 0.358 |
+| Marked range, learned direction, 120 ms lead | 0.485 | 0.899 | 1.293 | 0.350 |
+| Opening quiet, learned direction, 120 ms direct | 0.473 | 0.916 | 1.917 | 0.437 |
+
+The constant shift is the mean error against Vernier within each trial.
+It is a hindsight diagnostic and stays outside the tracker. Across the
+24 reserved trials, none of the new settings reached r ≥ 0.90 on an
+individual trial. The best waveform setting reproduced 86% of both
+rises and falls, and its peak and trough errors were 1.14 and 1.22
+setup spans. The quiet setup with its 120 ms direct calculation
+reproduced 98% and 100% of the rise and fall, while absolute height
+was farther from Vernier.
+
+The learned direction with the marked range and 120 ms lead passed
+0 of 12 steady-and-accurate quiet checks and followed 2 of 48 eligible
+pace changes. Its cue-adjusted same-cue difference correlation across
+12 trial pairs was 0.130, compared with 0.231 for vibration-corrected
+tilt. Keep the latter as the original-placement comparator. Test the
+lower placement with actual 200 Hz packets and independent airflow
+and Vernier to establish hold and depth control there.
+[Published comparison](../docs/polar-tracking/control/index.md#does-the-lower-site-calculation-transfer-to-the-original-pilots)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,
