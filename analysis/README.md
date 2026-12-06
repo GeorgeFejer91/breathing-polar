@@ -7502,6 +7502,30 @@ from an actual H10. Gauge-measured holds and the Polar-feedback wearer
 test still need to be recorded.
 [Stationary capture format and check](../experiment/polar-linkage-bench/README.md#calibrate-using-stationary-poses-without-measured-angles)
 
+### Capture calibration poses directly from Polar OSC
+
+Run `capture_polar_calibration.py` with Polar Stream Mini's raw ACC
+address and native rate. Set the unmounted H10 to the prompted six face
+orientations, 12 edge orientations, and then four corner orientations.
+The command records 1.5 seconds per pose by default, using the same
+receipt-time window and packet-cadence checks as the tracker's marked
+setup. It checks whether the 95th percentile of each sample's XYZ distance
+from the window's median vector exceeds 15 mg. That test detects changes
+in orientation as well as changes in gravity magnitude. Lost transport or
+an unstable window prompts another attempt at the same pose.
+
+The command saves the raw XYZ windows and their measured spread, with
+four check windows reserved outside the fit. Run the existing stationary
+audit on that JSON and use its calibration with the same unit in the
+live tracker. A local OSC loopback sent 200 Hz packets with an imposed
+sensor error. The capture requested another attempt for a moving pose,
+saved all 22 stationary windows, and passed them to the audit. On the
+four reserved windows, the worst gravity magnitude error went from 31.87
+to 0.68 mg. Loading that fit into the live tracker for a separate
+simulated drum run reproduced all 1,519 captured updates exactly after
+XDF export. On the same packets, settled hold error at the 95th percentile
+went from 1.58 to 0.080 mm. [Capture and fitting commands](../experiment/polar-linkage-bench/README.md#calibrate-using-stationary-poses-without-measured-angles)
+
 ### Run the rotor sensor correction on live packets
 
 Send the stationary calibration audit output to `--rotor-sensor-calibration`

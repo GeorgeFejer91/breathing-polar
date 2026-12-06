@@ -651,6 +651,11 @@ Preserve usable display headroom separately from the signal representation.
   held simulated error at about 0.10 mm from 0° to 8° of pose placement
   error and recovered at least 0.477 mm of a 0.48 mm reversal. Capture
   unlabeled stationary poses and compare height to the physical drum gauge.
+  The [guided OSC capture](../analysis/README.md#capture-calibration-poses-directly-from-polar-osc)
+  saves the 18 fit and four check windows in the audit format and retries
+  a pose if it moves or loses data. An OSC loopback passed its fitted file
+  through the live tracker and reproduced 1,519 recorded updates exactly.
+  The physical unit still needs a capture.
   The [live OSC tracker and exact packet audit](../analysis/README.md#run-the-rotor-sensor-correction-on-live-packets)
   now accept the frozen correction, retain the original packets and rebuild
   the marked scale. The software loopback reproduced 1,519 captured ticks

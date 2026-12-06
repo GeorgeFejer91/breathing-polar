@@ -170,18 +170,26 @@ gauge before using it for feedback.
 Place the unmounted H10 so gravity points roughly toward each of the six
 signed axes and along the 12 directions halfway between them. The 12 poses
 cover all four sign combinations for each of the XY, XZ, and YZ pairs.
-Hold the sensor still at each pose and record one window of raw XYZ samples
-in milligravity. Keep at least four additional oblique poses for checking
-gravity magnitude. Their angles can be approximate too.
-
-In `stationary-poses.json`, use `poses` for the fit and `validation` for the
-separate check. Both fields are lists of stationary windows. Each window
-contains at least 12 finite XYZ rows in milligravity. Run the audit from the
-repository root.
+Run the capture command before starting the tracker. Use the same raw OSC
+address, sample rate, and port configured in Polar Stream Mini. The command
+prompts for the 18 calibration orientations followed by four additional
+oblique orientations. Keep the sensor still after each Enter press until
+the command reports a captured window. Approximate angles are sufficient.
 
 ```powershell
+uv run analysis/capture_polar_calibration.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --output stationary-poses.json
 uv run analysis/benchmark_sensor_affine.py --stationary stationary-poses.json > stationary-calibration.json
 ```
+
+The capture uses 1.5 seconds per pose by default and prompts for another
+attempt if the within-pose variation exceeds 15 mg or the stream drops
+out. If bench conditions require a different window or tolerance, set
+`--pose-s` or `--max-motion-mg` and keep those settings with the capture.
+The saved `poses` and `validation` arrays contain raw XYZ rows in
+milligravity. The `measurements` field records the capture interval and the
+95th-percentile spread for each accepted pose. The same audit also accepts
+manually assembled `poses` and `validation` arrays with at least 12 finite
+XYZ rows per pose.
 
 Save the fit and the raw captures together. Compare the worst gravity error
 before and after correction on the reserved poses. Review drift and movement

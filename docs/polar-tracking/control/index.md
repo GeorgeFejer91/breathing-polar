@@ -4375,6 +4375,26 @@ feedback still need to be measured.
 
 **Sources.** [Simulation and fit](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-drum-sensor-calibration-without-measured-pose-angles) · [Stationary capture procedure](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-using-stationary-poses-without-measured-angles) · [Ellipsoid calibration method](https://www.st.com/resource/en/design_tip/dt0059-ellipsoid-or-sphere-fitting-for-sensor-calibration-stmicroelectronics.pdf)
 
+### How are the stationary calibration poses recorded?
+
+**Plain language.** Connect the H10 through Polar Stream Mini and follow
+the terminal prompts. Rest the sensor roughly in each indicated
+orientation and press Enter. The command keeps **18 calibration poses**
+and **four check poses** that are held out of the fit. If the sensor moves
+or the stream drops out, the command prompts for that pose again.
+
+**Technical calculation.** Record raw XYZ from complete OSC packets for
+**1.5 seconds** per pose by default. Require at least 12 finite samples.
+The default movement check allows up to **15 mg** at the 95th percentile
+of XYZ distance from the window's median vector. Save the raw readings,
+window times and measured variation for the calibration audit.
+
+In a software test through the OSC input, a moving pose triggered a retry.
+The audit reduced the worst gravity magnitude error from **31.87 to 0.68 mg**
+across the four check poses. The packets used a simulated sensor response.
+
+**Sources.** [Live capture code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/capture_polar_calibration.py) · [Capture and fitting commands](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#calibrate-using-stationary-poses-without-measured-angles)
+
 ### Can the live tracker apply that calibration?
 
 **Plain language.** The OSC tracker can load the H10's stationary calibration
