@@ -26,6 +26,7 @@ from polar_vibration import VIBRATION_HZ
 OUTPUT_HZ = 10
 MAX_INPUT_AGE_S = 0.75
 MIN_ANCHOR_SAMPLES = 12
+QUIET_ANCHOR_WINDOW_S = 1.0
 ANGLE_SEPARATION = 0.002
 MIN_ROTOR_SAGITTA = 0.005
 MIN_ROTOR_GRAVITY_FRACTION = 0.20
@@ -439,28 +440,57 @@ class CausalReadout:
         return self.calibration.level(self.smoothed)
 
 
-def capture_anchor(inlet, clock, duration, *, contiguous=False):
+def quieter_anchor_window(rows, stamps, arrivals, start, stop):
+    """Use the one-second window with less apparent tilt movement during setup."""
+    xyz = np.asarray(rows, dtype=float)
+    stamps, arrivals = np.asarray(stamps), np.asarray(arrivals)
+    options = []
+    for lo, hi in ((start, start + QUIET_ANCHOR_WINDOW_S), (stop - QUIET_ANCHOR_WINDOW_S, stop)):
+        candidate = xyz[(stamps >= lo) & (stamps <= hi) & (arrivals <= hi)]
+        if len(candidate) < MIN_ANCHOR_SAMPLES:
+            continue
+        norms = np.linalg.norm(candidate, axis=1, keepdims=True)
+        if not np.isfinite(norms).all() or np.any(norms <= 1e-8):
+            continue
+        unit = candidate / norms
+        distances = np.linalg.norm(unit - np.median(unit, axis=0), axis=1)
+        options.append((np.quantile(distances, 0.90), candidate, (lo, hi)))
+    if not options:
+        return xyz, (start, stop)
+    _, selected, interval = min(options, key=lambda option: option[0])
+    return selected, interval
+
+
+def capture_anchor(inlet, clock, duration, *, contiguous=False, quiet_window=None):
     # Discard data from before the wearer requested this capture.
     inlet.flush()
     start = clock()
     stop = start + duration
     rows = []
     seen = []
+    receipts = []
     while clock() < stop:
         batch, stamps = inlet.pull_chunk(timeout=0.05, max_samples=512)
+        observed = clock() if quiet_window is not None else None
         for row, stamp in zip(batch, stamps, strict=True):
             if start <= stamp <= stop:
                 rows.append(row)
                 seen.append(stamp)
+                if observed is not None:
+                    receipts.append(observed)
     if contiguous and (
         not seen or np.any(np.diff([start, *seen, stop]) > MAX_INPUT_AGE_S)
     ):
         raise SystemExit("Polar setup lost its input stream. Repeat the setup.")
+    if quiet_window is not None:
+        rows, chosen = quieter_anchor_window(rows, seen, receipts, start, stop)
+        quiet_window.update(window_s=chosen, samples=len(rows))
     return rows, (start, stop)
 
 
 def capture_balanced_posture(
-    inlet, clock, duration, windows, levels, *, two_lean_sizes=False, stop_failed_repeat=False
+    inlet, clock, duration, windows, levels, *, two_lean_sizes=False, stop_failed_repeat=False,
+    quiet_windows=None,
 ):
     """Capture signed posture examples and an independent repeat for selection."""
     from polar_depth_posture import (
@@ -473,7 +503,10 @@ def capture_balanced_posture(
 
     def mark(key, prompt):
         input(f"{prompt} When settled, press Enter to sample.")
-        values, windows[key] = capture_anchor(inlet, clock, duration, contiguous=True)
+        values, windows[key] = capture_anchor(
+            inlet, clock, duration, contiguous=True,
+            quiet_window=None if quiet_windows is None else quiet_windows.setdefault(key, {}),
+        )
         return values
 
     def sweep(prefix, larger=False):
@@ -692,6 +725,7 @@ def main(args):
         else None
     )
     levels, windows = [], {}
+    quiet_windows = {} if args.quieter_anchor_window else None
     try:
         print(f"LSL output ready: {OUTLET_NAME}.")
         if comparison_outlet is not None:
@@ -731,6 +765,7 @@ def main(args):
                 args.anchor_s,
                 contiguous=args.rotor_axis_setup
                 or mode in ("magnitude", *POSTURE_SETUP_MODES, *PACKET_MODES),
+                quiet_window=None if quiet_windows is None else quiet_windows.setdefault(label, {}),
             )
             levels.append(readings)
         comparison = summary = None
@@ -739,6 +774,7 @@ def main(args):
                 inlet, pylsl.local_clock, args.anchor_s, windows, levels,
                 two_lean_sizes=(mode == TWO_LEAN_SIZES_MODE),
                 stop_failed_repeat=args.stop_failed_repeat,
+                quiet_windows=quiet_windows,
             )
             channels = COMPARISON_MODES[mode]
             labels = dict(zip(models, channels, strict=True))
@@ -893,6 +929,8 @@ def main(args):
             "calibration": asdict(calibration),
             "min_anchor_gap_deg": args.min_anchor_gap_deg,
         }
+        if quiet_windows is not None:
+            setup["quiet_anchor_windows_lsl_s"] = quiet_windows
         if raw_osc_id is not None:
             setup["raw_osc_source_id"] = raw_osc_id
         if args.rotor_axis_setup:
@@ -1129,6 +1167,11 @@ def arguments(argv=None):
         action="store_true",
         help="skip smaller repeat leans if the larger ones rule out every correction for automatic feedback",
     )
+    cli.add_argument(
+        "--quieter-anchor-window",
+        action="store_true",
+        help="fit each two-lean-size mark from the quieter of its first and last one-second windows",
+    )
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
@@ -1202,6 +1245,10 @@ def arguments(argv=None):
         )
     if not np.isfinite(args.anchor_s) or args.anchor_s <= 0:
         cli.error("--anchor-s must be positive")
+    if args.quieter_anchor_window and (
+        args.comparison_mode != TWO_LEAN_SIZES_MODE or args.anchor_s <= QUIET_ANCHOR_WINDOW_S
+    ):
+        cli.error("--quieter-anchor-window requires --two-lean-sizes-setup and --anchor-s above 1 second")
     if (
         not np.isfinite(args.min_anchor_gap_deg)
         or not 0 <= args.min_anchor_gap_deg < 90

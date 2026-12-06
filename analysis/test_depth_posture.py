@@ -22,6 +22,7 @@ from polar_voluntary_tracker import (
     arguments,
     capture_balanced_posture,
     live,
+    quieter_anchor_window,
     upright_level_variation,
 )
 
@@ -62,6 +63,23 @@ class DepthDependentPostureTests(unittest.TestCase):
             0: {"low_forward": captures(-0.028, 0.030)},
             1: {"high_forward": captures(0.052, 0.030)},
         }
+
+    def test_quieter_anchor_selects_a_causal_window_before_or_after_motion(self):
+        args = arguments(["--stream", "H10 Accelerometer", "--two-lean-sizes-setup",
+                          "--quieter-anchor-window", "--csv", "quiet.csv"])
+        self.assertTrue(args.quieter_anchor_window)
+        stamps = np.arange(150) / 100
+        for expected, tilt in (
+            ((0.5, 1.5), 0.06 * np.maximum(0.5 - stamps, 0)),
+            ((0.0, 1.0), 0.06 * np.maximum(stamps - 1, 0)),
+        ):
+            with self.subTest(window=expected):
+                rows = orientations(tilt, 0)
+                receipts = stamps + 0.02
+                accepted, used = quieter_anchor_window(rows, stamps, receipts, 0, 1.5)
+                self.assertEqual(used, expected)
+                mask = (stamps >= expected[0]) & (receipts <= expected[1])
+                np.testing.assert_array_equal(accepted, rows[mask])
 
     def test_gain_stays_positive_beyond_both_sets_of_anchors(self):
         model = fit_depth_dependent_posture(self.levels, self.middle, self.outer)

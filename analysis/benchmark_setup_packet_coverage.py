@@ -29,6 +29,16 @@ def confirmed_packet_ends(ends, rate, size):
     ], dtype=bool)
 
 
+def pilot_packet_clock(stamps, rate):
+    bursts = (stamps - stamps[0]).reshape(-1, PACKET_SAMPLES)
+    if not np.allclose(np.diff(bursts, axis=1), 1 / rate, atol=1e-6, rtol=0):
+        raise ValueError("The archive lacks the expected 100 Hz Polar packet grouping")
+    ends = bursts[:, -1]
+    if np.any(np.diff(ends) <= 0):
+        raise ValueError("Polar packet ends must increase")
+    return bursts, ends, confirmed_packet_ends(ends, rate, PACKET_SAMPLES)
+
+
 def sample_coverage(ends, confirmed, starts, duration, rate, size, *, discard_first):
     first = np.searchsorted(ends, starts, side="left") + int(discard_first)
     stop = np.searchsorted(ends, starts + duration, side="right")
@@ -54,16 +64,10 @@ def setup_packet_report(data):
     pilots = []
     for pilot, meta in enumerate(sorted((data / "xdf-csv").glob("*/metadata.json")), 1):
         stamps, _, rate = read_recording(meta.parent)["Accelerometer"]
-        bursts = (stamps - stamps[0]).reshape(-1, PACKET_SAMPLES)
-        if not np.allclose(np.diff(bursts, axis=1), 1 / rate, atol=1e-6, rtol=0):
-            raise ValueError("The archive lacks the expected 100 Hz Polar packet grouping")
-        ends = bursts[:, -1]
-        if np.any(np.diff(ends) <= 0):
-            raise ValueError("Polar packet ends must increase")
+        _, ends, confirmed = pilot_packet_clock(stamps, rate)
         phases = (np.arange(MARK_PHASES_PER_INTERVAL) + 0.5) / MARK_PHASES_PER_INTERVAL
         starts = (ends[1:-1, None] + np.diff(ends)[1:, None] * phases).ravel()
         starts = starts[starts + max(DURATIONS_S) <= ends[-1]]
-        confirmed = confirmed_packet_ends(ends, rate, PACKET_SAMPLES)
         pilots.append({
             "pilot": pilot,
             "tested_start_phases": len(starts),

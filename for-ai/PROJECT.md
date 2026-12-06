@@ -278,6 +278,13 @@ Preserve usable display headroom separately from the signal representation.
   All 166,967 one-second replay starts gave at least two contributing
   packets. Compare the shorter mark against the full setup in a wearer
   recording before treating it as equivalent for level and hold accuracy.
+  The [quieter-window option](../analysis/README.md#fit-from-the-quieter-part-of-a-calibration-mark)
+  retains the full capture and chooses a one-second segment during setup.
+  It lowered modeled worst hold error from 0.387 to 0.069 spans with early
+  settling and from 0.397 to 0.018 with late movement. On 88 ordinary
+  pilot rest windows selected by Vernier quietness, first-second versus
+  full-window Polar direction differed by a median 0.127°. Compare the
+  option in the synchronized wearer recording before adopting it.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

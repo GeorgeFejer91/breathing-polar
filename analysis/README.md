@@ -8304,6 +8304,41 @@ compared with the 1.5-second default. The packet audit measures coverage.
 Check breathing and posture stability separately before qualifying a
 shorter setup in a wearer session.
 
+#### Fit from the quieter part of a calibration mark
+
+Run `uv run analysis/benchmark_calibration_mark_duration.py` for the
+paired accuracy comparison. It fits the two-lean-size mapping to the same
+simulated 54 marks using the first second, last second, or whole 1.5-second
+mark. It also compares the first and last seconds and chooses the one with
+less angular movement. All candidates use the archived Polar packet timing,
+fresh repeat marks for selection, and the same separate test holds. The
+comparison uses 24 generated setups per condition.
+
+| Simulated movement within each mark | First 1 s | Last 1 s | Full 1.5 s | Quieter 1 s |
+|---|---:|---:|---:|---:|
+| Settled when the mark starts | 0.017 | 0.019 | 0.016 | 0.018 |
+| Movement settling at the beginning | 0.398 | 0.069 | 0.387 | 0.069 |
+| Movement beginning late in the mark | 0.020 | 0.378 | 0.397 | 0.018 |
+
+Entries are median worst four-second hold errors in calibrated breath
+spans. The quieter second changed the median minimum depth gain from
+0.581 to 0.902 with early movement and from 0.575 to 0.978 with late
+movement. In a separate check on the archived pilots, the first second
+and the full window differed in their median Polar tilt direction by a
+median of 0.127° across the 88 rest windows with the smallest concurrent
+Vernier excursions. The 90th percentile was 0.490°. These were ordinary
+rests, and the direction difference includes movement outside respiration.
+
+For a wearer test, add `--quieter-anchor-window` to `--two-lean-sizes-setup`.
+Keep the 1.5-second capture to compare both parts. The recorder compares
+the 90th percentile of each normalized XYZ sample's distance from its
+window median. Windows must contain at least 12 finite samples that
+arrived by their ends. If neither candidate is usable, it keeps the full
+mark. The setup file records the selected windows and sample counts in
+`quiet_anchor_windows_lsl_s` alongside the original mark intervals. Setup
+still uses Polar alone. The fixed mapping is then evaluated against
+independent Vernier and airflow during the wearer recording.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

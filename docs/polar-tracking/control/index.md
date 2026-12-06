@@ -2982,6 +2982,24 @@ still needs a separate test.
 
 [Packet timing benchmark and shorter setup option](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-how-short-a-calibration-mark-can-be)
 
+### Which part of a calibration mark should we use?
+
+**Plain language.** With `--quieter-anchor-window`, the Polar recorder
+captures the full mark and compares the first and last seconds. It uses
+the part with less tilt movement and records which window it picked. The
+choice is made once during setup.
+
+**Simulation.** Using the quieter second reduced the median worst
+four-second hold error from **0.387 to 0.069** setup spans when motion was
+settling at the start of the mark. When motion began late, error fell from
+**0.397 to 0.018**. With settled marks both methods gave errors below
+0.020. In the archived pilots' 88 quietest rest windows by Vernier, the
+first second and the full 1.5 seconds gave Polar tilt directions that
+differed by a median **0.127°**. Those were ordinary rests. A wearer
+test is needed to compare accuracy during marked setup and later holds.
+
+[Paired duration benchmark and recording option](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-from-the-quieter-part-of-a-calibration-mark)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before
