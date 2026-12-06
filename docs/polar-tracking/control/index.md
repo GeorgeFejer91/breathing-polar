@@ -4877,6 +4877,23 @@ Across 24 reserved trials, the best timing-check variant reached signed
 half correction. None passed the 12 later quiet-window checks.
 [Timing settings, simulation and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-timing-of-both-axes-before-correcting-a-sideways-step)
 
+### Can changing gain after a lean recover breath height?
+
+An increasing curve can make some height changes larger and others
+smaller. The tested curve is learned from two Polar setup breaths. It
+stays fixed during a hold and continues above and below the setup range.
+After the sideways half correction, it reached **r = 0.784** against
+Vernier on 24 reserved trials, with phase locking of **0.932** and
+**0 of 12** later windows both steady and at the right height.
+
+Even a different curve fitted to Vernier for every trial could only
+reach mean **r = 0.842** for a fixed increasing map or **0.871** with
+separate maps for rises, falls and steady readings. In the 12 quiet
+windows, the most permissive curves could match held height by going
+flat. Requiring at least half the measured Polar movement to reach the
+output made every window infeasible. These are bounds for the tested
+signals and curves. [Calculation and benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-increasing-height-curves-after-correcting-sideways-movement)
+
 ### Does a breath change still show up during a lean?
 
 A bigger breath and a small lean can move the Polar trace at the same

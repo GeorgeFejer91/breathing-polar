@@ -2265,6 +2265,61 @@ kept the high and low levels beyond its setup knots. A 0.06-span movement
 within the setup range appeared as 0.0375 spans under the example curve.
 The two pilots used Vernier-driven feedback during the paced trials.
 
+#### Test increasing height curves after correcting sideways movement
+
+```powershell
+uv run analysis/benchmark_monotone_control.py --after-pose-correction
+```
+
+Apply the same Polar-only five-knot curve after the half correction for
+a detected sideways step. Freeze it from two normal setup breaths.
+Keep the original height at the marked rest anchor by subtracting the
+curve's change at that height from the entire remapped signal. The
+correction is instantaneous and the curve has unit slope outside its
+outer setup knots. Compare 25%, 50% and 100% of the remap. The selection
+on the 20 earlier trials chose the full curve.
+
+| Polar readout | Vernier r | PLV | Rise / fall gain | Peak / trough MAE | Later quiet MAE | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.7777 | 0.9328 | 0.991 / 1.006 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Endpoint check, half correction | 0.7850 | 0.9320 | 0.989 / 1.000 | 0.353 / 0.307 | 0.350 | 1/65 |
+| Timing check, half correction | 0.7813 | 0.9318 | 0.991 / 1.003 | 0.363 / 0.330 | 0.470 | 2/65 |
+| Endpoint half + 25% curve | 0.7850 | 0.9320 | 0.986 / 0.997 | 0.352 / 0.306 | 0.350 | 1/65 |
+| Endpoint half + 50% curve | 0.7849 | 0.9321 | 0.983 / 0.995 | 0.351 / 0.305 | 0.349 | 1/65 |
+| Endpoint half + full curve | 0.7843 | 0.9320 | 0.977 / 0.989 | 0.348 / 0.303 | 0.349 | 1/65 |
+
+Across 24 reserved trials the full curve reduced peak and trough error
+slightly. None of the three curves passed a later quiet window for both
+height and steadiness. In a clean simulation the full curve kept all
+six levels flat, preserved a 0.06-span rise beyond either setup anchor
+and showed a 0.040-span rise for a 0.06-span input step near the middle.
+
+For hindsight bounds, use the same isotonic fits as above on each
+unmapped parent. A separate feasibility calculation allows a different
+curve in each trial and in each four-second quiet window. Use one output
+variable for each distinct Polar height and constrain adjacent outputs
+in sorted input order. For minimum slope `g`, a rise of `dx` in Polar
+must produce an output rise of at least `g × dx`. At Vernier turns
+require absolute height error at most 0.10 spans and gains from 0.80 to
+1.20 on significant excursions. In a quiet window, the 5th and 95th
+percentiles of the increasing output are the weighted adjacent ranks
+of the input-sorted output. Constrain their difference and the mean
+absolute height error to 0.10 spans. Each feasibility problem is linear.
+
+| Unmapped readout | Static mean r bound | Direction-branch mean r bound | Turns feasible at slope 0 / 0.25 / 0.50 | Quiet feasible at slope 0 / 0.25 / 0.50 |
+| --- | ---: | ---: | ---: | ---: |
+| Vibration-corrected comparator | 0.838 | 0.869 | 17 / 15 / 8 of 24 | 12 / 7 / 0 of 12 |
+| Endpoint check, half correction | 0.842 | 0.871 | 16 / 14 / 7 of 24 | 12 / 8 / 0 of 12 |
+| Timing check, half correction | 0.841 | 0.871 | 17 / 15 / 8 of 24 | 12 / 7 / 0 of 12 |
+
+The local feasibility counts allow access to Vernier and new curves in
+each interval. Counts from different columns need not share a curve.
+Allowing a flat curve makes every quiet window feasible. Requiring at
+least half the measured Polar movement to reach the output makes all
+12 infeasible for each readout. A fixed monotonic remap of these inputs
+cannot reach mean r = 0.90 even with hindsight. This leaves room for
+readouts that extract different motion information before the remap.
+
 ### Can a learned timing correction retain a held level?
 
 Run `uv run analysis/benchmark_volitional_neural.py`. The output starts
