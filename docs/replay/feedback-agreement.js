@@ -161,7 +161,7 @@ function vernierPreviewOrder(data, winners) {
     });
 }
 
-export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
+export async function loadFeedbackAgreement(winnerCatalog, onRankChange, showVernierLeaders) {
   try {
     const [response, winners] = await Promise.all([
       fetch(new URL('pilot-feedback-agreement.json?v=reserved-replay', import.meta.url)), winnerCatalog,
@@ -187,14 +187,18 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange) {
     }
     selectVernierRanking();
     if (data.trackingModes) mountTabs();
+    const renderScores = () => render(data, winnerMethods, previewOrder, onRankChange);
     modeSelect.addEventListener('change', () => {
-      if (modeSelect.value === 'overall') selectVernierRanking();
+      const overall = modeSelect.value === 'overall';
+      if (overall) selectVernierRanking();
+      renderScores();
+      if (overall) showVernierLeaders();
     });
-    for (const control of [groupSelect, scaleSelect, rankSelect, all, modeSelect]) {
-      control.addEventListener('change', () => render(data, winnerMethods, previewOrder, onRankChange));
+    for (const control of [groupSelect, scaleSelect, rankSelect, all]) {
+      control.addEventListener('change', renderScores);
     }
     controls.hidden = false;
-    render(data, winnerMethods, previewOrder, onRankChange);
+    renderScores();
     await document.fonts.ready;
     const selectStyle = getComputedStyle(groupSelect);
     const selectFont = `${selectStyle.fontWeight} ${selectStyle.fontSize} Arial`;

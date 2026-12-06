@@ -675,13 +675,15 @@ export function createComparison(onChange) {
   }
 
   function select(selection) {
+    const selectingLeaders = selection === 'leaders';
     for (const field of fields) {
       const {box, channel, label, bio} = field;
-      if (selection !== 'default' && !inView(field)) continue;
+      if (selectingLeaders ? bio : selection !== 'default' && !inView(field)) continue;
       if (selection === 'all' && label.hidden) continue;
-      if (selection === 'default') {
+      if (selection === 'default' || selectingLeaders) {
         const keepInitial = bio || channel.id === CHANNELS[0].id || !winnerRanks.size;
-        box.checked = keepInitial ? Boolean(channel.initial) : winnerRanks.get(channel.id) <= DEFAULT_WINNERS;
+        const leader = keepInitial ? Boolean(channel.initial) : winnerRanks.get(channel.id) <= DEFAULT_WINNERS;
+        box.checked = leader || (selectingLeaders && box.checked);
       } else {
         box.checked = selection === 'all'
           || (selection === 'harmonic' && (channel.source === 'harmonic' || channel.id === CHANNELS[0].id));
