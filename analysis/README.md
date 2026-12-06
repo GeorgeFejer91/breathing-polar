@@ -3643,6 +3643,44 @@ With the four source quality exclusions restored, 5 of 9 reached 0.90 at
 Two of the original five reserved wearers still had r close to 0.62.
 [Reproduce the cadence and placement comparisons](benchmark_chest_array.py)
 
+#### Compare packet averages below the xiphoid
+
+Run `uv run analysis/benchmark_chest_array.py <Munck-v2-folder> --lower-site-averages --pilots`.
+Keep the previously selected lower midline site, 4 cm below the xiphoid.
+At 200 Hz, average the last 30, 60, 120 or 180 ms of each completed
+36-sample packet. All windows use the same release times and 1 mg rounding.
+Each average uses seconds 5–35 to set its own accelerometer-only
+center and scale. Use a 0.12 s smoother and either direct tilt or the
+fixed three-packet prediction limited to 0.25 setup spans. The limit
+applies only to the prediction. Keep the four
+development wearers for polarity and choice of window, and compare the
+same five reserved wearers and the nine-wearer sensitivity set.
+
+| Packet average with bounded lead | Development belt r | Reserved belt r | PLV | Peak / trough MAE | Breath-depth r at belt rises / falls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 30 ms | 0.863 | 0.833 | 0.991 | 0.323 / 0.301 | 0.691 / 0.476 |
+| 60 ms | 0.873 | 0.897 | 0.993 | 0.311 / 0.284 | 0.683 / 0.662 |
+| 120 ms | 0.888 | 0.931 | 0.996 | 0.261 / 0.295 | 0.701 / 0.664 |
+| 180 ms | 0.885 | 0.930 | 0.996 | 0.271 / 0.292 | 0.705 / 0.723 |
+
+Depth correlation compares the size of each rise and fall at the belt's
+turns, then summarizes across wearers. The 120 ms bounded model reached
+r ≥ 0.90 in 3 of 5 reserved wearers and 5 of 9 with the source quality
+exclusions restored. Its median gains for smaller rises and falls were
+1.07 and 1.10. Direct 60 ms gave somewhat higher breath-depth agreement
+(0.759 / 0.791) and lower waveform agreement (r = 0.898).
+
+On programmed four-second high and low levels, 60 ms with bounded lead
+reduced the worst first-second error from 0.153 to 0.126 spans compared
+with 120 ms. Both reached late-hold error below 0.014 spans and retained
+at least 95% of the two 0.12-span adjustments. The recorded array supplies
+quiet supine motion. The holds and H10 delivery schedule are simulated.
+The native H10 pilot comparison runs separately with its original
+mounting and Vernier. Use 120 ms with bounded lead as the lower-site
+waveform candidate and record the 60 ms readouts for held and small-depth
+comparisons on the prospective wearer clock.
+[Published results](../docs/polar-tracking/control/index.md#can-a-shorter-packet-average-help-below-the-xiphoid)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,

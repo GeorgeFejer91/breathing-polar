@@ -1734,6 +1734,26 @@ At recorded packet delivery, the second row multiplies the usual timing correcti
 
 **Sources.** [Reproduce the packet and motion comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_packet_latency.py) · [Polar SDK sample timestamps](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/TimeSystemExplained.md) · [Play the current Polar readout and Vernier](../../?plot=control&readout=polar_rest_gain&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can a shorter packet average help below the xiphoid?
+
+We modeled 200 Hz Polar delivery on the same recorded chest motion from
+about 4 cm below the xiphoid. Averaging the last **120 ms** of each
+packet with a short, bounded timing prediction reached median belt
+**r = 0.931** and phase locking of **0.996**. Three of five reserved
+wearers reached 0.90. Breath-to-breath depth agreement was **0.701**
+for rises and **0.664** for falls.
+
+The **60 ms** average with the same prediction reduced the largest error
+in the first second of the simulated holds from **0.153 to 0.126** of the
+setup range. Its correlation on the recorded breathing was **0.897**.
+Both versions retained at least 95% of the two simulated small depth
+adjustments after settling. The original sensor array measured quiet
+breathing while people lay on their backs. A synchronized H10 and
+Vernier recording at the lower site would test whether these results
+carry over to wearer-directed feedback.
+
+[Reproduce the four averages](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-packet-averages-below-the-xiphoid) · [Original sensor array](https://doi.org/10.17632/scn464x7xd.2)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

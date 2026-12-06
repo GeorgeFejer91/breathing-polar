@@ -4,7 +4,9 @@ import numpy as np
 from benchmark_chest_array import (
     half_packet_proxy,
     hold_challenge,
+    paired_depth_correlations,
     polar_rate_grid,
+    terminal_hold_challenge,
     timing_adjustments,
 )
 
@@ -53,6 +55,46 @@ class ChestArrayTimingTests(unittest.TestCase):
             changed, 500, inference_ticks[cutoff], packet_samples=36, quantized=False
         )
         np.testing.assert_array_equal(perturbed, levels[: len(perturbed)])
+
+    def test_terminal_averages_share_packet_release_times_at_200_hz(self):
+        source = np.arange(600, dtype=float)[:, None]
+        clock = np.arange(1, 13) / 10 - 1 / 500
+        stamps = []
+        for milliseconds, count in ((30, 6), (60, 12), (120, 24), (180, 36)):
+            _, _, (times, packets) = polar_rate_grid(
+                source,
+                500,
+                clock,
+                packet_samples=36,
+                quantized=False,
+                native_hz=200,
+                average_ms=milliseconds,
+            )
+            stamps.append(times)
+            expected = (np.ceil(np.arange(37 - count, 37) * 2.5) - 1).mean()
+            self.assertAlmostEqual(packets[0, 0], expected)
+        for times in stamps[1:]:
+            np.testing.assert_array_equal(times, stamps[0])
+
+    def test_terminal_averages_preserve_both_over_range_holds_and_steps(self):
+        for average, variants in terminal_hold_challenge().items():
+            for name, result in variants.items():
+                with self.subTest(average=average, method=name):
+                    self.assertLess(result["max_late_hold_error"], 0.03)
+                    self.assertGreater(result["minimum_adjustment_gain"], 0.90)
+
+    def test_depth_agreement_compares_the_same_belt_turns_and_preserves_sign(self):
+        extrema = [-0.3, 0.6, -0.2, 0.9, -0.4, 0.7, -0.1, 1.0, -0.35, 0.5, -0.2]
+        ends = 20 * np.arange(len(extrema))
+        reference = np.interp(np.arange(ends[-1] + 1), ends, extrema)
+        np.testing.assert_allclose(
+            paired_depth_correlations(reference, 0.5 * reference + 0.4),
+            [1, 1],
+        )
+        np.testing.assert_allclose(
+            paired_depth_correlations(reference, -0.5 * reference + 0.4),
+            [-1, -1],
+        )
 
     def test_timing_lead_stops_after_a_repeated_level_or_input_gap(self):
         stamps = np.array([0, 0.36, 0.72, 1.08, 3.0, 3.36, 3.72])

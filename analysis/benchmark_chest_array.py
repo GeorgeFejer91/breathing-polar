@@ -35,6 +35,7 @@ VARIABLES = tuple(
     f"SCG_{(index - 1) // 8 + 1}_{(index - 1) % 8 + 1}" for index in SOURCE_SENSOR_ORDER
 )
 XIPHOID = 9
+LOWER_MIDLINE = 13
 DEVELOPMENT = (1, 2, 3, 4)
 RESERVED = (5, 6, 7, 11, 12)
 SOURCE_EXCLUSIONS = (8, 9, 10, 13)
@@ -44,6 +45,8 @@ MODELS = ("vertical", "setup PCA")
 SCORE_NAMES = (*OUTCOMES, "smaller_rise_gain", "smaller_fall_gain")
 POLAR_DELIVERY = "360 ms delivery, 1 mg"
 FAST_DELIVERY = "180 ms delivery, 200 Hz, 1 mg"
+TERMINAL_AVERAGES = (30, 60, 120, 180)
+BOUNDED_LEAD = (3, 0.2, 0.25)
 
 
 def block_means(values, width):
@@ -51,7 +54,9 @@ def block_means(values, width):
     return values[:used].reshape((-1, width, *values.shape[1:])).mean(axis=1)
 
 
-def polar_rate_grid(xyz, sample_hz, clock, *, packet_samples, quantized, native_hz=100):
+def polar_rate_grid(
+    xyz, sample_hz, clock, *, packet_samples, quantized, native_hz=100, average_ms=120
+):
     """Reduce alternate sampling and delivery schedules to the common host clock."""
     # Last available source sample strictly before each native sampling boundary.
     # The 500 Hz recordings have alternating two/three-sample bins at 200 Hz.
@@ -61,7 +66,9 @@ def polar_rate_grid(xyz, sample_hz, clock, *, packet_samples, quantized, native_
     if quantized:
         native = np.rint(native)
     ends = np.arange(packet_samples - 1, len(native), packet_samples)
-    width = round(0.12 * native_hz)
+    width = round(average_ms * native_hz / 1000)
+    if width <= 0:
+        raise ValueError("The packet average must include at least one native sample")
     ends = ends[ends >= width - 1]
     readings = native[ends[:, None] - np.arange(width - 1, -1, -1)].mean(axis=1)
     stamps = indices[ends] / sample_hz
@@ -70,7 +77,7 @@ def polar_rate_grid(xyz, sample_hz, clock, *, packet_samples, quantized, native_
     return clock[valid], readings[available[valid]], (stamps, readings)
 
 
-def load_recording(path):
+def load_recording(path, *, terminal_only=False):
     data = loadmat(path, variable_names=(*VARIABLES, "ECG_1_1", "FS"))
     sample_hz = int(data["FS"].item())
     if sample_hz not in (500, 1000):
@@ -89,6 +96,21 @@ def load_recording(path):
     width = sample_hz // HZ
     reference = block_means(belt, width)
     clock = (np.arange(1, len(reference) + 1) * width - 1) / sample_hz
+    if terminal_only:
+        site_xyz = xyz[:, LOWER_MIDLINE : LOWER_MIDLINE + 1]
+        modes = {}
+        for milliseconds in TERMINAL_AVERAGES:
+            ticks, held, packets = polar_rate_grid(
+                site_xyz,
+                sample_hz,
+                clock,
+                packet_samples=PACKET_SAMPLES,
+                quantized=True,
+                native_hz=200,
+                average_ms=milliseconds,
+            )
+            modes[milliseconds] = ticks, held, reference[-len(ticks) :], packets
+        return modes
     modes = {
         "source 100 ms block mean": (clock, block_means(xyz, width), reference, None)
     }
@@ -219,11 +241,85 @@ def growth_scores(reference, estimates):
     return np.column_stack((output, *small))
 
 
+def paired_depth_correlations(reference, estimate):
+    """Test breath-to-breath depth at the belt's turn times."""
+    span = np.ptp(np.quantile(reference, (0.05, 0.95)))
+    peak, trough = belt_extrema(reference, span)
+    result = []
+    for sign, starts, ends in ((1, trough, peak), (-1, peak, trough)):
+        first, last = belt_turn_indices(reference, starts, ends, 0.10 * span, sign)
+        actual = reference[last] - reference[first]
+        measured = estimate[last] - estimate[first]
+        valid = len(actual) >= 3 and min(np.ptp(actual), np.ptp(measured)) > 1e-8
+        result.append(float(np.corrcoef(actual, measured)[0, 1]) if valid else None)
+    return result
+
+
+def terminal_average_benchmark(directory):
+    subjects = {}
+    models = {"direct": "vertical", "bounded lead": f"vertical, lead {BOUNDED_LEAD}"}
+    for subject in sorted((*DEVELOPMENT, *RESERVED, *SOURCE_EXCLUSIONS)):
+        recording = load_recording(directory / f"sub{subject}.mat", terminal_only=True)
+        subjects[subject] = {}
+        for milliseconds, (time, xyz, reference, packets) in recording.items():
+            setup = (time >= WINDOW[0]) & (time < WINDOW[1])
+            evaluation = (time >= WINDOW[1]) & (time < time[-1] - 1)
+            reference, _ = fixed_scale(reference, setup)
+            outputs = tilt_readouts(xyz, setup, clock=time, packets=packets)
+            for name, key in models.items():
+                levels, span, lean = outputs[key]
+                subjects[subject][milliseconds, name] = (
+                    reference[evaluation],
+                    levels[evaluation],
+                    span,
+                    lean,
+                )
+
+    report = {}
+    for key in subjects[DEVELOPMENT[0]]:
+        fits = [subjects[subject][key] for subject in DEVELOPMENT]
+        polarity = np.copysign(
+            1,
+            np.median(
+                [
+                    np.corrcoef(reference, levels[:, 0])[0, 1]
+                    for reference, levels, _, _ in fits
+                ]
+            ),
+        )
+        groups = {}
+        for label, group in (
+            ("development", DEVELOPMENT),
+            ("reserved", RESERVED),
+            (
+                "including_source_quality_exclusions",
+                sorted((*RESERVED, *SOURCE_EXCLUSIONS)),
+            ),
+        ):
+            records, depth = [], []
+            for subject in group:
+                reference, levels, span, lean = subjects[subject][key]
+                levels = levels * polarity
+                records.append((growth_scores(reference, levels), span, lean))
+                depth.append(paired_depth_correlations(reference, levels[:, 0]))
+            median_depth = []
+            for correlations in zip(*depth, strict=True):
+                valid = [r for r in correlations if r is not None]
+                median_depth.append(float(np.median(valid)) if valid else None)
+            scores = aggregate(
+                records, [0] * len(records), array_sites=(LOWER_MIDLINE,)
+            )
+            groups[label] = {**scores, "depth_r_rise_fall": median_depth}
+        milliseconds, method = key
+        report.setdefault(str(milliseconds), {})[method] = groups
+    return report
+
+
 def site(index):
     return f"{index // 4 + 1},{index % 4 + 1}"
 
 
-def aggregate(records, selection):
+def aggregate(records, selection, *, array_sites=range(16)):
     data = [
         record[0][position] for record, position in zip(records, selection, strict=True)
     ]
@@ -236,7 +332,7 @@ def aggregate(records, selection):
     ]
     correlations = [float(row[0]) for row in data]
     return {
-        "sites": [site(i) for i in selection],
+        "sites": [site(array_sites[i]) for i in selection],
         "n": len(data),
         "median": dict(zip(SCORE_NAMES, np.median(data, axis=0).tolist(), strict=True)),
         "r_by_wearer": correlations,
@@ -397,6 +493,49 @@ def hold_challenge():
     }
 
 
+def terminal_hold_challenge():
+    time = np.arange(240) / HZ
+    native = np.arange(200 * 24) / 200
+    edges = [0, 2, 2.7, 6.7, 6.9, 11.4, 12.25, 16.25, 16.45, 24]
+    heights = [0.3, 0.3, 1.33, 1.33, 1.45, 1.45, -0.33, -0.33, -0.45, -0.45]
+    angle_per_span = np.deg2rad(2)
+    angle = angle_per_span * np.interp(native, edges, heights)
+    xyz = 1000 * np.column_stack((np.cos(angle), np.sin(angle)))
+    result = {}
+    for milliseconds in TERMINAL_AVERAGES:
+        ticks, held, (stamps, packets) = polar_rate_grid(
+            xyz,
+            200,
+            time,
+            packet_samples=PACKET_SAMPLES,
+            quantized=True,
+            native_hz=200,
+            average_ms=milliseconds,
+        )
+        direct = ema(np.arctan2(held[:, 1], held[:, 0]) / angle_per_span, 0.12)
+        measured = np.arctan2(packets[:, 1], packets[:, 0]) / angle_per_span
+        lead = dict(timing_adjustments(ticks, stamps, measured[:, None]))[BOUNDED_LEAD][
+            :, 0
+        ]
+        reference = np.interp(ticks, edges, heights)
+        windows = [2.7, 6.9, 12.25, 16.45]
+        entry = np.logical_or.reduce([(ticks >= s) & (ticks < s + 1) for s in windows])
+        late = [(ticks >= s + 2.5) & (ticks < s + 4) for s in windows]
+        result[str(milliseconds)] = {}
+        for name, wave in (("direct", direct), ("bounded lead", direct + lead)):
+            levels = [float(np.median(wave[window])) for window in late]
+            gains = ((levels[1] - levels[0]) / 0.12, (levels[2] - levels[3]) / 0.12)
+            difference = np.abs(wave - reference)
+            result[str(milliseconds)][name] = {
+                "max_entry_error": float(np.max(difference[entry])),
+                "max_late_hold_error": float(
+                    np.max(difference[np.logical_or.reduce(late)])
+                ),
+                "minimum_adjustment_gain": min(gains),
+            }
+    return result
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument(
@@ -407,10 +546,26 @@ def main():
         action="store_true",
         help="compare the timing correction on the local H10 pilots",
     )
+    cli.add_argument(
+        "--lower-site-averages",
+        action="store_true",
+        help="compare 200 Hz terminal averages at the previously selected lower midline",
+    )
     args = cli.parse_args()
     with threadpool_limits(1):
-        inputs = {i: subject_inputs(args.directory, i) for i in range(1, 14)}
-        report = {"placement": compare_sites(inputs), "simulation": hold_challenge()}
+        if args.lower_site_averages:
+            report = {
+                "lower_site_terminal_averages": terminal_average_benchmark(
+                    args.directory
+                ),
+                "simulation": terminal_hold_challenge(),
+            }
+        else:
+            inputs = {i: subject_inputs(args.directory, i) for i in range(1, 14)}
+            report = {
+                "placement": compare_sites(inputs),
+                "simulation": hold_challenge(),
+            }
         if args.pilots:
             report["pilots"] = pilot_screen(
                 ROOT / "data",
