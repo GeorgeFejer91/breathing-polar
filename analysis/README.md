@@ -8376,6 +8376,57 @@ finishing-movement cases. It flagged zero of the 88 archived rest
 windows selected by quiet Vernier readings. Those windows were ordinary
 rests without independent posture labels.
 
+#### Compare repeating just the upright calibration marks
+
+The upright low, middle and high captures set the feedback's zero, signed
+direction and gain. Test them with short, comfortable marks while the
+wearer sits as they will during feedback. A new attempt should start
+after returning to the same supported position and taking a fresh breath.
+A later lean sweep can help when sideways tilt gives the Polar a distinct
+posture signal. If breathing and posture produce the same sensor angle,
+the H10 alone cannot tell which changed during feedback.
+
+Run `python analysis/benchmark_repeated_calibration.py` with the analysis
+dependencies and both archived pilot exports. The script compares a
+single capture per mark with three captures of just the upright marks or
+of all marks. When a mark has three captures, use the whole capture
+whose median direction is closest overall to the other two. The fitting
+and qualification sweeps select their captures independently.
+
+The simulated marks use the two pilots' packet clocks and the existing
+curved tilt model. Where offsets are independent, each affected pose has
+a 25% chance per capture of a steady ±0.011 radian forward offset. The
+persistent case keeps the same offset for every capture of an upright
+level. The tracker used for scoring is causal and frozen after setup.
+The scoring takes place over separate four-second plateaus at different
+depths and lean angles. The larger highs and smaller lows extend beyond
+the calibration points on positive slopes.
+
+| Simulated setup | Common usable setups | Single capture, 54 marks | Repeat upright, 66 marks | Repeat all, 162 marks |
+|---|---:|---:|---:|---:|
+| Settled | 48 | 0.042 | 0.035 | 0.033 |
+| Occasional upright offsets | 48 | 0.383 | 0.144 | 0.042 |
+| Occasional offsets at all poses | 48 | 0.799 | 0.454 | 0.436 |
+| Same upright offset across attempts | 47 | 0.574 | 1.463 | 1.521 |
+
+Entries are the 90th percentile of each setup's worst held-level error,
+in units of the calibrated low-to-high range, on setups usable by every
+method. All methods yielded 48 usable setups in the first three cases.
+With persistent offsets the single capture yielded 47 and both repetition
+methods yielded 48. With occasional upright offsets the median worst
+error stayed near 0.020 spans for all three. With occasional offsets at
+every pose it fell from 0.421 to 0.411 and 0.396. Median signed waveform
+correlation in that case reached 0.827, 0.829 and 0.840 against the simulated
+level, while the minimum depth gain was 0.528, 0.548 and 0.554.
+
+The upright-only repeat adds 12 marks or 18 seconds of sample time, plus
+time to reposition. The repeated-capture procedure is a benchmark
+candidate. A first wearer comparison can use the same mounting and
+supported seated posture for all captures and score a separate box sequence,
+several chosen breath depths and freely chosen pace against synchronized
+Vernier. Airflow verifies the holds. Record the setup conditions so an
+offset repeated across attempts can be distinguished from isolated shifts.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

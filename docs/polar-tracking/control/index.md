@@ -3018,6 +3018,29 @@ throughout a mark escaped the check.
 
 [Recording instructions and simulated rechecks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#repeat-a-calibration-mark-after-a-detected-tilt-shift)
 
+### Would repeating the three upright calibration marks help?
+
+The low, middle and high upright marks set the feedback's direction and
+height scale. One alternative is to capture each level three times,
+returning to the same supported position before each attempt. Keep the
+capture whose Polar direction is closest overall to the other two. Use
+a separate set of marks to check the fit. The chosen anchors set the
+scale, and the feedback can move beyond both ends during breathing.
+
+In 48 simulated setups with occasional upright errors, repeating the
+upright marks cut the 90th percentile of the worst four-second hold error
+from **0.383 to 0.144** of the calibrated range. It added 12 marks to the
+full two-lean-size setup. When every attempt repeated the same wrong
+upright posture, the corresponding error rose from **0.574 to 1.463**
+on the 47 setups usable by both methods. Check that the wearer returns
+to the intended position before each mark.
+
+The comparison uses archived Polar packet timing and generated movement.
+The next wearer comparison needs independent Vernier and airflow during
+high and low holds and freely chosen changes of depth and pace.
+
+[Setup procedure and reproducible benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-repeating-just-the-upright-calibration-marks)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

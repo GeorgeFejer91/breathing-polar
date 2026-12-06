@@ -293,6 +293,12 @@ Preserve usable display headroom separately from the signal representation.
   A steady offset throughout a mark remains ambiguous with Polar alone.
   Compare accepted and replaced marks against independent posture in the
   wearer recording.
+  The [repeated upright mark comparison](../analysis/README.md#compare-repeating-just-the-upright-calibration-marks)
+  added 12 marks and lowered the 90th percentile of worst hold error from
+  0.383 to 0.144 spans with occasional simulated upright offsets. When a
+  wrong upright offset persisted across all attempts, it rose from 0.574
+  to 1.463. Test supported upright capture and fresh repositioning before
+  adding repeated leans in the wearer comparison.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.
