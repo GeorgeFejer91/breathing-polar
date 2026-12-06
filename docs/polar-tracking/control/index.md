@@ -3936,6 +3936,34 @@ It reproduced about 42% of the belt's rises and 43% of its falls.
 
 **Sources.** [Original Equivital vest recordings and protocol](https://doi.org/10.5281/zenodo.21964815) · [Reproduce the standing and H10 comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-frozen-chest-axis-across-repeated-standstill-and-walking)
 
+### Does breathing tilt stay calibrated after a posture change?
+
+**Plain language.** A torso sensor can keep time with breathing while its trace
+moves in the wrong direction or sits at the wrong height. In a separate
+overnight archive, keeping a saved tilt direction, center, and scale for each
+setup posture gave **0.981 phase locking** and **0.195 signed correlation** when
+those postures recurred. The trace moved about **1.32 times** as far as the
+elastic band on rises and **1.34 times** as far on falls. In unfamiliar
+postures those gains fell to **0.14 and 0.18**. High phase locking can survive
+a direction reversal because the phase difference stays consistent.
+
+**Technical calculation.** Compare five causal readouts from synchronized
+ASPEN acceleration and elastic displacement. Set up on quiet early minutes
+and freeze the settings before the second half of each recording. The
+stored-projection method picks the closest setup posture from current
+acceleration. The comparison used 354 matched minutes in recurring secondary
+setup postures and 367 in unseen postures. A single fixed hinge reached signed
+r = 0.590 in the recurring secondary postures, with larger errors in absolute
+height. Even allowing hindsight polarity on every minute gave a median
+absolute r of only 0.817 for the stored projections in that group. The archive
+contains neither Vernier measurements nor instructed breath holds. In a
+simulation with a known hinge, subtracting saved posture offsets recovered
+two four-second levels beyond the setup range within 0.001 setup spans and
+kept them flat. A wearer setup needs a deliberate rise to establish the
+positive direction and a check of height after posture changes.
+
+**Sources.** [Reproduce the comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-whether-a-breathing-calibration-transfers-across-postures) · [ASPEN archive](https://doi.org/10.6084/m9.figshare.33399838.v1) · [Acquisition and validation study](https://www.mdpi.com/2413-4155/8/9/233)
+
 ### Can a fixed sternum sensor follow breathing during speech?
 
 **Plain language.** A separate recording lets us compare an upper-sternum

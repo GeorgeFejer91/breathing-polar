@@ -6108,6 +6108,77 @@ and shirt references and included no independently verified holds.
 [PhysioNet recordings](https://physionet.org/content/simultaneous-measurements/1.0.2/)
 · [Differential sensing with two purpose-placed accelerometers](https://doi.org/10.1126/sciadv.abg3092)
 
+### Check whether a breathing calibration transfers across postures
+
+Run `uv run analysis/benchmark_aspen_posture.py <ASPEN-folder>` on the
+original 100 Hz WFDB files from the [ASPEN archive](https://doi.org/10.6084/m9.figshare.33399838.v1).
+Match each header with the data file of the same released name and verify its
+sample count, initial ADC readings and signed checksums. The released
+`G-ID005.dat` is byte-identical to `G-ID007.dat` and disagrees with its own
+header. Exclude 005. The remaining six released pairs pass the header checks.
+The public deposit contains garment acceleration and two elastic displacement
+channels. It omits the contemporaneous lab polysomnograms and event labels.
+[Recording study](https://www.mdpi.com/2413-4155/8/9/233)
+
+Average the preceding 12 samples at each 10 Hz tick on the native common
+clock. Apply the header gains and offsets. The recorded quiet acceleration
+magnitudes read around 58–63 in the header units, so use normalized direction
+and compare magnitude to the recording's own first five minutes. Screen
+nonoverlapping 60-second windows after those five minutes for stable posture
+using acceleration alone. A window requires 95% of orientations within 5° of
+its median direction, a 95th-percentile step below about 1°, and median
+magnitude within 10% of the earlier value. Take the first qualifying setup
+minute and new ones separated by at least 25° in the first half. Find the
+dominant 0.08–0.45 Hz tangent direction in each completed minute. Choose
+output polarity once from the first minute of releases 001 and 002. Their
+initial signed correlations before choosing polarity were 0.299 and −0.816.
+The four reserved recordings supply only acceleration for their own setup.
+These earlier minutes stand in for deliberate setup poses in this archive.
+
+Compare a fixed projection, a signed angle around the first setup's hinge,
+and a signed angle around the common axis perpendicular to the fitted
+tangents in the least-squares sense. A fourth method subtracts the angular
+offset of the closest saved pose. A fifth selects that pose's fixed projection
+and its own saved scale. Select the pose from current acceleration. Gain and
+center stay fixed within each pose. Changing the selected pose can move the
+trace. Both the first band and each estimator set their own 10th–90th
+percentile scale. Except for the fifth method, the estimator uses its first
+setup scale throughout. The bands never enter the reserved estimates.
+
+Score 60-second windows only in the second half, with complete matched
+candidate and reference readings. The original, other setup and unseen pose
+groups had respectively 8 of 8, 354 of 607 and 367 of 496 initially quiet
+windows retained. The first band was complete in 8, 596 and 493 of those
+eligible windows. A common match requires the hinge outputs to remain
+observable throughout. Use a 12° distance from a setup center to assign
+recurring poses for scoring. Report medians across windows within a wearer
+and then across wearers. `|r|` gives a hindsight diagnostic that can restore
+the sign independently in every minute. Count positive `r` at or above 0.90
+separately. Read rise and fall gains and absolute peak and trough error at
+the first band's turn times. The other band's median whole-waveform r against
+the first was 0.921 in recurring secondary poses and 0.718 in unseen poses
+on available matched windows.
+
+| Recurring secondary poses, 354 minutes from 3 wearers | Signed r | PLV | Hindsight \|r\| | Height MAE (setup spans) | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed projection | −0.283 | 0.736 | 0.343 | 16.099 | −0.17 / −0.15 |
+| Fixed hinge | 0.590 | 0.896 | 0.590 | 33.502 | 1.53 / 1.48 |
+| Multi-pose hinge | 0.218 | 0.971 | 0.781 | 26.564 | 1.98 / 2.02 |
+| Saved pose offsets | 0.218 | 0.971 | 0.781 | 5.057 | 1.98 / 2.02 |
+| Saved pose projections and scales | 0.195 | 0.981 | 0.817 | 3.942 | 1.32 / 1.34 |
+
+In unseen poses across 367 matched windows from four wearers, saved
+projections gave signed r = −0.001, phase locking of 0.810 and rise and fall
+gains of 0.14 and 0.18. Six windows reached signed r ≥ 0.90 in each of the
+two posture groups with saved projections. Neither group's wearer-balanced
+score approached 0.90. In the ideal hinge simulation, saved pose offsets
+reached the imposed four-second levels of 1.427 and −1.127 setup spans within
+0.001 spans. Both traces stayed flat and removing later motion left the
+earlier outputs identical. The archived participants used a different
+device during sleep and never viewed Polar feedback. Signed direction and
+turn heights remain necessary in the wearer-directed test.
+[Source calculations](benchmark_aspen_posture.py)
+
 ### Check a fixed sternum axis during quiet breathing and speech
 
 One example recording from Saygin et al. contains simultaneous upper-sternum
