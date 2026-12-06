@@ -8,6 +8,9 @@ from dataclasses import asdict
 
 import numpy as np
 from polar_packet_readout import (
+    LOWER_SITE_LEVELS,
+    LOWER_SITE_MODE,
+    LOWER_SITE_WINDOWS_MS,
     PACKET_TICK_COLUMNS,
     SHORT_AVERAGE_S,
     UNCORRECTED_SENSOR_SOURCE,
@@ -298,6 +301,23 @@ def audit_recorded_packet_feedback(
     polar, comparison, decoded, log_path, setup, selected, *, mode, averages
 ):
     calibration, correction = recorded_packet_setup(setup)
+    if mode == LOWER_SITE_MODE:
+        metadata = setup[f"{mode}_check"]
+        scales = metadata.get("calibrations", {})
+        active = str(LOWER_SITE_WINDOWS_MS[selected // 2])
+        if (
+            correction is not None
+            or not isinstance(scales, dict)
+            or set(scales) != {str(width) for width in LOWER_SITE_WINDOWS_MS}
+            or metadata["feedback_mapping"] != LOWER_SITE_LEVELS[selected]
+            or scales[active] != setup["calibration"]
+        ):
+            raise ValueError(
+                "Lower-site packet replay disagrees with the frozen calibration"
+            )
+        calibration = {
+            key: ThreeLevelCalibration(**scale) for key, scale in scales.items()
+        }
     raw_scale = raw_rejection = None
     if correction is not None:
         try:
@@ -360,7 +380,7 @@ def audit_packet_averages(
     )
     alternative_readouts = {
         name: PacketReadout(
-            calibration,
+            readouts[selected].calibration,
             sample_rate,
             lead=False,
             terminal_average_s=width,

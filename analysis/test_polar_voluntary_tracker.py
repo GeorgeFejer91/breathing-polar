@@ -11,6 +11,7 @@ from polar_voluntary_tracker import (
     ThreeLevelCalibration,
     arguments,
     capture_order_balanced,
+    fit_lower_site_scale,
     fit_magnitude_calibration,
     fit_posture_calibration,
     live,
@@ -24,6 +25,45 @@ def axes(angle):
 
 def anchor(angle):
     return axes(np.full(20, angle))
+
+
+class LowerSiteTest(unittest.TestCase):
+    def test_scale_matches_benchmark_percentiles_and_marked_direction(self):
+        setup = axes(np.linspace(-0.02, 0.06, 300))
+        lo, mid, hi = np.quantile(np.linspace(-0.02, 0.06, 300), (0.05, 0.5, 0.95))
+        nominal = np.array([1.0, 0.0, 0.0])
+        model = fit_lower_site_scale(setup, nominal, anchor(-0.025), anchor(0.055))
+        waveform = axes([-0.10, 0.00, 0.07, 0.12])
+        expected = 0.5 + (np.array([-0.10, 0.0, 0.07, 0.12]) - mid) / (hi - lo)
+        np.testing.assert_allclose(model.levels(waveform), expected, atol=1e-13)
+        reversed_ = fit_lower_site_scale(setup, nominal, anchor(0.055), anchor(-0.025))
+        np.testing.assert_allclose(reversed_.levels(waveform), 1 - expected, atol=1e-13)
+        with self.assertRaisesRegex(ValueError, "marked rise"):
+            fit_lower_site_scale(setup, nominal, anchor(0.02), anchor(0.02))
+
+    def test_cli_selects_lower_site_mapping_and_validates_rate(self):
+        options = [
+            "--osc-acc-address",
+            "/Polar",
+            "--csv",
+            "lower.csv",
+            "--lower-site-packet-comparison",
+        ]
+        args = arguments(
+            [
+                *options,
+                "--osc-acc-rate",
+                "200",
+                "--lower-site-axis",
+                "y",
+                "--feedback-mapping",
+                "polar_lower_60ms_lead",
+            ]
+        )
+        self.assertEqual(args.lower_site_axis, "y")
+        self.assertEqual(args.feedback_mapping, "polar_lower_60ms_lead")
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            arguments([*options, "--osc-acc-rate", "100"])
 
 
 class OutputCadenceTest(unittest.TestCase):

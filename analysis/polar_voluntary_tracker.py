@@ -17,7 +17,13 @@ from pathlib import Path
 import numpy as np
 from polar_acc_capture import RAW_ACC_NAME, start_capture
 from polar_gravity_correction import nuisance_direction, remove_direction
-from polar_packet_readout import DIRECT_PACKET_MODES, PacketCadence
+from polar_packet_readout import (
+    DIRECT_PACKET_MODES,
+    LOWER_SITE_LEVELS,
+    LOWER_SITE_MODE,
+    LOWER_SITE_WINDOWS_MS,
+    PacketCadence,
+)
 from polar_pose_step import POSE_MIDPOINT_MODE, POSE_STEP_MODE, POSE_STEP_SIDE
 from polar_posture_correction import POSTURE_MODE
 from polar_repeat_live import TWO_BREATH_MODES, run_two_breath
@@ -56,7 +62,7 @@ PACKET_LEVELS = ("polar_direct", "polar_packet_lead")
 SHORT_PACKET_LEVELS = (*PACKET_LEVELS, "polar_packet_short", "polar_packet_short_lead")
 PACKET_AVERAGE_LEVELS = ("polar_packet_short", "polar_packet_mean_60ms")
 PACKET_HOLD_LEVELS = (*PACKET_AVERAGE_LEVELS, "polar_packet_mean_120ms")
-PACKET_MODES = ("packet", "packet_short", *DIRECT_PACKET_MODES)
+PACKET_MODES = ("packet", "packet_short", *DIRECT_PACKET_MODES, LOWER_SITE_MODE)
 TWO_BREATH_LEVELS = TWO_BREATH_MODES["two_breath"]
 COMPARISON_MODES = {
     "posture": COMPARISON_LEVELS,
@@ -69,10 +75,14 @@ COMPARISON_MODES = {
     "packet_short": SHORT_PACKET_LEVELS,
     "packet_averages": PACKET_AVERAGE_LEVELS,
     "packet_hold": PACKET_HOLD_LEVELS,
+    LOWER_SITE_MODE: LOWER_SITE_LEVELS,
     **TWO_BREATH_MODES,
 }
 OSC_MODES = (*PACKET_MODES, *TWO_BREATH_MODES)
 MAGNITUDE_CAPTURE_S = 20
+LOWER_SITE_RATE_HZ = 200
+LOWER_SITE_WARMUP_S = 5
+LOWER_SITE_RANGE_S = 30
 MAGNITUDE_GROUP_S = 0.36
 MAGNITUDE_SMOOTHING_S = 0.65
 AVERAGE_S = 0.12
@@ -231,6 +241,101 @@ def upright_level_variation(calibration, levels):
         0.5 * float(np.ptp(np.quantile(calibration.levels(rows), (0.25, 0.75))))
         for rows in levels
     ]
+
+
+def fit_lower_site_scale(smoothed_xyz, nominal_axis, low, high):
+    """Freeze the range at its observed median, with a single angular slope."""
+    rows = anchor_rows(smoothed_xyz)
+    magnitudes = np.linalg.norm(rows, axis=1)
+    if np.any(magnitudes <= 1e-8):
+        raise ValueError(
+            "The breathing range needs a nonzero Polar gravity measurement"
+        )
+    center = direction(np.median(rows / magnitudes[:, None], axis=0))
+    tangent = direction(nominal_axis - (nominal_axis @ center) * center)
+
+    def angle(values):
+        return np.arctan2(values @ tangent, values @ center)
+
+    if np.any(rows @ center <= 0):
+        raise ValueError("Keep the Polar in the intended posture during range setup")
+    lower, middle, upper = np.quantile(angle(rows), (0.05, 0.5, 0.95))
+    low_point, high_point = (
+        np.median(anchor_rows(mark), axis=0) for mark in (low, high)
+    )
+    signed_change = float(angle(high_point) - angle(low_point))
+    if (
+        min(low_point @ center, high_point @ center) <= 0
+        or abs(signed_change) < ANGLE_SEPARATION
+        or upper - lower < 2 * ANGLE_SEPARATION
+    ):
+        raise ValueError(
+            "The chosen sensor axis needs a clear marked rise and breathing range"
+        )
+    median_direction = np.cos(middle) * center + np.sin(middle) * tangent
+    signed_tangent = np.copysign(1, signed_change) * (
+        np.cos(middle) * tangent - np.sin(middle) * center
+    )
+    half_span = float((upper - lower) / 2)
+    return ThreeLevelCalibration(
+        tuple(median_direction.tolist()),
+        tuple(signed_tangent.tolist()),
+        -half_span,
+        half_span,
+    )
+
+
+def capture_lower_site_range(inlet, clock):
+    """Sample both complete packet tails on ten-Hz setup ticks before freezing either fit."""
+    from polar_packet_readout import SMOOTHING_S
+
+    inlet.flush()
+    cadence = PacketCadence(LOWER_SITE_RATE_HZ)
+    counts = [width * LOWER_SITE_RATE_HZ // 1000 for width in LOWER_SITE_WINDOWS_MS]
+    samples = []
+    latest = average = smoothed = previous_tick = None
+    start = clock()
+    fit_start = start + LOWER_SITE_WARMUP_S
+    end = fit_start + LOWER_SITE_RANGE_S
+    while (scheduled := clock()) < end:
+        for packet in inlet.pull_packets():
+            status = cadence.check(packet)
+            if status == "out_of_order":
+                continue
+            latest = packet.received_s
+            if status == "confirmed" and len(packet.xyz_mg) >= max(counts):
+                average = np.array(
+                    [packet.xyz_mg[-n:].mean(axis=0, dtype=float) for n in counts]
+                )
+                if np.any(np.linalg.norm(average, axis=1) <= 1e-8):
+                    average = smoothed = None
+            else:
+                average = smoothed = None
+        tick = clock()
+        if tick >= end:
+            break
+        if (
+            average is not None
+            and tick - latest + cadence.excess_delay <= MAX_INPUT_AGE_S
+        ):
+            if smoothed is None:
+                smoothed = average.copy()
+            else:
+                alpha = -np.expm1(-(tick - previous_tick) / SMOOTHING_S)
+                smoothed += alpha * (average - smoothed)
+            if tick >= fit_start:
+                samples.append(smoothed.copy())
+        else:
+            smoothed = None
+            if tick >= fit_start:
+                raise ValueError(
+                    "Polar input was incomplete during the lower-site breathing range"
+                )
+        previous_tick = tick
+        time.sleep(max(0.0, scheduled + 1 / OUTPUT_HZ - clock()))
+    if not samples:
+        raise ValueError("No complete lower-site breathing range was recorded")
+    return np.asarray(samples), (fit_start, end)
 
 
 def fit_posture_calibration(levels, posture, *, outer_postures=None):
@@ -1125,14 +1230,6 @@ def main(args):
                 ),
             )
         elif mode in PACKET_MODES:
-            calibration = ThreeLevelCalibration.fit(
-                *levels,
-                rotor_axis=args.rotor_axis_setup,
-                sensor_calibration=sensor_calibration,
-            )
-            paired_readouts = packet_mode.packet_readouts(
-                calibration, sample_rate, mode
-            )
             default_mapping = PACKET_LEVELS[0]
             summary = {
                 "transport": "Polar Stream Mini raw ACC OSC on loopback",
@@ -1143,15 +1240,52 @@ def main(args):
                 "age_clock": "local time since OSC reception",
                 "max_age_s": packet_mode.MAX_AGE_S,
             }
+            if mode == LOWER_SITE_MODE:
+                input(
+                    "Press Enter for 35 seconds of comfortable uncued breathing in the same posture."
+                )
+                axis = np.eye(3)["xyz".index(args.lower_site_axis)]
+                try:
+                    rows, windows["lower_site_range"] = capture_lower_site_range(
+                        inlet, pylsl.local_clock
+                    )
+                    calibration = {
+                        str(width): fit_lower_site_scale(
+                            rows[:, column], axis, levels[0], levels[2]
+                        )
+                        for column, width in enumerate(LOWER_SITE_WINDOWS_MS)
+                    }
+                except ValueError as exc:
+                    raise SystemExit(f"Lower-site setup failed. {exc}") from exc
+                default_mapping = LOWER_SITE_LEVELS[-1]
+                summary.update(
+                    comparison_channels=list(LOWER_SITE_LEVELS),
+                    nominal_axis=args.lower_site_axis,
+                    range_ticks=len(rows),
+                    trailing_average_ms=list(LOWER_SITE_WINDOWS_MS),
+                    calibrations={
+                        width: asdict(model) for width, model in calibration.items()
+                    },
+                )
+            else:
+                calibration = ThreeLevelCalibration.fit(
+                    *levels,
+                    rotor_axis=args.rotor_axis_setup,
+                    sensor_calibration=sensor_calibration,
+                )
+            paired_readouts = packet_mode.packet_readouts(
+                calibration, sample_rate, mode
+            )
             if mode not in DIRECT_PACKET_MODES:
                 summary.update(
                     slope_clock="Polar device nanoseconds",
                     history_packets=packet_mode.HISTORY,
                     advance_s=packet_mode.ADVANCE_S,
                     correction_limit_setup_spans=packet_mode.LIMIT,
-                    trailing_average_s=packet_mode.AVERAGE_S,
                     smoothing_s=packet_mode.SMOOTHING_S,
                 )
+                if mode != LOWER_SITE_MODE:
+                    summary["trailing_average_s"] = packet_mode.AVERAGE_S
             if raw_osc_id is not None:
                 summary["packet_inference_logged"] = True
             if mode == "packet_short":
@@ -1337,6 +1471,17 @@ def arguments(argv=None):
         action="store_const",
         const="packet_hold",
         help="record the direct 30, 60 and 120 ms Polar packet averages",
+    )
+    modes.add_argument(
+        "--lower-site-packet-comparison",
+        dest="comparison_mode",
+        action="store_const",
+        const=LOWER_SITE_MODE,
+        help="record smoothed 60 and 120 ms averages with and without bounded lead",
+    )
+    cli.add_argument(
+        "--lower-site-axis", choices=("x", "y", "z"),
+        help="head-to-foot H10 axis for lower-site setup (default x)",
     )
     modes.add_argument(
         "--two-breath-setup",
@@ -1527,12 +1672,24 @@ def arguments(argv=None):
         args.comparison_mode = args.comparison_mode or "packet"
     elif args.comparison_mode in TWO_BREATH_MODES:
         cli.error("Two-breath comparisons require --osc-acc-address and --osc-acc-rate")
-    elif args.comparison_mode in ("packet_short", *DIRECT_PACKET_MODES):
+    elif args.comparison_mode in ("packet_short", *DIRECT_PACKET_MODES, LOWER_SITE_MODE):
         cli.error("Packet comparisons require --osc-acc-address and --osc-acc-rate")
     elif args.osc_acc_rate is not None or args.osc_port is not None:
         cli.error("--osc-acc-rate and --osc-port require --osc-acc-address")
     if args.record_raw_osc and args.osc_acc_address is None:
         cli.error("--record-raw-osc requires --osc-acc-address")
+    if args.comparison_mode == LOWER_SITE_MODE:
+        if (
+            args.osc_acc_rate != LOWER_SITE_RATE_HZ
+            or args.output_hz != OUTPUT_HZ
+            or args.rotor_axis_setup
+        ):
+            cli.error(
+                "The lower-site comparison needs 200 Hz Polar input and 10 Hz output with a chest mount"
+            )
+        args.lower_site_axis = args.lower_site_axis or "x"
+    elif args.lower_site_axis is not None:
+        cli.error("--lower-site-axis requires --lower-site-packet-comparison")
     if args.output_hz != OUTPUT_HZ and args.comparison_mode not in PACKET_MODES:
         cli.error("--output-hz 50 requires a three-level OSC packet setup")
     if args.rotor_axis_setup and args.comparison_mode not in (None, *PACKET_MODES):

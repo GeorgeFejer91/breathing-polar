@@ -1754,6 +1754,22 @@ carry over to wearer-directed feedback.
 
 [Reproduce the four averages](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-packet-averages-below-the-xiphoid) · [Original sensor array](https://doi.org/10.17632/scn464x7xd.2)
 
+### Can I try the lower-site readout live?
+
+The tracker now records the **60 ms and 120 ms** averages together,
+each with and without the short timing prediction. The wearer marks
+high and low levels to set direction, then breathes at a comfortable
+pace to set the scale. The **120 ms version with prediction** is the
+default display. All four estimates come from the same Polar packets.
+
+In the software rehearsal, the tracker preserved held values near
+**1.93 and −0.67**, went blank during packet loss and returned when
+delivery recovered. Replaying all four estimates across **183 ticks**
+reproduced the emitted values exactly. The live comparison is ready
+for simultaneous H10, Vernier and airflow recording on a wearer.
+
+[Setup commands and recording procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#run-the-lower-site-packet-comparison-live)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

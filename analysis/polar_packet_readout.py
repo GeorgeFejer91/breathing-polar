@@ -14,6 +14,13 @@ SHORT_AVERAGE_S = 0.03
 TERMINAL_AVERAGE_S = 0.06
 HOLD_AVERAGE_S = 0.12
 DIRECT_PACKET_MODES = ("packet_averages", "packet_hold")
+LOWER_SITE_MODE = "lower_site_packets"
+LOWER_SITE_WINDOWS_MS = (60, 120)
+LOWER_SITE_LEVELS = tuple(
+    f"polar_lower_{width}ms_{'lead' if lead else 'direct'}"
+    for width in LOWER_SITE_WINDOWS_MS
+    for lead in (False, True)
+)
 UNCORRECTED_SENSOR_SOURCE = "rotor_without_sensor_calibration"
 SHORT_BLOCKS = 3
 MAX_AGE_S = 0.75
@@ -246,6 +253,7 @@ class PacketReadout:
         short=False,
         terminal_average_s=None,
         whole_packet=False,
+        smoothed_tail_s=None,
     ):
         if not np.isfinite(sample_rate) or sample_rate <= 0:
             raise ValueError("The configured ACC sample rate must be positive")
@@ -261,6 +269,14 @@ class PacketReadout:
             )
         if whole_packet and (lead or short):
             raise ValueError("A whole-packet average needs direct mode")
+        if smoothed_tail_s is not None and (
+            terminal_average_s is not None
+            or whole_packet
+            or short
+            or not np.isfinite(smoothed_tail_s)
+            or smoothed_tail_s <= 0
+        ):
+            raise ValueError("Choose one positive smoothed packet tail window")
         self.calibration = calibration
         self.sample_rate = sample_rate
         self.lead = lead
@@ -273,7 +289,8 @@ class PacketReadout:
         )
         self.short_count = max(1, round(SHORT_AVERAGE_S * sample_rate))
         self.short_block_s = self.short_count / sample_rate
-        self.window = max(1, round(AVERAGE_S * sample_rate))
+        self.window = max(1, round((smoothed_tail_s or AVERAGE_S) * sample_rate))
+        self.single_packet = smoothed_tail_s is not None
         if short:
             self.window = max(self.window, SHORT_BLOCKS * self.short_count)
         self.history = deque(maxlen=HISTORY)
@@ -309,7 +326,12 @@ class PacketReadout:
                 tail.mean(axis=0, dtype=float) if len(tail) == count else None
             )
             return
-        self.recent = np.concatenate((self.recent, packet.xyz_mg))[-self.window :]
+        if self.single_packet:
+            self.recent = packet.xyz_mg[-self.window :]
+            if len(self.recent) < self.window:
+                self._reset()
+        else:
+            self.recent = np.concatenate((self.recent, packet.xyz_mg))[-self.window :]
         if len(self.recent) < self.window:
             return
         if self.short:
@@ -331,7 +353,7 @@ class PacketReadout:
                     else 0.0
                 )
             return
-        average = self.recent.mean(axis=0)
+        average = self.recent.mean(axis=0, dtype=float) if self.single_packet else self.recent.mean(axis=0)
         if np.linalg.norm(average) <= 1e-8:
             self._reset()
             return
@@ -385,6 +407,17 @@ class PacketReadout:
 
 
 def packet_readouts(calibration, sample_rate, mode):
+    if mode == LOWER_SITE_MODE:
+        return tuple(
+            PacketReadout(
+                calibration[str(width)],
+                sample_rate,
+                lead=lead,
+                smoothed_tail_s=width / 1000,
+            )
+            for width in LOWER_SITE_WINDOWS_MS
+            for lead in (False, True)
+        )
     if mode in DIRECT_PACKET_MODES:
         averages = (
             PacketReadout(calibration, sample_rate, lead=False, short=True),

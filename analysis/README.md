@@ -3681,6 +3681,49 @@ waveform candidate and record the 60 ms readouts for held and small-depth
 comparisons on the prospective wearer clock.
 [Published results](../docs/polar-tracking/control/index.md#can-a-shorter-packet-average-help-below-the-xiphoid)
 
+#### Run the lower-site packet comparison live
+
+Set Polar Stream Mini to raw H10 acceleration at 200 Hz. Mount the H10
+about 4 cm below the xiphoid in the intended feedback posture, with the
+specified sensor axis running head to foot. Use the actual OSC address
+and a new session name.
+
+```powershell
+python analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --lower-site-packet-comparison --lower-site-axis x --record-raw-osc --csv .for-ai-local/lower-polar.csv
+python analysis/polar_control_display.py --source-id lower-polar --csv .for-ai-local/lower-display.csv
+```
+
+Mark comfortable low, middle and high levels when prompted. The high
+and low Polar readings set the sign on the selected axis. Then breathe
+comfortably at a freely chosen pace for 35 seconds in the same posture.
+Both packet averages warm up during the first five seconds. Each sets
+its own angular center and fixed 5th–95th percentile span from the
+remaining 30 seconds. Add 0.5 to center the displayed setup scale.
+Vernier and airflow stay independent of the fit.
+
+The default feedback is `polar_lower_120ms_lead`. For a counterbalanced
+take select `--feedback-mapping polar_lower_60ms_lead`. Each take also
+records `polar_lower_60ms_direct` and `polar_lower_120ms_direct`. All
+four share the same 10 Hz emission times. A gap blanks the comparison
+and it resumes after the packet timing qualifies again. The fixed scale
+follows further tilt above and below the setup interval. The ±0.25-span
+limit applies to the recent-motion prediction, which falls to zero
+when two successive packet levels agree.
+
+Record the raw and comparison streams, actual display, Vernier and
+airflow in LabRecorder. The [wearer XDF export](#prepare-a-wearer-control-xdf-for-scoring)
+checks exact feedback replay from the consumed packets and exports all
+four signals for scoring. Use independent airflow and posture when
+scoring [four-second holds and posture return](#score-holds-after-returning-to-the-starting-posture).
+The software OSC-to-LSL rehearsal fitted 299 setup ticks. It preserved
+generated held values near 1.93 and −0.67, blanked 15 output ticks during
+loss and requalification, and replayed all four estimates with zero
+difference across 183 recorded inference ticks. The XDF paired these
+outputs with generated reference and screen streams. The two held levels
+were separated by 1.10 times the independently scaled reference range
+between those same holds.
+[Live comparison summary](../docs/polar-tracking/control/index.md#can-i-try-the-lower-site-readout-live)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,

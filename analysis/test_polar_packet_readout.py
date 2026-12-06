@@ -7,11 +7,13 @@ from queue import Queue
 import numpy as np
 from polar_packet_readout import (
     LIMIT,
+    LOWER_SITE_MODE,
     MAX_AGE_S,
     Packet,
     PacketReadout,
     PolarOscInlet,
     decode_packet,
+    packet_readouts,
 )
 from polar_voluntary_tracker import ThreeLevelCalibration
 
@@ -48,6 +50,45 @@ def readout(lead=True, rate=100, **options):
 
 
 class PacketReadoutTest(unittest.TestCase):
+    def test_lower_site_branches_match_the_batch_benchmark(self):
+        from benchmark_chest_array import BOUNDED_LEAD, timing_adjustments
+        from polar_signal_processing import ema
+
+        model = ThreeLevelCalibration.fit(gravity(0), gravity(0.5), gravity(1))
+        readouts = packet_readouts({"60": model, "120": model}, 200, LOWER_SITE_MODE)
+        endpoints = np.arange(60) * 0.18
+        native = (np.arange(36) - 35) / 200 + endpoints[:, None]
+        angle = 0.12 * np.sin(2 * np.pi * 0.21 * native)
+        xyz = 1000 * np.stack((np.sin(angle), 0 * angle, np.cos(angle)), axis=-1)
+        time = np.arange(2, 100) / 10
+        position = 0
+        outputs = []
+        for tick in time:
+            while position < len(endpoints) and endpoints[position] <= tick:
+                packet_ = Packet(
+                    DEVICE_START_NS + round(endpoints[position] * 1e9),
+                    endpoints[position],
+                    xyz[position],
+                )
+                for reader in readouts:
+                    reader.observe_packet(packet_)
+                position += 1
+            outputs.append([reader.step(tick) for reader in readouts])
+        expected = []
+        for count in (12, 24):
+            means = xyz[1:, -count:].mean(axis=1)
+            release = endpoints[1:]
+            direct = model.levels(
+                ema(means[np.searchsorted(release, time, side="right") - 1], 0.12)
+            )
+            lead = dict(
+                timing_adjustments(time, release, model.levels(means)[:, None])
+            )[BOUNDED_LEAD][:, 0]
+            expected.extend((direct, direct + lead))
+        np.testing.assert_allclose(outputs, np.array(expected).T, rtol=0, atol=1e-12)
+        for reader in readouts:
+            self.assertIsNone(reader.step(12))
+
     def test_terminal_average_stays_fixed_and_requires_the_new_packets_full_tail(self):
         mean = readout(False, rate=200, terminal_average_s=0.06)
         mean.observe_packet(packet(0, 100, 0.5))
