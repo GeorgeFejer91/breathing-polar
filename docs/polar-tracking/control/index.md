@@ -278,6 +278,34 @@ Deliberate holds with live Polar feedback still need wearer confirmation.
 
 **Sources.** [Reproduce the benchmark and see peak and trough scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#correct-height-using-sideways-tilt-and-acceleration-magnitude) · [Plot the vibration-corrected comparator](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Does remembering more Polar motion help recover height?
+
+**Plain language.** Two periods can look similar to the Polar sensor while
+the Vernier belt puts them at different breathing heights. Remembering more
+motion helped tell the paced breaths apart. Some of the differences during
+uncued rest remained even with eight seconds of raw Polar measurements.
+
+We asked how closely any fit could match Vernier if 10 mg of difference
+in the Polar histories could move the output by at most 0.20 setup spans.
+The fit could also use the marked rest level. The table shows the smallest
+possible error on the worst window, in setup spans, with the larger rest
+excursions excluded. The tolerance was 0.10 spans.
+
+| Polar history | Pilot 1 | Pilot 2 |
+| --- | ---: | ---: |
+| 2 s of packet means | 0.407 | 0.245 |
+| 8 s of packet means | 0.330 | 0.182 |
+| 8 s of raw XYZ | 0.327 | 0.162 |
+
+With eight seconds of raw XYZ, the retrospective fit could match all **76**
+paced endpoints within 0.10 spans. With uncued rest included, at least
+**10 of 155** endpoints had to fall outside the tolerance. The fit used
+Vernier in hindsight. These results test how much recent Polar measurements
+could tell apart at the stated sensitivity. Voluntary control still needs
+to be tested with a wearer using live Polar feedback.
+
+**Sources.** [Reproduce the sensitivity bounds and see the unrestricted results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-the-sensitivity-needed-to-match-vernier-from-polar-history)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.

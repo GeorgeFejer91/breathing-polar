@@ -8954,3 +8954,69 @@ adjustments at both ends. After the one-second window settled, the output
 agreed with the programmed levels and stayed flat to numerical precision.
 The simulation tests the method under its assumed signal model. Held-level
 control under live Polar feedback still requires the matched wearer recording.
+
+### Measure the sensitivity needed to match Vernier from Polar history
+
+```powershell
+uv run --script analysis/benchmark_polar_history_tolerance.py
+```
+
+Use the 24 reserved trials and both wearers' later uncued rests. Partition
+each scored interval into disjoint eight-second windows on the original
+10 Hz clock. Keep coverage for both sensors and use only completed Polar
+packets with age at most 0.50 seconds. This leaves 81 windows for Pilot 1
+and 76 for Pilot 2, including 40 and 36 paced windows. Score breath height
+as the mean Vernier reading over the final half second. Separately score
+movement as the final mean minus the first half-second mean of the last
+two seconds. Keep the same windows across all representations.
+
+Compare recent 120 ms XYZ packet means at corresponding times. For the
+eight-second native comparison, use all 36 measured samples per packet
+at corresponding positions. Repeat the latest completed packet at each
+10 Hz tick until a new one arrives. Measure the RMS Euclidean difference
+`D` in mg and keep the original device axes. Permit the estimator to use
+the available marked-rest anchor, allowing one span of output difference
+per span of anchor difference `A`. This allowance is zero for pairs within
+the same marked block. Also report the case with no anchor allowance.
+
+For any deterministic estimate whose output difference is bounded by
+`K × D + A`, a pair with Vernier difference `Y` requires at least one error
+of `max(0, Y − K × D − A) / 2`. The greatest such lower bound is attainable
+on the tested inputs. For each input take the midpoint of the lower
+envelope `max_j(y_j − K × D_ij − A_ij)` and upper envelope
+`min_j(y_j + K × D_ij + A_ij)`. The budget obeys the triangle inequality,
+so both envelopes and their midpoint satisfy the limit. The benchmark
+verifies both the attained error and all output differences. A separate
+count uses a maximum matching of incompatible pairs across the median
+reference level. Every disjoint pair requires a different endpoint to miss
+the 0.10-span tolerance. The attaining fit uses all scored Vernier outcomes.
+
+Use 0.20 spans per 10 mg RMS as an illustrative sensitivity, with 0.10
+and 0.40 as additional levels. After observing the largest mismatches,
+repeat the analysis with paced windows only and with the final two seconds
+restricted to Vernier heights between −0.5 and 1.5 spans. The latter leaves
+79 and 76 windows, excluding two windows from Pilot 1. These are exploratory
+checks. The worst pair in the unrestricted eight-second native comparison
+for Pilot 1 has a Vernier gap of 3.83 spans and an XYZ distance of 34.3 mg.
+It comes from the same break. No independent measurement establishes the
+source of the unusually large Vernier difference.
+
+| History, including the rest anchor | Worst height error floor, range-restricted Pilot 1 / 2 | Worst floor, paced only Pilot 1 / 2 | Sensitivity needed per 10 mg, range-restricted Pilot 1 / 2 |
+| --- | ---: | ---: | ---: |
+| 0.5 s packet means | 0.426 / 0.271 | 0.325 / 0.195 | 1.190 / 0.832 |
+| 2 s packet means | 0.407 / 0.245 | 0.329 / 0.207 | 0.854 / 0.446 |
+| 4 s packet means | 0.415 / 0.273 | 0.180 / 0.075 | 0.701 / 0.580 |
+| 8 s packet means | 0.330 / 0.182 | 0.084 / 0.063 | 0.402 / 0.298 |
+| 8 s native XYZ | 0.327 / 0.162 | 0.059 / 0.012 | 0.397 / 0.267 |
+
+Even with all eight seconds of native data, in the range-restricted check
+at least seven and three endpoints miss the tolerance at the illustrated
+sensitivity. The floor is lower for eight seconds of history than for
+two. It is also lower for native data than for means, although comparing
+noisier samples can increase distances and relax the constraints.
+Applying the same sensitivity limit directly to the two-second movement
+summary, using eight seconds of native data in place of two seconds of packet means
+reduces the number of conflicting pairs from 14 to 5 and from 4 to 2.
+These are bounds for fixed-length representations and declared sensitivity.
+They leave open the effect of longer retained state or a different sensor
+mount and do not determine the attainable whole-waveform correlation.
