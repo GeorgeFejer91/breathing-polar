@@ -9307,3 +9307,69 @@ and a stronger 0.10-span limit on the full output range. The median bounds
 are 0.398 and 0.485 spans. The largest bounds across windows are 1.218 and
 1.918 spans. These are periods of measured low Vernier movement. The pilot
 protocol did not record independent airflow or confirm deliberate holds.
+
+### Separate breathing sources during Polar setup
+
+```powershell
+uv run --script analysis/benchmark_setup_source_separation.py
+```
+
+Use the fixed Polar setup frame and the usual vibration-corrected
+comparator. Try the main breathing tilt and perpendicular tilt, with and
+without the magnitude of the acceleration vector. Standardize the two
+auxiliary channels using their Polar setup spans. Use the first 180 seconds
+of relaxation, split into six 30-second blocks, and the two 10-second normal
+setup breaths. Center each block separately. Fit once before scoring.
+
+Compare FastICA on the concatenated blocks with an orthogonal joint
+diagonalization of the blocks' whitened same-time covariance matrices.
+FastICA uses non-Gaussianity to find independent sources. The covariance
+version uses differences in how strongly the sources vary from block to
+block. This test extends the earlier SOBI comparison, which separated by
+lagged covariance in a single rest segment and chose the component by
+its fraction of breathing-band power. [FastICA](https://doi.org/10.1016/S0893-6080(00)00026-5) · [Covariance separation](https://doi.org/10.1109/78.942614) · [Respiratory-rate pilot using ICA](https://pmc.ncbi.nlm.nih.gov/articles/PMC7445613/)
+
+Choose the component with the greatest minimum signed correlation across
+the two setup breaths after aligning its polarity to the measured setup
+path. Require correlation of at least 0.10 on each breath and enough
+sensitivity to scale it. Blend toward direct tilt if necessary to keep
+fixed-auxiliary gain within 0.25–1.75 and the norm of the auxiliary weights
+at most 1.5. At steady input, a unit movement along the measured setup path
+still yields a unit change. Apply the difference from the original
+projection to the vibration-corrected estimate. This adds no clipping.
+Evaluate the latest difference and a trailing one-second mean that resets
+at a packet gap. Keep the original marked-rest level in one set of variants
+and apply the same correction to that mark in the other set. No cue or belt
+samples enter the estimates after setup.
+
+Use the earlier chronological trials and the first uncued break for the
+existing selection rule. Score signed correlation, phase locking, height
+at Vernier's turns, rise and fall gain, and error of one-second mean heights
+on the original samples in 24 reserved trials. Test the later uncued
+periods for accurate quiet levels and pace changes.
+
+| Readout | Vernier r | PLV | One-second RMSE | Peak / trough MAE | Rise / fall gain | Pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration comparator | 0.778 | 0.933 | 0.441 | 0.367 / 0.323 | 0.99 / 1.01 | 2/65 |
+| FastICA, 3 channels, trailing 1 s | 0.738 | 0.930 | 0.450 | 0.374 / 0.375 | 0.99 / 1.01 | 2/65 |
+| Changing variance, 2 channels, current sample | 0.740 | 0.931 | 0.393 | 0.338 / 0.328 | 0.94 / 0.98 | 2/65 |
+| Changing variance, 2 channels, trailing 1 s | 0.749 | 0.930 | 0.398 | 0.328 / 0.332 | 1.00 / 1.03 | 3/65 |
+
+Earlier data selected three-channel FastICA with the trailing correction.
+In the changing-variance family, earlier data kept the vibration comparator.
+The two changing-variance rows were picked retrospectively for height error
+and correlation, respectively. All 16 variants and the comparator passed
+zero of 12 low windows for both height and steadiness and zero of 24 trials
+for all of the joint turn tolerances. The changing-variance method with two
+channels and the current sample reduced later quiet-window median height
+error from 0.470 to 0.349 spans.
+
+In a simulated fixed linear mixture of breathing, sideways movement and
+radial disturbance, mean plateau error was 0.161 spans using direct tilt,
+0.0045 with FastICA and 0.0028 with changing variance. The test used held
+levels and movement beyond the setup range, from −0.40 to 1.46 spans, with
+separately commanded 0.06-span changes near both ends. Both projections
+preserved the small changes and stayed flat at every programmed plateau.
+The simulation supplied a consistent mixture for setup and tracking. The
+archived recordings measured Vernier and H10 without independent labels for
+posture, airflow or intended breath holds.

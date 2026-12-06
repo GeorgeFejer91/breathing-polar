@@ -420,6 +420,32 @@ tracking still has to infer those changes from its own measurements.
 
 [Reproduce the joint correction bounds](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#bound-the-correction-needed-to-match-vernier-heights) · [Plot the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
 
+### Can Polar separate breathing from other movement during setup?
+
+We fitted two ways to combine the H10's accelerometer axes. FastICA looks
+for movements with independent patterns. The second method looks for
+movements that become more or less variable in different parts of setup.
+Each uses the two normal setup breaths to identify the likely breathing
+component, then keeps its weights fixed. Vernier was used to score the
+outputs on 24 reserved trials.
+
+| Readout | r | Height error |
+| --- | ---: | ---: |
+| Vibration comparator | 0.778 | 0.441 |
+| FastICA, earlier selection | 0.738 | 0.450 |
+| Changing variance, lowest error | 0.740 | 0.393 |
+| Changing variance, highest r | 0.749 | 0.398 |
+
+Here r is signed correlation. Height error is one-second RMSE in setup spans. The best height result kept
+**94%** of Vernier's rise and **98%** of its fall. Across all 16 variants,
+none passed the joint height and steadiness test in any of the **12 low
+quiet windows**. In a simulation with fixed mixing between breathing and
+other movements, both methods held high and low levels for four seconds
+and reproduced **0.06-span** changes beyond the setup range. That same
+separation was weaker on the recordings.
+
+[Reproduce the source separation benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#separate-breathing-sources-during-polar-setup) · [Plot the vibration comparator against Vernier](../../?plot=control&readout=control_packet_coupling&pilot=1&condition=normal&repeat=5#waveform-comparison)
+
 ### Can Polar choose a useful timing weight during setup?
 
 The normal-midpoint waveform adds a correction based on recent movement to direct tilt. Once the tilt stops moving and its history settles, that correction falls to zero. This lets us change its strength while preserving the original positive response to a sustained tilt. For a retrospective check, we let Vernier choose the best strength separately for every trial. Between zero and full strength the mean best r was **0.760235** (3/24 at 0.90). Allowing any real strength, including a reversed correction, gave **0.782156** (6/24). Changing this one weight leaves much less flexibility than combining all 16 waveforms.
