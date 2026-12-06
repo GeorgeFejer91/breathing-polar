@@ -4875,6 +4875,29 @@ spontaneous breathing in an Equivital vest with its own thoracic belt.
 
 **Sources.** [Reproduce the acceleration history benchmark](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-whether-past-acceleration-improves-the-standing-breathing-waveform) · [Original Equivital recordings](https://doi.org/10.5281/zenodo.21964815)
 
+### Did both shoulders track belt movement during standing?
+
+**Plain language.** These recordings followed people standing with
+accelerometers on their shoulders and a belt around their chest.
+Learning the relationship early in each recording did little to recover
+the size of later breaths. The estimate moved about **2–3% as far as
+the belt** on a typical rise or fall.
+
+**Technical calculation.** Average both sensors' three axes over the
+preceding 120 ms at 10 Hz. From seconds 20–100, fit a regularized linear
+projection of the six axes and choose a time shift within two seconds
+of the start-time offset. Freeze this fit for the later comparisons.
+Across **57 later windows from 21 wearers**, median signed r was
+**0.061** with the correct session's belt and **0.019** with the same
+person's belt from their other session. Same-session phase locking was
+**0.157**. Peak and trough errors were **0.495 and 0.521** belt setup
+spans. Even refitting all six weights within each later window gave
+median r **0.193** with the correct belt. This archive used Delsys
+shoulder sensors and separately started SweetZpot belts. The recording
+and clock check applies to those instruments and that placement.
+
+**Sources.** [Original Headphones–Speakers recordings](https://doi.org/10.5281/zenodo.22040643) · [Reproduce the timing and waveform check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-standing-shoulder-acceleration-against-the-same-session-belt)
+
 ### Does breathing tilt stay calibrated after a posture change?
 
 **Plain language.** A torso sensor can keep time with breathing while its trace

@@ -3441,6 +3441,59 @@ measured Equivital belt during spontaneous breathing. They do not show
 controlled breath holds with Polar-driven feedback or an independent
 airflow measurement.
 
+### Check standing shoulder acceleration against the same-session belt
+
+Extract `HpSp.zip` from the [Headphones–Speakers 2.1.4 archive](https://doi.org/10.5281/zenodo.22040643).
+Use the deposited `accelerometer_data`, `breathing_data`, and `mocap_data`
+folders at the same path. The checker reads only the first 1,024 bytes from
+each needed Qualisys file for its start timestamp. Those files can also
+be supplied as header excerpts under `mocap_headers`.
+
+```powershell
+uv run analysis/benchmark_oslo_shoulder_timing.py <archive-root>
+```
+
+Check the source SHA-256 manifest for the acceleration, belt, and timing
+metadata. The full audit verified 70 acceleration exports, 91 belt
+recordings and the matching metadata. Require one nonempty belt file per
+condition with a timestamped match in the deposit's condition map. This
+leaves 50 eligible sessions before the overlap and opposite-session
+checks. CH1 and CH2 are the shoulder accelerometers. The SweetZpot chest
+belt is a separate instrument at 10 Hz. The archive documents one start
+time per recording and supplies no paired high-resolution timebase.
+
+At each 10 Hz tick, average the preceding 120 ms of each shoulder's XYZ
+with at least 80% of the expected samples per sensor. Do this on the
+deposited accelerometer clock. Fit both shoulders to the belt in seconds
+20–100 with a ridge penalty of 0.03 after centering and scaling the axes.
+Use the belt median and 10th–90th percentile width from the same
+calibration interval as the level scale. Start from the signed
+Qualisys-minus-belt time offset and compare shifts within two seconds of
+that offset in 0.2 s steps. Select the shift by the earlier correlation.
+Freeze the weights, gain and offset for seconds 120–240 and 260–380.
+Repeat the fit and timing selection with the same wearer's belt from the
+other condition as a control. In each later window compare the two fits
+on the longest common contiguous run of at least 60 seconds. Take medians
+within wearer and then across wearers.
+
+There were 57 later windows from 32 sessions and 21 wearers. The
+same-session score was higher in 36 windows. Two same-session fits
+selected a shift at the edge of the search.
+
+| Belt used in early fit and later score | Early r | Later r | Later PLV | Rise / fall gain | Peak / trough MAE | Later level RMSE |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Same session | 0.337 | 0.061 | 0.157 | 0.024 / 0.029 | 0.495 / 0.521 | 0.516 |
+| The same wearer's other session | 0.291 | 0.019 | 0.148 | −0.002 / 0.003 | 0.503 / 0.538 | 0.464 |
+
+No window reached signed r = 0.90. Refitting unrestricted linear
+weights directly on each later window, with the early clock shift held
+fixed, gave median r = 0.193 for the same-session belt and 0.199 for
+the other-session belt. No four-second belt window met the quiet
+criterion away from the calibration midpoint. The comparison diagnoses
+this archive and this six-axis readout together. Sensor placement and
+residual clock error remain possible contributors. Use simultaneous H10,
+Vernier and airflow on the original acquisition clock for the wearer-directed test.
+
 ### Screen strap placement with optical chest motion
 
 Run `uv run analysis/benchmark_optical_placement.py "Breath Hold.zip"`
