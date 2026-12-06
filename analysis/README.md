@@ -872,6 +872,70 @@ quantized XYZ samples throughout the packet. This establishes an
 ambiguity for those inputs. The example uses simulated accelerations
 and does not identify their source in the pilots. [Published comparison](../docs/polar-tracking/control/index.md#can-polar-separate-vibration-from-tilt-before-averaging)
 
+### Fit a local gravity sphere to completed packets
+
+Run `uv run analysis/benchmark_local_gravity_center.py` with the original pilot
+exports. For a gravity vector of known length `R`, readings of the form
+`x = gravity + b` lie on a sphere with center `b` while the additive acceleration
+is constant. Subtracting the average of the squared-length equations leaves
+`(x - mean(x)) · b = (‖x‖² - mean(‖x‖²)) / 2`. The usual sensor calibration
+assumes a fixed hardware offset across orientations. This experiment asks whether
+the same geometry can remove a local motion offset on the time scale of a
+breath. [STMicroelectronics sphere-fitting application note](https://www.st.com/resource/en/design_tip/dt0059-ellipsoid-or-sphere-fitting-for-sensor-calibration-stmicroelectronics.pdf)
+
+Use the fixed Polar-only radius and a history of 1, 3 or 7 completed 36-sample
+packets. Keep the final 12 samples of the latest packet apart. The fit's mean
+direction defines the local radial axis. Subtract `mean(x) − R × unit(mean(x))`
+as a radial nuisance estimate. Project the centered rows onto the perpendicular
+plane and regress the centered squared length after radial subtraction on
+those two effective dimensions. Add the square of 1, 4 or 12 mg to the diagonal
+of the covariance matrix. Limit the fitted perpendicular correction to 25 mg.
+This limits the correction while leaving the underlying amplitude scale open.
+
+Compare the radial-only fit with the radial-plus-perpendicular fit on the
+last 12 samples. Keep the latter only if its mean absolute radius error improves
+by more than 0 or 0.2 mg. At each completed packet, compare the means of its
+first and last 12 samples. Retain the previous correction when this change is
+below 2 mg. At or above 2 mg, use the new correction or zero if it fails the
+check. Restart the history and correction after a gap longer than 0.75 s.
+Subtract only the perpendicular part from the latest 120 ms mean, with a strength
+of 1, one half, one quarter or one eighth. Add the change in calibrated level to
+the published fixed-scale sideways half correction. The runtime has no access to
+Vernier or the paced cue after Polar setup.
+
+Select by signed Vernier correlation on the 20 chronological earlier trials.
+Select the full-strength and attenuation groups separately and report both on
+the same 24 reserved trials. Compute PLV with the existing leaderboard method
+and evaluate heights and signed gains at the measured Vernier turns. The 24
+trial scores weight both pilots and all six conditions equally.
+
+| Readout | Vernier r | PLV | Peak / trough MAE, spans | Rise / fall gain |
+| --- | ---: | ---: | ---: | ---: |
+| Published sideways half correction | 0.78503 | 0.932 | 0.353 / 0.307 | 0.989 / 1.000 |
+| Full correction, 7 packets, 12 mg ridge, 0.2 mg margin | 0.76463 | 0.923 | 0.343 / 0.357 | 1.020 / 1.025 |
+| One eighth, 7 packets, 12 mg ridge, zero margin | 0.78760 | 0.933 | 0.350 / 0.309 | 0.993 / 1.008 |
+
+The one-eighth correction reduced median low quiet-window movement from 0.351
+to 0.334 spans and increased median height error from 0.350 to 0.354 spans.
+None of the 72 variants passed any of the 12 later low windows with both errors
+at most 0.10 spans. The two selected versions recovered zero of 65 measured
+changes in uncued pace, compared with one uncorrected. The pilots used live
+Vernier feedback during paced tracking.
+
+The simulations use known 3.2° per span rotation, 1 mg rounding and delayed
+36-sample delivery. They include over-range four-second holds, 0.06-span level
+adjustments and varying breath periods. A constant added acceleration of
+`[18, 0, 4]` mg moved all 52 corrected packets closer to the known angle at full
+strength, although the worst fourth-second height error stayed at 0.331 spans.
+When the simulated acceleration varied within the fit window, 58 of 59
+corrected packets moved farther from the known angle and the worst fourth-second
+height error rose from 0.104 to 0.541 spans. The one-eighth variant moved 52 of 76
+corrected packets farther and raised the same late error to 0.158 spans. With
+clean rotating input, the full correction made zero changes. The one-eighth
+variant's worst fourth-second error was 0.004 spans, compared with 0.002 spans
+uncorrected. The magnitude check does not establish that the local acceleration
+is constant or that removing the fitted vector improves chest-angle tracking.
+
 ### Correct sideways tilt relative to the setup breathing path
 
 ```powershell

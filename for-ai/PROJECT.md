@@ -171,6 +171,12 @@ Preserve usable display headroom separately from the signal representation.
   0.874/0.860. No selected filter passed any of 12 low quiet windows.
   An earlier-selected offline shift raised the weighted trace to 0.805 on
   shortened windows. Retain the unfiltered comparator for the wearer block.
+  The [local gravity fit](../docs/polar-tracking/control/index.md#can-a-local-gravity-fit-separate-tilt-from-movement)
+  gave reserved r = 0.7876 at one-eighth strength, versus 0.7850 unchanged
+  and 0.7646 at full strength. All variants passed zero of 12 low windows.
+  A varying simulated acceleration made 58 of 59 full corrections worse despite
+  the packet magnitude check. Prefer independent motion measurements in the
+  matched posture and depth block.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

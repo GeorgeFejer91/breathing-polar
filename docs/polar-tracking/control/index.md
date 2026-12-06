@@ -2317,6 +2317,34 @@ the quiet windows provide separate checks from a wearer-directed hold.
 
 **Sources.** [Reproduce the individual-sample comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#estimate-gravity-before-averaging-the-packet-samples) · [Accelerometer tilt and motion](https://www.nxp.com/docs/en/application-note/AN3461.pdf) · [Replay the published Polar signal](../../?plot=control&readout=control_packet_coupling#waveform-comparison)
 
+### Can a local gravity fit separate tilt from movement?
+
+**Plain language.** We checked whether the three Polar accelerometer axes could
+reveal a sideways acceleration that only looked like a breath. A full-strength
+correction lowered agreement with Vernier from **0.7850 to 0.7646**. Applying an
+eighth of the estimated correction raised it slightly to **0.7876**, with less
+error at the peaks and more at the troughs. None of the tested versions kept
+any of the **12** low quiet windows both steady and close in height.
+
+**Technical calculation.** Fit a shared offset to the 100 Hz XYZ samples from
+1, 3 or 7 completed packets using the gravity magnitude from Polar-only setup.
+Read the final 120 ms of each packet only for validation. Compare fits with
+1, 4 and 12 mg regularization and require the fit to reduce the mean absolute
+magnitude error on those last samples by more than 0 or 0.2 mg. Subtract the
+sideways part of the offset from the latest packet mean and add the resulting
+tilt change to the sideways half correction at 10 Hz. Revise the offset only
+when packet motion reaches 2 mg. This holds the correction through steady
+inputs. Choose separate full-strength and attenuated settings on 20 earlier
+trials and score 24 reserved trials on the original clock before gain.
+
+The seven-packet full correction moved **52 of 52** modified packets closer to
+the known angle under a simulated constant shift. With varying local movement, it
+moved **58 of 59** farther from the known angle. The late hold error then rose
+from **0.104 to 0.541 setup spans**. A better fit to the measured magnitude was
+insufficient evidence that the estimate was closer to true tilt.
+
+**Sources.** [Benchmark, derivation and reproduction command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-a-local-gravity-sphere-to-completed-packets) · [Implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_local_gravity_center.py) · [STMicroelectronics sphere-fitting application note](https://www.st.com/resource/en/design_tip/dt0059-ellipsoid-or-sphere-fitting-for-sensor-calibration-stmicroelectronics.pdf)
+
 ### Can removing native packet spikes steady the Polar waveform?
 
 **Plain language.** A brief jolt can change both the angle Polar measures
