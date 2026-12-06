@@ -8056,6 +8056,75 @@ simulation measures response to known input. The wearer-directed
 validation still needs actual Polar-driven feedback with Vernier and
 airflow recorded concurrently.
 
+### Replay recorded strap tension through a Polar rotor
+
+The Go Direct belt measures the force pulling on its short strap. Test a
+separate arrangement where strap tension turns the H10 against a return
+spring. Run `uv run analysis/benchmark_tension_rotor.py` on the two native
+pilot exports. Use the actual 10 Hz Vernier force only as the known
+load applied to the virtual fixture and as the scoring reference. Across
+the 24 reserved waveforms, recorded forces ranged from **0.628 to
+14.405 N**. The median trial's 5th–95th percentile range was 6.014 N.
+The force replay is an engineering transfer test driven by its own
+reference. It gives no evidence about the agreement between two worn
+straps. [Go Direct force measurement](https://www.vernier.com/manuals/gdx-rb/)
+
+With torque arms of equal 15 mm radius, a spring of stiffness `k` N/mm
+turns the drum as a force `F` N changes. Model travel as
+`x = (F − 10 N) / k`. Compare stiffnesses of 0.4, 0.6 and 0.8 N/mm
+with ±20 mm of available drum travel. Mark force outside that mechanical
+range as unavailable. Interpolate the recorded force to a 100 Hz
+fixture drive, apply a 40 ms first-order settling model with unity
+steady-state gain, and model 0.10 mm of play. Project the angle to
+gravity, add 2 mg standard deviation of independent axis noise and
+quantize to whole mg. Set the Polar calibration from three known static
+loads at −4, 0 and +4 mm. Freeze the resulting piecewise linear
+conversion to newtons. Its slopes extend beyond the setup points.
+
+Release 36-sample packets with 20, 70, 160, 60 and 30 ms repeated
+simulated delivery delays. Run the existing 30 ms packet readout at
+50 Hz with three start phases, then score the original 10 Hz Vernier
+rows. At 0.6 N/mm, all 24 loads were in range and reached r ≥0.90 at
+each phase. Median r and phase locking were 0.970 and 0.9991 at 100 Hz
+and 0.984 and 0.9996 at 200 Hz. At 200 Hz the peak and trough MAE were
+0.209 and 0.143 N, and rise and fall gains were 0.938 and 0.933.
+With a 10 N neutral, the 0.4 N/mm spring fully covered only 9 of 24
+loads. The same spring centered at 8 N would span 0–16 N. That
+interval covers all 28,814 native force samples across the full
+tracking trials, which ranged from 0.39 to 15.25 N, with 0.75 N
+of headroom above the largest recorded value. The 0.6 N/mm spring
+retains more headroom for the separate 1–19 N bench test. The 0.8
+N/mm spring covered all 24 reserved trials and had larger height
+errors.
+
+Apply known four-second holds at 19 and 1 N. Reverse by 0.20 N
+at each level with no change to calibration. The 0.6 N/mm example
+uses setup masses equivalent to 7.6, 10.0 and 12.4 N. Across three
+packet start phases, the worst first-second and final-second errors
+at 0.03 mm play were 0.192 and 0.026 N. The final-second width stayed
+within 0.028 N. The high-to-lower and low-to-higher reversal gains were
+0.927 and 0.933. At 0.10 mm play they fell to 0.716 and 0.717.
+A two-degree support tilt biases the estimate by about 0.314 N.
+Applying it late in the original high and low holds and returning
+the support during the next steps produced −0.856 gain on the low
+reversal. Polar saw a change of angle and had no way to identify its
+source in this setup.
+
+Run the same fixed scale through synthetic cycle lengths of 10, 4,
+7.5 and 3.5 seconds at depths of 2, 5, 3 and 6 N. At 200 Hz the
+individual cycle correlations were 0.985, 0.937, 0.978 and 0.920,
+with depth gains from 0.983 to 0.991. The fastest cycle reached
+r = 0.874 at 100 Hz. The simulation imposes these loads externally.
+No expected cycle rate enters the Polar readout.
+
+Use the [known-load bench procedure](../experiment/polar-linkage-bench/README.md#bench-test-strap-tension-with-a-return-spring)
+to check those transfer errors against installed hardware. The scorer
+passed both signed 0.20 N reversals and all four holds in a generated
+Polar XDF. A separate generated low hold at the wrong level was rejected
+even though the signal stayed steady. Wearer validation still requires
+concurrent independent Vernier and airflow on the common acquisition
+clock.
+
 ### Audit paired radar and Vernier force recordings
 
 From the [version 2 file manifest](https://api.figshare.com/v2/articles/33286755/versions/2),

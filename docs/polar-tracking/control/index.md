@@ -2304,6 +2304,29 @@ open.
 
 **Sources.** [Assembly and plan commands](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#set-up-equal-chest-and-waist-input-at-21) · [Gauge and XDF checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-equal-weight-21-capstans-on-the-same-gauges)
 
+### Can a spring let Polar measure strap tension?
+
+**Plain language.** A strap can pull on a spring and turn the Polar H10
+as its tension changes. The H10 reads that angle. Known loads set the
+scale, and steady tension can stay at the same height. A virtual
+fixture tracked archived belt tension with median **r = 0.984** at
+200 Hz. Those same recorded forces drove the simulation. The result
+measures how the fixture transfers a known load. Agreement between
+separately worn straps still needs a recording.
+
+**Technical calculation.** Model a **0.6 N/mm** spring and a **15 mm**
+drum with a **10 N** neutral load. Set the scale from independent loads
+of **7.6, 10.0, and 12.4 N**. Replay 36-sample H10 packets and use
+the latest 30 ms of each packet. With the support fixed and 0.03 mm
+of modeled play, the output recovered about **93%** of both 0.20 N
+reversals near the low and high holds. At 0.10 mm of play it recovered
+about **72%**. When the mount tilted two degrees during a steady load,
+the final height error reached **0.360 N** and the next small increase
+appeared as a decrease. The bench test checks load, reversal, and
+support angle independently before any wearer test.
+
+**Sources.** [Vernier's strap tension measurement](https://www.vernier.com/manuals/gdx-rb/) · [Reproduce the spring comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#replay-recorded-strap-tension-through-a-polar-rotor) · [Bench setup and known-load check](https://github.com/GeorgeFejer91/breathing-polar/blob/main/experiment/polar-linkage-bench/README.md#bench-test-strap-tension-with-a-return-spring)
+
 ### Can archived radar independently verify Vernier holds?
 
 **Plain language.** A public archive pairs contactless chest-motion radar

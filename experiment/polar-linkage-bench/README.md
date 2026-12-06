@@ -1097,3 +1097,52 @@ small adjustments that arrive on time but fall below threshold by the end.
 For the run with steady cord preload, set `--target-mnm 0`. Keep recording
 the force so a change beyond the load tolerance can invalidate the pair.
 [Scoring and generated examples](../../analysis/README.md#score-matched-sideways-motion-and-the-full-hold)
+
+## Bench-test strap tension with a return spring
+
+Use the [40 mm travel drum](#print-the-40-mm-travel-drum) on its fixed
+horizontal shaft. The two opposing cord legs have the same 15 mm
+pitch radius. Apply known tensile loads to the drive leg and attach a
+return spring to the opposite leg so pulling the drive leg stretches
+the spring. Keep both legs tangent and measure their actual pitch
+radii under load. A simple force balance makes the angle follow
+tension when the shaft stays fixed. Use an independent angle gauge
+on the support and a displacement gauge on the moving leg.
+
+The model's 0.6 N/mm spring at a 10 N middle load covers the 1–19 N
+bench sequence within ±15 mm of neutral. Set the spring anchor with
+the middle load installed and the drum near its center marks.
+Before running the full load sequence, measure the installed spring's
+motion and verify that the board, cord attachments and axle remain
+rigid at the applied loads. Increase load on the stationary fixture
+in stages while checking wrap and bearing drag. In the model a
+two-degree support tilt alone changes the reading by 0.314 N.
+
+Mark low, middle, and high in the existing Polar rotor-axis setup at
+three independently applied loads. The modeled example uses 7.6,
+10.0 and 12.4 N. Use the actual force from the test masses or
+calibrated fixture gauge. Keep the Vernier separate from Polar's
+setup. Use one scale through the hold and reversal sequence.
+
+```powershell
+uv run analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --short-packet-comparison --rotor-axis-setup --feedback-mapping polar_packet_short --output-hz 50 --record-raw-osc --csv tension-polar.csv
+uv run analysis/check_polar_tension.py tension.xdf tension-polar.setup.json tension-loads.json --settle-s 0.5 --height-tolerance-n 0.10 --max-gap-s 0.10 --clock-tolerance-s 0.005
+```
+
+In the load file, `setup_loads_n` contains the three known setup
+loads. Each `plateaus` entry contains `start_s`, `end_s`, and
+`force_n` on the corrected LabRecorder clock. Set `check_reversal`
+on the step destinations. Use at least four seconds for each hold
+at 19, 18.8, 1, and 1.2 N. Then repeat at fixed load while applying
+a measured two-degree rotation to the support. Use the rotation to
+separate apparent force from real load change. Score the actual
+applied loads and timing, including the control windows.
+
+The scorer tests late height error, early-to-late drift, late movement,
+and data gaps. A marked reversal additionally needs a signed settled
+gain between 0.8 and 1.2 with both holds passing. Report nominal and
+measured spring slope, dead travel in both directions, and actual
+support motion before reusing the design. These are bench loads.
+The wearer configuration and its independent Vernier reference
+require their own instrumented recording.
+[Modeled loads and transfer results](../../analysis/README.md#replay-recorded-strap-tension-through-a-polar-rotor)
