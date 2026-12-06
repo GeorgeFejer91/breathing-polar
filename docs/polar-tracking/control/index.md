@@ -1916,6 +1916,31 @@ independent airflow and posture to see how repeatable they are.
 
 **Sources.** [Zero-check methods and comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-a-low-breathing-height-before-the-next-block) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
 
+### Does a full breath give a better height check?
+
+**Plain language.** Using a low, a high and a second low before a
+block gives the trace another way to recover its starting height.
+In the five reserved lower-chest recordings, the midpoint of a
+complete breath reduced typical height error from **0.356 to
+0.271 setup spans** and helped **4 of 5** wearers. The one-low
+check reached **0.277**. The stricter version waited for all three
+points to move by about the same amount. It shifted only **2 of
+19** lower-chest blocks and **0 of 24** original H10 trials.
+
+**Technical calculation.** Compare a complete Polar cycle with an
+earlier setup cycle. Match the midpoint using the high and the
+average of the two lows. For the stricter variant, require all
+three offsets to agree within **0.10 setup spans**. Freeze the
+offset throughout the next block. In a generated deeper breath
+with a fixed low point, the midpoint introduced **0.225 spans**
+of height error and the agreement check held the original height.
+When the three points all shifted together, the check could also
+accept a change in the wearer's breathing level. Record explicit
+low and high marks with independent airflow and posture before
+using this check during live feedback.
+
+**Sources.** [Whole-breath methods and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-whole-breath-before-resetting-height) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

@@ -28,7 +28,14 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.signal import find_peaks
 from threadpoolctl import threadpool_limits
 
-NAMES = ("current scale", "rest median", "one low", "two agreeing lows")
+NAMES = (
+    "current scale",
+    "rest median",
+    "one low",
+    "two agreeing lows",
+    "cycle midpoint",
+    "agreeing cycle landmarks",
+)
 ARRAY_MARK_S = 15
 ARRAY_TRACK_S = 25
 
@@ -37,10 +44,11 @@ class Marks(NamedTuple):
     median: float | None
     latest: float | None
     repeated: float | None
+    cycle: tuple[float, float, float] | None = None
 
 
 def capture_mark(clock, source, start, stop, tracking_start):
-    """Use only the completed capture. Troughs proxy actual marked exhalations."""
+    """Use only the completed capture to find proxy low and high breathing marks."""
     if stop > tracking_start:
         return None
     try:
@@ -50,11 +58,8 @@ def capture_mark(clock, source, start, stop, tracking_start):
     if not np.isfinite(values).all():
         return None
     # This smoothing is confined to the completed capture. Tracking is untouched.
-    minima, _ = find_peaks(
-        -gaussian_filter1d(values, 1),
-        prominence=0.08,
-        distance=2 * HZ,
-    )
+    smooth = gaussian_filter1d(values, 1)
+    minima, _ = find_peaks(-smooth, prominence=0.08, distance=2 * HZ)
     minima = minima[(minima >= 2) & (minima < len(values) - 2)]
     troughs = [float(np.median(values[i - 2 : i + 3])) for i in minima[-2:]]
     repeated = (
@@ -62,20 +67,42 @@ def capture_mark(clock, source, start, stop, tracking_start):
         if len(troughs) == 2 and abs(troughs[1] - troughs[0]) <= TOLERANCE
         else None
     )
-    return Marks(float(np.median(values)), troughs[-1] if troughs else None, repeated)
+    cycle = None
+    if len(troughs) == 2:
+        left, right = minima[-2:]
+        maxima, _ = find_peaks(smooth, prominence=0.08, distance=2 * HZ)
+        inside = maxima[(maxima > left + 4) & (maxima < right - 4)]
+        if len(inside) == 1:
+            peak = inside[0]
+            cycle = (
+                troughs[0],
+                float(np.median(values[peak - 2 : peak + 3])),
+                troughs[1],
+            )
+    return Marks(
+        float(np.median(values)), troughs[-1] if troughs else None, repeated, cycle
+    )
 
 
 def offsets(setup, mark):
     """Each available offset is fixed for the next block. Keep the setup on failure."""
     if setup is None or mark is None:
         return np.zeros(len(NAMES))
+    midpoint, guarded = 0.0, 0.0
+    if setup.cycle is not None and mark.cycle is not None:
+        before, peak, after = np.subtract(setup.cycle, mark.cycle)
+        midpoint = (before + 2 * peak + after) / 4
+        if max(before, peak, after) - min(before, peak, after) <= TOLERANCE:
+            guarded = midpoint
     return np.array(
         [
             0.0,
             *(
                 origin - current if origin is not None and current is not None else 0.0
-                for origin, current in zip(setup, mark, strict=True)
+                for origin, current in zip(setup[:3], mark[:3], strict=True)
             ),
+            midpoint,
+            guarded,
         ]
     )
 
@@ -169,7 +196,10 @@ def pilot_readouts(streams, timeline, parent, tracker, settings):
         if (m := capture_mark(clock, source, start, stop, begin)) is not None
     ]
     setup = Marks(
-        *(next((m[i] for m in setup_marks if m[i] is not None), None) for i in range(3))
+        *(
+            next((m[i] for m in setup_marks if m[i] is not None), None)
+            for i in range(len(Marks._fields))
+        )
     )
     bank = np.repeat(source[:, None], len(NAMES), axis=1)
     windows.extend(
@@ -243,6 +273,11 @@ def simulation():
         (
             "no sensor shift and the last low was 0.18 higher",
             breath + last_low_change,
+            0.0,
+        ),
+        (
+            "no sensor shift and larger breaths with the same low level",
+            0.20 + 1.75 * (breath - 0.20),
             0.0,
         ),
     ):

@@ -4025,6 +4025,51 @@ alternative prospectively. Retain the current scale for the
 first live wearer comparison.
 [Published zero-check comparison](../docs/polar-tracking/control/index.md#can-a-low-breathing-point-recover-the-traces-height)
 
+#### Compare a whole breath before resetting height
+
+The same [height check](#check-a-low-breathing-height-before-the-next-block)
+also tests two variants using the last two qualifying lows and the
+single intervening high from one complete Polar cycle. Find highs
+with the same smoothing, prominence and minimum separation as lows.
+Use nonoverlapping five-sample medians at all three landmarks.
+Compare the capture with the first eligible earlier cycle in the
+pilot or the final qualifying cycle in the array setup. The first
+variant matches their midpoints, weighting the high and the average
+of the two lows equally. The second applies that same offset only
+if the three proposed height corrections differ from one another
+by at most 0.10 setup spans. When the check cannot apply, retain the
+original scale for the block. The correction stays fixed and can
+translate levels above and below the original setup range.
+
+| Polar height check | Lower chest RMSE | Lower chest peak / trough MAE | Lower chest wearers improved | Lower chest blocks shifted | Original H10 RMSE | Original H10 trials shifted |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Current scale | 0.356 | 0.263 / 0.306 | — | 0/19 | 1.293 | 0/24 |
+| Rest median | 0.361 | 0.229 / 0.312 | 2/5 | 19/19 | 0.632 | 24/24 |
+| One low | 0.277 | 0.201 / 0.225 | 3/5 | 19/19 | 0.923 | 24/24 |
+| Whole-cycle midpoint | 0.271 | 0.187 / 0.217 | 4/5 | 15/19 | 1.093 | 8/24 |
+| Agreeing cycle landmarks | 0.323 | 0.248 / 0.271 | 1/5 | 2/19 | 1.293 | 0/24 |
+
+These are paired comparisons on the same recorded ticks. All five
+variants retain the same within-block correlation. Neither whole
+cycle variant passed any of the 12 later quiet H10 checks for both
+height and steadiness. When the four excluded array wearers were
+included, the whole-cycle midpoint improved 6 of 9 individual RMSEs.
+The group median stayed at 0.536 setup spans.
+
+Both whole-cycle checks recovered the held heights after a generated
+0.25-span mount shift with unchanged breathing. When the simulated
+wearer inhaled deeper during the check and exhaled to the same low,
+with no mount shift, the unguarded midpoint introduced 0.225 spans
+of height error. The agreement check kept the original height.
+Raising all three calibration landmarks by the same amount still
+passed agreement and produced 0.18 spans of subsequent error in a
+separate generated case. All offsets preserved the 0.12-span
+adjustment and the four-second hold widths. Retain the current
+live scale. When recording the deliberate low checks, also record
+the intervening high and the next low so that both options can be
+compared against independent airflow, posture and Vernier.
+[Published whole-breath comparison](../docs/polar-tracking/control/index.md#does-a-full-breath-give-a-better-height-check)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,
