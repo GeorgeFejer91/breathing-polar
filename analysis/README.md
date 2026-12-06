@@ -10742,6 +10742,78 @@ the same sensor readings and a true deliberate height change, the
 correction removed 0.646 spans of that intended change. Keep measuring
 actual posture and airflow alongside Vernier in the wearer comparison.
 
+### Measure a Polar rotation angle around a fixed breathing axis
+
+```powershell
+uv run analysis/benchmark_polar_rotation_angle.py
+```
+
+Use the two original Polar and Vernier pilot recordings on the
+reconstructed 10 Hz clock. From each completed Polar packet use the
+existing 120 ms trailing XYZ mean. Expire it after 0.75 s, apply the
+same directional correction and smoothing as the live tilt tracker,
+and normalize the acceleration vector. Use the existing signed
+breathing tangent and mean-gravity basis to define a plane containing
+candidate rotation axes. At zero inclination the rotation axis is
+perpendicular to both the breathing tangent and setup gravity.
+
+Fit the rotation axis on the two 10-second normal setup breaths or
+the previous 30-second range capture. Search in 1° steps within ±20°,
+±45°, or ±60° and minimize the variance of gravity projected along
+the candidate axis. This describes a circular path on the gravity
+sphere. The fixed zero-inclination comparator skips the fit. Project
+setup gravity perpendicular to the chosen axis to get the radial
+direction. Read `atan2(gravity · breathing_tangent, gravity · radial)`
+and unwrap the angle using contiguous valid frames only. Changes in
+the projection's length leave the angle unchanged when its direction
+stays fixed.
+
+Match each angle's 5th-to-95th percentile width to the original tilt
+projection on the normal setup breaths. Add only the difference
+between these two height estimates, after subtracting their median
+difference at the preceding completed Polar rest mark. Compare each
+angle on the vibration-corrected readout and its sideways half
+correction. Keep all original time and vibration terms. The setup and
+tracking calculations use no Vernier measurements. Use the earlier
+20 trials for selection and 24 reserved trials for scoring, with
+equal weight per pilot. Vernier determines waveform and turn scores,
+the 12 low quiet windows, and 65 uncued pace-change opportunities.
+
+| Readout | Signed r | PLV | Rise / fall gain | Level RMSE | Steady and accurate quiet windows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Existing sideways half correction | 0.78503 | 0.9320 | 0.989 / 1.000 | 0.3810 | 0 / 12 |
+| Half correction plus normal fit, ±60° (selected earlier) | 0.77417 | 0.9327 | 1.047 / 1.058 | 0.3972 | 0 / 12 |
+| Half correction plus range fit, ±45° (highest reserved r) | 0.78543 | 0.9310 | 0.978 / 0.985 | 0.3858 | 0 / 12 |
+
+All three readouts recovered one of 65 uncued pace changes. The
+range-fit readout with the highest reserved r increased peak and
+trough errors from 0.353 / 0.307 to 0.354 / 0.314 setup spans.
+Allowing a freely fitted linear combination of all seven angular
+differences and the sideways half correction for each reserved
+Vernier trial reached mean r = 0.869 in hindsight. The existing
+half correction remains the better comparison for height.
+
+Every nonzero inclination limit was reached during both pilots'
+fits. In both pilots, fitting each half of the 30-second range
+capture produced opposite inclination signs. For zero inclination,
+normal-breath angular spans were 0.841° and 0.522°. A clean arc of
+that span departs from its chord by only 0.027 and 0.010 mg on a
+unit-gravity scale. The RMS difference in the radial component
+between the two setup breaths was 0.799 and 0.074 mg. Those
+differences include real posture or breathing changes and sensor
+variation. They are over seven times the corresponding ideal
+curvature, so estimating the shaft from the setup alone has little
+support in these recordings.
+
+With a known axis in simulation, changing the axial gravity angle
+by 24° while holding the same rotation angle caused a 3.52° apparent
+height shift in the chord-based tilt. The angular readout showed
+zero hold drift, returned to the same high and low levels, and
+preserved 2° deliberate changes at both extremes. This simulation
+isolates the geometry. A rigid fixture with a measured shaft can
+test that model directly. Human hold and depth control still require
+same-clock Polar, Vernier and airflow recording.
+
 ### Test a Polar rotor driven by measured chest depth
 
 The [AGH depth and respiratory-belt archive](https://doi.org/10.58032/AGH/EGVPXQ)

@@ -5023,6 +5023,30 @@ offsets at turns.
 
 **Sources.** [Reproduce the first-turn and held-level comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#estimate-a-correction-at-the-first-confirmed-polar-turn)
 
+### Can a fitted rotation axis preserve Polar breath height?
+
+**Plain language.** The three Polar acceleration axes show how the
+strap is tilted. We tried measuring how far the strap rotated around
+an axis found during setup. In simulation, a known axis preserved
+steady high and low holds and let a 2° adjustment through at either
+height. On the recorded pilots, the fitted axis varied with the
+setup segment and the results stayed near the existing readout.
+
+**Technical calculation.** At 10 Hz, convert the latest Polar XYZ
+packet mean to a gravity direction. Fit the rotation axis on either
+two 10-second normal breaths or the earlier 30-second range capture,
+then measure angle around that axis. Use the setup breaths and
+completed Polar rest marks to keep the original gain and zero
+conventions. On 24 reserved trials, the earlier-selected angular
+readout gave signed r **0.77417** against Vernier. The highest
+reserved angular result was **0.78543** versus **0.78503** for the
+existing sideways half correction. Its level error increased from
+**0.3810 to 0.3858** setup spans. Both passed **0 of 12** quiet
+windows and recovered **1 of 65** uncued pace changes. The deployed
+readout remains the sideways half correction.
+
+**Sources.** [Reproduce the rotation-axis comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#measure-a-polar-rotation-angle-around-a-fixed-breathing-axis) · [Benchmark code](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_rotation_angle.py)
+
 ### Can changing gain after a lean recover breath height?
 
 An increasing curve can make some height changes larger and others

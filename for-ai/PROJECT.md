@@ -568,6 +568,14 @@ Preserve usable display headroom separately from the signal representation.
   auxiliary features and update schedules reached at most 0.847,
   even though arbitrary offsets at turns allowed 0.906. The measured
   Polar cues need stronger agreement or independent measurement.
+- [x] [Fit a fixed Polar rotation axis from setup](../analysis/README.md#measure-a-polar-rotation-angle-around-a-fixed-breathing-axis).
+  The earlier selection scored Vernier r = 0.77417 and the best
+  reserved angular setting scored 0.78543 versus 0.78503 for the
+  existing candidate, with larger level error and 0/12 quiet passes.
+  Every axis fit reached its allowed limit and the two range halves
+  gave opposite signs. The known-axis simulation preserved held
+  angles and small adjustments. Keep the existing comparison and
+  use a measured shaft to test the geometric model on the fixture.
 - [x] [Verify incremental sideways correction on the original clock](../analysis/README.md#check-the-single-tick-sideways-correction-against-the-replay).
   The shared rest fit and step rule matched all 33,020 finite batch
   outputs across both pilots. Gaps clear step evidence.
