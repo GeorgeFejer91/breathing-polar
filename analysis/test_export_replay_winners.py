@@ -9,6 +9,7 @@ from export_control_replay import (
     COUPLING_COLUMN,
     PACKET_MEAN_COLUMNS,
     POSTURE_COLUMNS,
+    RECALIBRATION_COLUMNS,
 )
 from export_replay_winners import trial_rows, winner_catalog
 
@@ -24,7 +25,7 @@ class WinnerReplayTest(unittest.TestCase):
         previous = read("winners-harmonic")
         scores = read("control-scores")
         normal_setup = [COLUMNS.index(name) for name in ("control_stage_normal_center", "control_hold_stable")]
-        rest_anchored = [COLUMNS.index(name) for name in (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS)]
+        rest_anchored = [COLUMNS.index(name) for name in (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS, *RECALIBRATION_COLUMNS)]
         coupling_unavailable = {(t["pilot"], t["condition"], t["repeat"])
                                 for t in read("rest-gain")["trials"] if t["recent_rest"] is None}
         setup_trials = []

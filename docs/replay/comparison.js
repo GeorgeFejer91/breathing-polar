@@ -1,5 +1,5 @@
 import {CONDITIONS, DURATION, MAX_FRAME_AGE_MS, atOrBefore} from './data.js?v=trial-gain';
-import {createQuietReplay} from './quiet-windows.js?v=posture-v2';
+import {createQuietReplay} from './quiet-windows.js?v=polar-setup-v1';
 
 // The released v1 download also contains exploratory methods and detector diagnostics.
 const COLUMNS = [
@@ -76,11 +76,16 @@ export const CONTROL_CHANNELS = [
     color: '#15624c', shape: 'M1 1H11V11H1Z M3 3V9H9V3Z'},
   {id: 'control_posture_full', label: 'Posture correction · full', method: 'control-posture-full',
     color: '#9b4635', shape: 'M6 0L12 6L6 12L0 6Z M6 3L3 6L6 9L9 6Z'},
+  {id: 'control_setup_median_span', label: 'Multiple Polar setups · median gain', method: 'control-setup-median-span',
+    color: '#a44128', shape: WINNER_STYLES[5][1]},
+  {id: 'control_setup_consensus_direction', label: 'Multiple Polar setups · shared direction', method: 'control-setup-consensus-direction',
+    color: '#15624c', shape: WINNER_STYLES[1][1]},
 ];
 const CONTROL_FORMAT = 'respyra-control-traces-v2';
-const CONTROL_VERSION = 'posture-v2';
+const CONTROL_VERSION = 'polar-setup-v1';
 const PACKET_MEANS = ['control_packet_mean_30ms', 'control_packet_mean_60ms', 'control_packet_mean_120ms'];
 const POSTURE_CORRECTIONS = ['control_posture_half', 'control_posture_full'];
+const SETUP_CORRECTIONS = ['control_setup_median_span', 'control_setup_consensus_direction'];
 const CONTROL_SCORES = ['r', 'plv', 'depth_ratio_at_vernier_turns', 'return_ratio_at_vernier_turns', 'level_rmse'];
 const TURN_HEIGHT_ERRORS = ['upper_mae_at_vernier_peak', 'lower_mae_at_vernier_trough'];
 const REST_GAIN_PARENT = 'control_stage_normal_center';
@@ -824,6 +829,9 @@ export function createComparison(onChange) {
       }
       else if (series.some(trace => POSTURE_CORRECTIONS.includes(trace.id) && trace.points.every(([, value]) => value === null))) {
         status = 'Posture corrections need completed Polar setup and a marked rest. The average requires a trace from both pilots.';
+      }
+      else if (series.some(trace => SETUP_CORRECTIONS.includes(trace.id) && trace.points.every(([, value]) => value === null))) {
+        status = 'These recalibration traces need a completed Polar setup and a marked rest. The average requires a trace from both pilots.';
       }
       else if (series.some(trace => trace.id === 'control_packet_coupling' && trace.points.every(([, value]) => value === null))) {
         status = 'Vibration-corrected tilt starts after the recorded gain setup. The average requires a trace from both pilots.';

@@ -21,6 +21,7 @@ from export_control_replay import (
     MOTION_COLUMNS,
     PACKET_MEAN_COLUMNS,
     POSTURE_COLUMNS,
+    RECALIBRATION_COLUMNS,
     TRIAL_METRICS,
     control_values,
     hold_stable_readout,
@@ -372,7 +373,7 @@ class ControlReplayTest(unittest.TestCase):
         self.assertEqual(changes["thresholds"], {"small": .05, "large": .20})
         self.assertEqual(changes["opportunities"], {"small": 55, "large": 93})
         self.assertEqual(list(changes["methods"]), list(COLUMNS))
-        rest_anchored = (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS)
+        rest_anchored = (COUPLING_COLUMN, *PACKET_MEAN_COLUMNS, *POSTURE_COLUMNS, *RECALIBRATION_COLUMNS)
         self.assertTrue(all(results[size]["covered"] == count for method, results in changes["methods"].items()
                             if method not in rest_anchored for size, count in changes["opportunities"].items()))
         for name in rest_anchored:

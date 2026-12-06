@@ -9846,3 +9846,79 @@ and inductive belt data on the same clock, with accelerometer-only setup.
 It shows why breath-depth agreement should be reported alongside signed
 correlation in the Polar–Vernier test. The acquisition used a RespiBAN
 and provides ordinary activity segments and no wearer-directed hold labels.
+
+### Repeat Polar setup at marked rests
+
+```powershell
+uv run analysis/benchmark_polar_pose_recalibration.py
+uv run analysis/export_control_replay.py
+```
+
+Test whether the ability to transfer setup near a new rest in PPG-DaLiA
+also holds for the H10 pilots. Use the existing vibration-corrected level
+and Polar-only gain. Before the first reserved trial, save earlier normal
+and normal-without-feedback setups starting at the original gain setup.
+Five qualify in each pilot. Use only profiles completed by the end of the
+next marked rest. At 10 Hz, normalize XYZ after 0.12 s exponential smoothing
+of fresh packet readings. Use the normalized median of the completed
+10 s rest as the setup orientation. Fit the signed breathing direction
+from the shared sine and cosine motion across the first two 10 s nominally
+paced breaths. Average the two breaths' 10th and 90th percentiles and take
+their difference. Require a projected unit-vector span of at least 0.0015
+and a vibration-corrected span of at least 0.075 setup spans.
+
+Pick the latest profile or the profile closest to the marked rest by cosine
+similarity. For gain-only variants, multiply the displacement from the fixed
+rest level by the first setup's vibration-corrected span divided by the
+selected span or the median of all completed spans. For direction variants,
+rotate each saved axis into the current rest plane by the shortest rotation.
+Divide by that profile's tilt span and add the change from the original
+projection, subtracting its rest median and multiplying by the first setup's
+vibration-corrected span. Test the latest axis and gain at full and half
+strength, the nearest axis and gain, and rotation of the original direction.
+For the shared direction, choose the rotated unit axis with the smallest
+sum of Euclidean distances to the others, preserving the original tilt
+span. Test both full and half corrections with this direction. As a
+sensitivity test, select the representative after multiplying each axis
+by its own vibration-to-tilt span ratio. The applied gain and projection
+stay fixed until the next marked rest. There is no timing cue during
+tracking. Vernier enters only when scoring.
+
+| Polar readout | Signed Vernier r | Phase locking | Rise / fall gain | Peak / trough MAE | Later quiet MAE | Pace recovered |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vibration comparator | 0.7777 | 0.9328 | 0.991 / 1.006 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Latest span | 0.7777 | 0.9328 | 0.651 / 0.661 | 0.266 / 0.287 | 0.381 | 3/65 |
+| Nearest span | 0.7777 | 0.9328 | 0.760 / 0.774 | 0.270 / 0.306 | 0.392 | 2/65 |
+| Median span | 0.7777 | 0.9328 | 0.805 / 0.817 | 0.272 / 0.306 | 0.392 | 2/65 |
+| Rotate original projection | 0.7775 | 0.9327 | 0.992 / 1.007 | 0.367 / 0.323 | 0.470 | 2/65 |
+| Latest projection | 0.5486 | 0.8988 | 0.487 / 0.475 | 0.401 / 0.572 | 0.657 | 0/65 |
+| Nearest projection | 0.6946 | 0.9292 | 0.694 / 0.688 | 0.276 / 0.384 | 0.523 | 2/65 |
+| Half latest projection | 0.7423 | 0.9269 | 0.733 / 0.734 | 0.331 / 0.425 | 0.641 | 0/65 |
+| Shared direction | 0.7535 | 0.9314 | 1.067 / 1.078 | 0.363 / 0.373 | 0.296 | 2/65 |
+| Half shared direction | 0.7696 | 0.9322 | 1.028 / 1.041 | 0.361 / 0.331 | 0.385 | 2/65 |
+| Shared vibration-to-tilt projection | 0.7588 | 0.9328 | 0.840 / 0.850 | 0.310 / 0.318 | 0.515 | 2/65 |
+
+Report the equally weighted pilot means across 24 reserved trials. Height
+errors are in setup spans. No readout was within 0.10 spans of Vernier while
+also staying within a 0.10-span width on any of the 12 later quiet windows.
+The browser leaderboard also includes six earlier quiet windows and reports
+0.474, 0.482 and 0.430 median quiet height error for the original, median gain
+and shared direction, respectively, with zero combined passes for all three.
+Direction agreement in later uncued blocks changed from 19 to 20 of 51 small
+changes and from 63 to 64 of 80 large changes with the shared direction.
+The half shared correction is an exploratory comparison.
+
+Across reserved trials, choosing by rest orientation instead of time reduced
+the typical angle mismatch from 1.19° to 0.64° in Pilot 1 and from 0.94° to
+0.46° in Pilot 2. In Pilot 1's last setup, the two measured spans were
+0.20 and 1.99 times their values at the first setup. Rest orientation
+alone could not resolve the difference in measured depth.
+
+The simulation imposes four four-second levels at 1.40, −0.80, 1.52 and −0.92
+on unit gravity vectors. The shortest rotation with horizontal rotation
+vector components 22° and −15° preserves all levels after the axis is rotated
+with it. Rotating the sensor and breathing axis 50° around gravity leaves
+neutral XYZ unchanged. The fixed projection recovers only 64% of each
+level. Providing the true remounted axis recovers the full level without
+drift during any hold. The simulation demonstrates the projection geometry.
+Actual body movement and strap remounting can change the input measurement.

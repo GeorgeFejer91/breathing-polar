@@ -4821,6 +4821,19 @@ In independent PPG-DaLiA recordings, trunk acceleration and an inductive belt sh
 
 **Sources.** [Reproduce the H10 and independent chest-belt comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-motion-weighted-height-estimate) · [PPG-DaLiA archive](https://doi.org/10.24432/C53890) · [Constant-velocity respiratory estimator](https://doi.org/10.3390/rs8090773)
 
+### Do repeated Polar setups preserve breath depth?
+
+**Plain language.** Two repeat setups can have very different breathing swings even when the person follows the same pacing cue. In one pilot, the last setup's tilt swing was about one fifth of the first even as its vibration-corrected swing nearly doubled. We tried changing the gain and changing the direction of tilt the tracker listens to. Both versions use earlier Polar measurements and keep their settings fixed through each breath or hold.
+
+**Technical calculation.** At 10 Hz, rotate each earlier setup axis by the shortest rotation between its 10 s rest orientation and the current marked rest. Compare the newest and closest setup, and the saved direction with the smallest summed distance to the other rotated directions. For the gain comparison, divide the first setup's 10th-to-90th percentile span by the median span from the completed setups. All setup breaths precede the 24 reserved trials. The cue supplies phase during the two 10 s setup breaths. Vernier supplies the scores.
+
+- Median gain reduced peak and trough error from **0.367 / 0.323 to 0.272 / 0.306 setup spans**. It reproduced **81% / 82%** of the belt's rises and falls. The original trace reproduced **99% / 101%**. Signed correlation and phase locking remained **0.778** and **0.933**.
+- The shared direction reproduced **107% / 108%** of the belt's rises and falls. Signed correlation fell to **0.754** and phase locking was **0.931**. In the 12 later quiet windows, median height error fell from **0.470 to 0.296 setup spans**. Across all 18 quiet windows shown in the replay, error fell from **0.474 to 0.430 setup spans**. Neither method passed any quiet window for both height and steadiness. Each recovered **2 of 65** eligible changes in uncued pace.
+
+In the simulation, a fixed axis retained about **64%** of the imposed level after a 50° sensor rotation about gravity. The resting XYZ direction stayed the same. Supplying the true rotated axis recovered all four imposed levels, including high and low four-second holds and 0.12-span adjustments. The simulation tests the geometry with known input. The two pilot wearers saw Vernier feedback, so their recordings cannot show how a wearer responds while watching either Polar trace.
+
+**Sources.** [Plot both recalibrations with Vernier](../../?plot=control&readout=control_packet_coupling&readout=control_setup_median_span&readout=control_setup_consensus_direction&pilot=1&condition=normal&repeat=5#waveform-comparison) · [Full comparison and setup rules](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#repeat-polar-setup-at-marked-rests) · [Independent accelerometer placement and posture study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7363979/)
+
 ### Known-input holds and independent recordings
 
 In a simulated H10 recording, five progressively higher held angles
