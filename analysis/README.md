@@ -1236,6 +1236,72 @@ removed equal-and-opposite weighted disturbances and maintained the held level.
 Shared disturbances survived with late hold error of 0.108 spans and r of
 0.919 during varying pace. These comparisons leave wearer control unvalidated.
 
+### Mix the measured Polar changes without inventing steps
+
+Run `uv run analysis/benchmark_polar_change_mix.py`. Use the 26 released
+fixed-scale readouts at the same 10 Hz ticks, starting at each trial’s first
+jointly available tick. Use the same two additional research tracks as in the
+fixed mixture only for the expanded hindsight envelope. Let `L(t)` and `H(t)`
+be the available lower and upper levels and `d_min(t)` and `d_max(t)` the most
+negative and positive input changes since the last tick. Keep every output in
+the intersection of `[L(t), H(t)]` and
+`[output(t-1) + d_min(t), output(t-1) + d_max(t)]`. This intersection exists
+when the previous output was in its level interval. If every input is constant,
+the change interval contains zero alone. If every input moves in the same
+direction, the output cannot move in the opposite direction. These properties
+apply to the readout inputs, whose estimates can still share an artefact.
+
+Propose the median input step and compare untrimmed or 10th–90th percentile
+level intervals. In a separate family keep the sideways half correction as
+the primary signal and limit its proposed step by the 10th–90th or 25th–75th
+percentiles of all steps. After advancing by the proposed step, optionally
+pull the estimate toward the current median or primary level. The pulling
+fraction is `1 - exp(-median(abs(input_steps)) / travel_constant)`. Compare no
+pull or constants of 0.05, 0.15 and 0.40 spans for the median family and no
+pull or 0.15 and 0.40 spans for the primary family. Apply the level and change
+limits last. Restart at the median or primary level after unavailable input.
+There is no time-dependent decay or absolute output cap.
+
+Choose the strongest setting in each family using signed r on 28 trials before
+the first reserved repetition, weighting the pilots equally. Score the same
+24 reserved trials before gain, with both pilots and all six conditions equally
+weighted. Count complete trough–peak–trough matches within one second using
+independent turns on each trace.
+
+| Readout | Vernier r | PLV | Peak / trough MAE, spans | Rise / fall gain | Matched of 85 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Published sideways half correction | 0.7850 | 0.932 | 0.353 / 0.307 | 0.989 / 1.000 | 12 |
+| Current median | 0.7164 | 0.915 | 0.375 / 0.594 | 0.602 / 0.603 | 18 |
+| Median steps, 0.15-span travel, full level interval | 0.7257 | 0.920 | 0.394 / 0.576 | 0.644 / 0.651 | 13 |
+| Primary steps, 0.15-span travel, 10th–90th step limit | 0.7850 | 0.933 | 0.353 / 0.307 | 0.989 / 1.000 | 13 |
+| Hindsight best shape, 28 levels per tick | 0.9995 | 1.000 | 0.459 / 0.910 | 0.480 / 0.480 | 52 |
+| Hindsight closest height, 28 levels per tick | 0.9088 | 0.972 | 0.084 / 0.142 | 0.968 / 0.954 | 53 |
+
+For the shape bound, use `band_fit` on the observed minimum and maximum at
+each tick, with no restriction on the next step. It verifies the projection
+onto the cone of positively scaled and shifted in-band trajectories. The shape
+result is 0.9994 with only the 26 released levels. For the height bound, clamp
+Vernier directly to the observed interval at each tick and score that witness
+on the original scale. Its median trial MAE is 0.107 spans. This minimizes
+pointwise height error with the measured belt available at every tick. Both
+witnesses use freely changing weights from hindsight. Their results do not
+measure a causal tracker or voluntary control.
+
+For the 12 four-second quiet slices, start the adaptive state on the first
+sample because earlier state is outside the released slice. No causal version
+met both 0.10-span limits for height MAE and 5th–95th range. The 28-readout
+envelope permits a height MAE of 0.10 or better in nine windows. In six windows
+it can stay within a stricter pointwise 0.10-span belt tolerance and still have
+a 5th–95th range of 0.10 spans or less. Those choices use Vernier throughout
+each window. The actual pilots used Vernier feedback.
+
+In a generated variable-pace box waveform, both selected causal rules held
+exact stationary inputs and reproduced both 0.06-span adjustments intact. One
+distorted input gave the median-step version late movement of zero and
+adjustment gains of 1.00 and 0.85. When three of five readouts shared the same
+distortion, the selected rules could reverse an adjustment. A Polar-only way
+to identify when several readouts share the same error remains to be verified.
+
 ### Use recent sideways tilt to correct a delayed shift
 
 Run the same `uv run analysis/benchmark_off_path_control.py` command.

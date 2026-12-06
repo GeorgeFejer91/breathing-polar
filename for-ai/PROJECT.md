@@ -200,6 +200,12 @@ Preserve usable display headroom separately from the signal representation.
   median total absolute weight above 157,000. A bounded signed fit transferred
   from the other wearer reduced peak/trough error from 0.353/0.307 to
   0.330/0.293 at r = 0.785, but passed none of 12 quiet windows.
+  The [change mixture comparison](../docs/polar-tracking/control/index.md#can-changing-the-polar-blend-at-each-tick-recover-depth-and-timing)
+  held r = 0.785 and near-unit gains when bounding baseline steps with the
+  other readouts, with no quiet passes. Choosing the closest level to Vernier
+  in the 28-track interval at every tick in hindsight reached r = 0.909 and
+  gains of 0.968/0.954. The nearly perfect 0.9995 shape-only witness had 0.480
+  gains. Test whether independent motion evidence can select useful levels.
 - [x] Run a [first direct-tilt screen](../analysis/README.md#voluntary-control-benchmark)
   on the raw pilot acceleration. The settings verified in simulation
   preserve over-range movement and stable holds. On the reserved human trials

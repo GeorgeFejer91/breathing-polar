@@ -2636,6 +2636,34 @@ with `uv run analysis/benchmark_polar_waveform_mix.py`.
 
 **Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_waveform_mix.py) · [Earlier 16-readout transfer comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_feedback_mix.py)
 
+### Can changing the Polar blend at each tick recover depth and timing?
+
+**Plain language.** We tested a rule that uses the other Polar readouts to temper
+unusually large steps in the sideways half correction. On the reserved trials it
+kept correlation at **0.785**, retained rise and fall gains of **0.989 and 1.000**,
+and increased complete breath matches within one second from **12 to 13 of 85**.
+It passed **0 of 12** low quiet windows. Giving all the readouts equal say in
+each step made the breaths smaller and lowered correlation to **0.726**.
+
+**Technical calculation.** At 10 Hz, bound the next displayed height by the current
+Polar levels and by the smallest and largest changes since the prior
+tick. Propose the median change or the baseline change limited by quantiles
+across the 26 released fixed-scale readouts. Pull the estimate toward the median
+or baseline level in proportion to measured travel, with no pull when all
+inputs are stationary. Select settings on 28 earlier trials and score the same
+24 reserved trials on the original Vernier clock before gain. The selected
+baseline version used a 0.15-span travel constant and 10th–90th percentile
+change limits. Quiet-window replay initializes the blend at each slice start.
+
+In hindsight, choosing the available height closest to Vernier at every tick
+across 28 readouts reached **0.909**, with rise and fall gains of **0.968 and
+0.954**. Choosing by waveform shape alone reached **0.9995** and reproduced
+about **48%** of the rise and fall. Both calculations use Vernier at every tick.
+They show what the available levels can represent when the correct choice is
+known. Reproduce with `uv run analysis/benchmark_polar_change_mix.py`.
+
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_change_mix.py) · [Fixed-weight comparison](#can-combining-polar-waveforms-close-the-vernier-gap)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before
