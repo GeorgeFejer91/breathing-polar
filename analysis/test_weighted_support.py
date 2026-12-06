@@ -9,6 +9,7 @@ from benchmark_weighted_support import (
     combined_stress,
     loaded_reversals,
     pivot_angle,
+    pivot_angle_with_starting_torque,
 )
 
 
@@ -64,6 +65,32 @@ class WeightedSupportTest(unittest.TestCase):
         self.assertEqual(result["0.05"]["settled_steps"], 6)
         self.assertEqual(result["0.1"]["settled_steps"], 0)
         self.assertEqual(result["0.1"]["false_settled_steps"], 0)
+
+    def test_bearing_sticks_below_its_starting_torque_and_releases_above_it(self):
+        chassis = np.zeros(400)
+        load = np.zeros_like(chassis)
+        load[50:] = 0.00004
+        load[200:] = 0.00015
+        positive = pivot_angle_with_starting_torque(
+            chassis, 1.0, starting_torque_mnm=0.05, applied_torque=load
+        )
+        negative = pivot_angle_with_starting_torque(
+            chassis, 1.0, starting_torque_mnm=0.05, applied_torque=-load
+        )
+        np.testing.assert_array_equal(positive[:200], 0)
+        np.testing.assert_allclose(positive, -negative, atol=1e-12)
+        self.assertAlmostEqual(
+            positive[-1], 0.00010 * (1 - SPRING_SHARE) / GRAVITY_STIFFNESS, places=6
+        )
+
+    def test_stuck_carrier_moves_with_the_chassis_and_has_no_lookahead(self):
+        chassis = np.linspace(0, 0.006, 160)
+        theta = pivot_angle_with_starting_torque(chassis, 0.5, starting_torque_mnm=0.8)
+        np.testing.assert_allclose(theta, chassis, atol=1e-12)
+        short = pivot_angle_with_starting_torque(
+            chassis[:81], 0.5, starting_torque_mnm=0.8
+        )
+        np.testing.assert_array_equal(short, theta[:81])
 
 
 if __name__ == "__main__":

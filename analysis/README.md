@@ -5752,6 +5752,57 @@ added load, the selected damping still gave r = 0.842 and phase locking 0.872
 against standing spirometry, with peak and trough errors of 0.408 and 0.491
 setup spans.
 
+### Test how bearing friction affects a weighted Polar mount
+
+```powershell
+python analysis/benchmark_weighted_translation.py --optics <standing-archive> --bearing-friction
+```
+
+Keep the front-to-back axle, 50 mm center-of-mass offset, 75 g moving
+mass and 0.50 damping ratio from the earlier mount model. Sweep six
+assumed starting torques from zero to 0.80 mN·m. The earlier linear
+model remains the source of the spring, gravity and damping terms.
+Within each 20 ms optical interval, interpolate the imposed chassis and
+loads and integrate in four implicit steps. At each step the bearing
+supplies the torque needed to hold the carrier fixed relative to the
+chassis, up to the prescribed limit. Beyond that limit it applies the
+same magnitude opposing slip. Initialize at the nominal settled angle.
+This models dry friction with equal starting and sliding torque.
+[Implicit friction formulation](https://digital.library.unt.edu/ark:/67531/metadc708291/)
+
+Use the same shorter and longer optical derivatives, the 0 and
+0.050 mN·m opposing loads, and the same early and late response and
+false-control criteria as above. Repeat selected cases at 2.5 ms
+integration steps to check discretization. In the standing waveform
+test, the archived spirometry is observed, while the tape travel to the
+drum and the Polar packets are modeled.
+
+| Starting torque (mN·m) | Pairs passed, 25 samples, unloaded / loaded | Pairs passed, 41 samples, unloaded / loaded | False controls during the loaded 25-sample hold | Smallest retained loaded step (mm), 25 samples |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 435 / 412 | 444 / 439 | 0 | 0.247 |
+| 0.05 | 429 / 405 | 443 / 430 | 0 | 0.232 |
+| 0.10 | 423 / 399 | 441 / 423 | 0 | 0.219 |
+| 0.20 | 417 / 388 | 424 / 406 | 0 | 0.179 |
+| 0.40 | 387 / 356 | 397 / 376 | 8 | 0.148 |
+| 0.80 | 355 / 327 | 370 / 347 | 33 | 0.027 |
+
+Each condition uses 444 matched pairs based on 74 standing motion
+blocks from 13 reserved people. The imposed load is 0.050 mN·m.
+Halving the integration step changed the three checked loaded
+25-sample counts by one to two pairs. The zero-friction case in this
+table uses the same solver and interpolation as the friction cases.
+It yielded 412 loaded passes compared with 403 in the earlier filter
+model. Across 39 unloaded waveform trials, median correlation against
+spirometry ranged from 0.842 to 0.839 and phase locking from 0.872
+to 0.884. A high waveform score can coexist with lost control of
+small held changes.
+
+The friction settings are sensitivity cases. Measure starting torque
+at the working preload and repeat the [full bench hold comparison](../experiment/polar-linkage-bench/README.md#measure-the-torque-needed-to-start-the-weighted-carrier)
+before choosing a damping setting or drawing a conclusion about a
+wearer. The model omits different starting and sliding torque and
+uncertainty in the carrier's angle before each motion.
+
 ### Score a loaded reversal and its fixed-length control
 
 Use `analysis/check_pivot_load.py` with the same XDF, Polar setup and

@@ -33,6 +33,7 @@ from benchmark_weighted_support import (
     observe,
     observe_loaded,
     pivot_angle,
+    pivot_angle_with_starting_torque,
 )
 from scipy.signal import savgol_filter
 from threadpoolctl import threadpool_limits
@@ -54,6 +55,7 @@ PIVOT_OFFSETS_MM = (25, 50)
 LOADS_MNM = (0, 0.025, 0.05, 0.075, 0.10)
 FORCE_MOTIONS = {"roll only": None, "25 samples": 1, "41 samples": 2}
 DAMPING_CANDIDATES = (LIGHT_DAMPING, 0.10, 0.35, 0.50)
+STARTING_TORQUES_MNM = (0.0, 0.05, 0.10, 0.20, 0.40, 0.80)
 
 
 def lateral_acceleration(position_mm, left, window):
@@ -94,7 +96,13 @@ def read_motion(data, axes, *, axles, route):
     return time, length, displacement, np.column_stack((tilt, *translation)), sync
 
 
-def apparent_angles(motion, *, scenarios=SCENARIOS, center_of_mass_m=CENTER_OF_MASS_M):
+def apparent_angles(
+    motion,
+    *,
+    scenarios=SCENARIOS,
+    center_of_mass_m=CENTER_OF_MASS_M,
+    angle_model=pivot_angle,
+):
     """Use identical optical support for the roll-only and translation conditions."""
     results = np.full((len(motion), len(scenarios)), np.nan)
     edges = np.flatnonzero(
@@ -108,7 +116,7 @@ def apparent_angles(motion, *, scenarios=SCENARIOS, center_of_mass_m=CENTER_OF_M
             results[start:stop, index] = (
                 tilt - np.arctan(lateral_g)
                 if damping is None
-                else pivot_angle(
+                else angle_model(
                     tilt,
                     damping,
                     lateral_g=lateral_g,
@@ -144,6 +152,7 @@ def loaded_readout(
     torque_mnm,
     acceleration_column,
     damping=LIGHT_DAMPING,
+    angle_model=pivot_angle,
 ):
     return observe_loaded(
         displacement,
@@ -156,6 +165,7 @@ def loaded_readout(
         lateral_g=0 if acceleration_column is None else support[:, acceleration_column],
         center_of_mass_m=offset_mm / 1000,
         damping=damping,
+        angle_model=angle_model,
     )
 
 
@@ -172,7 +182,7 @@ def shift_center_standing(time, displacement, support, _anchors, phase, *, geome
     return waves
 
 
-def load_scores(blocks, offset, damping, motions, loads):
+def load_scores(blocks, offset, damping, motions, loads, *, angle_model=pivot_angle):
     return {
         motion: {
             str(torque): reversals(
@@ -185,6 +195,7 @@ def load_scores(blocks, offset, damping, motions, loads):
                     torque_mnm=torque,
                     acceleration_column=column,
                     damping=damping,
+                    angle_model=angle_model,
                 ),
                 names=("pivot",),
                 update_hz=DISPLAY_HZ,
@@ -265,7 +276,67 @@ def complete_blocks(people):
     ]
 
 
-def report(optics, *, cord_load=False):
+def friction_report(held_out, blocks):
+    offset = 50
+    damping = 0.50  # Chosen before this screen in the cord-load comparison.
+    motions = {name: col for name, col in FORCE_MOTIONS.items() if col is not None}
+    loads = (0.0, 0.05)
+
+    def model(torque, substeps=4):
+        return partial(
+            pivot_angle_with_starting_torque,
+            starting_torque_mnm=torque,
+            substeps=substeps,
+        )
+
+    reversal_results = {
+        str(value): load_scores(
+            blocks, offset, damping, motions, loads, angle_model=model(value)
+        )
+        for value in STARTING_TORQUES_MNM
+    }
+
+    def waves(time, displacement, support, _anchors, phase):
+        readings = {"optical width": displacement}
+        for value in STARTING_TORQUES_MNM:
+            angle = apparent_angles(
+                support,
+                scenarios={"carrier": (damping, 1)},
+                center_of_mass_m=offset / 1000,
+                angle_model=model(value),
+            )[:, 0]
+            ticks, level = expose_angle(displacement, angle, phase, "jitter")
+            readings[str(value)] = previous_sample(ticks, level, np.round(time, 9))
+        return readings
+
+    return {
+        "offset_mm": offset,
+        "damping_ratio": damping,
+        "starting_torque_mNm": STARTING_TORQUES_MNM,
+        "reversal_and_hold": reversal_results,
+        "step_size_sensitivity": {
+            str(value): load_scores(
+                blocks,
+                offset,
+                damping,
+                {"25 samples": 1},
+                (0.05,),
+                angle_model=model(value, substeps=8),
+            )
+            for value in (0.0, 0.10, 0.40)
+        },
+        "standing_without_added_load": standing_scores(
+            held_out,
+            0,
+            build_waves=waves,
+            modes=("optical width", *(str(value) for value in STARTING_TORQUES_MNM)),
+            setup_transfer=0,
+            motion_columns=MOTION_COLUMNS,
+        ),
+    }
+
+
+def report(optics, *, cord_load=False, bearing_friction=False):
     development, held_out = cohorts(optics, axles=(AXLE_DEG,), track_reader=read_motion)
     traces = [
         motion[:end, 1:]
@@ -276,6 +347,14 @@ def report(optics, *, cord_load=False):
     blocks = complete_blocks(held_out)
     if not blocks:
         raise ValueError("No complete eight-second standing motion blocks")
+    if bearing_friction:
+        return clean(
+            {
+                "source": DATASET,
+                "motion_blocks": len(blocks),
+                **friction_report(held_out, blocks),
+            }
+        )
     if cord_load:
         return clean(
             {
@@ -323,13 +402,25 @@ def report(optics, *, cord_load=False):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--optics", type=Path, required=True)
-    cli.add_argument(
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument(
         "--cord-load", action="store_true", help="compare loaded pivot offsets"
+    )
+    mode.add_argument(
+        "--bearing-friction",
+        action="store_true",
+        help="compare carrier starting torques",
     )
     args = cli.parse_args()
     with threadpool_limits(limits=1):
         print(
             json.dumps(
-                report(args.optics, cord_load=args.cord_load), indent=2, allow_nan=False
+                report(
+                    args.optics,
+                    cord_load=args.cord_load,
+                    bearing_friction=args.bearing_friction,
+                ),
+                indent=2,
+                allow_nan=False,
             )
         )

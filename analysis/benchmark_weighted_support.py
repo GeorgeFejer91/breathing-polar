@@ -6,8 +6,8 @@
 
 import argparse
 import json
-from functools import lru_cache
-from functools import partial
+from functools import lru_cache, partial
+from math import copysign
 from pathlib import Path
 
 import numpy as np
@@ -101,6 +101,56 @@ def pivot_angle(
     tilt = lfilter(tilt_filter, denominator, chassis - chassis[0])
     load = lfilter(load_filter, denominator, equilibrium_load - equilibrium_load[0])
     return equilibrium + tilt + load - apparent_vertical
+
+
+def pivot_angle_with_starting_torque(
+    chassis,
+    damping,
+    *,
+    starting_torque_mnm,
+    applied_torque=0.0,
+    lateral_g=0.0,
+    spring_share=SPRING_SHARE,
+    center_of_mass_m=CENTER_OF_MASS_M,
+    substeps=4,
+):
+    """Include dry friction between the carrier bearing and the moving chassis."""
+    _, _, _, stiffness, gravity, _ = pendulum_filter(
+        damping, spring_share, center_of_mass_m
+    )
+    inertia = INERTIA + MASS_KG * (center_of_mass_m**2 - CENTER_OF_MASS_M**2)
+    drag = 2 * damping * np.sqrt(stiffness * inertia)
+    apparent_vertical = np.arctan(np.broadcast_to(lateral_g, chassis.shape))
+    torque = (
+        np.broadcast_to(applied_torque, chassis.shape)
+        + gravity * apparent_vertical
+        + (stiffness - gravity) * chassis
+    )
+    dt = DT / substeps
+    effective_inertia = inertia + dt * drag + dt**2 * stiffness
+    max_friction_step = dt * starting_torque_mnm * 0.001 / effective_inertia
+    velocity = 0.0
+    angle = torque[0] / stiffness
+    angles = np.empty_like(chassis, dtype=float)
+    angles[0] = angle
+    for i, chassis_step in enumerate(np.diff(chassis), start=1):
+        chassis_speed = chassis_step / DT
+        load_previous = torque[i - 1]
+        load_step = (torque[i] - load_previous) / substeps
+        for j in range(1, substeps + 1):
+            driving_torque = load_previous + j * load_step
+            free_velocity = (
+                inertia * velocity
+                + dt * (driving_torque - stiffness * angle + drag * chassis_speed)
+            ) / effective_inertia
+            # Use only as much friction impulse as is needed to stick, up to its limit.
+            relative = free_velocity - chassis_speed
+            velocity = chassis_speed + copysign(
+                max(abs(relative) - max_friction_step, 0), relative
+            )
+            angle += dt * velocity
+        angles[i] = angle
+    return angles - apparent_vertical
 
 
 def support_modes(support):
@@ -234,11 +284,12 @@ def observe_loaded(
     lateral_g=0.0,
     center_of_mass_m=CENTER_OF_MASS_M,
     damping=DAMPING["light pivot damping"],
+    angle_model=pivot_angle,
 ):
     before = round(transition / DT) - 1
     direction = np.sign(displacement[0] - displacement[before])
     ramp = np.clip((np.arange(len(displacement)) - before) / RAMP_TICKS, 0, 1)
-    angle = pivot_angle(
+    angle = angle_model(
         support,
         damping,
         applied_torque=-direction * torque_mnm * 0.001 * ramp,

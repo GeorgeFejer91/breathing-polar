@@ -4181,6 +4181,23 @@ both offsets at light damping.
 
 **Sources.** [Reproduce the combined-motion comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#combine-sideways-motion-and-opposing-cord-pull) · [Standing recordings](https://doi.org/10.17866/rd.salford.32587968.v3) · [Moving-base bench check](https://github.com/GeorgeFejer91/breathing-polar/tree/main/experiment/polar-linkage-bench#check-sideways-translation-with-fixed-strap-length)
 
+### Can mount friction hide a small breath adjustment?
+
+A bearing that sticks can carry body tilt into the Polar reading.
+In the model, increasing the torque needed to start the bearing from
+zero to **0.40 mN·m** reduced passing small adjustments and their
+fixed-length controls from **412 to 356 of 444**. Eight controls
+showed false movement. The smallest retained movement dropped from
+**0.247 to 0.148 mm**, below the **0.24 mm** threshold.
+
+The simulation applied the same **0.48 mm** reversal and **0.050 mN·m**
+opposing cord load to measured standing torso motion. Overall
+waveform correlation against spirometry stayed near **0.84** across the
+friction settings. The Polar packets and bearing forces were modeled.
+The bench protocol measures starting torque and tests whether the
+assembled mount preserves small adjustments through a four-second
+hold. [Simulation and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-how-bearing-friction-affects-a-weighted-polar-mount)
+
 ### How can the weighted pivot be tested with a real H10?
 
 **Plain language.** Two printable parts attach a weighted support to the

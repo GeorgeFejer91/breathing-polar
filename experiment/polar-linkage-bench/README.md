@@ -993,6 +993,26 @@ assembly, and measured fit and friction checks.
 python check_weighted_pivot.py --openscad 'C:\Program Files\OpenSCAD\openscad.com'
 ```
 
+### Measure the torque needed to start the weighted carrier
+
+With the assembled fixture on the bench, lock the chassis. Keep the
+drum fixed relative to the carrier and keep the cord routing and preload
+the same as for the moving-base comparison. Record the carrier angle
+and apply a slow, tangential pull through a measured lever arm. Record
+the signed force at the first measurable rotation. Start from the same
+horizontal chassis position and carrier angle for each direction.
+Subtract the two signed torque readings and divide by two to estimate
+the starting-friction half-width when the gravity and preload torques
+are the same on both attempts. Repeat at low and high drum positions.
+Retain the two signed thresholds and the carrier angle records when
+the reads differ between repeats.
+
+A 50 mm arm turns a 2 mN force into 0.10 mN·m of torque. Verify zero,
+resolution and repeatability near the measured force. Record the
+threshold alongside each free-carrier trial and keep the same hardware
+for the fixed-length controls. The measurements belong to the bench
+validation. [Bearing starting torque](https://vehicleaftermarket.skf.com/binaries/pub12/Images/0901d196802809de-Rolling-bearings---17000_1-EN_tcm_12-121486.pdf#page=135) · [Friction sensitivity in the mount model](../../analysis/README.md#test-how-bearing-friction-affects-a-weighted-polar-mount)
+
 ### Check cord load on a weighted pivot
 
 Use this check if the back-strap fixture's drum carrier has its own
