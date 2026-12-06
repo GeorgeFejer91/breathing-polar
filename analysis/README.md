@@ -8495,6 +8495,37 @@ reported 1.380 and −0.340, the imposed high and low levels. A generated
 XDF separately exercised synchronized export and the signed hold-error
 comparison.
 
+#### Score two takes with different displayed calibrations
+
+Record one take with each calibration driving the display. Preassign
+the order and keep the same wearer, belt position and tension, Polar
+mount, display scale, and block instructions. Use the same names for
+corresponding blocks. Export each XDF with its own independent Vernier
+reference marks, and finish the blinded airflow review for each take.
+
+```powershell
+python analysis/compare_upright_wearer_takes.py --earlier earlier-samples.csv earlier-events.json earlier-export.json --later later-samples.csv later-events.json later-export.json --settle-s 0.25 --max-age-s 0.3 --min-excursion 0.1
+```
+
+Pass the files in recording order and use the thresholds chosen before
+scoring. The comparison checks the XDF and CSV fingerprints and the
+audited display assignment. It uses the earlier take's independent
+Vernier marks as the common ruler. The later export's normalized
+Vernier levels are converted back to belt force using its saved marks
+and then expressed on the earlier ruler. Polar values, display values,
+and observation times retain their recorded values. Removing or
+adjusting the belt between takes breaks this force-scale comparison.
+
+The report keeps both full take scores and pairs blocks by condition
+and name. It shows repeated-minus-first differences in waveform,
+peak and trough, breath-depth, four-second hold, and pace measures,
+and includes coverage and the measured Vernier hold levels. Missing
+metrics and unmatched blocks stay visible. In a generated XDF pair,
+the repeated setup improved the tracker high-hold error by **0.20**
+setup spans. Both high holds clipped on the display and the displayed
+error stayed the same. Check the wearer-visible result before attributing
+an improvement in voluntary control to a better tracker output.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

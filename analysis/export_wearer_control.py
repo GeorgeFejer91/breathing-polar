@@ -157,6 +157,19 @@ def check_osc_receipts(polar, clock, emitted, captured, tolerance):
     return int(finite.sum())
 
 
+def vernier_force_scale(anchors):
+    low, middle, high = anchors
+    if not np.isfinite(anchors).all() or not (low < middle < high or low > middle > high):
+        raise ValueError("Vernier setup medians must increase or decrease strictly")
+    return middle, middle - low, high - middle
+
+
+def vernier_level(force, anchors):
+    middle, lower, upper = vernier_force_scale(anchors)
+    span = np.where((force - middle) * (lower + upper) < 0, lower, upper)
+    return 0.5 + 0.5 * (force - middle) / span
+
+
 def reference_level(time, force, setup_windows, polar_clock):
     windows = np.array([setup_windows[name] for name in ANCHORS], dtype=float)
     if (
@@ -173,13 +186,8 @@ def reference_level(time, force, setup_windows, polar_clock):
     ]
     if any(len(window) < 3 for window in readings):
         raise ValueError("Each setup window needs at least three Vernier samples")
-    low, middle, high = anchors = [float(np.median(window)) for window in readings]
-    if not (low < middle < high or low > middle > high):
-        raise ValueError("Vernier setup medians must increase or decrease strictly")
-    # Each belt segment maps independently to half of the frozen level scale.
-    force_side = (force - middle) * (high - low)
-    scale = np.where(force_side < 0, middle - low, high - middle)
-    return 0.5 + 0.5 * (force - middle) / scale, anchors, windows
+    anchors = [float(np.median(window)) for window in readings]
+    return vernier_level(force, anchors), anchors, windows
 
 
 def check_display(
@@ -618,6 +626,7 @@ def export_xdf(
         "max_clock_fit_residual_s": clock_residuals,
         "clock_tolerance_s": tolerance,
         "display_mapping": scale.mapping,
+        "max_polar_age_s": scale.max_age_s,
         "display_range": list(scale.viewport),
         "linear_range": [scale.lower, scale.upper],
         "raw_ruler_spans": ruler,

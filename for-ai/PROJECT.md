@@ -303,6 +303,12 @@ Preserve usable display headroom separately from the signal representation.
   records both complete setups on the same Polar ticks and scores them
   against the same Vernier scale. Counterbalance which mapping drives
   the display across wearer takes to evaluate voluntary control.
+  The [paired-take scorer](../analysis/README.md#score-two-takes-with-different-displayed-calibrations)
+  verifies both display assignments and compares matched blocks on the
+  first recording's independent Vernier scale. Generated XDFs showed a
+  0.20-span improvement in tracker hold error and no displayed gain with
+  clipping. Use the paired scorer with an unchanged belt mounting in the
+  synchronized wearer comparison.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

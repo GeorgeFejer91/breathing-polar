@@ -3070,6 +3070,19 @@ same ticks.
 
 [Same-recording calibration instructions](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-first-attempt-and-repeated-setups-in-one-wearer-take)
 
+### What did the wearer actually see in each calibration take?
+
+The paired-take scorer checks which calibration drove the display in
+each recording. It scores matching blocks on the same Vernier scale
+using independent reference marks from the earlier take. It reports
+the tracker output and the displayed level separately.
+
+In a generated pair, the repeated setup lowered the tracker high-hold
+error by **0.20** of the setup range. Both holds hit the display ceiling,
+so the wearer-visible error stayed the same.
+
+[Instructions for scoring both recorded takes](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-two-takes-with-different-displayed-calibrations)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before
