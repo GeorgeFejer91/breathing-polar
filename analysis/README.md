@@ -8244,6 +8244,34 @@ all three orders had median worst hold error of 0.413 spans and median
 minimum gain of 0.553. These are modeled error levels. The sidecar helps
 compare measured setup consistency during the independent wearer test.
 
+#### Stop the repeat early when all corrections fail
+
+Add `--stop-failed-repeat` to `--two-lean-sizes-setup` when leaving the
+feedback choice automatic. The recorder checks the larger leans first.
+It omits the smaller repeat only if every fitted correction has already
+failed an upright or larger-lean constraint. Those failures persist when
+more repeats are added because they depend on the level separation and
+the per-mark error allowance of the captures already checked. A correction
+that simply ties direct tilt on the larger leans still gets the smaller
+repeat. If the recorder stops early, it selects direct tilt, logs
+`near_repeat_completed: false`, and keeps all fitted comparison channels.
+This saves 12 marks or 18 seconds of sampling at the default duration.
+Use the full repeat when collecting observations of smaller leans even
+after a larger-lean failure.
+
+Run `uv run analysis/benchmark_voluntary_anchors.py --simulate-short-repeat`.
+The paired simulation compared selection from the same fitted models
+with full repeats, larger leans only, larger leans plus two smaller
+directions, and the early-stop rule. Across 120 generated setups, the
+early-stop rule saved 12 marks on 48 setups and always selected the same
+mapping as the full repeat. Always omitting the smaller leans selected a
+mapping that worsened the worst four-second hold error by over 0.04
+spans versus direct tilt in 48 setups. Some forward shifts were local to
+one small lean, so retaining only left/right or only forward/back missed
+different failures. These results use the same generated poses for both
+capture orders. A paired wearer test can measure whether the order itself
+changes how people repeat the leans.
+
 ### Compare packet timing during live tracking
 
 Enable the raw accelerometer OSC output in Polar Stream Mini and send it

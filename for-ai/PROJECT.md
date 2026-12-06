@@ -267,6 +267,11 @@ Preserve usable display headroom separately from the signal representation.
   worst hold error from 0.286 to 0.156 spans and raised median minimum
   gain from 0.647 to 0.764. Large forward repositioning reduced minimum
   gain to 0.553 across the tested capture orders.
+  The [optional early stop](../analysis/README.md#stop-the-repeat-early-when-all-corrections-fail)
+  saved 12 repeat marks in 48 of 120 generated setups while matching
+  every full-repeat selection. Dropping smaller repeats routinely
+  selected worse held levels in 48 setups. Keep the smaller repeat for
+  each correction that can still qualify and record capture order.
   The pilot proxies lack the required calibration captures. Next verify
   actual marked leans, airflow and held levels in the synchronized wearer
   recording.

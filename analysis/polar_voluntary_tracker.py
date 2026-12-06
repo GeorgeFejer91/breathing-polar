@@ -458,9 +458,15 @@ def capture_anchor(inlet, clock, duration, *, contiguous=False):
     return rows, (start, stop)
 
 
-def capture_balanced_posture(inlet, clock, duration, windows, levels, *, two_lean_sizes=False):
+def capture_balanced_posture(
+    inlet, clock, duration, windows, levels, *, two_lean_sizes=False, stop_failed_repeat=False
+):
     """Capture signed posture examples and an independent repeat for selection."""
-    from polar_depth_posture import fit_balanced_posture, fit_two_lean_sizes
+    from polar_depth_posture import (
+        correction_can_still_pass,
+        fit_balanced_posture,
+        fit_two_lean_sizes,
+    )
 
     heights = ("low", "middle", "high")
 
@@ -500,9 +506,17 @@ def capture_balanced_posture(inlet, clock, duration, windows, levels, *, two_lea
         for height in heights
     ]
     if two_lean_sizes:
-        models, report = fit_two_lean_sizes(
-            levels, setup, far, repeat_levels, sweep("repeat_near"), sweep("repeat_far", larger=True)
-        )
+        if stop_failed_repeat:
+            repeat_far = sweep("repeat_far", larger=True)
+            models, report = fit_two_lean_sizes(levels, setup, far, repeat_levels, None, repeat_far)
+            if not correction_can_still_pass(report):
+                print("The larger repeat ruled out all corrections. Using direct tilt.")
+                return models, {**report, "capture_order": "lean_then_level"}
+            repeat_near = sweep("repeat_near")
+        else:
+            repeat_near = sweep("repeat_near")
+            repeat_far = sweep("repeat_far", larger=True)
+        models, report = fit_two_lean_sizes(levels, setup, far, repeat_levels, repeat_near, repeat_far)
         return models, {**report, "capture_order": "lean_then_level"}
     return fit_balanced_posture(levels, setup, repeat_levels, sweep("repeat"))
 
@@ -723,6 +737,7 @@ def main(args):
             models, summary = capture_balanced_posture(
                 inlet, pylsl.local_clock, args.anchor_s, windows, levels,
                 two_lean_sizes=(mode == TWO_LEAN_SIZES_MODE),
+                stop_failed_repeat=args.stop_failed_repeat,
             )
             channels = COMPARISON_MODES[mode]
             labels = dict(zip(models, channels, strict=True))
@@ -1108,6 +1123,11 @@ def arguments(argv=None):
         action="store_true",
         help="include low and high chest levels in the posture calibration",
     )
+    cli.add_argument(
+        "--stop-failed-repeat",
+        action="store_true",
+        help="skip smaller repeat leans if the larger ones rule out every correction for automatic feedback",
+    )
     cli.add_argument("--duration-s", type=float)
     cli.add_argument(
         "--feedback-mapping",
@@ -1159,6 +1179,8 @@ def arguments(argv=None):
             "--rotor-sensor-calibration requires --rotor-axis-setup and OSC packets"
         )
     requested = args.feedback_mapping
+    if args.stop_failed_repeat and (args.comparison_mode != TWO_LEAN_SIZES_MODE or requested != "setup-choice"):
+        cli.error("--stop-failed-repeat needs --two-lean-sizes-setup and automatic feedback selection")
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())
     if requested != "setup-choice" and requested not in allowed:
         cli.error("--feedback-mapping must match the selected comparison setup")

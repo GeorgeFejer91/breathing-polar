@@ -2947,6 +2947,23 @@ median hold error stayed at **0.413** and the weakest depth response at
 
 [Paired simulation and setup diagnostics](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-how-well-each-setup-lean-was-repeated)
 
+### Can the repeat be shorter?
+
+**Plain language.** With `--stop-failed-repeat`, the recorder starts the
+repeat with the larger leans. If those measurements already rule out
+every posture correction, it uses direct tilt and saves **12 marks**.
+Any correction still in contention gets checked on the smaller leans too.
+
+**Simulation.** The early stop saved those marks in **48 of 120** setups
+and selected the same feedback as the full repeat in all 120. Always
+skipping the smaller leans missed some errors confined to small leans. It
+selected feedback with a worst four-second hold error more than 0.04
+setup spans above direct tilt in 48 setups. The simulations compared
+choices on the same captured poses. Repeating the test with wearers will
+show whether they reproduce those poses in either order.
+
+[Recording option and paired comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#stop-the-repeat-early-when-all-corrections-fail)
+
 ### Does earlier sideways tilt help correct a shift?
 
 **Plain language.** A sideways movement might register on the Polar before

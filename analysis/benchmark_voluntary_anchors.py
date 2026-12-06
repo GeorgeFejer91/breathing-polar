@@ -16,10 +16,13 @@ from benchmark_polar_correlation import balanced, load_trials
 from benchmark_volitional_feedback import OUTCOMES, ROOT, pilot_inputs, vernier_scores
 from polar_depth_posture import (
     anchor_weights,
+    combine_posture_repeats,
+    correction_can_still_pass,
     fit_balanced_posture,
     fit_depth_dependent_posture,
     fit_two_lean_sizes,
     tilt_coordinates,
+    validate_posture_repeats,
 )
 from polar_voluntary_tracker import (
     ANGLE_SEPARATION,
@@ -258,14 +261,16 @@ def posture_range_samples(level, side, scenario, jitter=0, side_jitter=0):
     return xyz * (1000 / np.linalg.norm(xyz, axis=-1, keepdims=True))
 
 
-def score_posture_range_readouts(readouts, scenario, *, noise=0, rng=None):
+def score_posture_range_readouts(
+    readouts, scenario, *, noise=0, rng=None, hold_leans=(0.058, -0.064), forward_shift=None
+):
     """Replay the same held levels past both breath anchors using the live causal readout."""
     rate = 100
     packets = np.arange(0, 55, 0.30)
     stamps = packets[:, None] + np.arange(-29, 1) / rate
     ticks = np.arange(0, 54, 0.10)
     heights = np.array([0.46, -0.20, 0.26, 1.15, 0.42, 1.10, 0.64, -0.15, 0.48])
-    positions = np.array([0, 0.058, 0.058, 0.058, 0.058, -0.064, -0.064, -0.064, -0.064])
+    positions = np.r_[0, np.repeat(hold_leans, 4)]
     starts = np.arange(len(heights)) * 6
     knots = np.column_stack((starts, starts + 4)).ravel()
     truth = np.interp(ticks, knots, np.repeat(heights, 2))
@@ -280,6 +285,8 @@ def score_posture_range_readouts(readouts, scenario, *, noise=0, rng=None):
         (0, 0) if rng is None else
         (rng.normal(0, noise, breath.shape), rng.normal(0, noise / 2, side.shape))
     )
+    if forward_shift is not None:
+        jitter = jitter + forward_shift(side)
     xyz = posture_range_samples(breath, side, scenario, jitter, side_jitter)
     scores = {}
     for key, model in readouts.items():
@@ -445,6 +452,97 @@ def synthetic_lean_repeatability_report():
     return {"pairs_per_condition": pairs, "by_side_and_forward_pose_sd_rad": conditions}
 
 
+def synthetic_short_repeat_report():
+    """Use identical fits and vary only the independent posture checks used to select feedback."""
+    rng = np.random.default_rng(6928)
+    levels = (0, 0.5, 1)
+    cues = tuple(POSTURE_PROMPTS)
+    leans = dict(zip(cues, (0.03, -0.03, 0.017, -0.017), strict=True))
+    scenario = "curved_shift"
+    upright = [posture_range_samples(level, 0, scenario, np.linspace(-0.0004, 0.0004, 31))
+               for level in levels]
+    pair_count = 24
+    error_margin = 0.04
+    conditions = {}
+    for name, center, width, amplitude, hold_leans in (
+        ("stable", 0, 1, 0, (0.018, -0.021)),
+        ("broad_positive", 0.018, 0.011, -0.014, (0.018, -0.021)),
+        ("broad_negative", -0.021, 0.011, 0.014, (0.018, -0.021)),
+        ("near_left", 0.014, 0.004, -0.015, (0.014, -0.021)),
+        ("near_forward", 0.0245, 0.004, -0.015, (0.0245, -0.021)),
+    ):
+        def pitch_shift(side, center=center, width=width, amplitude=amplitude):
+            return amplitude * np.exp(-((side - center) / width)**2)
+
+        observations = []
+        for _ in range(pair_count):
+            pose_error = rng.normal(size=(4, 4, 2))
+            depth_bias = rng.normal(0, 0.006, (4, 3, 4))
+            forward_noise = rng.normal(0, 0.00050, (4, 3, 4, 31))
+            side_noise = rng.normal(0, 0.00035, (4, 3, 4, 31))
+            sweeps = []
+            for phase, strength in enumerate((1, 2.2, 0.82, 1.82)):
+                sizes = [
+                    (cue, i, amount * strength + 0.0015 * pose_error[phase, i, 0])
+                    for i, (cue, amount) in enumerate(leans.items())
+                ]
+                sweeps.append([
+                    {
+                        cue: posture_range_samples(
+                            level + depth_bias[phase, height, i], side, scenario,
+                            forward_noise[phase, height, i] + 0.0003 * pose_error[phase, i, 1]
+                            + (pitch_shift(side) if phase >= 2 else 0),
+                            side_noise[phase, height, i],
+                        )
+                        for cue, i, side in sizes
+                    }
+                    for height, level in enumerate(levels)
+                ])
+            near, far, repeat_near, repeat_far = sweeps
+            models, full = fit_two_lean_sizes(upright, near, far, upright, repeat_near, repeat_far)
+            far_only = validate_posture_repeats(models, upright, combine_posture_repeats(None, repeat_far))
+            skip_near = not correction_can_still_pass(far_only)
+            choices = {
+                "full": full["selected"],
+                "far_only": far_only["selected"],
+                "stop_failed_repeat": "direct" if skip_near else full["selected"],
+            }
+            for tag, pair in (("near_forward_back", cues[:2]), ("near_left_right", cues[2:])):
+                subset = [{cue: captures[cue] for cue in pair} for captures in repeat_near]
+                repeat = combine_posture_repeats(subset, repeat_far)
+                choices[tag] = validate_posture_repeats(models, upright, repeat)["selected"]
+            scores = score_posture_range_readouts(
+                {key: models[key] for key in {"direct", *choices.values()}}, scenario,
+                hold_leans=hold_leans, forward_shift=pitch_shift,
+            )
+            observations.append({
+                "choices": choices, "skipped_near": skip_near, "scores": scores,
+            })
+
+        conditions[name] = {
+            "skipped_near": sum(row["skipped_near"] for row in observations),
+            "summary": {
+                method: {
+                    "selected_as_full": sum(
+                        row["choices"][method] == row["choices"]["full"] for row in observations
+                    ),
+                    "worse_than_direct_by_margin": sum(
+                        row["scores"][row["choices"][method]]["worst_hold_error"]
+                        > row["scores"]["direct"]["worst_hold_error"] + error_margin
+                        for row in observations
+                    ),
+                    "median_worst_hold_error": float(np.median([
+                        row["scores"][row["choices"][method]]["worst_hold_error"] for row in observations
+                    ])),
+                }
+                for method in choices
+            },
+            "runs": observations,
+        }
+    return {"paired_setups_per_condition": pair_count, "worse_by_setup_spans": error_margin,
+            "conditions": conditions}
+
+
 def report(data, replay):
     trials = load_trials(replay)
     outcomes = {setting: [] for setting in SETTINGS}
@@ -506,6 +604,7 @@ if __name__ == "__main__":
     cli.add_argument("--replay", type=Path, default=ROOT / "docs/replay")
     cli.add_argument("--simulate-posture-setup", action="store_true")
     cli.add_argument("--simulate-lean-repeatability", action="store_true")
+    cli.add_argument("--simulate-short-repeat", action="store_true")
     args = cli.parse_args()
     with threadpool_limits(1):
         results = report(args.data, args.replay)
@@ -520,4 +619,6 @@ if __name__ == "__main__":
             results["simulated_balanced_posture_range"] = synthetic_posture_range_report()
         if args.simulate_lean_repeatability:
             results["simulated_lean_repeatability"] = synthetic_lean_repeatability_report()
+        if args.simulate_short_repeat:
+            results["simulated_short_repeat"] = synthetic_short_repeat_report()
         print(json.dumps(results, indent=2, allow_nan=False))

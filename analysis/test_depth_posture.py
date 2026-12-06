@@ -7,9 +7,11 @@ from benchmark_voluntary_anchors import (
     synthetic_posture_report,
 )
 from polar_depth_posture import (
+    correction_can_still_pass,
     fit_balanced_posture,
     fit_depth_dependent_posture,
     fit_posture_anchor_table,
+    fit_two_lean_sizes,
 )
 from polar_packet_readout import Packet
 from polar_voluntary_tracker import (
@@ -43,6 +45,10 @@ def posture_sweep(slopes, scale):
         }
         for height, slope in zip((-0.025, 0, 0.025), slopes, strict=True)
     )
+
+
+def group_lean_marks(sweep):
+    return [rows for pose in zip(*(group.values() for group in sweep), strict=True) for rows in pose]
 
 
 class DepthDependentPostureTests(unittest.TestCase):
@@ -210,8 +216,7 @@ class DepthDependentPostureTests(unittest.TestCase):
         self.assertEqual(args.comparison_mode, TWO_LEAN_SIZES_MODE)
         slopes = (0.18, 0.48, 0.23)
         groups = [
-            [rows for pose in zip(*(group.values() for group in posture_sweep(slopes, scale)), strict=True)
-             for rows in pose]
+            group_lean_marks(posture_sweep(slopes, scale))
             for scale in (1, 2.2, 0.82, 1.82)
         ]
         rows = [*groups[0], *groups[1], *self.levels, *groups[2], *groups[3]]
@@ -239,6 +244,45 @@ class DepthDependentPostureTests(unittest.TestCase):
         self.assertEqual(report["selected"], "two_lean_sizes")
         model = models[report["selected"]]
         self.assertGreater(model.level(orientations(0.10, 0.05)), 1.0)
+
+    def test_short_repeat_skips_smaller_leans_only_after_all_corrections_fail(self):
+        slopes = (0.18, 0.48, 0.23)
+        near, far, repeat_near, repeat_far = (
+            posture_sweep(slopes, scale) for scale in (1, 2.2, 0.82, 1.82)
+        )
+        for overlap in (False, True):
+            with self.subTest(far_levels_overlap=overlap):
+                larger_repeat = (repeat_far[1],) * 3 if overlap else repeat_far
+                stages = [near, far, larger_repeat]
+                if not overlap:
+                    stages.append(repeat_near)
+                captures = [group_lean_marks(stage) for stage in stages]
+                rows = [*captures[0], *captures[1], *self.levels,
+                        *(row for stage in captures[2:] for row in stage)]
+                marked = [(values, (i * 3, i * 3 + 1)) for i, values in enumerate(rows)]
+                windows = {}
+                with patch("builtins.input"), patch(
+                    "polar_voluntary_tracker.capture_anchor", side_effect=marked
+                ) as capture:
+                    _, result = capture_balanced_posture(
+                        None, None, 1.0, windows, self.levels,
+                        two_lean_sizes=True, stop_failed_repeat=True,
+                    )
+                self.assertEqual("repeat_near_low_lean_forward" in windows, not overlap)
+                self.assertEqual(result["near_repeat_completed"], not overlap)
+                self.assertEqual(capture.call_count, 39 if overlap else 51)
+                self.assertEqual(result["selected"], "direct" if overlap else "two_lean_sizes")
+
+    def test_short_repeat_continues_when_larger_leans_tie_the_direct_readout(self):
+        slopes = (0.18, 0.48, 0.23)
+        near, far, repeat = (posture_sweep(slopes, scale) for scale in (1, 2.2, 0.0))
+        _, partial = fit_two_lean_sizes(self.levels, near, far, self.levels, None, repeat)
+        self.assertEqual(partial["selected"], "direct")
+        self.assertTrue(correction_can_still_pass(partial))
+        _, full = fit_two_lean_sizes(
+            self.levels, near, far, self.levels, posture_sweep(slopes, 0.82), repeat
+        )
+        self.assertEqual(full["selected"], "two_lean_sizes")
 
     def test_native_packet_readout_shares_ticks_and_blanks_after_loss(self):
         slopes = (-0.08, 0.12, 0.30)

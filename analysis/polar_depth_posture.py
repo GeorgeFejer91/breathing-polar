@@ -273,11 +273,7 @@ def fit_two_lean_sizes(levels, near, far, repeat_levels, repeat_near, repeat_far
     except ValueError as exc:
         table, error = None, str(exc)
     models["two_lean_sizes"] = table
-    repeat = [
-        {**{f"near_{cue}": rows for cue, rows in small.items()},
-         **{f"far_{cue}": rows for cue, rows in large.items()}}
-        for small, large in zip(repeat_near, repeat_far, strict=True)
-    ]
+    repeat = combine_posture_repeats(repeat_near, repeat_far)
     spans = {
         role: {
             cue: float(np.ptp([
@@ -290,6 +286,7 @@ def fit_two_lean_sizes(levels, near, far, repeat_levels, repeat_near, repeat_far
             ("fit_near", "fit_far", "repeat_near", "repeat_far"),
             (near, far, repeat_near, repeat_far), strict=True,
         )
+        if sweep is not None
     }
     return models, {
         **wider,
@@ -297,8 +294,26 @@ def fit_two_lean_sizes(levels, near, far, repeat_levels, repeat_near, repeat_far
         "wider_selected": wider["selected"],
         "table_calibration": asdict(table) if table is not None else None,
         "table_setup_error": error,
+        "near_repeat_completed": repeat_near is not None,
         "side_tilt_span_rad_by_lean": spans,
     }
+
+
+def combine_posture_repeats(near, far):
+    """Label matched repeat captures by lean size for joint qualification."""
+    return [
+        {**{f"near_{cue}": rows for cue, rows in small.items()},
+         **{f"far_{cue}": rows for cue, rows in large.items()}}
+        for small, large in zip(({},) * len(far) if near is None else near, far, strict=True)
+    ]
+
+
+def correction_can_still_pass(repeat_report):
+    """Further lean captures cannot undo failure of an existing repeat constraint."""
+    return any(
+        name != "direct" and checks is not None and checks["repeat_constraints_passed"]
+        for name, checks in repeat_report["validation"].items()
+    )
 
 
 def validate_posture_repeats(models, repeat_levels, repeat):
@@ -339,10 +354,8 @@ def validate_posture_repeats(models, repeat_levels, repeat):
         lean_depths_separated = bool(np.all(gaps > 0))
         worst = float(errors.max())
         within_allowance = bool(np.all(errors <= allowed + 1e-8))
-        accepted = (
-            separated and ordered and lean_depths_separated and within_allowance
-            and worst < direct_errors.max() - 1e-8
-        )
+        constraints_passed = separated and ordered and lean_depths_separated and within_allowance
+        accepted = constraints_passed and worst < direct_errors.max() - 1e-8
         checks[name] = {
             "upright_quartiles": upright.T.tolist(),
             "upright_separated": ordered,
@@ -353,6 +366,7 @@ def validate_posture_repeats(models, repeat_levels, repeat):
                 dict(zip(directions, values.tolist(), strict=True)) for values in errors
             ],
             "within_direct_allowance": within_allowance,
+            "repeat_constraints_passed": constraints_passed,
             "improved_over_direct": bool(accepted),
         }
         if accepted and worst < best - 1e-8:
