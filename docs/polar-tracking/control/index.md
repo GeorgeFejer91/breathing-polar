@@ -2341,9 +2341,10 @@ The seven-packet full correction moved **52 of 52** modified packets closer to
 the known angle under a simulated constant shift. With varying local movement, it
 moved **58 of 59** farther from the known angle. The late hold error then rose
 from **0.104 to 0.541 setup spans**. A better fit to the measured magnitude was
-insufficient evidence that the estimate was closer to true tilt.
+insufficient evidence that the estimate was closer to true tilt. Reproduce
+with `uv run analysis/benchmark_local_gravity_center.py`.
 
-**Sources.** [Benchmark, derivation and reproduction command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#fit-a-local-gravity-sphere-to-completed-packets) · [Implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_local_gravity_center.py) · [STMicroelectronics sphere-fitting application note](https://www.st.com/resource/en/design_tip/dt0059-ellipsoid-or-sphere-fitting-for-sensor-calibration-stmicroelectronics.pdf)
+**Sources.** [Benchmark implementation](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_local_gravity_center.py) · [STMicroelectronics sphere-fitting application note](https://www.st.com/resource/en/design_tip/dt0059-ellipsoid-or-sphere-fitting-for-sensor-calibration-stmicroelectronics.pdf)
 
 ### Can removing native packet spikes steady the Polar waveform?
 
