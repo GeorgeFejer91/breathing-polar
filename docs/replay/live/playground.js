@@ -1,7 +1,8 @@
 import {CONDITIONS} from '../data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from '../pretext/layout.js';
 import {liveCandidates, matchesCandidate} from './candidates.js?v=live-candidate-filters';
-import {PolarAccelerometer, SAMPLE_RATE} from './polar.js?v=live-polar-status';
+import {PolarAccelerometer, SAMPLE_RATE} from './polar.js?v=breathing-circle';
+import {BreathingCircle} from './breathing-circle.js?v=1';
 import {boxPhaseAt, boxScores, clampLevel, INFERENCE_HZ, pacedTarget, scenarios, TARGET_AMPLITUDE} from './scenarios.js?v=live-scenarios';
 
 const root = document.getElementById('breathing-live-playground');
@@ -29,7 +30,12 @@ const canvas = get('screen');
 const ctx = canvas.getContext('2d');
 const standby = 'Choose a tracker and an input to begin.';
 const followCue = 'Follow the moving dot with your breathing.';
+const followCircle = 'Breathe naturally. The circle follows movement at the strap.';
+const trialCanvasLabel = canvas.getAttribute('aria-label');
 const canConnect = Boolean(navigator.bluetooth && window.isSecureContext);
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const freshPacketMs = 750;
+const circle = new BreathingCircle();
 const phaseInfo = {
   range: ['Breathing range', 'Breathe at your own pace. Vary between comfortable shallow and deeper breaths.'],
   rest: ['Relaxed baseline', 'Sit still and breathe normally.'],
@@ -53,8 +59,15 @@ let requestId = 0;
 const pending = new Map();
 let source = '';
 let connecting = false;
+let recovering = false;
+let polarStale = false;
 let polar;
 let polarReady;
+let lastPacketAt;
+let staleTimer;
+let circleLevel = 0.5;
+let circleTarget = 0.5;
+let circleFrame;
 let packets = [];
 let lastStamp = -Infinity;
 let packetWidth = null;
@@ -120,8 +133,8 @@ function controls() {
   candidate.disabled = busy || !candidate.value;
   scenario.disabled = busy;
   condition.disabled = busy;
-  start.disabled = busy || !source || !Object.hasOwn(plans, candidate.value)
-    || (source === 'polar' && (packetWidth === null || (nativePacketMethods.has(candidate.value) && packetWidth !== 36)));
+  start.disabled = busy || recovering || !source || !Object.hasOwn(plans, candidate.value)
+    || (source === 'polar' && (polarStale || packetWidth === null || (nativePacketMethods.has(candidate.value) && packetWidth !== 36)));
   stop.disabled = !busy;
   connect.disabled = !canConnect || connecting || (busy && source !== 'polar');
   simulate.disabled = connecting || busy || source === 'polar';
@@ -227,28 +240,88 @@ function end(message, keepDisplay = false) {
   session = null;
   cancelAnimationFrame(frame);
   if (!keepDisplay) {
-    draw(null, null, []);
     results.hidden = true;
     completedMethod = null;
   }
-  phaseLabel.textContent = keepDisplay ? 'Trial complete' : 'Ready';
-  if (!keepDisplay) timeLabel.textContent = `0 / ${scenarios[scenario.value].duration} s`;
-  instructions.textContent = message;
+  if (!keepDisplay && source === 'polar') {
+    showCircle(message === standby ? followCircle : message);
+  } else {
+    phaseLabel.textContent = keepDisplay ? 'Trial complete' : 'Ready';
+    if (!keepDisplay) {
+      draw(null, null, []);
+      canvas.setAttribute('aria-label', trialCanvasLabel);
+      timeLabel.textContent = `0 / ${scenarios[scenario.value].duration} s`;
+    }
+    instructions.textContent = message;
+  }
   controls();
   if (wasFocused) (start.disabled ? candidate : start).focus({preventScroll: true});
 }
 
 function dropPolar(message) {
   source = '';
+  recovering = false;
+  polarStale = false;
+  clearTimeout(staleTimer);
+  cancelAnimationFrame(circleFrame);
+  circleFrame = undefined;
   packets = [];
   packetWidth = null;
   setConnection(message);
   if (session) end('The live run stopped. Reconnect the Polar H10 and restart.');
-  else selectMethod(candidate.value);
+  else if (!completedMethod) end(standby);
 }
 
 function setConnection(message) {
   if (connection.textContent !== message) connection.textContent = message;
+}
+
+function showCircle(message = followCircle) {
+  phaseLabel.textContent = 'Live feedback';
+  timeLabel.textContent = '';
+  instructions.textContent = message;
+  canvas.setAttribute('aria-label', 'Live breathing feedback circle. Its size follows chest strap movement.');
+  queueCircle();
+}
+
+function queueCircle() {
+  if (circleFrame === undefined && source === 'polar' && !session && !completedMethod) {
+    circleFrame = requestAnimationFrame(paintCircle);
+  }
+}
+
+function paintCircle(now) {
+  circleFrame = undefined;
+  if (source !== 'polar' || session || completedMethod) return;
+  const moving = !recovering && now - lastPacketAt <= freshPacketMs;
+  if (moving) {
+    circleLevel += (circleTarget - circleLevel) * (reducedMotion.matches ? 1 : 0.24);
+  }
+  const {width, height} = canvas;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, width, height);
+  ctx.beginPath();
+  ctx.arc(width / 2, height / 2, height * (0.12 + 0.21 * circleLevel), 0, 2 * Math.PI);
+  ctx.fillStyle = '#10351e';
+  ctx.fill();
+  ctx.strokeStyle = '#39ed67';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  if (moving && Math.abs(circleTarget - circleLevel) > 0.001) queueCircle();
+}
+
+function showFreshConnection() {
+  setConnection(polarReady);
+  if (polarStale) {
+    polarStale = false;
+    controls();
+  }
+  clearTimeout(staleTimer);
+  staleTimer = setTimeout(() => {
+    polarStale = true;
+    setConnection('Waiting for fresh movement from the Polar H10…');
+    controls();
+  }, freshPacketMs);
 }
 
 connect.addEventListener('click', async () => {
@@ -264,12 +337,17 @@ connect.addEventListener('click', async () => {
     source = '';
     packets = [];
     lastStamp = -Infinity;
+    circle.reset();
+    circleTarget = circleLevel = 0.5;
     polar = new PolarAccelerometer({
       onStatus: setConnection,
       onPacket(packet, received) {
         if (packet.endMs <= lastStamp) return;
         lastStamp = packet.endMs;
-        if (source === 'polar') setConnection(polarReady);
+        lastPacketAt = received;
+        circleTarget = circle.update(packet.samples) ?? circleTarget;
+        if (source === 'polar' && !recovering) showFreshConnection();
+        queueCircle();
         packets.push({received, samples: packet.samples});
         if (packets.length > 40) packets.shift();
         const width = packet.samples.length / 3;
@@ -278,16 +356,33 @@ connect.addEventListener('click', async () => {
           if (!session) selectMethod(candidate.value);
         }
       },
-      onDisconnect: () => dropPolar('The Polar Bluetooth link disconnected. Keep the strap on and reconnect.'),
+      onDisconnect: (message = 'The Polar Bluetooth link disconnected. Keep the strap on and reconnect.') => dropPolar(message),
+      onRecovery(retrying) {
+        recovering = retrying;
+        if (retrying) {
+          clearTimeout(staleTimer);
+          packets = [];
+          packetWidth = null;
+          lastStamp = -Infinity;
+          circle.reset();
+          if (session) end('The trial stopped when the signal was lost. Start a new run once the strap reconnects.');
+        } else {
+          showFreshConnection();
+          if (!completedMethod) showCircle();
+        }
+        controls();
+      },
       onDecodeError() {
-        if (source === 'polar') setConnection('A Polar packet could not be read. Waiting for fresh acceleration.');
+        if (source === 'polar' && !recovering) setConnection('A Polar packet could not be read. Waiting for fresh acceleration.');
       },
     });
     const name = await polar.connect();
     polarReady = `${name} is sending live accelerometer data. Keep the strap on for the full run.`;
     source = 'polar';
-    setConnection(polarReady);
+    showFreshConnection();
+    showCircle();
     selectMethod(candidate.value);
+    canvas.scrollIntoView({block: 'nearest'});
   } catch (error) {
     dropPolar(error.message);
   } finally {
@@ -308,7 +403,7 @@ simulate.addEventListener('click', () => {
 function packetFor(scheduled, run, elapsed) {
   if (source === 'polar') {
     const latest = packets.findLast(packet => packet.received <= scheduled);
-    if (!latest || scheduled - latest.received > 750) return [null, null];
+    if (!latest || scheduled - latest.received > freshPacketMs) return [null, null];
     return [latest.samples, (scheduled - latest.received) / 1000];
   }
   const packetMs = 36 / SAMPLE_RATE * 1000;
@@ -492,7 +587,7 @@ scenario.addEventListener('change', () => {
   const selected = scenarios[scenario.value];
   scenarioNote.textContent = selected.description;
   if (completedMethod) end(standby);
-  else timeLabel.textContent = `0 / ${selected.duration} s`;
+  else if (source !== 'polar') timeLabel.textContent = `0 / ${selected.duration} s`;
 });
 root.addEventListener('live-candidate', event => showCandidate(event.detail));
 for (const [id, breathing, color] of CONDITIONS) {
@@ -509,6 +604,7 @@ start.addEventListener('click', async () => {
     setupAmplitude: ['winner_176', 'winner_177', 'benchmark-178'].includes(id) ? TARGET_AMPLITUDE : .25,
     stages: [['ready', 3], ...plans[id], ['trial', selectedScenario.duration]], waiting: false, levels: []};
   session = run;
+  canvas.setAttribute('aria-label', trialCanvasLabel);
   completedMethod = null;
   results.hidden = true;
   controls();
@@ -532,6 +628,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => {
   if (session) end(standby);
   polar?.cleanup();
+  clearTimeout(staleTimer);
   resetWorker('Page closed.');
   source = '';
   controls();

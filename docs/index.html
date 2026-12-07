@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="replay/section-nav.css?v=1">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
   <script type="module" src="replay/section-nav.js?v=1"></script>
-  <script type="module" src="replay/replay.js?v=live-polar-status"></script>
+  <script type="module" src="replay/replay.js?v=breathing-circle"></script>
 </head>
 <body>
   <nav class="section-nav" aria-label="On this page">
@@ -643,6 +643,10 @@
       <p><strong>Sources.</strong> Study-developed specificity checks and donor-trained correction. <a href="polar-tracking/correlation/#holds-rate-changes-and-individual-breaths">Results</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_polar_correlation.py">Scoring implementation</a></p>
 
       <h3>Polar-only trackers</h3>
+      <h4 id="live-breathing-circle">Live breathing circle</h4>
+      <p><strong>Plain language.</strong> The circle sizes itself from chest-strap tilt as soon as the Polar H10 starts sending data. The first packet sets the middle size. The circle uses recent readings from all three axes and holds its last size during a signal gap. Connect with the strap in the study orientation for expansion on inhale.</p>
+      <p><strong>Technical calculation.</strong> Average up to 12 of the latest XYZ samples at 100 Hz, normalize the mean vector <code>u</code>, and use <code>p = −uₓ</code>. With first valid <code>p₀</code>, set the display level to <code>clip(0.5 + (p − p₀) / 0.08, 0, 1)</code>. Map this level to a radius of 12%–33% of canvas height. Reconnection takes a new midpoint. The preview has no cue or score.</p>
+      <p class="note"><strong>Sources.</strong> ReSpyra’s <a href="replay/live/breathing-circle.js">browser implementation</a> uses the <a href="#direct-negative-x-tilt">negative-X tilt</a> projection.</p>
       <p>Except for the two direct-sample methods, these trackers average XYZ over the final 120 ms of each available packet. On the 10 Hz replay clock, their tilt features use the axes after 0.2 s exponential smoothing and normalization to a unit vector <var>u</var>. They treat packets older than 0.75 s as unavailable and reset their filters when fresh readings resume. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/f2e98500aa9de8d9161b87cabb9ae98d923d9313/analysis/benchmark_polar_only.py#L51-L84">Pilot input preparation</a></p>
 
       <h4 id="paced-tilt-10">Paced tilt · 10 s</h4>
@@ -862,7 +866,7 @@
     </section>
     <section class="comparison live-playground" id="breathing-live-playground" aria-labelledby="live-title" tabindex="-1">
       <h2 id="live-title">Breathing Live playground</h2>
-      <p class="note">Connect a Polar H10 and follow the breathing cue. The green trace shows your selected tracker’s estimate of chest movement.</p>
+      <p class="note">Connect a Polar H10 to see a circle expand and contract with chest movement. Start a mock run to follow a cue and evaluate your selected tracker.</p>
       <div class="live-layout">
         <div class="live-display">
           <div class="screen">

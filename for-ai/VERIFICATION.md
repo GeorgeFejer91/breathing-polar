@@ -108,6 +108,9 @@ For Breathing Live playground changes, rebuild the browser bundle with
 For Polar connection changes, run `node --test analysis/test_live_polar.mjs`.
 Check that the page identifies the failed setup step, retries a dropped link
 without reopening the picker, and reports readiness only after a live packet.
+In idle feedback, check that real or fixture tilt changes the circle before
+Start, a short packet gap holds the size, and a silent or dropped link recovers
+without reopening the picker. Manual disconnect must cancel recovery.
 For scenario changes, also run `node --test analysis/test_live_scenarios.mjs`.
 In Chrome, use the leaderboard links, run a simulated mock trial through
 completion, check the scores for the affected scenarios and inspect the narrow

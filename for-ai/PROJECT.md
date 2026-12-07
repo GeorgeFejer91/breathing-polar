@@ -977,6 +977,10 @@ Preserve usable display headroom separately from the signal representation.
   run with the Polar-only leaderboard candidates. It requests 100 Hz H10
   acceleration in the browser, fits each candidate with a guided local
   setup, and scores the displayed feedback against the chosen cue.
+  Before a run, the breathing circle responds to fixed-midpoint Polar tilt as
+  soon as acceleration arrives. It holds its last size during a brief gap.
+  A dropped or silent Bluetooth link retries the selected H10 without another
+  picker. An interrupted scored run must be restarted after reconnecting.
   Practice offers the original 40-second, six-breaths-per-minute run and a
   32-second box run with two rounds of four-second phases. Box results
   report error against the cue and movement during complete holds.

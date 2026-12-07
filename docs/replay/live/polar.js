@@ -10,7 +10,7 @@ const STOP = Uint8Array.of(3, 2);
 const LINK_TIMEOUT_MS = 8000;
 const FIRST_PACKET_TIMEOUT_MS = 5000;
 const RETRY_DELAY_MS = 750;
-const transientLinkErrors = new Set(['AbortError', 'NetworkError']);
+const transientLinkErrors = new Set(['AbortError', 'NetworkError', 'TimeoutError']);
 
 export function decodeAccelerometer(view) {
   if (view.byteLength < 10) throw new Error('Incomplete PMD header.');
@@ -58,30 +58,33 @@ export function decodeAccelerometer(view) {
 }
 
 export class PolarAccelerometer {
-  constructor({ onPacket, onDisconnect, onDecodeError, onStatus }) {
+  constructor({ onPacket, onDisconnect, onDecodeError, onStatus, onRecovery },
+    { retryDelays = [750, 1500, 3000], silenceTimeout = 2500 } = {}) {
     this.onPacket = onPacket;
     this.onDisconnect = onDisconnect;
     this.onDecodeError = onDecodeError;
     this.onStatus = onStatus;
+    this.onRecovery = onRecovery;
+    this.retryDelays = retryDelays;
+    this.silenceTimeout = silenceTimeout;
     this.disconnected = () => {
-      if (!this.streaming) {
-        this.cancelStage?.();
-        return;
-      }
-      this.cleanup();
-      this.onDisconnect();
+      if (this.streaming && !this.closed) this.recover();
+      else this.cancelStage?.();
     };
     this.notification = (event) => {
-      const receivedAt = performance.now();
+      if (this.closed || event.target !== this.data || (!this.streaming && !this.firstPacket)) return;
+      let packet;
       try {
-        const packet = decodeAccelerometer(event.target.value);
-        if (packet) {
-          this.onPacket(packet, receivedAt);
-          this.firstPacket?.();
-        }
+        packet = decodeAccelerometer(event.target.value);
       } catch (error) {
         this.onDecodeError?.(error);
+        return;
       }
+      if (!packet || packet.endMs <= this.lastEndMs) return;
+      this.lastEndMs = packet.endMs;
+      if (this.streaming) this.armWatchdog();
+      this.onPacket(packet, performance.now());
+      this.firstPacket?.();
     };
   }
 
@@ -108,13 +111,62 @@ export class PolarAccelerometer {
         this.releaseDevice();
         if (this.closed || attempt || !transientLinkErrors.has(error.cause?.name)) throw error;
         this.onStatus?.('The Bluetooth link dropped during setup. Retrying the selected Polar H10…');
-        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+        await this.wait(RETRY_DELAY_MS);
       }
     }
   }
 
+  armWatchdog() {
+    clearTimeout(this.watchdog);
+    this.watchdog = setTimeout(() => this.recover(), this.silenceTimeout);
+  }
+
+  recover() {
+    if (this.closed || !this.streaming || this.recovery) return;
+    clearTimeout(this.watchdog);
+    this.streaming = false;
+    this.onRecovery?.(true);
+    this.recovery = this.reopen(this.device).finally(() => { this.recovery = null; });
+  }
+
+  async reopen(device) {
+    // On a silent but connected link, stop our own stream before reopening it.
+    await this.stopStream();
+    this.releaseDevice();
+    let message = 'The Polar Bluetooth link disconnected.';
+    for (const [index, delay] of this.retryDelays.entries()) {
+      if (this.closed) return;
+      this.onStatus?.(`Reconnecting to the Polar H10 (${index + 1}/${this.retryDelays.length})…`);
+      await this.wait(delay);
+      if (this.closed) return;
+      try {
+        await this.openDevice(device);
+        this.onRecovery?.(false);
+        return;
+      } catch (error) {
+        this.releaseDevice();
+        message = error.message;
+        if (!transientLinkErrors.has(error.cause?.name)) break;
+      }
+    }
+    if (!this.closed) this.onDisconnect(`${message} Keep the strap on and reconnect.`);
+  }
+
+  wait(delay) {
+    return new Promise(resolve => {
+      const finish = () => {
+        clearTimeout(timer);
+        this.cancelDelay = null;
+        resolve();
+      };
+      const timer = setTimeout(finish, delay);
+      this.cancelDelay = finish;
+    });
+  }
+
   async openDevice(device) {
     this.device = device;
+    this.lastEndMs = -Infinity;
     device.addEventListener('gattserverdisconnected', this.disconnected);
     this.onStatus?.('Connecting to the Polar H10…');
     const server = await this.step('Bluetooth link', async () => {
@@ -138,14 +190,15 @@ export class PolarAccelerometer {
       });
     }
     this.streaming = true;
+    this.armWatchdog();
   }
 
-  async step(label, operation) {
+  async step(label, operation, limit = LINK_TIMEOUT_MS) {
     let timer;
     try {
       const interruption = new Promise((_, reject) => {
         this.cancelStage = () => reject(new DOMException('The strap disconnected.', 'NetworkError'));
-        timer = setTimeout(() => reject(new Error('The browser did not respond within 8 seconds.')), LINK_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new DOMException('The browser response timed out.', 'TimeoutError')), limit);
       });
       return await Promise.race([interruption, Promise.resolve().then(operation)]);
     } catch (error) {
@@ -189,9 +242,9 @@ export class PolarAccelerometer {
         if (received) finish();
         else this.onStatus?.('Waiting for the first live accelerometer packet…');
       };
-      const timer = setTimeout(() => finish(new Error(accepted
+      const timer = setTimeout(() => finish(new DOMException(accepted
         ? 'The strap sent no live accelerometer packets. Close other apps using it and retry.'
-        : 'The strap did not confirm accelerometer startup. Close other apps using it and retry.')), FIRST_PACKET_TIMEOUT_MS);
+        : 'The strap did not confirm accelerometer startup. Close other apps using it and retry.', 'TimeoutError')), FIRST_PACKET_TIMEOUT_MS);
       this.cancelStart = () => finish(new Error('Polar disconnected during setup.'));
       this.firstPacket = () => {
         received = true;
@@ -209,24 +262,33 @@ export class PolarAccelerometer {
 
   cleanup() {
     this.closed = true;
+    this.cancelDelay?.();
     this.cancelStage?.();
     this.releaseDevice();
   }
 
   releaseDevice() {
+    clearTimeout(this.watchdog);
     this.cancelStart?.();
     this.data?.removeEventListener('characteristicvaluechanged', this.notification);
     this.device?.removeEventListener('gattserverdisconnected', this.disconnected);
-    if (this.device?.gatt.connected) this.device.gatt.disconnect();
+    this.device?.gatt.disconnect();
     this.streaming = false;
     this.device = this.control = this.data = null;
   }
 
   async disconnect() {
-    try {
-      if (this.streaming && this.device?.gatt.connected) await this.write(STOP);
-    } finally {
-      this.cleanup();
+    this.closed = true;
+    clearTimeout(this.watchdog);
+    if (this.streaming) await this.stopStream();
+    this.cleanup();
+    await this.recovery;
+  }
+
+  async stopStream() {
+    if (this.control && this.device?.gatt.connected) {
+      // Some browser/driver combinations never resolve a write on a lost link.
+      await this.step('Polar accelerometer stop', () => this.write(STOP), 1000).catch(() => {});
     }
   }
 }
