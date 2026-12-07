@@ -6172,10 +6172,10 @@ with no independently verified holds.
 estimate stride duration within about **10 ms** from the chest signal.
 Averaging over a stride reduced the typical free-walking error from
 **1.218 to 0.676 setup spans** after removing each trace's average
-height error for this comparison. It also left the measured rises and
-falls at about **3%** of their belt amplitude. Subtracting a repeating
-stride pattern still left large height errors and produced false
-movement after a simulated stop, including **0.550 spans** of error
+height error for this comparison. The typical rises and falls retained
+about **6%** of the belt amplitude. Subtracting a repeating stride
+pattern retained just over half of it. It still left large height errors
+and produced false movement after a simulated stop, including **0.550 spans** of error
 in the fourth second of a hold.
 
 **Technical calculation.** Use the **400 Hz RespiBAN** chest acceleration

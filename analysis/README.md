@@ -12785,6 +12785,11 @@ r to 0.482. The highest free-walking result after this sign correction
 was 0.397 with template subtraction. With the accelerometer-only
 wearer setup, no walking trial reached 0.90. Mean height correction
 for the rightmost column is retrospective and does not change r.
+For free walking, the median absolute values of the participants'
+rise and fall gains were 0.062 / 0.055 for the stride mean and
+0.541 / 0.588 for template subtraction. These magnitude measures
+ignore sign, which can make a large but reversed display movement
+look close in size to the belt's movement.
 
 The archive contains no experiment testing a high or low held height.
 The separate generated test stops a periodic acceleration at 12 seconds

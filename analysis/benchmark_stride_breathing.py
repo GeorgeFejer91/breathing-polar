@@ -302,6 +302,11 @@ def report(folder):
         metrics = np.asarray(measures)
         with_rest_belt_sign = np.median(sign_diagnostic, axis=0)
         with_per_trial_offset = np.median(centered_rmse, axis=0)
+        turn_columns = [
+            OUTCOMES.index("depth_ratio_at_vernier_turns"),
+            OUTCOMES.index("return_ratio_at_vernier_turns"),
+        ]
+        absolute_turn_gains = np.median(abs(metrics[:, :, turn_columns]), axis=0)
         median_depth = np.nanmedian(np.array(depths, dtype=float), axis=0)
         result["conditions"][condition] = {
             "wearers": len(measures),
@@ -315,6 +320,7 @@ def report(folder):
                         zip(OUTCOMES, np.median(metrics[:, i, :], axis=0), strict=True)
                     ),
                     "depth_r_rise_fall": median_depth[i].tolist(),
+                    "absolute_rise_fall_gain": absolute_turn_gains[i].tolist(),
                     "r_with_rest_belt_sign_only": with_rest_belt_sign[i],
                     "rmse_with_retrospective_offset_only": with_per_trial_offset[i],
                     "wearers_with_r_at_least_0p90": int(
