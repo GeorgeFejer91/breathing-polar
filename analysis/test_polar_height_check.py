@@ -25,8 +25,8 @@ def scenario(check=(0.45, 0.95, 0.45), *, latest_missing=False):
     return time, levels, markers
 
 
-def run(method, time, values, marks, *, delivery_delay=0.0):
-    state = HeightCheck(method)
+def run(method, time, values, marks, *, delivery_delay=0.0, plan=None):
+    state = HeightCheck(method, plan=plan)
     status = []
     current = 0
     for stamp, value in zip(time, values, strict=True):
@@ -75,6 +75,51 @@ class HeightCheckTests(unittest.TestCase):
             state.accept(*marks[1], marks[1][0])
         with self.assertRaisesRegex(ValueError, "future mark"):
             state.accept(*marks[0], 0.0)
+
+    def test_planned_feedback_switches_in_one_recording_without_carrying_over_offset(
+        self,
+    ):
+        time, levels, marks = scenario()
+        plan = [
+            {"name": "B1", "pair_id": "P", "feedback": "corrected"},
+            {"name": "B2", "pair_id": "P", "feedback": "original"},
+        ]
+        commands = [(t, json.loads(row)["command"]) for t, row in marks[:-1]]
+        protocol = MarkerProtocol()
+        schedule = [
+            (t + 25 * index, command.replace("B1", entry["name"]))
+            for index, entry in enumerate(plan)
+            for t, command in commands
+        ] + [(49.5, "complete")]
+        same_recording = [
+            (t, json.dumps(protocol.accept(t, command))) for t, command in schedule
+        ]
+        t = np.r_[time, 25 + time, 49.6]
+        raw = np.r_[levels, levels, 1.4]
+        trace = run("agreeing-cycle", t, raw, same_recording, plan=plan)
+        self.assertAlmostEqual(trace[t == 20.0, 0].item(), -0.2)
+        self.assertTrue(np.all(trace[t >= 25, 0] == 0))
+        audit = audit_height_check(
+            "agreeing-cycle",
+            t,
+            raw,
+            raw + trace[:, 0],
+            same_recording,
+            trace,
+            plan=plan,
+        )
+        self.assertEqual(audit["plan"], plan)
+        self.assertEqual(audit["blocks_started"], 2)
+
+    def test_plan_rejects_missing_partner_and_unplanned_first_block(self):
+        original = {"name": "A1", "pair_id": "P", "feedback": "original"}
+        with self.assertRaisesRegex(ValueError, "original and corrected"):
+            HeightCheck("agreeing-cycle", plan=[original])
+        corrected = {"name": "A2", "pair_id": "P", "feedback": "corrected"}
+        state = HeightCheck("agreeing-cycle", plan=[original, corrected])
+        wrong = json.dumps({"sequence": 1, "command": "block height-check A2"})
+        with self.assertRaisesRegex(ValueError, "expected A1"):
+            state.accept(1.0, wrong, 1.0)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 from score_height_check import HeightLimits, score_free_tracking
-from score_height_take_pair import compare_takes
+from score_height_take_pair import compare_recording, compare_takes
 
 LIMITS = HeightLimits(0.15, 0.06, 0.07, 0.10)
 
@@ -145,6 +145,40 @@ class HeightTrackingTests(unittest.TestCase):
         reports[1]["display_settings"]["linear_range"] = [0, 1]
         result = compare_takes(*reports)["pairs"][0]
         self.assertEqual(result["status"], "display_settings_differ")
+
+    def test_single_xdf_preserves_planned_order_and_the_pair_missing_its_partner(self):
+        samples, block = breath_recording()
+        corrected = score_free_tracking(samples, block, LIMITS)
+        base = samples["polar_lower_120ms_lead"]
+        original = score_free_tracking(
+            samples | {"polar": base, "display": base}, block, LIMITS
+        )
+        take = {
+            "recording": {"xdf_sha256": "a" * 64},
+            "display_assignment": "within_recording",
+            "correction_method": "agreeing-cycle",
+            "height_check_plan": [
+                {"name": "B1", "pair_id": "P1", "feedback": "corrected"},
+                {"name": "B2", "pair_id": "P1", "feedback": "original"},
+                {"name": "B3", "pair_id": "P2", "feedback": "original"},
+                {"name": "B4", "pair_id": "P2", "feedback": "corrected"},
+            ],
+            "height_checks": [
+                {"block": "B1", "free_tracking": corrected},
+                {"block": "B2", "free_tracking": original},
+                {"block": "B3", "free_tracking": original},
+            ],
+        }
+        first, second = compare_recording(take)["pairs"]
+        self.assertEqual(first["planned_order"], ["corrected", "original"])
+        self.assertEqual(first["status"], "paired")
+        self.assertAlmostEqual(first["corrected_display"]["level_rmse"], 0)
+        self.assertAlmostEqual(first["original_display"]["level_rmse"], 0.18)
+        self.assertEqual(second["status"], "block_missing")
+        self.assertIsNone(second["corrected_display"])
+        take["height_checks"].reverse()
+        with self.assertRaisesRegex(ValueError, "must follow the recorded"):
+            compare_recording(take)
 
 
 if __name__ == "__main__":

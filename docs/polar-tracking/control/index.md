@@ -2023,6 +2023,30 @@ retained high correlation and failed the coverage criterion.
 
 **Sources.** [Paired recording and scoring procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-the-original-and-corrected-live-feedback-takes) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#marked-height-check)
 
+### Can one recording compare both feedback modes?
+
+**Plain language.** The wearer can see the original and corrected Polar
+feedback in separate blocks of one recording. The same H10 placement,
+Polar calibration and display scale apply to both. Set the block order
+before recording. After the two four-second holds in each block, the
+wearer chooses their own depth and pace.
+
+**Technical calculation.** The tracker uses the planned block names
+to enable or bypass the fixed height offset. The offset clears when
+each block ends. The XDF export verifies the applied offset against
+received operator marks. The scorer compares actual display frames with
+the synchronized Vernier in each block, using the same reference scale
+for both assignments. It keeps missing blocks and assigned corrections
+that stayed at zero.
+
+The software rehearsal verified **1,214 emissions**. The assigned
+correction reduced free-breathing height error from **0.266 to 0.087
+setup spans** with both waveform correlations near **0.98**. The generated
+high and low holds were steady but both stayed more than 0.10 spans from
+their reference heights. A physical wearer comparison is still pending.
+
+**Sources.** [One-recording procedure and scoring command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-both-height-check-feedback-modes-in-one-recording) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#marked-height-check)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

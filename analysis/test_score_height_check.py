@@ -95,6 +95,7 @@ class HeightCheckTests(unittest.TestCase):
         self.assertAlmostEqual(later["whole_cycle"]["height_mae"], 0.0)
         self.assertTrue(later["whole_cycle"]["steady_and_close"])
         self.assertAlmostEqual(result["depth_gain"]["whole_cycle"], 1.0)
+        json.dumps(result, allow_nan=False)
 
     def test_the_guard_rejects_an_extra_deep_calibration_breath(self):
         samples, block, posture = scenario(higher_check=0.18, shift=0)

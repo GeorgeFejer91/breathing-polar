@@ -326,23 +326,26 @@ and airflow to verify the capture and test windows independently.
 Compare the currently emitted signal and actual display with the
 replay of fixed last-low and whole-cycle offsets. Keep explicitly
 altered and unconfirmed calibration breaths in the accounting.
-A replay from a take where the wearer saw the original signal
-estimates signal fidelity. A separate wearer take with the
-corrected feedback visible is needed to evaluate voluntary control.
+Replay of the original feedback estimates signal fidelity. Evaluate
+voluntary control while the wearer sees each assigned display.
 Use the [opt-in live mode](../analysis/README.md#show-the-marked-height-correction-during-live-feedback)
-for that take and record the per-emission marker and offset stream.
+for the corrected blocks and record the per-emission marker and offset stream.
 Run the [corrected-feedback preflight](../analysis/README.md#check-the-corrected-feedback-path-before-recording-a-wearer)
-with the take's actual tracker and display files before recording.
+with the actual tracker and display files before recording.
 [Marker sequence and scoring command](../analysis/README.md#score-a-marked-height-check-before-later-holds)
 
 After both test holds, mark the beginning and end of an uncued
 breathing interval inside the same block so the assigned feedback
-stays active. Let the wearer choose their pace and depth. Compare
-the two distinct wearer takes using matching block names, consistent
-display settings and the same scoring limits. Retain the assigned
-correction attempts that produced zero change. Score the actual
-display separately from the emitted signal and the unadjusted
-comparison. [Free-breathing and paired scoring procedure](../analysis/README.md#compare-the-original-and-corrected-live-feedback-takes)
+stays active. Let the wearer choose their pace and depth. Prefer
+[preassigned block pairs in one recording](../analysis/README.md#compare-both-height-check-feedback-modes-in-one-recording)
+with one Polar calibration, strap placement and display scale. Use
+opposing block orders across pairs or wearers, with time to breathe
+normally between blocks. For separate recordings, use matching block
+names and consistent display settings. Use the same scoring limits
+for both assignments. Retain assigned corrections that produced zero
+change and planned blocks without usable data. Score actual display
+frames, the emitted signal and the unadjusted comparison.
+[Free-breathing and paired scoring procedure](../analysis/README.md#compare-the-original-and-corrected-live-feedback-takes)
 
 ### Wearer-directed scoring
 

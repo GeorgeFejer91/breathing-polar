@@ -624,7 +624,7 @@ def plateau_reading(values, complete):
     valid = np.isfinite(values)
     return {
         "finite_samples": int(valid.sum()),
-        "complete": complete,
+        "complete": bool(complete),
         "level": float(np.median(values)) if complete else None,
         "motion_range": float(np.ptp(np.quantile(values, [0.05, 0.95])))
         if complete

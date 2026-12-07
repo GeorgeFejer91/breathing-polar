@@ -12008,7 +12008,7 @@ respond to seeing the corrected feedback.
 
 ### Show the marked height correction during live feedback
 
-For a separate experimental take, start the marker outlet on the
+For an experimental take, start the marker outlet on the
 same PC as the lower-chest tracker. Wait for the tracker and display
 to be ready and start LabRecorder before entering the marked block.
 Use three terminals and new filenames.
@@ -12033,7 +12033,7 @@ until the block closes, including through a temporarily unavailable
 reading. A missing capture or disagreement leaves the feedback at
 its original scale for that block. `--height-check-method whole-cycle`
 uses the same midpoint without the agreement check. Omitting both
-height-check flags gives the original comparison take.
+height-check options gives the original comparison take.
 
 The export verifies the base waveform from the raw packets. It
 then reconstructs each emitted correction from the recorded
@@ -12085,11 +12085,8 @@ verify that the actual session's offsets follow the operator marks.
 ### Compare the original and corrected live feedback takes
 
 Use the [marked height-check sequence](#score-a-marked-height-check-before-later-holds)
-in each take with the same wearer, placement, and display settings.
-Record one take with the original signal visible and a separate take
-with the [live correction](#show-the-marked-height-correction-during-live-feedback)
-enabled. Plan the order before recording. Use matching block names
-across takes and unique names within each take.
+for each feedback assignment. The methods below use the same wearer,
+placement, and display settings.
 
 After both test holds, keep the same `height-check` block open. Mark
 `cue free-start`, let the wearer choose the depth and pace without
@@ -12100,10 +12097,12 @@ interval from the original XDF. It flags a changed offset, any
 intervening logged cue, or overlap with a marked hold. It can score
 the free interval even when a separate hold fails blinded review.
 
-Run the [height-check scorer](#score-a-marked-height-check-before-later-holds)
-with the same limits for both takes and save the reports as JSON.
-Give the comparison command the original-feedback report first,
-regardless of the chronological order in which the takes were run.
+For separate takes, plan the order before recording and use matching
+block names across takes. Enable the live correction in the assigned
+take. Run the [height-check scorer](#score-a-marked-height-check-before-later-holds)
+with the same limits for both and save the reports as JSON. Give the
+comparison command the original-feedback report first, regardless of
+capture order.
 
 ```powershell
 python analysis/score_height_take_pair.py original-height-check.json corrected-height-check.json > paired-height-check.json
@@ -12131,6 +12130,61 @@ had five pace changes. The matching readout recovered all five and
 the fixed-rhythm simulation recovered zero. A missing-output case
 kept r = 1.00 on 74% of samples and failed the coverage check.
 [Published comparison procedure](../docs/polar-tracking/control/index.md#how-will-the-two-live-feedback-modes-be-compared)
+
+### Compare both height-check feedback modes in one recording
+
+Use the same H10 placement, one Polar-only setup and one display scale
+for both assignments. Before recording, save the planned block order to a
+JSON file. Use unique block names that do not disclose the assignment to
+the wearer. Each pair ID needs one original and one corrected block.
+Plan the opposing order for a second pair or alternate the starting
+assignment across wearers. Allow normal breathing between blocks.
+
+```json
+{
+  "blocks": [
+    {"name": "B1", "pair_id": "P1", "feedback": "corrected"},
+    {"name": "B2", "pair_id": "P1", "feedback": "original"},
+    {"name": "B3", "pair_id": "P2", "feedback": "original"},
+    {"name": "B4", "pair_id": "P2", "feedback": "corrected"}
+  ]
+}
+```
+
+Add `--height-check-plan .for-ai-local/height-plan.json` to the
+[live tracker command](#show-the-marked-height-correction-during-live-feedback).
+Run the [preflight](#check-the-corrected-feedback-path-before-recording-a-wearer)
+with the planned tracker running before sending the first study block.
+Record the same streams and use the same six capture marks, two test
+holds and uncued interval in each block. Open the blocks in order with
+`block height-check B1` and the subsequent names from the plan. The
+tracker requires the planned order and clears any offset when a block
+closes. A declined correction stays at zero for that block and remains
+in the comparison. If a rehearsal uses test markers, start a fresh
+tracker, marker log and XDF for the study.
+
+Export and review the synchronized XDF, then run the
+[height-check scorer](#score-a-marked-height-check-before-later-holds).
+Pass its single report to the paired scorer.
+
+```powershell
+python analysis/score_height_take_pair.py height-check.json > paired-height-check.json
+```
+
+The report pairs blocks by their planned IDs, records capture order and
+keeps planned blocks that were never reached. Both assignments share
+one Vernier scaling and clock. Each is compared with the Vernier
+samples, holds and voluntary breaths observed during its own block.
+
+An OSC-to-LSL rehearsal with generated inputs applied a fixed
+**−0.252-span** correction in the first block and zero in the second.
+The XDF audit verified **1,214 emissions**, including 25 blank emissions
+from introduced packet loss. Scoring that XDF gave free-breathing height
+RMSE of 0.266 for the original display trace and 0.087 for the corrected
+trace, with both correlations near 0.98. Neither corrected hold met the
+0.10-span absolute height limit. The display and reference observations
+were generated for this software check.
+[Published procedure](../docs/polar-tracking/control/index.md#can-one-recording-compare-both-feedback-modes)
 
 ### Qualify the independent angle reference for lower-chest holds
 

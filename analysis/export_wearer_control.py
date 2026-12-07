@@ -260,7 +260,9 @@ def verify_live_height_check(streams, setting, polar_id, base, emitted, time, to
     ):
         raise ValueError("The live height check must share every Polar emission tick")
     marks = list(zip(native_timestamps(MARKER_STREAM_TYPE, marker_id), payloads[:, 0], strict=True))
-    return audit_height_check(setting["method"], native, base, emitted, marks, trace)
+    return audit_height_check(
+        setting["method"], native, base, emitted, marks, trace, plan=setting.get("plan")
+    )
 
 
 def robust_lean_status(setup, table_available):

@@ -16,6 +16,7 @@ from polar_height_check import (
     CAPTURE_S,
     HEIGHT_CHECK_CONDITION,
     capture_level,
+    parse_height_plan,
 )
 from polar_packet_readout import LOWER_SITE_LEVELS
 from polar_rest_adjustment import cycle_height_adjustment
@@ -388,8 +389,17 @@ def score_files(
         raise ValueError(
             "Height checks need the verified 120 ms lower-site lead mapping"
         )
-    height_mode = comparison.get("live_height_check", {}).get("method")
-    return {
+    live = comparison.get("live_height_check", {})
+    height_mode = live.get("method")
+    plan = live.get("plan")
+    if plan is not None:
+        planned = parse_height_plan(plan)
+        if (
+            len(scheduled) != live.get("blocks_started")
+            or [b["name"] for b in scheduled] != [p.name for p in planned[: len(scheduled)]]
+        ):
+            raise ValueError("The recorded height-check blocks disagree with their audited plan")
+    report = {
         "recording": recording,
         "limits": asdict(limits),
         "display_assignment": height_mode or "original",
@@ -417,6 +427,13 @@ def score_files(
             for block, original in zip(blocks, scheduled, strict=True)
         ],
     }
+    if plan is not None:
+        report.update(
+            display_assignment="within_recording",
+            correction_method=height_mode,
+            height_check_plan=plan,
+        )
+    return report
 
 
 def main():

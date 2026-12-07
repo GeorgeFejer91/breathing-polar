@@ -24,6 +24,7 @@ from polar_height_check import (
     HEIGHT_TRACE_LABELS,
     HEIGHT_TRACE_TYPE,
     HeightCheck,
+    parse_height_plan,
 )
 from polar_packet_readout import (
     DIRECT_PACKET_MODES,
@@ -1115,7 +1116,10 @@ def main(args):
                 "respyra_polar_height_check", HEIGHT_TRACE_TYPE,
                 HEIGHT_TRACE_LABELS, height_trace_id,
             )
-            height_check = HeightCheck(args.height_check_method), marker_inlet, trace
+            height_check = (
+                HeightCheck(args.height_check_method, plan=args.height_check_plan),
+                marker_inlet, trace,
+            )
             print(f"LSL height check ready: {height_trace_id}.")
         print(f"LSL output ready: {OUTLET_NAME}.")
         if comparison_outlet is not None:
@@ -1395,6 +1399,8 @@ def main(args):
                 "marker_source_id": args.height_check_marker_id,
                 "trace_source_id": height_trace_id,
             }
+            if args.height_check_plan is not None:
+                setup["live_height_check"]["plan"] = args.height_check_plan
         if args.rotor_axis_setup:
             setup["calibration_geometry"] = "rotor_axis"
             setup["rotor_anchors_mg"] = [np.asarray(rows).tolist() for rows in levels]
@@ -1534,6 +1540,8 @@ def arguments(argv=None):
     cli.add_argument("--height-check-marker-id", help="opt in to live correction using this local operator marker source")
     cli.add_argument("--height-check-method", choices=HEIGHT_CHECK_METHODS,
                      help="height correction rule (default agreeing-cycle)")
+    cli.add_argument("--height-check-plan", type=Path,
+                     help="ordered JSON display assignments for comparison in one recording")
     modes.add_argument(
         "--two-breath-setup",
         dest="comparison_mode",
@@ -1762,8 +1770,14 @@ def arguments(argv=None):
         ):
             cli.error("A live height check needs the lower-site 120 ms lead mapping and a local marker source")
         args.height_check_method = args.height_check_method or "agreeing-cycle"
-    elif args.height_check_method is not None:
-        cli.error("--height-check-method requires --height-check-marker-id")
+    elif args.height_check_method is not None or args.height_check_plan is not None:
+        cli.error("A height-check method or plan requires --height-check-marker-id")
+    if args.height_check_plan is not None:
+        try:
+            plan = json.loads(args.height_check_plan.read_bytes())["blocks"]
+            args.height_check_plan = [asdict(block) for block in parse_height_plan(plan)]
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            cli.error(f"Invalid height-check plan: {error}")
     if args.stop_failed_repeat and (args.comparison_mode not in TWO_LEAN_MODES or requested != "setup-choice"):
         cli.error("--stop-failed-repeat needs --two-lean-sizes-setup and automatic feedback selection")
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())

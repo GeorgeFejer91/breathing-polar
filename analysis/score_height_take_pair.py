@@ -1,10 +1,10 @@
-"""Compare two verified height-check reports from separate wearer takes."""
+"""Compare verified original and corrected height-check blocks."""
 
 import argparse
 import json
 from pathlib import Path
 
-from polar_height_check import HEIGHT_CHECK_METHODS
+from polar_height_check import HEIGHT_CHECK_METHODS, parse_height_plan
 
 EPSILON = 1e-9
 
@@ -47,6 +47,18 @@ def summary(block):
     }
 
 
+def comparison_status(before, after):
+    if after["recorded_offset"] is not None and abs(after["recorded_offset"]) < EPSILON:
+        return "correction_not_observed"
+    if before["free_status"] != "scored" or after["free_status"] != "scored":
+        return "free_tracking_incomplete"
+    if before["recorded_offset"] is None or after["recorded_offset"] is None:
+        return "feedback_unavailable"
+    if abs(before["recorded_offset"]) >= EPSILON:
+        return "original_feedback_not_confirmed"
+    return "paired"
+
+
 def compare_takes(original, corrected):
     xdf_ids = [take["recording"]["xdf_sha256"] for take in (original, corrected)]
     if not all(xdf_ids) or xdf_ids[0] == xdf_ids[1]:
@@ -83,19 +95,8 @@ def compare_takes(original, corrected):
             status = "take_missing"
         elif not settings_match:
             status = "display_settings_differ"
-        elif (
-            after["recorded_offset"] is not None
-            and abs(after["recorded_offset"]) < EPSILON
-        ):
-            status = "correction_not_observed"
-        elif before["free_status"] != "scored" or after["free_status"] != "scored":
-            status = "free_tracking_incomplete"
-        elif before["recorded_offset"] is None or after["recorded_offset"] is None:
-            status = "feedback_unavailable"
-        elif abs(before["recorded_offset"]) >= EPSILON:
-            status = "original_feedback_not_confirmed"
         else:
-            status = "paired"
+            status = comparison_status(before, after)
         pairs.append(
             {
                 "block": name,
@@ -113,16 +114,58 @@ def compare_takes(original, corrected):
     }
 
 
+def compare_recording(report):
+    xdf_id = report["recording"]["xdf_sha256"]
+    method = report.get("correction_method")
+    if (
+        not xdf_id
+        or report["display_assignment"] != "within_recording"
+        or method not in HEIGHT_CHECK_METHODS
+    ):
+        raise ValueError("Supply one verified within-recording height-check report")
+    plan = parse_height_plan(report["height_check_plan"])
+    blocks = report["height_checks"]
+    if [block["block"] for block in blocks] != [p.name for p in plan[: len(blocks)]]:
+        raise ValueError("Scored blocks must follow the recorded height-check plan")
+    scored = {block["block"]: summary(block) for block in blocks}
+    pairs = {}
+    for entry in plan:
+        pairs.setdefault(entry.pair_id, {})[entry.feedback] = entry.name
+    results = []
+    for pair_id, names in pairs.items():
+        before, after = scored.get(names["original"]), scored.get(names["corrected"])
+        status = (
+            "block_missing"
+            if before is None or after is None
+            else comparison_status(before, after)
+        )
+        results.append(
+            {
+                "pair_id": pair_id,
+                "planned_order": list(names),
+                "original_block": names["original"],
+                "corrected_block": names["corrected"],
+                "status": status,
+                "original_display": before,
+                "corrected_display": after,
+            }
+        )
+    return {"xdf_sha256": xdf_id, "correction_method": method, "pairs": results}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("original", type=Path)
-    parser.add_argument("corrected", type=Path)
+    parser.add_argument("report", type=Path, help="within-recording or original report")
+    parser.add_argument(
+        "corrected", type=Path, nargs="?", help="separate corrected report"
+    )
     args = parser.parse_args()
     try:
-        result = compare_takes(
-            json.loads(args.original.read_bytes()),
-            json.loads(args.corrected.read_bytes()),
-        )
+        first = json.loads(args.report.read_bytes())
+        if args.corrected is None:
+            result = compare_recording(first)
+        else:
+            result = compare_takes(first, json.loads(args.corrected.read_bytes()))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")
     print(json.dumps(result, indent=2, allow_nan=False))

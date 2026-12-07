@@ -2,6 +2,7 @@
 
 import json
 from collections import deque
+from dataclasses import asdict, dataclass
 
 import numpy as np
 from polar_rest_adjustment import cycle_height_adjustment
@@ -19,6 +20,46 @@ CAPTURE_S = 1.0
 MAX_CAPTURE_GAP_S = 0.15
 AGREEMENT_SPANS = 0.10
 CLOCK_EPS = 1e-9
+
+
+@dataclass(frozen=True)
+class HeightBlock:
+    name: str
+    pair_id: str
+    feedback: str
+
+
+def parse_height_plan(rows):
+    """Validate the ordered display assignments before tracking begins."""
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("The height-check plan needs a nonempty blocks list")
+    blocks, names, pairs = [], set(), {}
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {"name", "pair_id", "feedback"}:
+            raise ValueError(
+                "Each height-check block needs a name, pair_id and feedback"
+            )
+        block = HeightBlock(**row)
+        if (
+            not all(
+                isinstance(s, str) and s and s == s.strip()
+                for s in (block.name, block.pair_id)
+            )
+            or block.name in names
+            or block.feedback not in ("original", "corrected")
+        ):
+            raise ValueError(
+                "Use unique block names, nonempty pair IDs and original or corrected feedback"
+            )
+        names.add(block.name)
+        pairs.setdefault(block.pair_id, []).append(block.feedback)
+        blocks.append(block)
+    if any(
+        sorted(assignments) != ["corrected", "original"]
+        for assignments in pairs.values()
+    ):
+        raise ValueError("Each planned pair needs one original and corrected block")
+    return tuple(blocks)
 
 
 def capture_level(rows, end, max_gap=MAX_CAPTURE_GAP_S):
@@ -45,7 +86,7 @@ def capture_level(rows, end, max_gap=MAX_CAPTURE_GAP_S):
 class HeightCheck:
     """Consume only received operator marks and keep a fixed offset until the block closes."""
 
-    def __init__(self, method):
+    def __init__(self, method, *, plan=None):
         # The marker CLI also imports the tracker. Use the same marker semantics
         # here without introducing a module import cycle.
         from wearer_control_markers import MarkerProtocol
@@ -53,6 +94,8 @@ class HeightCheck:
         if method not in HEIGHT_CHECK_METHODS:
             raise ValueError(f"Unknown Polar height check {method}")
         self.method = method
+        self.plan = parse_height_plan(plan) if plan is not None else ()
+        self.blocks_started = 0
         self.protocol = MarkerProtocol()
         self.recent = deque()
         self.captures = []
@@ -80,6 +123,21 @@ class HeightCheck:
             self.captures.clear()
             self.finished = False
             self.offset = 0.0
+            current = self.protocol.block
+            if (
+                self.plan
+                and current is not None
+                and current["condition"] == HEIGHT_CHECK_CONDITION
+            ):
+                if self.blocks_started == len(self.plan):
+                    raise ValueError("No further height-check blocks are planned")
+                planned = self.plan[self.blocks_started]
+                if current["name"] != planned.name:
+                    raise ValueError(
+                        f"Unplanned height-check block {current['name']}; expected {planned.name}"
+                    )
+                self.blocks_started += 1
+                self.finished = planned.feedback == "original"
         elif (
             old_block is not None
             and old_block["condition"] == HEIGHT_CHECK_CONDITION
@@ -107,9 +165,9 @@ class HeightCheck:
                     self.offset = midpoint
 
 
-def audit_height_check(method, times, base, emitted, markers, trace):
+def audit_height_check(method, times, base, emitted, markers, trace, *, plan=None):
     """Reconstruct each emitted offset from the native marks available at that tick."""
-    state = HeightCheck(method)
+    state = HeightCheck(method, plan=plan)
     current = 0
     for stamp, raw, shown, (offset, marker_count) in zip(
         times, base, emitted, trace, strict=True
@@ -131,7 +189,7 @@ def audit_height_check(method, times, base, emitted, markers, trace):
                 "The recorded height check disagrees with the verified mark replay"
             )
         state.observe(stamp, raw)
-    return {
+    result = {
         "method": method,
         "verified_ticks": len(times),
         "corrected_ticks": int(
@@ -139,3 +197,9 @@ def audit_height_check(method, times, base, emitted, markers, trace):
         ),
         "last_marker_sequence": current,
     }
+    if state.plan:
+        result.update(
+            plan=[asdict(block) for block in state.plan],
+            blocks_started=state.blocks_started,
+        )
+    return result
