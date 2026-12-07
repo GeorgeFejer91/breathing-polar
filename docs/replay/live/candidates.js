@@ -13,7 +13,8 @@ const harmonicNotes = {
 };
 
 export function liveCandidates(data, winners, ranking, laterOrder, plans) {
-  const ranked = new Set([...ranking.map(([index]) => index), ...laterOrder]);
+  const defaultRanking = new Set(ranking.map(([index]) => index));
+  const ranked = new Set([...defaultRanking, ...laterOrder]);
   const ordered = new Set([...ranked, ...data.methods.keys()]);
   const entries = new Map();
   let number = 0;
@@ -31,9 +32,14 @@ export function liveCandidates(data, winners, ranking, laterOrder, plans) {
           : processing === 'smoothed' ? 'smoothed' : 'other';
     const note = [waveformNotes[waveform], harmonicNotes[id]].filter(Boolean).join(' ');
     const reason = setup === 'paired' ? 'Needs paired Polar and Vernier setup.' : 'Available in the recorded benchmark.';
-    entries.set(id, {label: `${tag} · ${label}`, setup, waveform, note, reason, live: Object.hasOwn(plans, id)});
+    entries.set(id, {label: `${tag} · ${label}`, setup, waveform, note, reason,
+      live: Object.hasOwn(plans, id), defaultRanked: defaultRanking.has(index)});
   }
   return entries;
+}
+
+export function topLiveCandidates(entries) {
+  return [...entries].filter(([, entry]) => entry.live && entry.defaultRanked).slice(0, 3);
 }
 
 export function matchesCandidate(entry, waveform, setup) {

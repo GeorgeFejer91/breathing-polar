@@ -111,6 +111,11 @@ without reopening the picker, and reports readiness only after a live packet.
 In idle feedback, check that real or fixture tilt changes the circle before
 Start, a short packet gap holds the size, and a silent or dropped link recovers
 without reopening the picker. Manual disconnect must cancel recovery.
+For circle calibration, mark an exhale and inhale for reversed strap tilt in
+Chrome, then verify the circle expands on inhale and keeps its direction
+through automatic reconnection. For candidate shortcut changes, run
+`node --test analysis/test_live_candidates.mjs` and check that keyboard
+selection updates the candidate and clears incompatible filters.
 For scenario changes, also run `node --test analysis/test_live_scenarios.mjs`.
 In Chrome, use the leaderboard links, run a simulated mock trial through
 completion, check the scores for the affected scenarios and inspect the narrow

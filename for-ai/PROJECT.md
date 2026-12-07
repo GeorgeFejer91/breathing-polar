@@ -979,6 +979,8 @@ Preserve usable display headroom separately from the signal representation.
   setup, and scores the displayed feedback against the chosen cue.
   Before a run, the breathing circle responds to fixed-midpoint Polar tilt as
   soon as acceleration arrives. It holds its last size during a brief gap.
+  The exhale and inhale calibration sets the expansion direction for the
+  current strap placement and survives automatic reconnection.
   A dropped or silent Bluetooth link retries the selected H10 without another
   picker. An interrupted scored run must be restarted after reconnecting.
   Practice offers the original 40-second, six-breaths-per-minute run and a
@@ -987,6 +989,8 @@ Preserve usable display headroom separately from the signal representation.
   The candidate picker keeps the default Vernier ranks and extends the
   numbering for the later-trial entries. Its waveform and setup filters
   preserve those numbers and show the selected method’s signal behavior.
+  Top live trackers offers one-click access to the three highest-ranked
+  live candidates in the default Vernier leaderboard.
   The Vernier-dependent candidates are available through recorded replay.
   The legacy playground URL still redirects to the general ACC playground
   in [Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/).

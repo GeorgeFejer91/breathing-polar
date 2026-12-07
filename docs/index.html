@@ -6,11 +6,11 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=live-scenarios">
+  <link rel="stylesheet" href="replay/replay.css?v=live-quick-picks">
   <link rel="stylesheet" href="replay/section-nav.css?v=1">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
   <script type="module" src="replay/section-nav.js?v=1"></script>
-  <script type="module" src="replay/replay.js?v=breathing-circle"></script>
+  <script type="module" src="replay/replay.js?v=live-quick-picks"></script>
 </head>
 <body>
   <nav class="section-nav" aria-label="On this page">
@@ -644,9 +644,9 @@
 
       <h3>Polar-only trackers</h3>
       <h4 id="live-breathing-circle">Live breathing circle</h4>
-      <p><strong>Plain language.</strong> The circle sizes itself from chest-strap tilt as soon as the Polar H10 starts sending data. The first packet sets the middle size. The circle uses recent readings from all three axes and holds its last size during a signal gap. Connect with the strap in the study orientation for expansion on inhale.</p>
-      <p><strong>Technical calculation.</strong> Average up to 12 of the latest XYZ samples at 100 Hz, normalize the mean vector <code>u</code>, and use <code>p = −uₓ</code>. With first valid <code>p₀</code>, set the display level to <code>clip(0.5 + (p − p₀) / 0.08, 0, 1)</code>. Map this level to a radius of 12%–33% of canvas height. Reconnection takes a new midpoint. The preview has no cue or score.</p>
-      <p class="note"><strong>Sources.</strong> ReSpyra’s <a href="replay/live/breathing-circle.js">browser implementation</a> uses the <a href="#direct-negative-x-tilt">negative-X tilt</a> projection.</p>
+      <p><strong>Plain language.</strong> The circle responds to chest-strap tilt as soon as the Polar H10 sends acceleration. If it shrinks on inhale, mark a comfortable exhale and inhale to set the direction for how you wear the strap. The circle holds its last size during a signal gap.</p>
+      <p><strong>Technical calculation.</strong> Average up to 12 of the latest XYZ samples at 100 Hz and normalize the mean vector <code>u</code>. By default, use <code>p = −uₓ</code> and the first valid <code>p₀</code> to set the display level to <code>clip(0.5 + (p − p₀) / 0.08, 0, 1)</code>. A calibration uses the marked exhale <code>e</code> and inhale <code>i</code> to set the span <code>s = ‖i − e‖</code>, direction <code>d = (i − e) / s</code> and midpoint <code>m = (e + i) / 2</code>. For <code>s ≥ 0.006</code>, use <code>clip(0.5 + d · (u − m) / (1.4s), 0, 1)</code>. The level maps to a radius of 12%–33% of canvas height. Automatic reconnection retains a saved calibration.</p>
+      <p class="note"><strong>Sources.</strong> ReSpyra’s <a href="replay/live/breathing-circle.js">browser implementation</a> starts with the study’s <a href="#direct-negative-x-tilt">negative-X tilt</a> projection.</p>
       <p>Except for the two direct-sample methods, these trackers average XYZ over the final 120 ms of each available packet. On the 10 Hz replay clock, their tilt features use the axes after 0.2 s exponential smoothing and normalization to a unit vector <var>u</var>. They treat packets older than 0.75 s as unavailable and reset their filters when fresh readings resume. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/f2e98500aa9de8d9161b87cabb9ae98d923d9313/analysis/benchmark_polar_only.py#L51-L84">Pilot input preparation</a></p>
 
       <h4 id="paced-tilt-10">Paced tilt · 10 s</h4>
@@ -877,9 +877,17 @@
             <span id="live-time" aria-hidden="true">0 / 40 s</span>
           </div>
           <p id="live-instructions" role="status">Choose a tracker and an input to begin.</p>
+          <div id="live-circle-actions" class="live-actions" hidden>
+            <button type="button" id="live-mark-inhale" aria-describedby="live-instructions">Set inhale direction</button>
+            <button type="button" id="live-cancel-inhale" hidden>Cancel calibration</button>
+          </div>
           <p id="live-results" class="note" role="status" hidden></p>
         </div>
         <div class="live-controls">
+          <div id="live-top-picks" class="live-top-picks" role="group" aria-labelledby="live-top-title" hidden>
+            <p id="live-top-title">Top live trackers</p>
+            <div class="live-actions" id="live-top-actions"></div>
+          </div>
           <div class="live-filters">
             <div>
               <label for="live-waveform-filter">Waveform type</label>

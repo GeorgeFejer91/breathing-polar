@@ -1,13 +1,15 @@
 import {CONDITIONS} from '../data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from '../pretext/layout.js';
-import {liveCandidates, matchesCandidate} from './candidates.js?v=live-candidate-filters';
+import {liveCandidates, matchesCandidate, topLiveCandidates} from './candidates.js?v=live-quick-picks';
 import {PolarAccelerometer, SAMPLE_RATE} from './polar.js?v=breathing-circle';
-import {BreathingCircle} from './breathing-circle.js?v=1';
+import {BreathingCircle} from './breathing-circle.js?v=2';
 import {boxPhaseAt, boxScores, clampLevel, INFERENCE_HZ, pacedTarget, scenarios, TARGET_AMPLITUDE} from './scenarios.js?v=live-scenarios';
 
 const root = document.getElementById('breathing-live-playground');
 const get = id => document.getElementById(`live-${id}`);
 const candidate = get('candidate');
+const topPicks = get('top-picks');
+const topActions = get('top-actions');
 const waveformFilter = get('waveform-filter');
 const setupFilter = get('setup-filter');
 const filterStatus = get('filter-status');
@@ -21,6 +23,9 @@ const simulate = get('simulate');
 const start = get('start');
 const stop = get('stop');
 const instructions = get('instructions');
+const circleActions = get('circle-actions');
+const markInhale = get('mark-inhale');
+const cancelInhale = get('cancel-inhale');
 const results = get('results');
 const phaseLabel = get('phase');
 const timeLabel = get('time');
@@ -30,7 +35,8 @@ const canvas = get('screen');
 const ctx = canvas.getContext('2d');
 const standby = 'Choose a tracker and an input to begin.';
 const followCue = 'Follow the moving dot with your breathing.';
-const followCircle = 'Breathe naturally. The circle follows movement at the strap.';
+const followCircle = 'If the circle shrinks on inhale, breathe out normally and select Set inhale direction.';
+const calibratedCircle = 'The circle expands on inhale and contracts on exhale.';
 const trialCanvasLabel = canvas.getAttribute('aria-label');
 const canConnect = Boolean(navigator.bluetooth && window.isSecureContext);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -129,6 +135,14 @@ function fitButtons() {
 
 function controls() {
   const busy = Boolean(session);
+  for (const button of topActions.children) {
+    button.disabled = busy;
+    button.setAttribute('aria-pressed', String(candidate.value === button.value));
+  }
+  circleActions.hidden = source !== 'polar' || busy || Boolean(completedMethod);
+  markInhale.disabled = polarStale || recovering || !circle.sample;
+  markInhale.textContent = circle.calibrating ? 'Save inhale' : 'Set inhale direction';
+  cancelInhale.hidden = !circle.calibrating;
   for (const filter of [waveformFilter, setupFilter]) filter.disabled = busy || !labels.size;
   candidate.disabled = busy || !candidate.value;
   scenario.disabled = busy;
@@ -209,6 +223,16 @@ export async function mountLivePlayground(data, winners, ranking, laterOrder) {
   }
   plans = loaded;
   labels = liveCandidates(data, winners, ranking, laterOrder, plans);
+  const picks = topLiveCandidates(labels);
+  topActions.replaceChildren(...picks.map(([id, entry]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = id;
+    button.textContent = entry.label;
+    button.addEventListener('click', () => showCandidate(id));
+    return button;
+  }));
+  topPicks.hidden = picks.length === 0;
   const selected = new URLSearchParams(location.search).get('live');
   renderCandidates(selected ?? '');
   return new Set(Object.keys(plans));
@@ -244,7 +268,7 @@ function end(message, keepDisplay = false) {
     completedMethod = null;
   }
   if (!keepDisplay && source === 'polar') {
-    showCircle(message === standby ? followCircle : message);
+    showCircle(message === standby ? undefined : message);
   } else {
     phaseLabel.textContent = keepDisplay ? 'Trial complete' : 'Ready';
     if (!keepDisplay) {
@@ -276,13 +300,35 @@ function setConnection(message) {
   if (connection.textContent !== message) connection.textContent = message;
 }
 
-function showCircle(message = followCircle) {
+function showCircle(message = circle.calibrated ? calibratedCircle : followCircle) {
   phaseLabel.textContent = 'Live feedback';
   timeLabel.textContent = '';
   instructions.textContent = message;
   canvas.setAttribute('aria-label', 'Live breathing feedback circle. Its size follows chest strap movement.');
   queueCircle();
 }
+
+markInhale.addEventListener('click', () => {
+  if (circle.calibrating) {
+    const level = circle.markInhale();
+    if (level === null) {
+      instructions.textContent = 'The strap moved too little. Inhale a little more and select Save inhale, or cancel and try again.';
+    } else {
+      circleTarget = level;
+      showCircle();
+    }
+  } else if (circle.markExhale()) {
+    instructions.textContent = 'Breathe in comfortably, then select Save inhale.';
+  }
+  controls();
+});
+
+cancelInhale.addEventListener('click', () => {
+  circle.cancelCalibration();
+  showCircle();
+  controls();
+  markInhale.focus({preventScroll: true});
+});
 
 function queueCircle() {
   if (circleFrame === undefined && source === 'polar' && !session && !completedMethod) {
@@ -345,7 +391,9 @@ connect.addEventListener('click', async () => {
         if (packet.endMs <= lastStamp) return;
         lastStamp = packet.endMs;
         lastPacketAt = received;
+        const firstTilt = !circle.sample;
         circleTarget = circle.update(packet.samples) ?? circleTarget;
+        if (firstTilt && circle.sample && source === 'polar') controls();
         if (source === 'polar' && !recovering) showFreshConnection();
         queueCircle();
         packets.push({received, samples: packet.samples});
@@ -364,7 +412,7 @@ connect.addEventListener('click', async () => {
           packets = [];
           packetWidth = null;
           lastStamp = -Infinity;
-          circle.reset();
+          circle.reset({keepCalibration: true});
           if (session) end('The trial stopped when the signal was lost. Start a new run once the strap reconnects.');
         } else {
           showFreshConnection();
@@ -604,6 +652,7 @@ start.addEventListener('click', async () => {
     setupAmplitude: ['winner_176', 'winner_177', 'benchmark-178'].includes(id) ? TARGET_AMPLITUDE : .25,
     stages: [['ready', 3], ...plans[id], ['trial', selectedScenario.duration]], waiting: false, levels: []};
   session = run;
+  circle.cancelCalibration();
   canvas.setAttribute('aria-label', trialCanvasLabel);
   completedMethod = null;
   results.hidden = true;

@@ -170,6 +170,9 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 .live-filters > div { display:grid; gap:.3rem; min-width:0; }
 .live-filters label { font-weight:bold; }
 .live-actions { display:flex; flex-wrap:wrap; align-items:stretch; gap:.4rem; }
+.live-top-picks { margin-block-end:.5rem; }
+.live-top-picks p { font-weight:700; margin:0 0 .35rem; }
+.live-top-picks button { flex:1 1 auto; }
 .live-actions button { min-inline-size:min(100%,var(--live-label-width,0px)); white-space:normal; overflow-wrap:break-word; }
 .live-actions button:disabled { opacity:.55; cursor:default; }
 .live-actions button[aria-pressed="true"] { border-color:var(--accent); background:#e8f0ed; }

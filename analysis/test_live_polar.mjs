@@ -19,6 +19,24 @@ test('the circle starts centred, follows tilt in both directions and keeps a hel
   assert.equal(circle.update(frame(-500)), 0.5);
 });
 
+test('a marked inhale expands the circle even when the strap moves on a different axis', async () => {
+  const {BreathingCircle} = await import('../docs/replay/live/breathing-circle.js');
+  const circle = new BreathingCircle();
+  const exhale = Int16Array.of(0, -30, 1000);
+  const inhale = Int16Array.of(16, 20, 1000);
+  circle.update(exhale);
+  assert.equal(circle.markExhale(), true);
+  assert.equal(circle.markInhale(), null);
+  circle.update(inhale);
+  assert.ok(circle.markInhale() > 0.8);
+  assert.ok(circle.update(exhale) < 0.2);
+  assert.ok(circle.update(inhale) > 0.8);
+  circle.reset({keepCalibration: true});
+  assert.ok(circle.update(inhale) > 0.8);
+  circle.reset();
+  assert.equal(circle.update(inhale), 0.5);
+});
+
 class Characteristic extends EventTarget {
   async startNotifications() {}
 
