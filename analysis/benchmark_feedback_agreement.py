@@ -13,23 +13,17 @@ from pathlib import Path
 from statistics import mean, median
 
 import numpy as np
-from scipy.signal import butter, hilbert, sosfiltfilt
 from threadpoolctl import threadpool_limits
 
 from benchmark_polar_processing import axes_for_calibration, build_filters
+from feedback_scores import MIN_SECONDS, TARGET_BPM, score_block
 from polar_signal_processing import HZ, calibrate, ema, rolling_projection, trailing_mean
 from reconstruct_pilot_feedback import PACKET_SAMPLES, ROOT, parse_markers, previous_indices, read_recording
 from validate_pilot_breathing import load_recording
 
 
-TARGET_BPM = 6
 BALANCED = "Condition-balanced pilot ranking"
 SYNTHETIC_RATES = (6, 10, 14)
-MIN_SECONDS = 30
-PHASE_EDGE = 4 * HZ
-PHASE_PAD = 8 * HZ
-PHASE_BAND = (0.04, 0.45)
-PHASE_FILTER = butter(2, PHASE_BAND, btype="bandpass", fs=HZ, output="sos")
 REFERENCE = ("Reference", "Vernier belt")
 ELIGIBLE_FAMILIES = {
     "existing", "tilt", "moving baseline", "magnitude", "exponential baseline", "Butterworth", "rolling PCA",
@@ -116,29 +110,6 @@ def adr_candidates(packet_data, time):
     fresh = (index >= 0) & (time - packet_time[index] <= 1.)
     samples = np.where(fresh[:, None], values[index], np.nan)
     return {("Polar Stream Mini", label): samples[:, column] for column, label in enumerate(ADR_COLUMNS)}
-
-
-def score_block(values, target_bpm):
-    """Columns are target, Vernier reference, then signed candidates on a common 10 Hz grid."""
-    centered = values - values.mean(axis=0)
-    norms = np.linalg.norm(centered, axis=0)
-    unit = np.divide(centered, norms, out=np.full_like(centered, np.nan), where=norms > 1e-10)
-    padded = np.pad(centered, ((PHASE_PAD, PHASE_PAD), (0, 0)), mode="reflect")
-    analytic = hilbert(sosfiltfilt(PHASE_FILTER, padded, axis=0), axis=0)
-    edge = PHASE_PAD + PHASE_EDGE
-    angles = np.angle(analytic[edge:-edge])
-    clock = np.arange(len(angles)) / HZ
-    clock -= clock.mean()
-    rate = (clock @ np.unwrap(angles, axis=0)) / (clock @ clock) * (60 / (2 * np.pi))
-
-    def locking(reference):
-        result = np.abs(np.exp(1j * (angles[:, 1:] - angles[:, reference, None])).mean(axis=0))
-        return np.where((norms[1:] > 1e-10) & (norms[reference] > 1e-10), result, np.nan)
-
-    return (
-        unit[:, 0] @ unit[:, 1:], locking(0), np.abs(rate[1:] - target_bpm),
-        unit[:, 1] @ unit[:, 1:], locking(1), np.abs(rate[1:] - rate[1]),
-    )
 
 
 def tracking_ranges(recording, first):

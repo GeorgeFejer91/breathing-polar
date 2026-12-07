@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
+  <link rel="stylesheet" href="replay/replay.css?v=live-playground-v1">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=ranked-pair-v1"></script>
+  <script type="module" src="replay/replay.js?v=live-playground-v1"></script>
 </head>
 <body>
   <main>
@@ -157,7 +157,7 @@
       <h2 id="feedback-benchmark-title">Real-time Polar feedback benchmark</h2>
       <p class="note">All ranks the replay candidates by signed correlation with the measured Vernier waveform before trial gain, on the same 24 reserved trials at 6 breaths/min. Choose All in Display settings to return to this ranking. Trials offers the earlier 70-trial comparison, the wider configuration screen, and simulations at 6, 10, and 14 breaths/min.</p>
       <p class="note" id="benchmark-pair">Unguarded paced harmonic tracking reproduced about half the belt's excursion. The fixed-scale half correction reproduced 99% of the rise and 100% of the fall at the belt's measured turns. <a href="?readout=harmonic_unguarded&amp;readout=control_pose_step_half#waveform-comparison">Plot both trackers with Vernier</a>.</p>
-      <p class="note"><a href="?plot=harmonic#screen-box">Plot all three paced harmonic variants</a> · <a href="#control-benchmark-title">Compare hold and level fidelity</a></p>
+      <p class="note"><a href="?plot=harmonic#screen-box">Plot all three paced harmonic variants</a> · <a href="#control-benchmark-title">Compare hold and level fidelity</a> · <a href="#breathing-live-playground">Try a candidate live</a></p>
       <div class="benchmark-controls" hidden>
         <label for="bench-group">Trials<select id="bench-group"></select></label>
         <label for="bench-mode">Tracker mode<select id="bench-mode">
@@ -837,6 +837,40 @@
       <p><strong>Plain language.</strong> The archive includes three traces from Polar Stream Mini. Chest Motion projects XYZ on the main chest-motion direction. Chest Motion DT projects the difference between 0.2-second and 200-second XYZ averages. Moving-average difference uses about 0.27-second and 2-second averages of the chest-motion trace. Respyra uses Vernier to align each trace’s sign and scale during setup.</p>
       <p><strong>Technical calculation.</strong> Read the pinned engine outputs <code>adr_pca_waveform</code>, <code>adr_axis_mean_difference</code>, and <code>adr_moving_average_difference</code>. For the last two, use the signed difference projected on the engine’s PCA axis and the normalized difference of 24/90 s and 180/90 s averages, respectively. On valid setup samples use covariance with Vernier for sign. Center the signed output at the midpoint of its 5th and 95th percentiles and divide by 1.4 times their difference, then add 0.5.</p>
       <p class="note"><strong>Sources.</strong> Imported from the pinned Polar Stream Mini metric engine with Respyra scaling. <a href="https://github.com/GeorgeFejer91/polar-stream-mini/tree/b2adb5203c87a8221afe8fa954a14a19f09597c0/crates/polar-h10-metrics/src">Polar Stream Mini source</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/f2e98500aa9de8d9161b87cabb9ae98d923d9313/analysis/build_breathing_benchmark.py#L103-L124">Pilot scaling code</a></p>
+    </section>
+    <section class="comparison live-playground" id="breathing-live-playground" aria-labelledby="live-title">
+      <h2 id="live-title">Breathing Live playground</h2>
+      <p class="note">Connect a Polar H10 and follow the moving target as in the ReSpyra pilot. The green trace shows your selected tracker’s estimate of chest movement.</p>
+      <div class="live-layout">
+        <div class="live-display">
+          <div class="screen">
+            <canvas id="live-screen" role="img" aria-label="Participant display with the moving target and Polar feedback trace" width="760" height="460"></canvas>
+          </div>
+          <div class="live-timing">
+            <strong id="live-phase">Ready</strong>
+            <span id="live-time" aria-hidden="true">0 / 40 s</span>
+          </div>
+          <p id="live-instructions" role="status">Choose a tracker and an input to begin.</p>
+          <p id="live-results" class="note" role="status" hidden></p>
+        </div>
+        <div class="live-controls">
+          <label for="live-candidate">Leaderboard candidate</label>
+          <select id="live-candidate" disabled aria-describedby="live-requirement"></select>
+          <p id="live-requirement" class="note">Loading the leaderboard candidates…</p>
+          <label for="live-condition">Trial condition</label>
+          <select id="live-condition"></select>
+          <div class="live-actions">
+            <button type="button" id="live-connect">Connect Polar H10</button>
+            <button type="button" id="live-simulate">Use simulated input</button>
+          </div>
+          <p id="live-connection" class="note" role="status">Put on the strap and moisten the electrodes before connecting.</p>
+          <div class="live-actions">
+            <button type="button" class="play" id="live-start" disabled>Start mock run</button>
+            <button type="button" id="live-stop" disabled>Stop</button>
+          </div>
+        </div>
+      </div>
+      <p class="note">Practice only. Sensor data stays in this tab. The trial compares your tracker with the pacing cue. Vernier scores come from the recorded pilots. <a href="#polar-score-methods">How the scores are calculated</a></p>
     </section>
     <footer>
       <section id="unified-csv" aria-labelledby="unified-csv-title">

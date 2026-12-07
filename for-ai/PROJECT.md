@@ -970,9 +970,13 @@ Preserve usable display headroom separately from the signal representation.
   from `main`. The breathing replay is the homepage, the pilot data inventory
   is at `/data/`, and `/replay/` redirects to the homepage. Manuscript
   writing and confirmatory analyses are deferred.
-- [Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/)
-  owns the live ACC breathing playground. This publication site links to it
-  and redirects the original playground URL.
+- The homepage includes the Breathing Live playground for a mock ReSpyra
+  run with the Polar-only leaderboard candidates. It requests 100 Hz H10
+  acceleration in the browser, fits each candidate with a guided local
+  setup, and scores the displayed feedback against the paced target.
+  The Vernier-dependent candidates are available through recorded replay.
+  The legacy playground URL still redirects to the general ACC playground
+  in [Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/).
 - On 2026-12-03, the user authorized publication of the two pilots' original
   XDFs, original acceleration CSVs, stream exports with acquisition metadata,
   and derived data. See the [dataset index](../data/README.md). Store the full
@@ -993,6 +997,14 @@ Preserve usable display headroom separately from the signal representation.
   decisions. The data license is **Undecided**.
 
 ## Active checklist
+
+- [x] Add an on-page mock trial for all 36 Polar-only ranked candidates. The
+  [browser adapter](../analysis/live_playground.py) reuses the benchmark
+  estimators and score calculation. The
+  [generated-packet test](../analysis/test_live_playground.py) checks each
+  candidate's setup, finite feedback and stale-packet handling.
+  The prospective study still needs physical H10 and independent Vernier
+  verification.
 
 - [x] Read both XDF recordings and both acceleration CSV exports locally.
   The XDF chunk sample totals matched the recorded stream footers.

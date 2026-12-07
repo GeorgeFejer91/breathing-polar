@@ -1,7 +1,6 @@
 """Exploratory post-setup readouts for the two-breath replay benchmark."""
 
 import numpy as np
-from benchmark_polar_only import packet_grid, spans
 from polar_gravity_correction import remove_direction
 from polar_repeat_setup import (
     DELAYS,
@@ -16,9 +15,10 @@ from polar_repeat_setup import (
     unit,
 )
 from polar_signal_processing import trailing_mean
-from reconstruct_pilot_feedback import PACKET_SAMPLES
 from scipy.signal import lfilter
 from scipy.spatial.distance import cdist
+
+PACKET_SAMPLES = 36
 
 
 def level_from_setup(values, setup, expected):
@@ -33,10 +33,10 @@ def motion_kernel(x, centers, width):
     return (x @ centers.T) * np.exp(-cdist(x, centers, "sqeuclidean") / (2 * width**2))
 
 
-def nonlinear_adjustment(history, training, residual, width=1.0, penalty=0.03):
+def fit_motion_kernel(history, training, residual, width, penalty):
     scale = np.sqrt(np.mean(np.sum(history[training] ** 2, axis=1)))
     if scale < 1e-8:
-        return np.zeros(len(history))
+        return None
     normalized = history / scale
     centers = normalized[training]
     gram = motion_kernel(centers, centers, width)
@@ -45,6 +45,15 @@ def nonlinear_adjustment(history, training, residual, width=1.0, penalty=0.03):
     # motion-dependent part changes tracking. The final anchors set the midpoint.
     fits = np.linalg.solve(gram, np.column_stack((residual, np.ones(len(residual)))))
     weights = fits[:, 0] - fits[:, 1] * fits[:, 0].sum() / fits[:, 1].sum()
+    return scale, centers, weights
+
+
+def nonlinear_adjustment(history, training, residual, width=1.0, penalty=0.03):
+    fit = fit_motion_kernel(history, training, residual, width, penalty)
+    if fit is None:
+        return np.zeros(len(history))
+    scale, centers, weights = fit
+    normalized = history / scale
     return np.concatenate(
         [
             motion_kernel(normalized[i : i + 1024], centers, width) @ weights
@@ -87,6 +96,8 @@ def native_history(packet, raw, rate, clock, tracker):
 
 def alternatives(packet, xyz, anchors, clock, start, raw, rate, *, tracker=None):
     """Read only frozen setup geometry from the optional pre-fitted tracker."""
+    from benchmark_polar_only import packet_grid, spans
+
     if tracker is None:
         tracker = RepeatSetupTracker.fit(
             packet, xyz, anchors, clock, start, projection_matched=True

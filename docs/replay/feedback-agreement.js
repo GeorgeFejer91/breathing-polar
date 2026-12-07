@@ -1,4 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
+import {mountLivePlayground} from './live/playground.js?v=live-v1';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');
@@ -86,7 +87,7 @@ function updateTabs(mode) {
   }
 }
 
-function renderRow(method, scores, winner, rank) {
+function renderRow(method, scores, winner, rank, liveIds) {
   const [family, name] = method;
   const reference = family === 'Reference';
   const row = document.createElement('tr');
@@ -104,6 +105,27 @@ function renderRow(method, scores, winner, rank) {
   const familyLabel = document.createElement('small');
   familyLabel.textContent = family;
   label.append(familyLabel);
+  if (winner && liveIds.has(winner.id)) {
+    const liveLink = document.createElement('a');
+    liveLink.className = 'live-row-link';
+    liveLink.href = `?live=${encodeURIComponent(winner.id)}#breathing-live-playground`;
+    liveLink.textContent = 'Try live';
+    liveLink.setAttribute('aria-label', `Try ${winner.label} live`);
+    liveLink.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const live = document.getElementById('breathing-live-playground');
+      const selector = document.getElementById('live-candidate');
+      if (selector.disabled) return;
+      event.preventDefault();
+      live.dispatchEvent(new CustomEvent('live-candidate', {detail: winner.id}));
+      const url = new URL(location.href);
+      url.searchParams.set('live', winner.id);
+      url.hash = live.id;
+      history.replaceState(history.state, '', url);
+      selector.focus();
+    });
+    label.append(liveLink);
+  }
   row.append(label);
   const [, trials, ...metrics] = scores;
   const joint = metrics.pop();
@@ -115,7 +137,7 @@ function renderRow(method, scores, winner, rank) {
   return row;
 }
 
-function render(data, winners, previewOrder, onRankChange) {
+function render(data, winners, previewOrder, onRankChange, liveIds) {
   const group = data.groups[groupSelect.value];
   const scored = group[scaleSelect.value];
   const reference = scored.find(([id]) => data.methods[id][0] === 'Reference');
@@ -140,8 +162,8 @@ function render(data, winners, previewOrder, onRankChange) {
     : previewOrder.filter(([id]) => matchesMode(data.trackingModes[id], mode));
   const ranks = new Map(preview.map(([, id], index) => [id, index + 1]));
   const visible = reserved || all.checked || !winners.size ? candidates : shortlist;
-  const rows = visible.map(({method, scores, winner}) => renderRow(method, scores, winner, ranks.get(winner?.id)));
-  if (reference) rows.unshift(renderRow(data.methods[reference[0]], reference));
+  const rows = visible.map(({method, scores, winner}) => renderRow(method, scores, winner, ranks.get(winner?.id), liveIds));
+  if (reference) rows.unshift(renderRow(data.methods[reference[0]], reference, null, null, liveIds));
   body.replaceChildren(...rows);
   onRankChange(ranks, mode !== 'overall');
   caption.textContent = group.balanced ? 'Equal-weight condition scores' : 'Median trial scores';
@@ -171,6 +193,7 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange, showVer
     if (data.format !== 'respyra-feedback-agreement-v1') throw new Error('Unexpected score format');
     const winnerMethods = new Map(winners.map(entry => [methodKey(entry.method), entry]));
     const previewOrder = vernierPreviewOrder(data, winnerMethods);
+    const liveIds = await mountLivePlayground(data, winnerMethods, previewOrder);
     const recorded = document.createElement('optgroup');
     const synthetic = document.createElement('optgroup');
     recorded.label = 'Recorded pilot trials';
@@ -187,7 +210,7 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange, showVer
     }
     selectVernierRanking();
     if (data.trackingModes) mountTabs();
-    const renderScores = () => render(data, winnerMethods, previewOrder, onRankChange);
+    const renderScores = () => render(data, winnerMethods, previewOrder, onRankChange, liveIds);
     modeSelect.addEventListener('change', () => {
       const overall = modeSelect.value === 'overall';
       if (overall) selectVernierRanking();

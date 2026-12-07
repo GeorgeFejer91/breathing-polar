@@ -1,6 +1,7 @@
 # Respyra pilot data
 
 - [Breathing trial replay](https://georgefejer91.github.io/breathing-polar/)
+- [Breathing Live playground](https://georgefejer91.github.io/breathing-polar/#breathing-live-playground)
 - [Pilot data inventory](https://georgefejer91.github.io/breathing-polar/data/)
 - [Pilot data inventory CSV](docs/pilot-data.csv)
 - [Pilot recordings, CSV exports, and analysis data](data/README.md)

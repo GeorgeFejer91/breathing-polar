@@ -18,7 +18,6 @@ from polar_repeat_setup import (
     unit,
 )
 from polar_setup_tempo import HOLD, tempo_fits
-from reconstruct_pilot_feedback import correct_clock, read_clock_offsets
 
 STAGE_LEVELS = ("polar_stage_range", "polar_stage_cue")
 PAUSE_LEVELS = ("polar_stage_cue", "polar_stage_pause")
@@ -29,6 +28,8 @@ HOLD_RADIUS = 0.05  # setup spans either side of the current packet's static pos
 
 def pre_baseline_period(folder):
     """Put the two relaxation marker times on the common corrected recording clock."""
+    from reconstruct_pilot_feedback import correct_clock, read_clock_offsets
+
     meta = json.loads((folder / "metadata.json").read_bytes())
     streams = [s for s in meta["streams"] if s["header"]["type"] == ["markers"]]
     if len(streams) != 1:
