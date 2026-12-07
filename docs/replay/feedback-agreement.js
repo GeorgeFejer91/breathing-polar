@@ -1,5 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {mountLivePlayground} from './live/playground.js?v=live-v1';
+import {mountLivePlayground} from './live/playground.js?v=live-v2';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');
@@ -105,21 +105,22 @@ function renderRow(method, scores, winner, rank, liveIds) {
   const familyLabel = document.createElement('small');
   familyLabel.textContent = family;
   label.append(familyLabel);
-  if (winner && liveIds.has(winner.id)) {
+  const liveId = winner?.id ?? `benchmark-${scores[0]}`;
+  if (liveIds.has(liveId)) {
     const liveLink = document.createElement('a');
     liveLink.className = 'live-row-link';
-    liveLink.href = `?live=${encodeURIComponent(winner.id)}#breathing-live-playground`;
+    liveLink.href = `?live=${encodeURIComponent(liveId)}#breathing-live-playground`;
     liveLink.textContent = 'Try live';
-    liveLink.setAttribute('aria-label', `Try ${winner.label} live`);
+    liveLink.setAttribute('aria-label', `Try ${winner?.label ?? name} live`);
     liveLink.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const live = document.getElementById('breathing-live-playground');
       const selector = document.getElementById('live-candidate');
       if (selector.disabled) return;
       event.preventDefault();
-      live.dispatchEvent(new CustomEvent('live-candidate', {detail: winner.id}));
+      live.dispatchEvent(new CustomEvent('live-candidate', {detail: liveId}));
       const url = new URL(location.href);
-      url.searchParams.set('live', winner.id);
+      url.searchParams.set('live', liveId);
       url.hash = live.id;
       history.replaceState(history.state, '', url);
       selector.focus();

@@ -7,7 +7,7 @@ let tracker;
 async function load() {
   const [{loadPyodide}, bundle] = await Promise.all([
     import(`${indexURL}pyodide.mjs`),
-    fetch(new URL('./trackers.zip?v=live-v1', import.meta.url)),
+    fetch(new URL('./trackers.zip?v=live-v2', import.meta.url)),
   ]);
   if (!bundle.ok) throw new Error('The live tracker bundle could not load.');
   const py = await loadPyodide({indexURL});

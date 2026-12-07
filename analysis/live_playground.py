@@ -18,7 +18,7 @@ from polar_setup_motion_screen import fit_motion_kernel, motion_kernel, native_h
 from polar_setup_profiles import METHODS as PROFILE_NAMES
 from polar_setup_profiles import fit_profile, select_profiles, update_levels
 from polar_setup_tempo import normal_center_shift
-from polar_signal_processing import ema, recursive_tangent_projection, taps, trailing_mean
+from polar_signal_processing import band, ema, recursive_tangent_projection, rolling_projection, taps, trailing_mean
 from polar_stage_centers import (
     NormalCenterTracker, PauseSetupTracker, StageCenterTracker, packet_static_level,
     components, limit_timing_to_packet,
@@ -26,8 +26,8 @@ from polar_stage_centers import (
 from polar_vibration import VibrationCorrection
 
 
-FIXED = {'winner_180', 'winner_183', 'winner_184'}
-PACED = {'winner_176': 10, 'winner_177': 20}
+FIXED = {'winner_180', 'winner_183', 'winner_184', 'benchmark-179', 'benchmark-181', 'benchmark-182'}
+PACED = {'winner_176': 10, 'winner_177': 20, 'benchmark-178': 30}
 HARMONIC = {'harmonic_unguarded', 'harmonic_guarded', 'harmonic_off_rate'}
 GRAVITY = {
     'control_tilt': (0.12, False, 0.8), 'control_tilt_high': (0.12, False, 1.4),
@@ -430,8 +430,9 @@ class Tracker:
             self.history.clear()
             return None
         method = self.method
-        if method == 'winner_180':
-            self.history.append(unit(packet[-1] / 1000) @ MOUNT)
+        if method in {'winner_180', 'benchmark-179'}:
+            latest = packet[-1] / 1000
+            self.history.append((unit(latest) if method == 'winner_180' else latest) @ MOUNT)
             self.history = self.history[-6 * HZ:]
             return 0.5 + (self.history[-1] - np.mean(self.history)) / 0.04
         self.history.append(row)
@@ -441,6 +442,11 @@ class Tracker:
             return 0.5 + (x[-1] - x[-6 * HZ:].mean()) / 0.04
         if method == 'winner_184':
             return 0.5 + self.recursive(rows)[-1] / self.span
+        if method == 'benchmark-181':
+            return 0.5 + self.recursive(rows)[-1] / 0.04
+        if method == 'benchmark-182':
+            orientation = unit(ema(rows, 0.2))
+            return 0.5 + rolling_projection(band(orientation, 0.04, 0.45), MOUNT, 16 * HZ)[-1] / 0.04
         if method in PACED:
             return 0.5 + self.fir_features(rows)[-1] @ self.weights / self.span
         seconds, _, gain = GRAVITY[method]

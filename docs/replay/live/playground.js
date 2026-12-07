@@ -55,7 +55,7 @@ let frame;
 
 function request(action, payload = {}) {
   if (!worker) {
-    worker = new Worker(new URL('./worker.js?v=live-v1', import.meta.url), {type: 'module'});
+    worker = new Worker(new URL('./worker.js?v=live-v2', import.meta.url), {type: 'module'});
     worker.onmessage = ({data}) => {
       const callback = pending.get(data.id);
       if (!callback) return;
@@ -134,7 +134,7 @@ function selectMethod(id) {
   controls();
 }
 
-const livePlans = fetch(new URL('./setup-plans.json?v=live-v1', import.meta.url))
+const livePlans = fetch(new URL('./setup-plans.json?v=live-v2', import.meta.url))
   .then(response => response.ok ? response.json() : null).catch(() => null);
 
 export async function mountLivePlayground(data, winners, ranking) {
@@ -392,7 +392,7 @@ start.addEventListener('click', async () => {
   const id = candidate.value;
   const selected = CONDITIONS.find(([key]) => key === condition.value);
   const run = {created: performance.now(), color: selected[2] === 'Color target', gain: selected[3],
-    setupAmplitude: id === 'winner_176' || id === 'winner_177' ? 2 / 7 : .25,
+    setupAmplitude: ['winner_176', 'winner_177', 'benchmark-178'].includes(id) ? 2 / 7 : .25,
     stages: [['ready', 3], ...plans[id], ['trial', DURATION]], waiting: false, levels: []};
   session = run;
   results.hidden = true;

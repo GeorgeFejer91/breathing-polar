@@ -998,7 +998,8 @@ Preserve usable display headroom separately from the signal representation.
 
 ## Active checklist
 
-- [x] Add an on-page mock trial for all 36 Polar-only ranked candidates. The
+- [x] Add an on-page mock trial for all 40 Polar-only leaderboard candidates,
+  including the four additional configurations in the 70-trial view. The
   [browser adapter](../analysis/live_playground.py) reuses the benchmark
   estimators and score calculation. The
   [generated-packet test](../analysis/test_live_playground.py) checks each

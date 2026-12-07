@@ -50,39 +50,50 @@ class LivePlaygroundTests(unittest.TestCase):
                         'With motion guard': 'harmonic_guarded',
                         'Motion guard and off-rate fallback': 'harmonic_off_rate'}
         expected = set()
-        for index, *_ in benchmark['groups']['Reserved repeats · all replay candidates']['raw']:
+        for key in ('Reserved repeats · all replay candidates', 'Later trials · replay ranking'):
+            rows = benchmark['groups'][key]['raw']
+            expected.update(self.expected_candidates(benchmark, rows, winner_ids, harmonic_ids))
+        self.assertEqual(expected, SUPPORTED)
+        for method in sorted(expected):
+            with self.subTest(method=method):
+                self.check_tracker(method)
+
+    @staticmethod
+    def expected_candidates(benchmark, rows, winner_ids, harmonic_ids):
+        expected = set()
+        for index, *_ in rows:
             family, name = benchmark['methods'][index]
             mode = benchmark['trackingModes'].get(str(index))
             if not mode or mode[0] == 'paired':
                 continue
             expected.add(name if family == 'Fixed-scale Polar' else harmonic_ids[name]
-                         if family == 'Paced harmonic' else winner_ids[family, name])
-        self.assertEqual(expected, SUPPORTED)
-        for method in sorted(expected):
-            with self.subTest(method=method):
-                tracker = Tracker(method)
-                for phase, duration in [*setup_plan(method), ('trial', 8)]:
-                    tracker.begin(phase)
-                    levels = []
-                    for tick in range(duration * 10):
-                        stamp = tracker.clock / 10
-                        receipt = np.floor(stamp / .36) * .36
-                        native_t = receipt - np.arange(35, -1, -1) / 100
-                        t = native_t - tracker.start_tick / 10
-                        period = 8 if phase == 'range' else 10
-                        breath = np.sin(2 * np.pi * t / period - .1)
-                        depth = .047 if phase == 'range' else (
-                            .008 if phase in {'rest', 'reference', 'mark', 'profile_rest'} else .035)
-                        angle = -.07 - depth * breath
-                        vibration = .8 * (2 + breath) * np.sin(2 * np.pi * 17 * native_t)
-                        packet = np.column_stack((1000 * np.sin(angle) + vibration,
-                            12 + 6 * np.sin(angle * 10) + 2 * np.sin(native_t) + vibration,
-                            1000 * np.cos(angle) + 2 * vibration)).astype(int)
-                        levels.append(tracker.step(packet.tolist(), stamp - receipt))
-                    tracker.finish(phase)
-                self.assertTrue(all(value is not None for value in levels))
-                self.assertGreater(np.ptp(levels), 0.001)
-                self.assertIsNone(tracker.step(None, None))
+                         if family == 'Paced harmonic' else winner_ids.get((family, name), f'benchmark-{index}'))
+        return expected
+
+    def check_tracker(self, method):
+        tracker = Tracker(method)
+        for phase, duration in [*setup_plan(method), ('trial', 8)]:
+            tracker.begin(phase)
+            levels = []
+            for _ in range(duration * 10):
+                stamp = tracker.clock / 10
+                receipt = np.floor(stamp / .36) * .36
+                native_t = receipt - np.arange(35, -1, -1) / 100
+                t = native_t - tracker.start_tick / 10
+                period = 8 if phase == 'range' else 10
+                breath = np.sin(2 * np.pi * t / period - .1)
+                depth = .047 if phase == 'range' else (
+                    .008 if phase in {'rest', 'reference', 'mark', 'profile_rest'} else .035)
+                angle = -.07 - depth * breath
+                vibration = .8 * (2 + breath) * np.sin(2 * np.pi * 17 * native_t)
+                packet = np.column_stack((1000 * np.sin(angle) + vibration,
+                    12 + 6 * np.sin(angle * 10) + 2 * np.sin(native_t) + vibration,
+                    1000 * np.cos(angle) + 2 * vibration)).astype(int)
+                levels.append(tracker.step(packet.tolist(), stamp - receipt))
+            tracker.finish(phase)
+        self.assertTrue(all(value is not None for value in levels))
+        self.assertGreater(np.ptp(levels), 0.001)
+        self.assertIsNone(tracker.step(None, None))
 
 
 if __name__ == '__main__':
