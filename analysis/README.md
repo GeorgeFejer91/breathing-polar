@@ -4070,6 +4070,53 @@ the intervening high and the next low so that both options can be
 compared against independent airflow, posture and Vernier.
 [Published whole-breath comparison](../docs/polar-tracking/control/index.md#does-a-full-breath-give-a-better-height-check)
 
+#### Test a second complete breath before resetting height
+
+Use the [same marked-rest replay](#check-a-low-breathing-height-before-the-next-block)
+and keep the score windows fixed. In the completed setup and check
+captures, look for the last two consecutive low–high–low cycles, each
+with exactly one high. They share the middle low in these archives.
+The first comparison averages the two proposed midpoint offsets. The
+stricter comparison uses that mean only when the six corresponding
+landmark changes lie within a 0.10-span band. A missing cycle or a
+failed agreement check leaves the original scale in place. The
+accepted shift is constant and applies above and below the setup
+range. Neither candidate changes gain or timing. In the recorded
+pilots the paired setup cycles come from the same early rest capture.
+
+Run `python analysis/benchmark_lower_site_zero_check.py <Munck-v2-folder> --pilots`.
+On five reserved lower-chest array wearers, **8 of 19** blocks had
+two cycles in both captures. On the two original H10 pilots, **4 of
+24** reserved check captures had two cycles, and **0 of 24** had
+two cycles in both captures. The score includes all blocks.
+
+| Polar height check | Lower chest RMSE | Lower chest blocks shifted | Original H10 RMSE | Original H10 trials shifted |
+| --- | ---: | ---: | ---: | ---: |
+| Current scale | 0.356 | 0/19 | 1.293 | 0/24 |
+| One-cycle midpoint | 0.271 | 15/19 | 1.093 | 8/24 |
+| One cycle with agreement | 0.323 | 2/19 | 1.293 | 0/24 |
+| Two-cycle mean midpoint | 0.347 | 8/19 | 1.293 | 0/24 |
+| Two cycles with agreement | 0.356 | 0/19 | 1.293 | 0/24 |
+
+Within-block waveform correlation stayed the same for all five methods.
+With the previously excluded lower-chest wearers restored, the
+two-cycle mean improved 5 of 9 individual height RMSEs and the group
+median stayed at 0.536 setup spans.
+
+The generated comparison distinguishes a **0.18-span shift confined
+to the final setup breath** from one reproduced on both breaths.
+For the transient case the one-cycle agreement, two-cycle mean and
+two-cycle agreement gave later hold errors of 0.180, 0.113 and
+0.000 spans. When the wearer breathed 0.18 spans higher for both
+check cycles, the repeated methods treated it as a sensor shift
+and left the later holds 0.18 spans off. All three recovered
+imposed four-second holds after a true
+0.25-span sensor shift with repeated levels and preserved 100% of
+a subsequent 0.12-span adjustment. Keep the existing one-cycle
+comparison for the physical wearer recording. Include both Vernier
+and airflow to check whether the wearer repeated their earlier
+breath levels. [Published second-breath comparison](../docs/polar-tracking/control/index.md#would-a-second-breath-improve-the-height-check)
+
 **Recorded Polar and Vernier.** The two paced pilots recorded only 100 Hz
 acceleration in inferred 36-sample packets. As an optimistic sensitivity
 check, release the first 18 samples of each packet at their backdated endpoint,

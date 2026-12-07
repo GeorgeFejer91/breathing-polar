@@ -6,6 +6,8 @@
 
 import argparse
 import json
+from functools import partial
+from itertools import pairwise
 from pathlib import Path
 from typing import NamedTuple
 
@@ -36,16 +38,22 @@ NAMES = (
     "two agreeing lows",
     "cycle midpoint",
     "agreeing cycle landmarks",
+    "two-cycle mean midpoint",
+    "two agreeing cycles",
 )
 ARRAY_MARK_S = 15
 ARRAY_TRACK_S = 25
+
+
+Cycle = tuple[float, float, float]
 
 
 class Marks(NamedTuple):
     median: float | None
     latest: float | None
     repeated: float | None
-    cycle: tuple[float, float, float] | None = None
+    cycle: Cycle | None = None
+    cycle_pair: tuple[Cycle, Cycle] | None = None
 
 
 def capture_mark(clock, source, start, stop, tracking_start):
@@ -68,20 +76,27 @@ def capture_mark(clock, source, start, stop, tracking_start):
         if len(troughs) == 2 and abs(troughs[1] - troughs[0]) <= TOLERANCE
         else None
     )
-    cycle = None
+    cycles = []
     if len(troughs) == 2:
-        left, right = minima[-2:]
         maxima, _ = find_peaks(smooth, prominence=0.08, distance=2 * HZ)
-        inside = maxima[(maxima > left + 4) & (maxima < right - 4)]
-        if len(inside) == 1:
-            peak = inside[0]
-            cycle = (
-                troughs[0],
-                float(np.median(values[peak - 2 : peak + 3])),
-                troughs[1],
+        for left, right in pairwise(minima[-3:]):
+            inside = maxima[(maxima > left + 4) & (maxima < right - 4)]
+            cycles.append(
+                tuple(
+                    float(np.median(values[i - 2 : i + 3]))
+                    for i in (left, inside[0], right)
+                )
+                if len(inside) == 1
+                else None
             )
+    latest = cycles[-1] if cycles else None
+    pair = tuple(cycles) if len(cycles) == 2 and None not in cycles else None
     return Marks(
-        float(np.median(values)), troughs[-1] if troughs else None, repeated, cycle
+        float(np.median(values)),
+        troughs[-1] if troughs else None,
+        repeated,
+        latest,
+        pair,
     )
 
 
@@ -94,6 +109,12 @@ def offsets(setup, mark):
         midpoint, agrees = cycle_height_adjustment(setup.cycle, mark.cycle, TOLERANCE)
         if agrees:
             guarded = midpoint
+    pooled, repeat = 0.0, 0.0
+    if setup.cycle_pair is not None and mark.cycle_pair is not None:
+        changes = np.subtract(setup.cycle_pair, mark.cycle_pair)
+        pooled = float(np.mean(changes @ [0.25, 0.5, 0.25]))
+        if np.ptp(changes) <= TOLERANCE:
+            repeat = pooled
     return np.array(
         [
             0.0,
@@ -103,6 +124,8 @@ def offsets(setup, mark):
             ),
             midpoint,
             guarded,
+            pooled,
+            repeat,
         ]
     )
 
@@ -127,16 +150,27 @@ def array_results(folder):
         correlations.append(np.corrcoef(reference[later], source[later])[0, 1])
     sign = np.copysign(1, np.median(correlations))
     records = {}
+    available = {}
     for participant, (time, reference, source) in people.items():
         source = 0.5 + sign * (source - 0.5)
         setup = capture_mark(time, source, *WINDOW, tracking_start=WINDOW[1])
         blocks = []
+        available[participant] = []
         for start in range(WINDOW[1], int(time[-1]), ARRAY_MARK_S + ARRAY_TRACK_S):
             begin = start + ARRAY_MARK_S
             end = begin + ARRAY_TRACK_S
             if end > time[-1]:
                 break
             current = capture_mark(time, source, start, begin, begin)
+            available[participant].append(
+                (
+                    current is not None and current.cycle_pair is not None,
+                    setup is not None
+                    and setup.cycle_pair is not None
+                    and current is not None
+                    and current.cycle_pair is not None,
+                )
+            )
             score = interval(time, begin, end)
             blocks.append(
                 assemble_metrics(
@@ -161,6 +195,12 @@ def array_results(folder):
         output[name] = {
             "wearers": len(ids),
             "scored_blocks": sum(map(len, rows)),
+            "blocks_with_two_check_cycles": sum(
+                int(row[0]) for i in ids for row in available[i]
+            ),
+            "blocks_with_two_setup_and_check_cycles": sum(
+                int(row[1]) for i in ids for row in available[i]
+            ),
             "methods": {
                 recipe: {
                     **dict(zip(OUTCOMES, values[:-2], strict=True)),
@@ -176,7 +216,7 @@ def array_results(folder):
     return output
 
 
-def pilot_readouts(streams, timeline, parent, tracker, settings):
+def pilot_readouts(streams, timeline, parent, tracker, settings, *, availability):
     source = build_levels(streams, timeline, parent, tracker, settings)[
         :, PILOT_NAMES.index(MARKED_LEAD_READOUT)
     ]
@@ -184,14 +224,14 @@ def pilot_readouts(streams, timeline, parent, tracker, settings):
     starts = time[np.asarray(labels) == "baseline_start"]
     stops = time[np.asarray(labels) == "baseline_end"]
     windows = [
-        (start, stop, trial[-2], trial[-1])
+        (trial[0], start, stop, trial[-2], trial[-1])
         for start, stop, trial in zip(starts, stops, timeline.windows, strict=True)
     ]
     clock = timeline.clock
     setup_done = timeline.windows[settings["gain_setup_trial"] - 1][-1]
     setup_marks = [
         m
-        for start, stop, begin, _ in windows
+        for _, start, stop, begin, _ in windows
         if stop <= setup_done
         if (m := capture_mark(clock, source, start, stop, begin)) is not None
     ]
@@ -203,13 +243,20 @@ def pilot_readouts(streams, timeline, parent, tracker, settings):
     )
     bank = np.repeat(source[:, None], len(NAMES), axis=1)
     windows.extend(
-        (start, start + 10, start + 10, end)
+        (None, start, start + 10, start + 10, end)
         for _, start, end in recorded_rest_blocks(streams, timeline)
         if end > start + 10
     )
-    for start, stop, begin, end in windows:
+    availability.clear()
+    for number, start, stop, begin, end in windows:
         if start >= setup_done:
             mark = capture_mark(clock, source, start, stop, begin)
+            if number is not None:
+                available = mark is not None and mark.cycle_pair is not None
+                availability[number] = (
+                    available,
+                    available and setup.cycle_pair is not None,
+                )
             left, right = np.searchsorted(clock, (begin, end))
             bank[left:right] += offsets(setup, mark)
     return bank
@@ -218,17 +265,20 @@ def pilot_readouts(streams, timeline, parent, tracker, settings):
 def pilot_results():
     counts = np.zeros(len(NAMES), dtype=int)
     trials = 0
+    available_counts = np.zeros(2, dtype=int)
+    availability = {}
 
     def observe(trial, _ticks, _reference, readouts):
         nonlocal trials, counts
         if trial.repeat >= 5:
             trials += 1
             counts += np.any(abs(readouts - readouts[:, :1]) > 1e-9, axis=0)
+            available_counts[:] += availability.get(trial.number, (False, False))
 
     pilots = read_pilots(
         ROOT / "data/xdf-csv",
         ROOT / "docs/replay",
-        pilot_readouts,
+        partial(pilot_readouts, availability=availability),
         chronological=True,
         observe_trial=observe,
         fixed_columns=tuple(range(len(NAMES))),
@@ -243,7 +293,12 @@ def pilot_results():
                 np.sum((width[:, i] <= TOLERANCE) & (error[:, i] <= TOLERANCE))
             ),
         )
-    return {"trials": trials, "methods": scored}
+    return {
+        "trials": trials,
+        "trials_with_two_check_cycles": int(available_counts[0]),
+        "trials_with_two_setup_and_check_cycles": int(available_counts[1]),
+        "methods": scored,
+    }
 
 
 def simulation():
@@ -253,6 +308,7 @@ def simulation():
     setup = capture_mark(time, breath, 0, 15, 15)
     output = {}
     last_low_change = 0.18 * np.clip(time - 8.5, 0, 1)
+    last_cycle_change = 0.18 * np.clip((time - 4.7) / 0.8, 0, 1)
     for name, marks, tracking_bias in (
         ("sensor shifted by 0.25", breath + 0.25, 0.25),
         (
@@ -273,6 +329,11 @@ def simulation():
         (
             "no sensor shift and the last low was 0.18 higher",
             breath + last_low_change,
+            0.0,
+        ),
+        (
+            "no sensor shift and the last full cycle was 0.18 higher",
+            breath + last_cycle_change,
             0.0,
         ),
         (

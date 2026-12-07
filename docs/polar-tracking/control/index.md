@@ -1941,6 +1941,30 @@ using this check during live feedback.
 
 **Sources.** [Whole-breath methods and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-a-whole-breath-before-resetting-height) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
 
+### Would a second breath improve the height check?
+
+**Plain language.** We tested whether requiring two complete breaths
+in both setup and the later check makes it easier to tell if the
+sensor shifted. Only **8 of 19** lower-chest blocks and **0 of 24**
+original H10 trials provided both pairs of breaths. Averaging the two
+suggested shifts reduced median lower-chest height error from
+**0.356 to 0.347 setup spans**. The stricter two-breath rule never
+applied a shift on these recordings. The single-breath midpoint
+replay gave the lowest error at **0.271 spans**.
+
+**Technical calculation.** Match two consecutive low–high–low cycles
+from each completed capture. Average the two midpoint shifts or
+require all six corresponding landmark changes to agree within
+**0.10 setup spans** before applying that same mean. Each shift stays
+fixed for the block. The strict check rejected a simulated
+0.18-span breathing change confined to the final check breath.
+When both simulated check breaths shifted together without a sensor
+shift, both repeated methods left **0.18 spans** of error on the
+later holds. Use the existing single-breath comparison for the
+wearer recording, with Vernier and airflow to verify the levels.
+
+**Sources.** [Second-breath methods and results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-a-second-complete-breath-before-resetting-height) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
+
 ### How will the marked height check be tested?
 
 **Plain language.** Record the wearer's low, high and second low

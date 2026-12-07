@@ -60,13 +60,45 @@ class LowerSiteZeroCheckTests(unittest.TestCase):
         self.assertAlmostEqual(inconsistent["one low"]["hold_mae"], 0.18)
         self.assertAlmostEqual(inconsistent["two agreeing lows"]["hold_mae"], 0.0)
         self.assertAlmostEqual(repeat_error["two agreeing lows"]["hold_mae"], 0.18)
+        transient = cases["no sensor shift and the last full cycle was 0.18 higher"]
+        self.assertAlmostEqual(transient["agreeing cycle landmarks"]["hold_mae"], 0.18)
+        self.assertAlmostEqual(transient["two agreeing cycles"]["hold_mae"], 0.0)
+        self.assertAlmostEqual(repeat_error["two agreeing cycles"]["hold_mae"], 0.18)
 
     def test_paired_check_rejects_a_change_in_breath_depth_only(self):
+        pair = [NAMES.index("cycle midpoint"), NAMES.index("agreeing cycle landmarks")]
         setup = Marks(0.5, 0.20, 0.20, (0.20, 0.80, 0.20))
         displaced = Marks(0.75, 0.45, 0.45, (0.45, 1.05, 0.45))
         deeper = Marks(0.82, 0.45, 0.45, (0.45, 1.25, 0.45))
-        np.testing.assert_allclose(offsets(setup, displaced)[-2:], [-0.25, -0.25])
-        np.testing.assert_allclose(offsets(setup, deeper)[-2:], [-0.35, 0.0])
+        np.testing.assert_allclose(offsets(setup, displaced)[pair], [-0.25, -0.25])
+        np.testing.assert_allclose(offsets(setup, deeper)[pair], [-0.35, 0.0])
+
+    def test_second_cycle_rejects_a_shift_only_supported_by_the_last_breath(self):
+        earlier = (0.25, 0.75, 0.25)
+        higher = (0.45, 0.95, 0.45)
+        setup = Marks(0.50, 0.25, 0.25, earlier, (earlier, earlier))
+        repeat = NAMES.index("two agreeing cycles")
+        agreeing = Marks(0.70, 0.45, 0.45, higher, (higher, higher))
+        self.assertAlmostEqual(offsets(setup, agreeing)[repeat], -0.20)
+        changed = Marks(0.70, 0.45, 0.45, higher, ((0.25, 0.75, 0.45), higher))
+        self.assertAlmostEqual(
+            offsets(setup, changed)[NAMES.index("agreeing cycle landmarks")], -0.20
+        )
+        self.assertAlmostEqual(
+            offsets(setup, changed)[NAMES.index("two-cycle mean midpoint")], -0.125
+        )
+        self.assertEqual(offsets(setup, changed)[repeat], 0.0)
+        self.assertEqual(offsets(setup, Marks(0.70, 0.45, 0.45, higher))[repeat], 0.0)
+
+    def test_prior_cycle_is_only_captured_when_both_intervals_have_one_peak(self):
+        time = np.arange(201) / 10
+        trace = 0.5 - 0.3 * np.cos(2 * np.pi * (time - 1) / 4)
+        both = capture_mark(time, trace, start=0, stop=10, tracking_start=10)
+        self.assertIsNotNone(both.cycle_pair)
+        self.assertIsNotNone(both.cycle)
+        last_only = capture_mark(time, trace, start=4, stop=10, tracking_start=10)
+        self.assertIsNone(last_only.cycle_pair)
+        self.assertIsNotNone(last_only.cycle)
 
     def test_cycle_requires_an_observed_peak_between_the_two_lows(self):
         time = np.arange(151) / 10
