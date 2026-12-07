@@ -1754,6 +1754,31 @@ carry over to wearer-directed feedback.
 
 [Reproduce the four averages](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-packet-averages-below-the-xiphoid) · [Original sensor array](https://doi.org/10.17632/scn464x7xd.2)
 
+### Does checking the newest part of a packet help at breath holds?
+
+**Plain language.** We tested whether the tracker should advance the
+display only if the newest part of the packet still shows movement in
+the same direction. On five reserved lower-chest recordings, depth
+agreement improved for changes from breath to breath, while median
+waveform correlation fell from **0.931 to 0.920**. In the simulated
+four-second holds, both methods had the same late error and retained
+**96%** of small changes beyond the setup range. Keep the existing
+120 ms readout for the first synchronized lower-chest H10 test.
+
+**Technical calculation.** Keep the same Polar-only 30-second range,
+120 ms packet average and 0.12 s smoother. Compare the projected
+levels of the last two 60 ms halves of each completed packet. Allow
+the existing three-packet prediction only when that local change has
+the same sign. A second variant also limits the size of the prediction
+to what that local rate would imply. The limit applies to the timing
+correction. The held height can extend beyond the setup range. The
+lower-chest array used modeled 200 Hz delivery and its own abdominal
+belt. On the original 100 Hz H10 pilots, both variants reduced
+correlation with measured Vernier and passed **0 of 12** low quiet
+windows for both height and steadiness.
+
+**Sources.** [Reproduce the packet and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#confirm-the-lower-site-timing-advance-with-the-newest-packet-motion) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
+
 ### Can I try the lower-site readout live?
 
 The tracker now records the **60 ms and 120 ms** averages together,

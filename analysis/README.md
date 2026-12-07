@@ -3722,6 +3722,45 @@ waveform candidate and record the 60 ms readouts for held and small-depth
 comparisons on the prospective wearer clock.
 [Published results](../docs/polar-tracking/control/index.md#can-a-shorter-packet-average-help-below-the-xiphoid)
 
+#### Confirm the lower-site timing advance with the newest packet motion
+
+Run `uv run analysis/benchmark_lower_site_lead_support.py <Munck-v2-folder>`.
+Use the same lower-midline site, 120 ms average, 0.12 s smoother and frozen
+Polar-only setup for all four readouts. At each tick compare the projected
+levels of the two 60 ms halves of the latest completed packet. Require their
+difference to have the same sign as the original three-packet prediction.
+In the speed-limited variant, multiply that difference by the prediction
+horizon divided by 0.06 s and limit the existing correction to that size.
+The horizon is the packet age plus 0.20 s and the original correction is
+limited to 0.25 setup spans. The base height keeps its existing range.
+
+| 120 ms readout | Reserved array belt r | PLV | Level RMSE | Breath-depth r at rises / falls | Original-pilot Vernier r | Generated first- / fourth-second error |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | 0.897 | 0.995 | 0.355 | 0.750 / 0.784 | 0.473 | 0.241 / 0.004 |
+| Existing lead | 0.931 | 0.996 | 0.346 | 0.701 / 0.664 | 0.485 | 0.119 / 0.004 |
+| Direction confirmed | 0.920 | 0.994 | 0.347 | 0.731 / 0.747 | 0.470 | 0.119 / 0.004 |
+| Speed limited | 0.918 | 0.995 | 0.349 | 0.733 / 0.749 | 0.472 | 0.116 / 0.004 |
+
+The array medians use five reserved supine wearers, with polarity selected
+on four separate wearers. All three timing variants reached r ≥ 0.90 in
+three of five. With the four source exclusions restored, waveform r for
+the three timing variants was 0.924, 0.920 and 0.916. The depth improvement
+seen in the five reserved wearers was mixed in that sensitivity set.
+On 24 reserved trials from the original two H10 pilots, the vibration
+comparator reached r = 0.778. Each of the four 120 ms approaches passed
+0 of 12 low windows for both height and steadiness. Confirmation recovered
+1 of 48 uncued pace changes versus 2 for the existing lead and 5 for
+the vibration comparator. The wearers saw Vernier feedback.
+
+Generated holds use a two-degree setup range, whole-mg rounding and
+four offsets of the breath transitions relative to packet delivery.
+Error is the largest across offsets of the pooled 95th-percentile
+absolute error at each set of hold seconds. After settling, all four
+readouts retained at least 96% of both 0.12-span adjustments,
+with held levels at approximately 1.33 and −0.33 before those adjustments.
+Keep the existing timing readout for the first physical lower-site comparison.
+[Published comparison](../docs/polar-tracking/control/index.md#does-checking-the-newest-part-of-a-packet-help-at-breath-holds)
+
 #### Run the lower-site packet comparison live
 
 Set Polar Stream Mini to raw H10 acceleration at 200 Hz. Mount the H10
