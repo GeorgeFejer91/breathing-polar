@@ -1984,6 +1984,24 @@ marks. The next comparison needs synchronized wearer data.
 
 **Sources.** [Live command and capture procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#show-the-marked-height-correction-during-live-feedback)
 
+### How do we check the corrected display before recording?
+
+**Plain language.** A moving display can still be showing the wrong
+signal. The preflight checks that the screen is following the Polar
+signal with the intended height correction. In a software rehearsal
+it verified **56 corrected emissions** and **221 linked display
+frames** across nine live outlets.
+
+**Technical calculation.** Match the base waveform, offset trace and
+corrected waveform on their shared native clock. Verify the display
+frames against the recorded mapping and freshness limit. The
+preflight caught an uncorrected screen, missing offset samples, and
+an offset that was recorded without being applied. Use the subsequent
+XDF audit to verify how the actual session's operator marks produced
+the correction.
+
+**Sources.** [Live preflight and example command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#check-the-corrected-feedback-path-before-recording-a-wearer) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#marked-height-check)
+
 ### How will the two live feedback modes be compared?
 
 **Plain language.** Record the same wearer with the original

@@ -12052,6 +12052,36 @@ emissions followed by recovery. The XDF export reconstructed all
 The rehearsal supplied generated inputs and display observations.
 [Published live height-check summary](../docs/polar-tracking/control/index.md#can-the-wearer-see-the-height-correction-live)
 
+### Check the corrected feedback path before recording a wearer
+
+Once the lower-chest tracker and display are running, check their
+actual setup files, operator outlet, airflow and posture streams.
+Use the limits qualified for the session. The following limits
+illustrate a software rehearsal.
+
+```powershell
+python analysis/wearer_control_preflight.py .for-ai-local/height-study-polar.setup.json .for-ai-local/height-study-display.display.json height-study-markers --airflow-source-id session-airflow --airflow-channel Flow --posture-source-id session-posture --max-airflow-gap-s 0.050 --max-posture-gap-s 0.060 --max-display-gap-s 0.100 --min-unclipped-s 4
+```
+
+In the opt-in correction mode the preflight automatically requires
+the offset trace named by the tracker. It checks the marker source
+and verifies that the tracker emitted the base plus the logged
+offset at every overlapping tick. It links the displayed values
+and clipping flags to those emissions on the acquisition clock,
+using the configured display mapping and freshness limit. An idle
+operator outlet is valid. The check reports the marker sequence
+and counts corrected emissions if an offset is already active. For
+the original-feedback take use its own setup and display files.
+
+The generated rehearsal verified nine live outlets, **56 corrected
+emissions** and **221 linked display frames**. It rejected a display
+showing the original base while the correction was active, a trace
+with missing offset ticks, and live feedback that logged an offset
+without applying it. After preflight, confirm the required outlets
+are in a short LabRecorder XDF. Apply the separate export audit to
+verify that the actual session's offsets follow the operator marks.
+[Published preflight summary](../docs/polar-tracking/control/index.md#how-do-we-check-the-corrected-display-before-recording)
+
 ### Compare the original and corrected live feedback takes
 
 Use the [marked height-check sequence](#score-a-marked-height-check-before-later-holds)

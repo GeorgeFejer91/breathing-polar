@@ -331,6 +331,8 @@ estimates signal fidelity. A separate wearer take with the
 corrected feedback visible is needed to evaluate voluntary control.
 Use the [opt-in live mode](../analysis/README.md#show-the-marked-height-correction-during-live-feedback)
 for that take and record the per-emission marker and offset stream.
+Run the [corrected-feedback preflight](../analysis/README.md#check-the-corrected-feedback-path-before-recording-a-wearer)
+with the take's actual tracker and display files before recording.
 [Marker sequence and scoring command](../analysis/README.md#score-a-marked-height-check-before-later-holds)
 
 After both test holds, mark the beginning and end of an uncued

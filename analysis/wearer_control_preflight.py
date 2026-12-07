@@ -14,9 +14,15 @@ from xml.etree import ElementTree
 
 import numpy as np
 import pylsl
+from export_wearer_control import check_display
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
-from polar_control_display import DISPLAY_CHANNELS
-from polar_packet_readout import MAX_AGE_S
+from polar_control_display import DISPLAY_CHANNELS, DisplayScale
+from polar_height_check import (
+    HEIGHT_CHECK_METHODS,
+    HEIGHT_TRACE_LABELS,
+    HEIGHT_TRACE_TYPE,
+)
+from polar_packet_readout import LOWER_SITE_LEVELS, LOWER_SITE_MODE, MAX_AGE_S
 from polar_paired_readout import PAIRED_ROLES
 from polar_voluntary_tracker import COMPARISON_MODES, COMPARISON_TYPE, OUTLET_LABELS
 from pylsl.util import LostError, TimeoutError
@@ -116,6 +122,27 @@ def stream_plan(
         specs["comparison"] = Stream(
             COMPARISON_TYPE, comparison_id, COMPARISON_MODES[modes[0]]
         )
+    height = setup.get("live_height_check")
+    if height is not None:
+        if (
+            modes != [LOWER_SITE_MODE]
+            or setup[f"{LOWER_SITE_MODE}_check"]["feedback_mapping"]
+            != LOWER_SITE_LEVELS[-1]
+            or height["method"] not in HEIGHT_CHECK_METHODS
+        ):
+            raise ValueError(
+                "A live height check needs the lower-site 120 ms lead mapping"
+            )
+        if height["marker_source_id"] != marker_id:
+            raise ValueError("Use the marker source that drives the live height check")
+        if not posture_id:
+            raise ValueError(
+                "The live height-check preflight needs the independent posture source"
+            )
+        trace_id = height["trace_source_id"]
+        if not trace_id or trace_id in {spec.source_id for spec in specs.values()}:
+            raise ValueError("The height-check trace needs its own recorded source ID")
+        specs["height_trace"] = Stream(HEIGHT_TRACE_TYPE, trace_id, HEIGHT_TRACE_LABELS)
     if posture_id:
         if posture_id in {spec.source_id for spec in specs.values()}:
             raise ValueError(
@@ -202,6 +229,76 @@ def visible_span(stamps, levels, max_gap_s):
     return float(np.max(stamps[boundaries[1:] - 1] - stamps[boundaries[:-1]]))
 
 
+def check_height_live_path(samples, scale, *, tolerance, display_to_polar_s=0.0):
+    """Verify the offset and screen on the native emissions common to the capture."""
+    names = ("polar", "comparison", "height_trace")
+    channels = {
+        role: (np.asarray(samples[role][0]), np.asarray(samples[role][1], dtype=float))
+        for role in names
+    }
+    for stamps, _ in channels.values():
+        timing(stamps)
+    start = max(stamps[0] for stamps, _ in channels.values())
+    end = min(stamps[-1] for stamps, _ in channels.values())
+    overlap = {}
+    for role, (stamps, values) in channels.items():
+        use = (stamps >= start) & (stamps <= end)
+        overlap[role] = stamps[use], values[use]
+    time, polar = overlap["polar"]
+    if len(time) < 2 or any(
+        not np.array_equal(time, overlap[role][0]) for role in names[1:]
+    ):
+        raise ValueError(
+            "The height trace and comparison must share every emission inside the capture"
+        )
+    compare = overlap["comparison"][1]
+    offset, sequence = overlap["height_trace"][1].T
+    if (
+        not np.isfinite(sequence).all()
+        or np.any(sequence < 0)
+        or np.any(sequence % 1)
+        or np.any(np.diff(sequence) < 0)
+    ):
+        raise ValueError("Invalid live height check marker sequence")
+    if not np.isfinite(offset).all() or not np.array_equal(
+        polar[:, 0], compare[:, -1] + offset, equal_nan=True
+    ):
+        raise ValueError("The live feedback differs from its base and recorded offset")
+
+    frames, shown = samples["display"]
+    frames = np.asarray(frames, dtype=float) + display_to_polar_s
+    shown = np.array(shown, dtype=float, copy=True)
+    shown[:, 2] += display_to_polar_s
+    # Ignore the true collection edges, where a linked emission may precede
+    # our subscription. Verify every visible frame inside the common capture.
+    linked = (shown[:, 2] >= time[0] - tolerance) & (
+        shown[:, 2] <= time[-1] + tolerance
+    )
+    interior = (frames >= time[0] + scale.max_age_s + tolerance) & (
+        frames <= time[-1] + tolerance
+    )
+    if np.any(interior & np.isfinite(shown[:, 0]) & ~linked):
+        raise ValueError("A displayed frame has no corresponding live Polar emission")
+    if np.count_nonzero(linked) < 2:
+        raise ValueError(
+            "Fewer than two displayed frames link to the live height check"
+        )
+    age = check_display(
+        time, polar[:, 0], frames[linked], shown[linked], None, scale, tolerance
+    )
+    if np.any(age > scale.max_age_s + tolerance):
+        raise ValueError("A displayed frame retained a stale Polar emission")
+    return {
+        "matched_emissions": len(time),
+        "linked_display_frames": len(age),
+        "corrected_emissions": int(
+            np.count_nonzero((offset != 0) & np.isfinite(polar[:, 0]))
+        ),
+        "last_offset": float(offset[-1]),
+        "last_marker_sequence": int(sequence[-1]),
+    }
+
+
 def observe(
     specs,
     duration,
@@ -210,11 +307,13 @@ def observe(
     min_unclipped=None,
     max_display_gap=None,
     max_posture_gap=None,
+    display_scale=None,
+    clock_tolerance=0.005,
 ):
     discovered = pylsl.resolve_streams(wait_time=2.0)
     problems, reports = {}, {}
     with ExitStack() as stack:
-        subscriptions, selected = {}, {}
+        subscriptions, selected, hosts = {}, {}, {}
         for role, spec in specs.items():
             available = [
                 info
@@ -251,6 +350,7 @@ def observe(
                 selected[info.uid()] = role
                 inlet.open_stream(timeout=3)
                 subscriptions[role] = inlet, labels, [], []
+                hosts[role] = info.hostname().casefold()
                 reports[role] = {"name": info.name(), "source_id": info.source_id()}
             except (ValueError, TimeoutError, LostError) as error:
                 problems[role] = str(error)
@@ -294,7 +394,7 @@ def observe(
                     (labels.index(specs[role].labels[0]),)
                     if role == "airflow"
                     else tuple(range(len(labels)))
-                    if role in ("comparison", "posture")
+                    if role in ("comparison", "posture", "height_trace")
                     else (0,)
                 )
                 reports[role].update(check_samples(stamps, rows, columns))
@@ -331,6 +431,37 @@ def observe(
                     )
             except ValueError as error:
                 problems[role] = str(error)
+        if "height_trace" in specs:
+            roles = ("polar", "comparison", "height_trace", "display", "markers")
+            if all(role in subscriptions and role not in problems for role in roles):
+                try:
+                    if display_scale is None:
+                        raise ValueError(
+                            "The live height check needs its configured display scale"
+                        )
+                    if len({hosts[role] for role in roles if role != "display"}) != 1:
+                        raise ValueError(
+                            "The tracker, comparison, height and marker outlets must share a PC"
+                        )
+                    delay = 0.0
+                    if hosts["display"] != hosts["polar"]:
+                        delay = subscriptions["display"][0].time_correction(
+                            timeout=3
+                        ) - subscriptions["polar"][0].time_correction(timeout=3)
+                    reports["height_trace"].update(
+                        check_height_live_path(
+                            {
+                                role: (subscriptions[role][3], subscriptions[role][2])
+                                for role in roles
+                                if role != "markers"
+                            },
+                            display_scale,
+                            tolerance=clock_tolerance,
+                            display_to_polar_s=delay,
+                        )
+                    )
+                except (ValueError, TimeoutError, LostError) as error:
+                    problems["height_trace"] = str(error)
     return {
         "ready_for_rehearsal": not problems,
         "outlets": reports,
@@ -352,8 +483,14 @@ def main():
     cli.add_argument("--reference-marker-id")
     cli.add_argument("--min-unclipped-s", type=float)
     cli.add_argument("--max-display-gap-s", type=float)
+    cli.add_argument(
+        "--clock-tolerance-s",
+        type=float,
+        default=0.005,
+        help="height-check screen link tolerance on the acquisition clock",
+    )
     args = cli.parse_args()
-    limits = [args.duration_s] + [
+    limits = [args.duration_s, args.clock_tolerance_s] + [
         value
         for value in (
             args.max_airflow_gap_s,
@@ -391,6 +528,7 @@ def main():
             reference_marker_id=args.reference_marker_id,
             posture_id=args.posture_source_id,
         )
+        scale = DisplayScale.from_metadata(display) if "height_trace" in specs else None
     except (OSError, KeyError, ValueError) as error:
         cli.error(str(error))
     result = observe(
@@ -400,6 +538,8 @@ def main():
         min_unclipped=args.min_unclipped_s,
         max_display_gap=args.max_display_gap_s,
         max_posture_gap=args.max_posture_gap_s,
+        display_scale=scale,
+        clock_tolerance=args.clock_tolerance_s,
     )
     print(json.dumps(result, indent=2, allow_nan=False))
     return 0 if result["ready_for_rehearsal"] else 1

@@ -1,7 +1,12 @@
 import unittest
 from unittest.mock import Mock
 
+import numpy as np
+from polar_control_display import DisplayScale
+from polar_height_check import HEIGHT_TRACE_LABELS, HEIGHT_TRACE_TYPE
+from polar_packet_readout import LOWER_SITE_LEVELS, LOWER_SITE_MODE
 from wearer_control_preflight import (
+    check_height_live_path,
     check_paired_feedback,
     check_samples,
     choose_stream,
@@ -39,6 +44,101 @@ class WearerControlPreflightTest(unittest.TestCase):
         self.assertEqual(plan["comparison"].source_id, "recorded-pair-id")
         self.assertIn("polar_packet_short", plan["comparison"].labels)
         self.assertEqual(plan["airflow"].labels, ("Flow",))
+
+    def test_height_plan_uses_the_same_operator_markers_as_the_live_tracker(self):
+        setup = {
+            "axis_stream": "/H10_ACC",
+            "raw_osc_source_id": "raw",
+            "comparison_source_id": "base",
+            f"{LOWER_SITE_MODE}_check": {"feedback_mapping": LOWER_SITE_LEVELS[-1]},
+            "live_height_check": {
+                "marker_source_id": "study",
+                "trace_source_id": "offset",
+                "method": "agreeing-cycle",
+            },
+        }
+        plan = stream_plan(
+            setup, "polar", "display", "study", "flow", "Flow", posture_id="angles"
+        )
+        self.assertEqual(plan["height_trace"].kind, HEIGHT_TRACE_TYPE)
+        self.assertEqual(plan["height_trace"].labels, HEIGHT_TRACE_LABELS)
+        self.assertEqual(plan["height_trace"].source_id, "offset")
+        with self.assertRaisesRegex(ValueError, "marker source"):
+            stream_plan(
+                setup,
+                "polar",
+                "display",
+                "another",
+                "flow",
+                "Flow",
+                posture_id="angles",
+            )
+
+    @staticmethod
+    def height_streams():
+        time = np.arange(10) / 10 + 3
+        scale = DisplayScale(-1.0, 2.0, 0.2, "compressed")
+        base = np.linspace(0.7, 0.9, len(time))
+        offset = 0.20 * (time >= 3.5)
+        applied = base + offset
+        streams = {
+            "polar": (time, np.column_stack((applied, time, time, time))),
+            "comparison": (
+                time,
+                np.repeat(base[:, None], len(LOWER_SITE_LEVELS), axis=1),
+            ),
+            "height_trace": (time, np.column_stack((offset, 1 + (time >= 3.5)))),
+            "display": (
+                time + 0.02,
+                np.column_stack((applied, np.zeros(len(time)), time)),
+            ),
+        }
+        return streams, scale
+
+    def test_height_path_links_native_emissions_and_screen_to_the_same_offset(self):
+        samples, scale = self.height_streams()
+        stats = check_height_live_path(samples, scale, tolerance=0.005)
+        self.assertEqual(stats["matched_emissions"], 10)
+        self.assertEqual(stats["linked_display_frames"], 10)
+        self.assertEqual(stats["corrected_emissions"], 5)
+        self.assertAlmostEqual(stats["last_offset"], 0.20)
+
+    def test_screen_clock_is_translated_before_matching_and_checking_its_age(self):
+        samples, scale = self.height_streams()
+        time, frames = samples["display"]
+        frames[:, 2] += 9.0
+        samples["display"] = time + 9.0, frames
+        stats = check_height_live_path(
+            samples, scale, tolerance=0.005, display_to_polar_s=-9.0
+        )
+        self.assertEqual(stats["linked_display_frames"], 10)
+        samples["display"] = time + 9.35, frames
+        with self.assertRaisesRegex(ValueError, "stale"):
+            check_height_live_path(
+                samples, scale, tolerance=0.005, display_to_polar_s=-9.0
+            )
+
+    def test_live_check_rejects_a_gap_or_stale_screen_with_changing_values(self):
+        samples, scale = self.height_streams()
+        time, trace = samples["height_trace"]
+        missing = np.arange(len(time)) != 6
+        with self.assertRaisesRegex(ValueError, "share every emission"):
+            check_height_live_path(
+                samples | {"height_trace": (time[missing], trace[missing])},
+                scale,
+                tolerance=0.005,
+            )
+        samples["display"][1][-2, 0] = 0.85
+        with self.assertRaisesRegex(ValueError, "displayed frame"):
+            check_height_live_path(samples, scale, tolerance=0.005)
+        samples, scale = self.height_streams()
+        samples["display"][1][-2, 2] = np.nan
+        with self.assertRaisesRegex(ValueError, "no corresponding"):
+            check_height_live_path(samples, scale, tolerance=0.005)
+        samples, scale = self.height_streams()
+        samples["height_trace"][1][-2, 1] = 1
+        with self.assertRaisesRegex(ValueError, "marker sequence"):
+            check_height_live_path(samples, scale, tolerance=0.005)
 
     def test_ambiguous_source_id_is_reported(self):
         duplicate = ["stream A", "stream B"]

@@ -215,7 +215,11 @@ def check_display(
         or np.any(~np.isin(clipped[finite], [0, 1]))
     ):
         raise ValueError("Invalid display dropout, clipping or source timestamp")
-    linked_time = correct_clock(linked[finite], display_clock)
+    linked_time = (
+        linked[finite]
+        if display_clock is None
+        else correct_clock(linked[finite], display_clock)
+    )
     low = np.searchsorted(polar_time, linked_time - tolerance)
     high = np.searchsorted(polar_time, linked_time + tolerance, side="right")
     if np.any(high - low != 1):
