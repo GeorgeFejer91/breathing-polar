@@ -1,5 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {mountLivePlayground} from './live/playground.js?v=live-v3';
+import {mountLivePlayground} from './live/playground.js?v=polar-stream-button';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');

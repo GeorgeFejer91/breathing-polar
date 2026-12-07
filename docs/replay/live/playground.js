@@ -7,6 +7,8 @@ const get = id => document.getElementById(`live-${id}`);
 const candidate = get('candidate');
 const condition = get('condition');
 const connect = get('connect');
+const connectLabel = connect.querySelector('.live-connect-label');
+const connectEmblem = connect.querySelector('img');
 const simulate = get('simulate');
 const start = get('start');
 const stop = get('stop');
@@ -89,12 +91,16 @@ function fitButtons() {
   document.fonts.ready.then(() => {
     for (const button of root.querySelectorAll('.live-actions button')) {
       try {
-        const style = getComputedStyle(button);
-        const font = `${style.fontWeight} ${style.fontSize} Arial`;
-        const prepared = prepareWithSegments(button.textContent, font);
+        const label = button === connect ? connectLabel : button;
+        const style = getComputedStyle(label);
+        const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const letterSpacing = parseFloat(style.letterSpacing) || 0;
+        const prepared = prepareWithSegments(label.textContent, font, {letterSpacing});
         const insets = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
           .reduce((sum, name) => sum + parseFloat(style[name]), 0);
-        button.style.setProperty('--live-label-width', `${Math.ceil(measureNaturalWidth(prepared) + insets + 2)}px`);
+        const emblemWidth = button === connect ? connectEmblem.width : 0;
+        const width = Math.ceil(measureNaturalWidth(prepared) + insets + emblemWidth + 2);
+        button.style.setProperty('--live-label-width', `${width}px`);
       } catch {
         // The CSS wraps the full label when the measurement API is unavailable.
       }
@@ -112,7 +118,7 @@ function controls() {
   connect.disabled = !canConnect || connecting || (busy && source !== 'polar');
   simulate.disabled = connecting || busy || source === 'polar';
   simulate.setAttribute('aria-pressed', String(source === 'simulation'));
-  connect.textContent = source === 'polar' ? 'Disconnect Polar H10' : 'Connect Polar H10';
+  connectLabel.textContent = source === 'polar' ? 'Disconnect Polar' : 'Connect Polar H10';
   fitButtons();
 }
 

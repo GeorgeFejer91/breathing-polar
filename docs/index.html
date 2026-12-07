@@ -6,9 +6,9 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=live-playground-v1">
+  <link rel="stylesheet" href="replay/replay.css?v=polar-stream-button">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=live-playground-v3"></script>
+  <script type="module" src="replay/replay.js?v=polar-stream-button"></script>
 </head>
 <body>
   <main>
@@ -860,7 +860,11 @@
           <label for="live-condition">Trial condition</label>
           <select id="live-condition"></select>
           <div class="live-actions">
-            <button type="button" id="live-connect">Connect Polar H10</button>
+            <button type="button" id="live-connect" class="live-connect-button" disabled>
+              <span class="live-connect-label">Connect Polar H10</span>
+              <!-- polar-stream-mini/docs/polar.svg at e813b5c4ab5e805c5adc1e21680a4128dab2896a. See POLAR-STREAM-LICENSE.txt. -->
+              <img src="replay/live/polar-stream-mini-emblem.svg" width="48" height="48" alt="">
+            </button>
             <button type="button" id="live-simulate">Use simulated input</button>
           </div>
           <p id="live-connection" class="note" role="status">Put on the strap and moisten the electrodes before connecting.</p>
