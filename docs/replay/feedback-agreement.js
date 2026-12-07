@@ -1,5 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {mountLivePlayground} from './live/playground.js?v=live-candidate-filters';
+import {mountLivePlayground} from './live/playground.js?v=live-scenarios';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');

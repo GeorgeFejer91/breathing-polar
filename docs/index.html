@@ -6,11 +6,11 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=live-candidate-filters">
+  <link rel="stylesheet" href="replay/replay.css?v=live-scenarios">
   <link rel="stylesheet" href="replay/section-nav.css?v=1">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
   <script type="module" src="replay/section-nav.js?v=1"></script>
-  <script type="module" src="replay/replay.js?v=live-candidate-filters"></script>
+  <script type="module" src="replay/replay.js?v=live-scenarios"></script>
 </head>
 <body>
   <nav class="section-nav" aria-label="On this page">
@@ -817,6 +817,11 @@
       <p><strong>Technical calculation.</strong> Count each trial with at least 300 consecutive finite, usable samples shared by the compared series on the 10 Hz grid. Use the longest eligible span. Both pilots exclude the first trial in the default comparison.</p>
       <p class="note"><strong>Sources.</strong> Respyra’s common trial eligibility rules. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/f2e98500aa9de8d9161b87cabb9ae98d923d9313/analysis/benchmark_replay_shortlist.py#L68-L90">Default cohort implementation</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/f2e98500aa9de8d9161b87cabb9ae98d923d9313/analysis/benchmark_feedback_agreement.py#L151-L179">Original cohort implementation</a></p>
 
+      <h4 id="score-box-practice">Box breathing practice scores</h4>
+      <p><strong>Plain language.</strong> Mean error measures how far the displayed Polar trace was from the box cue. Hold movement measures how much the trace moved during the least steady complete high or low hold. The results are percentages of the display range.</p>
+      <p><strong>Technical calculation.</strong> Compare the gain-adjusted, clipped Polar trace with the box cue at each available 10 Hz tick and average the absolute differences. Require all 40 ticks of a four-second hold and use its maximum minus minimum. Report the largest span and the number of complete holds for high and low levels separately.</p>
+      <p class="note"><strong>Sources.</strong> Respyra’s practice scoring. <a href="replay/live/scenarios.js">Browser calculation</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/polar_box_cues.py">Four-second cue timing</a></p>
+
       <h4 id="score-turn-f1">Turn F1 within one second</h4>
       <p><strong>Plain language.</strong> Rewards a Polar detector for finding the correct expansion or contraction turns near the Vernier turns. It falls when the detector adds extra turns or misses a turn.</p>
       <p><strong>Technical calculation.</strong> Match same-direction switches one-to-one, closest first, with a maximum offset of 10 ticks at 10 Hz. Compute <code>2M / max(P + R, 1)</code> for matched turns <var>M</var>, Polar predictions <var>P</var>, and Vernier turns <var>R</var>, using totals per condition. Average the conditions and then the two pilots.</p>
@@ -857,7 +862,7 @@
     </section>
     <section class="comparison live-playground" id="breathing-live-playground" aria-labelledby="live-title" tabindex="-1">
       <h2 id="live-title">Breathing Live playground</h2>
-      <p class="note">Connect a Polar H10 and follow the moving target as in the ReSpyra pilot. The green trace shows your selected tracker’s estimate of chest movement.</p>
+      <p class="note">Connect a Polar H10 and follow the breathing cue. The green trace shows your selected tracker’s estimate of chest movement.</p>
       <div class="live-layout">
         <div class="live-display">
           <div class="screen">
@@ -897,8 +902,20 @@
           <select id="live-candidate" disabled aria-describedby="live-requirement"></select>
           <p id="live-filter-status" class="note" role="status" hidden></p>
           <p id="live-requirement" class="note">Loading the leaderboard candidates…</p>
-          <label for="live-condition">Trial condition</label>
-          <select id="live-condition"></select>
+          <div class="live-filters">
+            <div>
+              <label for="live-scenario">Breathing scenario</label>
+              <select id="live-scenario" aria-describedby="live-scenario-note">
+                <option value="paced">Paced · 6 breaths/min</option>
+                <option value="box">Box breathing</option>
+              </select>
+            </div>
+            <div>
+              <label for="live-condition">Trial condition</label>
+              <select id="live-condition"></select>
+            </div>
+          </div>
+          <p id="live-scenario-note" class="note">Four breaths at six per minute. 40 s total.</p>
           <div class="live-actions">
             <button type="button" id="live-connect" class="live-connect-button" disabled>
               <span class="live-connect-label">Connect Polar H10</span>

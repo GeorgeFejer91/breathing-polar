@@ -1,7 +1,8 @@
-import {CONDITIONS, DURATION} from '../data.js?v=trial-gain';
+import {CONDITIONS} from '../data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from '../pretext/layout.js';
 import {liveCandidates, matchesCandidate} from './candidates.js?v=live-candidate-filters';
 import {PolarAccelerometer, SAMPLE_RATE} from './polar.js';
+import {boxPhaseAt, boxScores, clampLevel, INFERENCE_HZ, pacedTarget, scenarios, TARGET_AMPLITUDE} from './scenarios.js?v=live-scenarios';
 
 const root = document.getElementById('breathing-live-playground');
 const get = id => document.getElementById(`live-${id}`);
@@ -9,6 +10,8 @@ const candidate = get('candidate');
 const waveformFilter = get('waveform-filter');
 const setupFilter = get('setup-filter');
 const filterStatus = get('filter-status');
+const scenario = get('scenario');
+const scenarioNote = get('scenario-note');
 const condition = get('condition');
 const connect = get('connect');
 const connectLabel = connect.querySelector('.live-connect-label');
@@ -25,6 +28,7 @@ const connection = get('connection');
 const canvas = get('screen');
 const ctx = canvas.getContext('2d');
 const standby = 'Choose a tracker and an input to begin.';
+const followCue = 'Follow the moving dot with your breathing.';
 const canConnect = Boolean(navigator.bluetooth && window.isSecureContext);
 const phaseInfo = {
   range: ['Breathing range', 'Breathe at your own pace. Vary between comfortable shallow and deeper breaths.'],
@@ -41,9 +45,7 @@ const paced = new Set(['pace', 'normal', 'gain', 'profile', 'trial']);
 const nativePacketMethods = new Set(['control_packet_coupling', 'control_packet_history',
   'control_pose_step_half', 'control_pose_step_midpoint', 'control_posture_half',
   'control_posture_full', 'control_setup_median_span', 'control_setup_consensus_direction']);
-const target = (seconds, amplitude = 2 / 7) => 0.5 + amplitude * Math.sin(2 * Math.PI * seconds / 10);
-const clamp = level => Math.max(0, Math.min(1, level));
-const stepMs = 100;
+const stepMs = 1000 / INFERENCE_HZ;
 let plans = {};
 let labels = new Map();
 let worker;
@@ -115,6 +117,7 @@ function controls() {
   const busy = Boolean(session);
   for (const filter of [waveformFilter, setupFilter]) filter.disabled = busy || !labels.size;
   candidate.disabled = busy || !candidate.value;
+  scenario.disabled = busy;
   condition.disabled = busy;
   start.disabled = busy || !source || !Object.hasOwn(plans, candidate.value)
     || (source === 'polar' && (packetWidth === null || (nativePacketMethods.has(candidate.value) && packetWidth !== 36)));
@@ -194,23 +197,28 @@ export async function mountLivePlayground(data, winners, ranking, laterOrder) {
   labels = liveCandidates(data, winners, ranking, laterOrder, plans);
   const selected = new URLSearchParams(location.search).get('live');
   renderCandidates(selected ?? '');
+  return new Set(Object.keys(plans));
+}
+
+function fitSelectGroups() {
   document.fonts.ready.then(() => {
     try {
-      const widths = [waveformFilter, setupFilter].flatMap(filter => {
-        const style = getComputedStyle(filter);
-        const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        const letterSpacing = parseFloat(style.letterSpacing) || 0;
-        const insets = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
-          .reduce((sum, name) => sum + parseFloat(style[name]), 0);
-        return [...filter.options].map(option =>
-          measureNaturalWidth(prepareWithSegments(option.text, font, {letterSpacing})) + insets + 24);
-      });
-      waveformFilter.closest('.live-filters').style.setProperty('--live-filter-width', `${Math.ceil(Math.max(...widths))}px`);
+      for (const group of root.querySelectorAll('.live-filters')) {
+        const widths = [...group.querySelectorAll('select')].flatMap(select => {
+          const style = getComputedStyle(select);
+          const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const letterSpacing = parseFloat(style.letterSpacing) || 0;
+          const insets = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+            .reduce((sum, name) => sum + parseFloat(style[name]), 0);
+          return [...select.options].map(option =>
+            measureNaturalWidth(prepareWithSegments(option.text, font, {letterSpacing})) + insets + 24);
+        });
+        group.style.setProperty('--live-filter-width', `${Math.ceil(Math.max(...widths))}px`);
+      }
     } catch {
       // The grid uses its readable minimum until text measurement is available.
     }
   });
-  return new Set(Object.keys(plans));
 }
 
 function end(message, keepDisplay = false) {
@@ -223,7 +231,7 @@ function end(message, keepDisplay = false) {
     completedMethod = null;
   }
   phaseLabel.textContent = keepDisplay ? 'Trial complete' : 'Ready';
-  if (!keepDisplay) timeLabel.textContent = `0 / ${DURATION} s`;
+  if (!keepDisplay) timeLabel.textContent = `0 / ${scenarios[scenario.value].duration} s`;
   instructions.textContent = message;
   controls();
   if (wasFocused) (start.disabled ? candidate : start).focus({preventScroll: true});
@@ -300,11 +308,13 @@ function packetFor(scheduled, run, elapsed) {
   const stageOffset = elapsed - (scheduled - run.created - burst) / 1000;
   const samples = new Int16Array(36 * 3);
   const range = run.phase === 'range';
+  const box = run.phase === 'trial' && run.scenario === scenarios.box;
+  const depth = run.phase === 'trial' ? 0.035 / run.gain : range ? 0.047 : paced.has(run.phase) ? 0.035 : 0.008;
   for (let i = 0; i < 36; i++) {
     const t = stageOffset - (35 - i) / SAMPLE_RATE;
     const time = burst / 1000 - (35 - i) / SAMPLE_RATE;
-    const breath = Math.sin(2 * Math.PI * t / (range ? 8 : 10) - 0.1);
-    const depth = run.phase === 'trial' ? 0.035 / run.gain : range ? 0.047 : paced.has(run.phase) ? 0.035 : 0.008;
+    const breath = box ? (run.scenario.level(t - 0.15) - 0.5) / TARGET_AMPLITUDE
+      : Math.sin(2 * Math.PI * t / (range ? 8 : 10) - 0.1);
     const angle = -0.07 - depth * breath;
     const vibration = 0.8 * (2 + breath) * Math.sin(2 * Math.PI * 17 * time);
     samples[i * 3] = 1000 * Math.sin(angle) + vibration;
@@ -320,7 +330,7 @@ function draw(cue, hue, trail, seconds = 0) {
   const right = width * .86;
   const top = height * .15;
   const bottom = height * .74;
-  const y = level => bottom - clamp(level) * (bottom - top);
+  const y = level => bottom - clampLevel(level) * (bottom - top);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, width, height);
   ctx.strokeStyle = '#3e4749';
@@ -348,15 +358,39 @@ function draw(cue, hue, trail, seconds = 0) {
   }
 }
 
+function drawFeedback(run, cue, elapsed) {
+  const last = run.trail.at(-1);
+  const available = last && elapsed - last[0] <= .75 && last[1] !== null;
+  const hue = run.color && available
+    ? 120 * (1 - Math.sqrt(clampLevel(Math.abs(cue - last[1]) * 7 / 3))) : null;
+  draw(cue, hue, run.trail, elapsed);
+  return available;
+}
+
+async function trialSummary(run) {
+  if (run.scenario === scenarios.box) {
+    const {meanError, seconds, high, low} = boxScores(run.levels);
+    if (meanError === null) return 'Box breathing scores need available Polar feedback.';
+    const percent = level => `${(level * 100).toFixed(1)}%`;
+    const movement = hold => hold.span === null ? 'unavailable' : percent(hold.span);
+    return `Box feedback vs cue (% of display range) · Mean error ${percent(meanError)}`
+      + ` · Largest movement on high holds ${movement(high)} (${high.count} complete)`
+      + ` · Largest movement on low holds ${movement(low)} (${low.count} complete) · ${seconds}/${run.duration} s scored`;
+  }
+  const scores = await request('score', {rows: run.levels});
+  return scores.length
+    ? `Displayed feedback vs target · Correlation ${scores[0].toFixed(3)} · Phase locking ${scores[1].toFixed(3)} · Rate error ${scores[2].toFixed(2)} breaths/min · ${scores[3]} s scored`
+    : 'Target scores need at least 30 continuous seconds of varying feedback.';
+}
+
 async function nextPhase(run) {
   const next = run.stages.shift();
   if (!next) {
-    const scores = await request('score', {rows: run.levels});
+    const summary = await trialSummary(run);
     if (session !== run) return;
-    results.textContent = scores.length
-      ? `Displayed feedback vs target · Correlation ${scores[0].toFixed(3)} · Phase locking ${scores[1].toFixed(3)} · Rate error ${scores[2].toFixed(2)} breaths/min · ${scores[3]} s scored`
-      : 'Target scores need at least 30 continuous seconds of varying feedback.';
+    results.textContent = summary;
     results.hidden = false;
+    drawFeedback(run, run.scenario.level(run.duration), run.duration);
     completedMethod = candidate.value;
     end('Mock trial complete.', true);
     return;
@@ -366,13 +400,15 @@ async function nextPhase(run) {
   run.duration = duration;
   run.nextTick = 0;
   run.trail = [];
-  const [label, prompt] = phase === 'trial' ? ['Live trial', 'Follow the moving dot with your breathing.']
-    : phase === 'ready' ? ['Get ready', phaseInfo[run.stages[0][0]]?.[1] ?? 'Follow the moving dot with your breathing.']
+  const box = run.scenario === scenarios.box ? boxPhaseAt(0) : null;
+  const [label, prompt] = phase === 'trial' ? [box?.label ?? 'Live trial', box?.prompt ?? followCue]
+    : phase === 'ready' ? ['Get ready', phaseInfo[run.stages[0][0]]?.[1] ?? box?.prompt ?? followCue]
       : phaseInfo[phase];
   if (phase !== 'ready') await request('begin', {phase});
   if (session !== run) return;
   phaseLabel.textContent = label;
   instructions.textContent = prompt;
+  timeLabel.textContent = `0 / ${duration} s`;
   run.started = performance.now();
   frame = requestAnimationFrame(now => render(run, now));
 }
@@ -380,15 +416,21 @@ async function nextPhase(run) {
 function render(run, now) {
   if (run !== session) return;
   const elapsed = Math.min(run.duration, Math.max(0, (now - run.started) / 1000));
-  timeLabel.textContent = `${Math.floor(elapsed)} / ${run.duration} s`;
-  const cue = paced.has(run.phase) ? target(elapsed, run.phase === 'trial' ? 2 / 7 : run.setupAmplitude) : null;
-  const last = run.trail.at(-1);
-  const available = last && elapsed - last[0] <= .75 && last[1] !== null;
-  const hue = run.color && available
-    ? 120 * (1 - Math.sqrt(clamp(Math.abs(cue - last[1]) * 7 / 3))) : null;
-  draw(cue, hue, run.trail, elapsed);
+  const isTrial = run.phase === 'trial';
+  const box = isTrial && run.scenario === scenarios.box ? boxPhaseAt(elapsed) : null;
+  const remaining = box?.remaining ? `${box.remaining} s left · ` : '';
+  timeLabel.textContent = `${remaining}${Math.floor(elapsed)} / ${run.duration} s`;
+  const cue = isTrial ? run.scenario.level(elapsed)
+    : paced.has(run.phase) ? pacedTarget(elapsed, run.setupAmplitude) : null;
+  const available = drawFeedback(run, cue, elapsed);
+  if (isTrial) {
+    if (box && phaseLabel.textContent !== box.label) phaseLabel.textContent = box.label;
+    const waiting = !available && (run.trail.length || elapsed > .75) ? ' Waiting for fresh Polar feedback…' : '';
+    const prompt = `${box?.prompt ?? followCue}${waiting}`;
+    if (instructions.textContent !== prompt) instructions.textContent = prompt;
+  }
   if (!run.waiting) {
-    const due = Math.min(run.duration * 10, Math.floor(elapsed * 10) + 1);
+    const due = Math.min(run.duration * INFERENCE_HZ, Math.floor(elapsed * INFERENCE_HZ) + 1);
     if (run.phase === 'ready') {
       if (elapsed === run.duration) {
         nextPhase(run).catch(error => end(error.message));
@@ -408,20 +450,17 @@ async function ticks(run, due, elapsed) {
   const from = run.nextTick;
   const inputs = [];
   for (let i = from; i < due; i++) {
-    inputs.push(packetFor(run.started + i * stepMs, run, i / 10));
+    inputs.push(packetFor(run.started + i * stepMs, run, i / INFERENCE_HZ));
   }
   const levels = inputs.length ? await request('ticks', {rows: inputs}) : [];
   if (session !== run) return;
   if (run.phase === 'trial') {
     for (const [i, level] of levels.entries()) {
       const shown = level == null ? null : 0.5 + run.gain * (level - 0.5);
-      run.trail.push([(from + i) / 10, shown]);
+      run.trail.push([(from + i) / INFERENCE_HZ, shown]);
       run.levels.push(shown);
     }
     run.trail = run.trail.slice(-55);
-    const last = levels.at(-1);
-    const prompt = last == null ? 'Waiting for fresh Polar feedback…' : 'Follow the moving dot with your breathing.';
-    if (instructions.textContent !== prompt && levels.length) instructions.textContent = prompt;
   }
   run.nextTick = due;
   if (elapsed === run.duration) {
@@ -441,17 +480,26 @@ for (const filter of [waveformFilter, setupFilter]) filter.addEventListener('cha
 condition.addEventListener('change', () => {
   if (completedMethod) end(standby);
 });
+scenario.addEventListener('change', () => {
+  const selected = scenarios[scenario.value];
+  scenarioNote.textContent = selected.description;
+  if (completedMethod) end(standby);
+  else timeLabel.textContent = `0 / ${selected.duration} s`;
+});
 root.addEventListener('live-candidate', event => showCandidate(event.detail));
 for (const [id, breathing, color] of CONDITIONS) {
   condition.add(new Option(`${breathing.replace(' breathing', '')} · ${color.toLowerCase()}`, id));
 }
+fitSelectGroups();
 start.addEventListener('click', async () => {
   if (start.disabled) return;
   const id = candidate.value;
   const selected = CONDITIONS.find(([key]) => key === condition.value);
+  const selectedScenario = scenarios[scenario.value];
   const run = {created: performance.now(), color: selected[2] === 'Color target', gain: selected[3],
-    setupAmplitude: ['winner_176', 'winner_177', 'benchmark-178'].includes(id) ? 2 / 7 : .25,
-    stages: [['ready', 3], ...plans[id], ['trial', DURATION]], waiting: false, levels: []};
+    scenario: selectedScenario,
+    setupAmplitude: ['winner_176', 'winner_177', 'benchmark-178'].includes(id) ? TARGET_AMPLITUDE : .25,
+    stages: [['ready', 3], ...plans[id], ['trial', selectedScenario.duration]], waiting: false, levels: []};
   session = run;
   completedMethod = null;
   results.hidden = true;

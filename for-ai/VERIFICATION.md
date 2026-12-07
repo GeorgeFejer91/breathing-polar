@@ -105,10 +105,12 @@ sections. Mark a release with a missing explanation or source as incomplete.
 For Breathing Live playground changes, rebuild the browser bundle with
 `python analysis/build_live_playground.py`. Run
 `python -m unittest discover -s analysis -p test_live_playground.py`.
+For scenario changes, also run `node --test analysis/test_live_scenarios.mjs`.
 In Chrome, use the leaderboard links, run a simulated mock trial through
-completion, check the target scores and inspect the narrow layout. A simulated
-input or a mock Bluetooth characteristic verifies software behavior. Record
-separately whether an actual H10 connected and streamed fresh packets.
+completion, check the scores for the affected scenarios and inspect the narrow
+layout. A simulated input or a mock Bluetooth characteristic verifies software
+behavior. Record separately whether an actual H10 connected and streamed fresh
+packets.
 
 ## Gate 3: integrated readiness
 

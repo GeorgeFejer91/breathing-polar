@@ -976,7 +976,10 @@ Preserve usable display headroom separately from the signal representation.
 - The homepage includes the Breathing Live playground for a mock ReSpyra
   run with the Polar-only leaderboard candidates. It requests 100 Hz H10
   acceleration in the browser, fits each candidate with a guided local
-  setup, and scores the displayed feedback against the paced target.
+  setup, and scores the displayed feedback against the chosen cue.
+  Practice offers the original 40-second, six-breaths-per-minute run and a
+  32-second box run with two rounds of four-second phases. Box results
+  report error against the cue and movement during complete holds.
   The candidate picker keeps the default Vernier ranks and extends the
   numbering for the later-trial entries. Its waveform and setup filters
   preserve those numbers and show the selected method’s signal behavior.
