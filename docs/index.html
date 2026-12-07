@@ -7,12 +7,29 @@
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=polar-stream-button">
+  <link rel="stylesheet" href="replay/section-nav.css?v=1">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
+  <script type="module" src="replay/section-nav.js?v=1"></script>
   <script type="module" src="replay/replay.js?v=polar-stream-button"></script>
 </head>
 <body>
+  <nav class="section-nav" aria-label="On this page">
+    <p class="section-nav-title" aria-hidden="true">On this page</p>
+    <details open>
+      <summary>On this page</summary>
+      <ul>
+        <li><a href="#replay"><span>Replay</span></a></li>
+        <li><a href="#waveform-comparison"><span>Compare waveforms</span></a></li>
+        <li><a href="#feedback-benchmark"><span>Polar benchmark</span></a></li>
+        <li><a href="#waveform-methods"><span>Waveform methods</span></a></li>
+        <li><a href="#breathing-live-playground"><span>Live playground</span></a></li>
+        <li><a href="#unified-csv"><span>Waveform CSV</span></a></li>
+        <li><a href="#references"><span>References</span></a></li>
+      </ul>
+    </details>
+  </nav>
   <main>
-    <header class="heading">
+    <header class="heading" id="replay" tabindex="-1">
       <div>
         <h1>Breathing replay</h1>
       </div>
@@ -132,7 +149,7 @@
         <button id="restore" type="button" class="quiet">Restore participant view</button>
       </aside>
     </div>
-    <section class="comparison" id="waveform-comparison" aria-labelledby="comparison-title">
+    <section class="comparison" id="waveform-comparison" aria-labelledby="comparison-title" tabindex="-1">
       <h2 id="comparison-title">Matched-trial waveform comparison</h2>
       <div id="participant-comparison-notes">
         <p class="note">Turn on <strong>Gain</strong> to see how each selected Polar method would have displayed the recorded breathing at the original trial gain. Select <strong>Original Vernier feedback</strong> to show the original trace alongside it in the five-second preview. This plot shows the full 40-second trial.</p>
@@ -153,7 +170,7 @@
       <p class="note" id="default-view-note">The replay opens on a reserved trial with Vernier and the three closest Polar waveforms. Select All in Display settings to plot those traces again. Other checked waveforms stay plotted across tabs.</p>
       <p class="note"><a href="#feedback-benchmark">Polar candidate benchmark</a> · <a href="#waveform-methods">How the Polar waveforms are estimated</a> · <a href="#unified-csv">Unified CSV source and reconstruction</a></p>
     </section>
-    <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
+    <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title" tabindex="-1">
       <h2 id="feedback-benchmark-title">Real-time Polar feedback benchmark</h2>
       <p class="note">All ranks the replay candidates by signed correlation with the measured Vernier waveform before trial gain, on the same 24 reserved trials at 6 breaths/min. Choose All in Display settings to return to this ranking. Trials offers the earlier 70-trial comparison, the wider configuration screen, and simulations at 6, 10, and 14 breaths/min.</p>
       <p class="note" id="benchmark-pair">Unguarded paced harmonic tracking reproduced about half the belt's excursion. The fixed-scale half correction reproduced 99% of the rise and 100% of the fall at the belt's measured turns. <a href="?readout=harmonic_unguarded&amp;readout=control_pose_step_half#waveform-comparison">Plot both trackers with Vernier</a>.</p>
@@ -212,8 +229,8 @@
         <summary><span id="height-adjustment-label">Plot gain and resting height</span></summary>
         <figure class="breathing-figure axis-traces">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-height-adjustments-mobile.svg?v=rest-gain">
-            <img src="replay/pilot-feedback-height-adjustments.svg?v=rest-gain" loading="lazy" alt="Measured Vernier belt and original Polar feedback on each wearer’s first reserved normal-depth trial. The six panels overlay the effect of adjusting the setup gain and midpoint, shifting the resting height, or applying the live rest and gain adjustment together.">
+            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-height-adjustments-mobile.svg?v=rest-gain" width="302" height="1114">
+            <img src="replay/pilot-feedback-height-adjustments.svg?v=rest-gain" loading="lazy" alt="Measured Vernier belt and original Polar feedback on each wearer’s first reserved normal-depth trial. The six panels overlay the effect of adjusting the setup gain and midpoint, shifting the resting height, or applying the live rest and gain adjustment together." width="816" height="701">
           </picture>
           <figcaption class="note">Both wearers saw Vernier feedback. Each panel shows their measured belt, the original Polar estimate and one adjusted trace on the same scales. The first comparisons change the gain and midpoint using setup breaths, or shift the height using the preceding marked rest. The last two panels apply the live rest and gain adjustment together. Across all 24 scored trials, it reproduced 93% of the belt’s rise and fall, with a height error of 0.398 setup spans (RMSE). <a href="polar-tracking/control/#does-changing-the-display-gain-recover-breath-depth">How the heights were adjusted</a> · <a href="replay/pilot-feedback-height-adjustments.svg?v=rest-gain">Open full-size height comparison</a></figcaption>
         </figure>
@@ -235,8 +252,8 @@
         <summary><span id="rest-gain-box-label">Plot a simulated box breath</span></summary>
         <figure class="breathing-figure">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/polar-rest-gain-box-mobile.svg">
-            <img src="replay/polar-rest-gain-box.svg" loading="lazy" alt="Simulated box breathing using two saved Polar setups. Each panel compares the settled height at the current strap angle with the feedback the live tracker emits as the angle rises, holds, falls and holds.">
+            <source media="(max-width: 40rem)" srcset="replay/polar-rest-gain-box-mobile.svg" width="312" height="523">
+            <img src="replay/polar-rest-gain-box.svg" loading="lazy" alt="Simulated box breathing using two saved Polar setups. Each panel compares the settled height at the current strap angle with the feedback the live tracker emits as the angle rises, holds, falls and holds." width="816" height="336">
           </picture>
           <figcaption class="note">Each simulation uses one wearer’s saved Polar setup. The strap tilt rises, holds, falls and holds for four seconds each. The dashed line shows the height each angle would reach if held steady. The solid line shows the emitted feedback. During the high and low holds, the feedback moved up to <strong>0.127 and 0.113 setup spans</strong> from its entry height for Pilot 1, and <strong>0.044 and 0.034</strong> for Pilot 2. In the last second of every hold it varied by less than 0.00001 span. Testing a wearer’s ability to hold the feedback steady requires a live comparison with Vernier. <a href="polar-tracking/control/#can-i-try-the-rest-adjustment-as-live-polar-feedback">How the live rest adjustment works</a> · <a href="replay/polar-rest-gain-box.svg">Open full-size box breath plot</a></figcaption>
         </figure>
@@ -246,8 +263,8 @@
         <summary><span id="feedback-span-label">Did Polar reach the 0.90 goal?</span></summary>
         <figure class="breathing-figure axis-traces">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-span-mobile.svg?v=17-traces">
-            <img src="replay/pilot-feedback-span.svg?v=17-traces" loading="lazy" alt="The live-compatible normal-midpoint readout reached r ≥ 0.90 in 2 of 12 trials for Pilot 1 and 1 of 12 for Pilot 2. A hindsight fit using 17 Polar traces and each trial’s Vernier reached it in 7 of 12 and 6 of 12, respectively.">
+            <source media="(max-width: 40rem)" srcset="replay/pilot-feedback-span-mobile.svg?v=17-traces" width="341" height="802">
+            <img src="replay/pilot-feedback-span.svg?v=17-traces" loading="lazy" alt="The live-compatible normal-midpoint readout reached r ≥ 0.90 in 2 of 12 trials for Pilot 1 and 1 of 12 for Pilot 2. A hindsight fit using 17 Polar traces and each trial’s Vernier reached it in 7 of 12 and 6 of 12, respectively." width="864" height="418">
           </picture>
           <figcaption class="note">The Polar normal-midpoint readout averaged <strong>r = 0.757</strong> against Vernier and reached 0.90 in <strong>3 of 24 trials</strong>. The hindsight fit combined all 17 Polar traces using each trial’s complete Vernier recording. It averaged <strong>r = 0.90154</strong> and reached 0.90 in <strong>13 of 24 trials</strong>. The original 16-trace fit averaged r = 0.89927. Applying the 17-trace weights from repeat 5 to repeat 6 in the same wearer and condition gave <strong>r = 0.733</strong> across 12 trials, with 4 reaching 0.90. <a href="?plot=control&amp;readout=control_stage_normal_center&amp;pilot=1&amp;condition=deep&amp;repeat=6#waveform-comparison">Plot Pilot 1’s deep trial 27 (r = 0.924)</a> · <a href="polar-tracking/control/#can-combining-the-polar-waveforms-reach-090">How the hindsight fit was calculated</a> · <a href="replay/pilot-feedback-span.svg?v=17-traces">Open full-size chart</a></figcaption>
         </figure>
@@ -270,8 +287,8 @@
         <summary><span id="turn-stop-label">What if the Polar strap stopped moving for four seconds?</span></summary>
         <figure class="breathing-figure">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/pilot-turn-stops-mobile.svg">
-            <img src="replay/pilot-turn-stops.svg" loading="lazy" alt="Simulated fixed Polar input after a belt peak or trough. With full timing correction, Pilot 2’s median moved down 0.15 or up 0.18 setup spans, respectively. Limited timing moved about 0.05 spans in the same directions. Direct tilt stayed near its entry height. Pilot 1’s median timing responses moved in the opposite directions.">
+            <source media="(max-width: 40rem)" srcset="replay/pilot-turn-stops-mobile.svg" width="269" height="624">
+            <img src="replay/pilot-turn-stops.svg" loading="lazy" alt="Simulated fixed Polar input after a belt peak or trough. With full timing correction, Pilot 2’s median moved down 0.15 or up 0.18 setup spans, respectively. Limited timing moved about 0.05 spans in the same directions. Direct tilt stayed near its entry height. Pilot 1’s median timing responses moved in the opposite directions." width="384" height="461">
           </picture>
           <figcaption class="note">At each selected Vernier peak or trough, we kept the last Polar acceleration reading fixed for four simulated seconds. The curves show median changes from each readout’s starting height. The normal-midpoint readout with full timing correction stayed within the shaded band (±0.10 setup spans) for all four seconds in <strong>63 of 142 stops</strong>. Limited timing adjustment stayed inside in <strong>142 of 142</strong> and direct tilt in <strong>141 of 142</strong>. Testing whether a wearer can hold the feedback at a chosen height requires a live recording. <a href="?plot=control&amp;quiet=control_stage_normal_center&amp;direct=1&amp;quietZoom=1&amp;quietWindow=2-final-108#quiet-window-replay">Compare a recorded quiet window</a> · <a href="?plot=control&amp;readout=control_hold_stable&amp;pilot=2&amp;condition=normal&amp;repeat=5#waveform-comparison">Plot Pilot 2 with limited timing adjustment</a> · <a href="polar-tracking/control/#what-happens-when-the-measured-tilt-stops">How the stops were simulated</a> · <a href="replay/pilot-turn-stops.svg">Open full-size plot</a></figcaption>
         </figure>
@@ -309,8 +326,8 @@
         <summary>Plot differences between attempts</summary>
         <figure class="breathing-figure">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/pilot-repeat-differences-mobile.svg">
-            <img src="replay/pilot-repeat-differences.svg" loading="lazy" alt="Difference traces for Vernier and fast magnitude-corrected Polar in each of six conditions for both pilots">
+            <source media="(max-width: 40rem)" srcset="replay/pilot-repeat-differences-mobile.svg" width="312" height="1613">
+            <img src="replay/pilot-repeat-differences.svg" loading="lazy" alt="Difference traces for Vernier and fast magnitude-corrected Polar in each of six conditions for both pilots" width="864" height="845">
           </picture>
           <figcaption class="note">Each line shows the level on the first attempt (repetition 5) minus the level on the second (repetition 6) at matching times in the 40-second trials. Above zero, the first attempt reached higher. Below zero, the second did. Where the Polar and Vernier lines coincide, both sensors measured the same difference in setup units.</figcaption>
         </figure>
@@ -339,51 +356,51 @@
       <p class="note" id="confirmed-turns">Waiting for the Polar trace to reverse by 0.15 setup spans increased the same-cue depth count for packet history from 6 to 9 of 21. The median confirmation came 0.7 seconds after the turn. This rule also marked 434 extra turns across the six uncued breaks. <a href="polar-tracking/control/#can-a-live-detector-confirm-a-turn">Turn times and confirmation delays</a></p>
       <h4 id="depth-conditions">Did the Polar trace move farther in the deep trials?</h4>
       <figure class="breathing-figure relaxation-traces">
-        <img src="replay/pilot-depth-conditions.svg" loading="lazy" alt="Vernier recorded greater depth in all eight deep versus shallow trial comparisons. Matched-timing Polar reversed all four differences for Pilot 1 and followed all four for Pilot 2.">
+        <img src="replay/pilot-depth-conditions.svg" loading="lazy" alt="Vernier recorded greater depth in all eight deep versus shallow trial comparisons. Matched-timing Polar reversed all four differences for Pilot 1 and followed all four for Pilot 2." width="432" height="797">
         <figcaption class="note">Each row compares a deep trial with the shallow trial from the same wearer, target color and repetition. Values to the right of zero mean the signal moved farther in the deep condition. The original belt force and three-axis Polar measurements also showed this difference between wearers. <a href="replay/pilot-depth-conditions.svg">Open full-size depth comparison</a> · <a href="polar-tracking/control/#did-the-strap-move-farther-on-deep-trials">Compare belt force and raw strap movement</a></figcaption>
       </figure>
       <h4 id="uncued-breath-depth">Did deeper breaths move the Polar signal farther?</h4>
       <p class="note">With matched timing, depth rank correlation was 0.817 in Pilot 1 and 0.642 in Pilot 2. When Polar marked peaks independently, 27 of its 30 peaks matched a Vernier peak within one second in Pilot 1. In Pilot 2, 15 of 30 matched. Vernier marked 29 and 19 peaks, respectively.</p>
       <figure class="breathing-figure">
-        <img src="replay/pilot-uncued-depth.svg" loading="lazy" alt="Uncued breath depth for the two wearers. In both, a larger Vernier rise generally gave a larger matched-timing Polar rise.">
+        <img src="replay/pilot-uncued-depth.svg" loading="lazy" alt="Uncued breath depth for the two wearers. In both, a larger Vernier rise generally gave a larger matched-timing Polar rise." width="370" height="365">
         <figcaption class="note">Each point is one breath during the final three minutes without a cue. The diagonal marks equal movement. At the same belt troughs and peaks, Polar’s median rise was 1.25 times the belt’s in Pilot 1 and 0.71 times in Pilot 2. <a href="replay/pilot-uncued-depth.csv" download>Download the 44 breaths (CSV)</a> · <a href="polar-tracking/control/#does-polar-recognize-deeper-uncued-breaths">Depth and peak-timing scores</a></figcaption>
       </figure>
       <h4 id="rest-peak-markers">How many peaks did Polar detect?</h4>
       <p class="note" id="uncued-pace">In the breaks and final rests, Vernier recorded 79 times when the next breath was at least one second shorter or longer. The matched-timing Polar trace identified both breaths and the same change in 4 cases. <a href="polar-tracking/control/#did-polar-follow-changes-in-breathing-pace-without-a-cue">Pace changes by recording and how they were counted</a></p>
       <figure class="breathing-figure relaxation-traces">
-        <img src="replay/pilot-rest-peak-markers.svg" loading="lazy" alt="First 30 seconds of Pilot 2’s final rest. Two Polar peak marks coincide and two shift on the same waveform. Across all three minutes the belt has 19 peaks, and the two Polar rules mark 30 and 18.">
+        <img src="replay/pilot-rest-peak-markers.svg" loading="lazy" alt="First 30 seconds of Pilot 2’s final rest. Two Polar peak marks coincide and two shift on the same waveform. Across all three minutes the belt has 19 peaks, and the two Polar rules mark 30 and 18." width="408" height="542">
         <figcaption class="note">Both rules mark four Polar peaks in the first 30 seconds. Across the full three minutes, the longer window matched 17 of 19 belt peaks with one extra. The shorter window matched 15 with 15 extra. Both sets of marks were calculated offline from the same feedback signal. <a href="replay/pilot-rest-peak-markers.svg">Open full-size peak plot</a> · <a href="polar-tracking/control/#does-a-smoother-trace-mean-fewer-false-peaks">Peak timing, smoothing and breath depth</a> · <a href="polar-tracking/control/#how-closely-do-other-chest-belts-follow-vernier">Vernier comparison in 104 other wearers</a></figcaption>
       </figure>
       <h4 id="relaxation-baselines">Breathing during the final three-minute relaxation</h4>
       <figure class="breathing-figure relaxation-traces">
         <picture>
-          <source media="(max-width: 40rem)" srcset="replay/pilot-baselines-mobile.svg">
-          <img src="replay/pilot-baselines.svg" loading="lazy" alt="Vernier and fast magnitude-corrected Polar levels over time for each pilot">
+          <source media="(max-width: 40rem)" srcset="replay/pilot-baselines-mobile.svg" width="312" height="826">
+          <img src="replay/pilot-baselines.svg" loading="lazy" alt="Vernier and fast magnitude-corrected Polar levels over time for each pilot" width="816" height="446">
         </picture>
         <figcaption class="note">These baseline intervals contain no recorded target samples or labeled hold commands. For Pilot 1, the fast Polar trace had r = 0.570, rise/fall gains of 0.869/0.852, and averaged 0.93 setup spans above Vernier. For Pilot 2, r was 0.630, rise/fall gains were 0.363/0.361, and the trace averaged 0.10 setup spans above Vernier. <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/benchmark_pilot_baselines.py">Relaxation scoring</a></figcaption>
       </figure>
       <h4 id="between-block-rest">How well did Polar follow Vernier during the breaks?</h4>
       <figure class="breathing-figure relaxation-traces">
-        <img src="replay/pilot-rest-breaks.svg" loading="lazy" alt="Six 90-second breaks with simultaneous Vernier and Polar traces. The lines track each other during some stretches and diverge sharply during others.">
+        <img src="replay/pilot-rest-breaks.svg" loading="lazy" alt="Six 90-second breaks with simultaneous Vernier and Polar traces. The lines track each other during some stretches and diverge sharply during others." width="461" height="970">
         <figcaption class="note">Both wearers had three timed breaks without a breathing cue. The same matched-timing Polar estimate ran throughout. In order, its correlations with Vernier were 0.230, 0.649 and 0.260 in Pilot 1, and 0.551, 0.009 and 0.053 in Pilot 2. The two signals keep their original setup levels, so their vertical separation is visible. <a href="replay/pilot-rest-breaks.svg">Open full-size break traces</a> · <a href="polar-tracking/control/#what-happened-when-the-cue-was-off-between-blocks">Rise, fall and level agreement for each break</a></figcaption>
       </figure>
       <p class="note">We also tested whether the strap could warn when its level was unreliable. Samples that passed the motion checks still differed from Vernier by 0.82 setup spans on average in the paced trials. <a href="polar-tracking/control/#can-the-h10-flag-an-unreliable-level-on-its-own">Motion checks and errors during paced trials and breaks</a></p>
       <h4 id="quiet-vernier-levels">Does Polar stay steady when Vernier does?</h4>
       <figure class="breathing-figure relaxation-traces">
-        <img src="replay/quiet-vernier-levels.svg" loading="lazy" alt="Four seconds from the break after trial 9. In Pilot 1 Vernier stayed near zero while Polar fell from above 1. In Pilot 2 Vernier stayed near 0.2 while Polar rose from below zero.">
+        <img src="replay/quiet-vernier-levels.svg" loading="lazy" alt="Four seconds from the break after trial 9. In Pilot 1 Vernier stayed near zero while Polar fell from above 1. In Pilot 2 Vernier stayed near 0.2 while Polar rose from below zero." width="422" height="542">
         <figcaption class="note">In the uncued rests, 18 four-second windows had a low Vernier level and movement of at most 0.10 setup spans. Matched timing exceeded that threshold in all 18. Each plot shows the window closest to that wearer’s typical quiet Vernier movement. Breathing intent and airflow were unrecorded. <a href="replay/quiet-vernier-levels.svg">Open full-size traces</a> · <a href="polar-tracking/control/#when-vernier-was-steady-for-four-seconds">Window criteria and results</a></figcaption>
       </figure>
       <h4 id="similar-tilt">Does the same chest tilt mean the same breathing level?</h4>
       <figure class="breathing-figure relaxation-traces">
         <div class="tilt-pair-plots">
-          <a href="replay/similar-tilt-pilot-1.svg"><img src="replay/similar-tilt-pilot-1.svg" loading="lazy" alt="Pilot 1, two trials. The H10 directions differed by 0.182 degrees RMS. Vernier ended near 0.75 and 0.83 setup spans. The two Polar estimates both ended above 1.7. Open the full-size plot."></a>
-          <a href="replay/similar-tilt-pilot-2.svg"><img src="replay/similar-tilt-pilot-2.svg" loading="lazy" alt="Pilot 2, a trial and a break. The H10 directions differed by 0.095 degrees RMS. Vernier ended near 0.44 and 0.10 setup spans while both Polar estimates ended near 0.5. Open the full-size plot."></a>
+          <a href="replay/similar-tilt-pilot-1.svg"><img src="replay/similar-tilt-pilot-1.svg" loading="lazy" alt="Pilot 1, two trials. The H10 directions differed by 0.182 degrees RMS. Vernier ended near 0.75 and 0.83 setup spans. The two Polar estimates both ended above 1.7. Open the full-size plot." width="384" height="562"></a>
+          <a href="replay/similar-tilt-pilot-2.svg"><img src="replay/similar-tilt-pilot-2.svg" loading="lazy" alt="Pilot 2, a trial and a break. The H10 directions differed by 0.095 degrees RMS. Vernier ended near 0.44 and 0.10 setup spans while both Polar estimates ended near 0.5. Open the full-size plot." width="384" height="562"></a>
         </div>
         <figcaption class="note">For each wearer, these two intervals had the closest match in H10 direction over two seconds. Pilot 1’s belt levels ended close together. Pilot 2’s ended about a third of a setup span apart. The Polar traces use matched timing. All four level plots share one scale. <a href="polar-tracking/control/#when-two-h10-tilt-histories-look-alike">How the intervals were selected and how often the belt levels differed</a></figcaption>
       </figure>
       <h4 id="live-display-range">What happens when the Polar signal goes past the display range?</h4>
       <figure class="breathing-figure relaxation-traces">
-        <img src="replay/pilot-display-range.svg" loading="lazy" alt="Pilot 1’s break after trial 27. The old meter would have stayed at the top for 44.7 seconds while the new dot moved between 77% and 91% of the meter height.">
+        <img src="replay/pilot-display-range.svg" loading="lazy" alt="Pilot 1’s break after trial 27. The old meter would have stayed at the top for 44.7 seconds while the new dot moved between 77% and 91% of the meter height." width="418" height="562">
         <figcaption class="note">The upper plot shows Vernier and Polar on their original setup scales. The lower plot shows the dot position that each version of the live meter would have displayed. The new meter also has a graduated ruler for reading the full Polar value. This break had the longest time at one edge. The wearer did not see either Polar meter. <a href="replay/pilot-display-range.svg">Open full-size meter comparison</a> · <a href="polar-tracking/control/#can-the-wearer-see-movement-past-the-display-range">How much visible movement the meter preserves</a></figcaption>
       </figure>
       <details id="axis-comparison">
@@ -403,8 +420,8 @@
         </div>
         <figure class="breathing-figure axis-traces">
           <picture>
-            <source media="(max-width: 40rem)" srcset="replay/pilot-axis-comparison-mobile.svg?v=repeat-setup">
-            <img src="replay/pilot-axis-comparison.svg?v=repeat-setup" loading="lazy" alt="Vernier and four Polar estimates during the final three-minute baseline in each pilot, on one fixed scale">
+            <source media="(max-width: 40rem)" srcset="replay/pilot-axis-comparison-mobile.svg?v=repeat-setup" width="293" height="950">
+            <img src="replay/pilot-axis-comparison.svg?v=repeat-setup" loading="lazy" alt="Vernier and four Polar estimates during the final three-minute baseline in each pilot, on one fixed scale" width="816" height="504">
           </picture>
           <figcaption class="note">In Pilot 1 the four Polar estimates averaged 0.92 to 1.00 setup spans above Vernier. In Pilot 2 the fast and radial traces averaged 0.10 spans above Vernier, repeat-setup tilt averaged 0.28 spans above, and SOBI tilt averaged 0.99 spans above. <a href="polar-tracking/control/">Methods, phase locking, movement gains and breath-hold results</a></figcaption>
         </figure>
@@ -416,7 +433,7 @@
       </ul>
       <p class="note"><a href="#polar-turn-methods">How the turn detectors work</a> · <a href="polar-tracking/direction/recovery/">Turn detection results</a></p>
     </section>
-    <section class="waveform-methods" id="waveform-methods" aria-labelledby="waveform-methods-title">
+    <section class="waveform-methods" id="waveform-methods" aria-labelledby="waveform-methods-title" tabindex="-1">
       <h2 id="waveform-methods-title">How the Polar waveforms are estimated</h2>
       <p>Trackers estimate relative chest motion from the Polar H10 accelerometer. Positive movement represents expansion with the calibrated or assumed strap orientation. The leaderboard compares these estimates with the Vernier belt and the paced target. <a href="#polar-turn-methods">Turn detectors</a> · <a href="#polar-score-methods">Benchmark scores</a></p>
 
@@ -838,7 +855,7 @@
       <p><strong>Technical calculation.</strong> Read the pinned engine outputs <code>adr_pca_waveform</code>, <code>adr_axis_mean_difference</code>, and <code>adr_moving_average_difference</code>. For the last two, use the signed difference projected on the engine’s PCA axis and the normalized difference of 24/90 s and 180/90 s averages, respectively. On valid setup samples use covariance with Vernier for sign. Center the signed output at the midpoint of its 5th and 95th percentiles and divide by 1.4 times their difference, then add 0.5.</p>
       <p class="note"><strong>Sources.</strong> Imported from the pinned Polar Stream Mini metric engine with Respyra scaling. <a href="https://github.com/GeorgeFejer91/polar-stream-mini/tree/b2adb5203c87a8221afe8fa954a14a19f09597c0/crates/polar-h10-metrics/src">Polar Stream Mini source</a> · <a href="https://github.com/GeorgeFejer91/breathing-polar/blob/f2e98500aa9de8d9161b87cabb9ae98d923d9313/analysis/build_breathing_benchmark.py#L103-L124">Pilot scaling code</a></p>
     </section>
-    <section class="comparison live-playground" id="breathing-live-playground" aria-labelledby="live-title">
+    <section class="comparison live-playground" id="breathing-live-playground" aria-labelledby="live-title" tabindex="-1">
       <h2 id="live-title">Breathing Live playground</h2>
       <p class="note">Connect a Polar H10 and follow the moving target as in the ReSpyra pilot. The green trace shows your selected tracker’s estimate of chest movement.</p>
       <div class="live-layout">
@@ -877,7 +894,7 @@
       <p class="note">Practice only. Sensor data stays in this tab. The trial compares your tracker with the pacing cue. Vernier scores come from the recorded pilots. <a href="#polar-score-methods">How the scores are calculated</a></p>
     </section>
     <footer>
-      <section id="unified-csv" aria-labelledby="unified-csv-title">
+      <section id="unified-csv" aria-labelledby="unified-csv-title" tabindex="-1">
         <h2 id="unified-csv-title">Unified waveform reference CSV</h2>
         <p class="note"><code>data/waveform-reference.csv</code> is the analysis source for the overlays. Its <code>plot</code> rows align the Vernier measurements and Polar estimates by condition, repeat, and time within the trial.</p>
         <p class="note"><a href="https://github.com/GeorgeFejer91/breathing-polar/blob/main/for-ai/RECONSTRUCTION.md">CSV fields and reconstruction protocol</a></p>
@@ -890,7 +907,7 @@
         <button id="published" type="button" class="quiet" hidden>Use published recordings</button>
       </div>
       <p id="status" class="note" role="status">Loading the published pilot recordings.</p>
-      <section class="references" id="references" aria-labelledby="references-title">
+      <section class="references" id="references" aria-labelledby="references-title" tabindex="-1">
         <h2 id="references-title">References</h2>
         <ul>
           <li id="ref-schipper">Schipper, F., van Sloun, R. J. G., Grassi, A., Derkx, R., Overeem, S., &amp; Fonseca, P. (2021). <a href="https://doi.org/10.1088/1361-6579/abf01f">Estimation of respiratory rate and effort from a chest-worn accelerometer using constrained and recursive principal component analysis</a>. <cite>Physiological Measurement</cite>, 42(4), 045004. Inspiration for recursive tangent PCA.</li>

@@ -970,6 +970,9 @@ Preserve usable display headroom separately from the signal representation.
   from `main`. The breathing replay is the homepage, the pilot data inventory
   is at `/data/`, and `/replay/` redirects to the homepage. Manuscript
   writing and confirmatory analyses are deferred.
+- The homepage has a sticky section menu on desktop and a compact
+  disclosure on narrow screens. Its links jump to the replay and six
+  other sections and respect the browser’s reduced-motion preference.
 - The homepage includes the Breathing Live playground for a mock ReSpyra
   run with the Polar-only leaderboard candidates. It requests 100 Hz H10
   acceleration in the browser, fits each candidate with a guided local
