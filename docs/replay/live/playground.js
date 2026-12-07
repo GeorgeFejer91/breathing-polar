@@ -1,7 +1,7 @@
 import {CONDITIONS} from '../data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from '../pretext/layout.js';
 import {liveCandidates, matchesCandidate} from './candidates.js?v=live-candidate-filters';
-import {PolarAccelerometer, SAMPLE_RATE} from './polar.js';
+import {PolarAccelerometer, SAMPLE_RATE} from './polar.js?v=live-polar-status';
 import {boxPhaseAt, boxScores, clampLevel, INFERENCE_HZ, pacedTarget, scenarios, TARGET_AMPLITUDE} from './scenarios.js?v=live-scenarios';
 
 const root = document.getElementById('breathing-live-playground');
@@ -54,6 +54,7 @@ const pending = new Map();
 let source = '';
 let connecting = false;
 let polar;
+let polarReady;
 let packets = [];
 let lastStamp = -Infinity;
 let packetWidth = null;
@@ -241,9 +242,13 @@ function dropPolar(message) {
   source = '';
   packets = [];
   packetWidth = null;
-  connection.textContent = message;
+  setConnection(message);
   if (session) end('The live run stopped. Reconnect the Polar H10 and restart.');
   else selectMethod(candidate.value);
+}
+
+function setConnection(message) {
+  if (connection.textContent !== message) connection.textContent = message;
 }
 
 connect.addEventListener('click', async () => {
@@ -259,11 +264,12 @@ connect.addEventListener('click', async () => {
     source = '';
     packets = [];
     lastStamp = -Infinity;
-    connection.textContent = 'Connecting to the Polar H10…';
     polar = new PolarAccelerometer({
+      onStatus: setConnection,
       onPacket(packet, received) {
         if (packet.endMs <= lastStamp) return;
         lastStamp = packet.endMs;
+        if (source === 'polar') setConnection(polarReady);
         packets.push({received, samples: packet.samples});
         if (packets.length > 40) packets.shift();
         const width = packet.samples.length / 3;
@@ -272,16 +278,18 @@ connect.addEventListener('click', async () => {
           if (!session) selectMethod(candidate.value);
         }
       },
-      onDisconnect: () => dropPolar('Polar H10 disconnected.'),
-      onDecodeError() { connection.textContent = 'A Polar packet could not be read. Waiting for fresh acceleration.'; },
+      onDisconnect: () => dropPolar('The Polar Bluetooth link disconnected. Keep the strap on and reconnect.'),
+      onDecodeError() {
+        if (source === 'polar') setConnection('A Polar packet could not be read. Waiting for fresh acceleration.');
+      },
     });
     const name = await polar.connect();
+    polarReady = `${name} is sending live accelerometer data. Keep the strap on for the full run.`;
     source = 'polar';
-    connection.textContent = `${name} connected. Keep the strap on for the full run.`;
+    setConnection(polarReady);
     selectMethod(candidate.value);
   } catch (error) {
-    dropPolar(error.name === 'NotFoundError' ? 'No Polar H10 selected.'
-      : `${error.message} Close other apps streaming from the strap and retry.`);
+    dropPolar(error.message);
   } finally {
     connecting = false;
     controls();

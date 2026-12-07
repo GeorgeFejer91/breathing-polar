@@ -1,5 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {mountLivePlayground} from './live/playground.js?v=live-scenarios';
+import {mountLivePlayground} from './live/playground.js?v=live-polar-status';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');

@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="replay/section-nav.css?v=1">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
   <script type="module" src="replay/section-nav.js?v=1"></script>
-  <script type="module" src="replay/replay.js?v=live-scenarios"></script>
+  <script type="module" src="replay/replay.js?v=live-polar-status"></script>
 </head>
 <body>
   <nav class="section-nav" aria-label="On this page">
@@ -917,7 +917,7 @@
           </div>
           <p id="live-scenario-note" class="note">Four breaths at six per minute. 40 s total.</p>
           <div class="live-actions">
-            <button type="button" id="live-connect" class="live-connect-button" disabled>
+            <button type="button" id="live-connect" class="live-connect-button" aria-describedby="live-connection" disabled>
               <span class="live-connect-label">Connect Polar H10</span>
               <!-- polar-stream-mini/docs/polar.svg at e813b5c4ab5e805c5adc1e21680a4128dab2896a. See POLAR-STREAM-LICENSE.txt. -->
               <img src="replay/live/polar-stream-mini-emblem.svg" width="48" height="48" alt="">
