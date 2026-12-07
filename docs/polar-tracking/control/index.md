@@ -6648,6 +6648,25 @@ needed to verify held levels and wearer control with Polar feedback.
 
 **Sources.** [Reproduce the later-breath and hold comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#does-setting-up-on-one-hold-help-the-chest-signal-follow-later-breaths) · [Auricle recordings and protocol](https://doi.org/10.13026/pmet-th75)
 
+### Can correcting belt decay verify a held height?
+
+**Plain language.** We tried undoing the decay in a BIOPAC belt
+recording. Across nine later holds in the Auricle archive, the median
+change over four seconds fell from **0.405 to 0.006** of a resting
+breath span. The same calculation also erased a genuine fall in a
+simulation. A steady-looking result gives no independent evidence
+that a person kept their chest at that height.
+
+**Technical calculation.** Fit a **3.479-second** time constant on
+five holds from two separate development wearers. Treat that
+time constant as a first-order high pass and invert it on later holds
+from three reserved wearers. Set each reserved belt's offset and scale
+from its earlier hold and rest. One further wearer lacked the required
+earlier rest. This estimates relative change under an assumed filter.
+The sensor chain's DC response requires an independent known-load test.
+
+**Sources.** [Reproduce the inverse-filter comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-whether-reversing-the-belt-decay-recovers-a-known-height) · [Auricle recordings](https://doi.org/10.13026/pmet-th75) · [BIOPAC recording guidance](https://www.biopac.com/wp-content/uploads/Respiration-QA.pdf#page=5)
+
 ### Can software restore slow chest motion after filtering?
 
 **Plain language.** A chest sensor that removes slow changes can drift

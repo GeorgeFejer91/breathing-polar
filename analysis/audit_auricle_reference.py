@@ -7,6 +7,7 @@
 import argparse
 import json
 import re
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -111,16 +112,123 @@ def inspect_hold(time, reference):
     }
 
 
+def hold_windows(activity):
+    edges = np.flatnonzero(np.diff(np.r_[False, activity == BREATH_HOLD, False]))
+    return edges.reshape(-1, 2)
+
+
 def audit_record(header):
     time, reference, activity = decode_record(header)
-    edges = np.flatnonzero(np.diff(np.r_[False, activity == BREATH_HOLD, False]))
-    windows = edges.reshape(-1, 2)
+    windows = hold_windows(activity)
     bouts = [
         result
         for start, stop in windows
         if (result := inspect_hold(time[start:stop], reference[start:stop])) is not None
     ]
     return {"record": header.stem, "annotated_bouts": len(windows), "bouts": bouts}
+
+
+def relative_reconstruction(values, baseline, tau):
+    """Invert an assumed first-order high pass up to an unknown starting level."""
+    values = np.asarray(values, dtype=float)
+    if (
+        values.ndim != 1
+        or not len(values)
+        or not np.isfinite(values).all()
+        or not np.isfinite([baseline, tau]).all()
+        or tau <= 0
+    ):
+        raise ValueError(
+            "Supply finite uninterrupted samples, a baseline and positive tau"
+        )
+    centered = values - baseline
+    previous_weight = np.exp(-1 / (HZ * tau))
+    return np.r_[0.0, np.cumsum(centered[1:] - previous_weight * centered[:-1])]
+
+
+def four_second_change(values, span):
+    early = np.median(values[2 * HZ : 3 * HZ])
+    later = np.median(values[6 * HZ : 7 * HZ])
+    return float((later - early) / span)
+
+
+def inverse_record(header, tau):
+    time, reference, activity = decode_record(header)
+    windows = [
+        (a, b)
+        for a, b in hold_windows(activity)
+        if b - a >= 20 * HZ and np.isfinite(reference[a:b]).all()
+    ]
+    result = {"record": header.stem, "eligible_bouts": len(windows), "scored_bouts": []}
+    if not windows:
+        return {**result, "status": "no_eligible_holds"}
+    start, stop = windows[0]
+    regions = np.r_[0, np.flatnonzero(np.diff(activity[:start]) != 0) + 1, start]
+    quiet = next(
+        (
+            reference[a : a + 30 * HZ]
+            for a, b in pairwise(regions)
+            if b - a >= 30 * HZ
+            and activity[a] == 0
+            and np.isfinite(reference[a : a + 30 * HZ]).all()
+        ),
+        None,
+    )
+    if quiet is None:
+        return {**result, "status": "no_prior_rest_scale"}
+    span = float(np.ptp(np.percentile(quiet, (5, 95))))
+    if span <= 1e-8:
+        return {**result, "status": "no_prior_rest_scale"}
+    baseline = float(np.median(reference[stop - 6 * HZ : stop - 2 * HZ]))
+    result["setup"] = {
+        "reference_span": span,
+        "baseline": baseline,
+        "complete_s": float(time[stop - 1]),
+    }
+    for start, _ in windows[1:]:
+        values = reference[start : start + 8 * HZ]
+        reconstructed = relative_reconstruction(values, baseline, tau)
+        result["scored_bouts"].append(
+            {
+                "start_s": float(time[start]),
+                "raw_four_second_change": four_second_change(values, span),
+                "inverse_four_second_change": four_second_change(reconstructed, span),
+            }
+        )
+    return {
+        **result,
+        "status": "scored" if result["scored_bouts"] else "no_later_holds",
+    }
+
+
+def inverse_diagnostic(development, reserved):
+    # Session suffixes must not turn repetitions from one participant into held-out data.
+    participants = [path.stem.rsplit("_", 1)[0] for path in (*development, *reserved)]
+    if not development or not reserved or len(participants) != len(set(participants)):
+        raise ValueError("Use distinct development and reserved Auricle participants")
+    fit = audit(development)
+    tau = fit["median_across_scored_bouts"]["exponential_tau_s"]
+    if tau is None:
+        raise ValueError("The development records did not yield an exponential fit")
+    records = [inverse_record(path, tau) for path in reserved]
+    scored = [bout for record in records for bout in record["scored_bouts"]]
+    return {
+        "development": [p.stem for p in development],
+        "development_bouts": fit["scored_bouts"],
+        "tau_s": tau,
+        "reserved": records,
+        "reserved_bouts": len(scored),
+        "four_second_median_absolute_change": {
+            name: float(np.median([abs(bout[name]) for bout in scored]))
+            if scored
+            else None
+            for name in ("raw_four_second_change", "inverse_four_second_change")
+        },
+        "bouts_with_change_at_most_0_10_span": {
+            name: sum(abs(bout[name]) <= 0.10 for bout in scored)
+            for name in ("raw_four_second_change", "inverse_four_second_change")
+        },
+    }
 
 
 def audit(headers):
@@ -146,5 +254,16 @@ def audit(headers):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("headers", nargs="+", type=Path)
+    cli.add_argument(
+        "--inverse-development",
+        nargs="+",
+        type=Path,
+        help="run the inverse-filter diagnostic using these separate training records",
+    )
     args = cli.parse_args()
-    print(json.dumps(audit(args.headers), indent=2, allow_nan=False))
+    result = audit(args.headers)
+    if args.inverse_development:
+        result["inverse_diagnostic"] = inverse_diagnostic(
+            args.inverse_development, args.headers
+        )
+    print(json.dumps(result, indent=2, allow_nan=False))

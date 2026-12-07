@@ -3212,6 +3212,46 @@ this return toward zero during holds when high-pass filtering is active.
 These records do not supply a qualified absolute hold reference for
 testing the Polar candidates. [BIOPAC guidance on respiration holds](https://www.biopac.com/wp-content/uploads/Respiration-QA.pdf#page=5)
 
+#### Test whether reversing the belt decay recovers a known height
+
+Run the inverse-filter diagnostic with separate development and reserved
+participants. Use the same hash-verified Auricle 1.0.1 files.
+
+```powershell
+python analysis/audit_auricle_reference.py NCC_4_1.hea NCC_5_1.hea NCC_6_1.hea NCC_7_1.hea --inverse-development NCC_2_1.hea NCC_3_1.hea
+```
+
+Fit the assumed first-order high pass from the five annotated development
+holds, taking the median fitted time constant of **3.479 seconds**.
+For each reserved wearer, use 30 seconds of preceding marked rest
+for an independent 5th–95th percentile belt span. Use the late median
+of that wearer's first complete hold as the fixed offset of the
+filtered voltage. Score only the later holds. Three reserved wearers
+had the necessary earlier rest capture and contributed nine evaluated
+holds. The fourth had four annotated holds and lacked the required
+earlier rest segment.
+
+At 10 Hz the assumed filter has step response `exp(-n / (10 × tau))`.
+Undo the filter by accumulating each centered sample minus the
+preceding centered sample times `exp(-1 / (10 × tau))`. The output is
+a change from an unknown starting level. The calculation uses neither
+later observations nor an assumed held height.
+
+| Belt calculation | Median absolute change over four seconds | Holds with change at most 0.10 spans |
+| --- | ---: | ---: |
+| Released measurement | 0.405 spans | 3/9 |
+| Inverse-filter diagnostic | 0.006 spans | 8/9 |
+
+These are changes between the medians in seconds 2–3 and 6–7, in
+each wearer's earlier resting span. A truly constant load passing
+through this filter produces the same data as a genuinely falling
+load recorded by a device that preserves DC. The diagnostic makes both
+cases flat. Its apparent improvement cannot qualify the archive for
+absolute height or provide evidence of wearer control. Use the
+[known-load Vernier check](#check-the-vernier-force-reference-before-scoring-holds)
+and simultaneous airflow in the paired Polar recording.
+[Published inverse-filter comparison](../docs/polar-tracking/control/index.md#can-correcting-belt-decay-verify-a-held-height)
+
 ### Does setting up on one hold help the chest signal follow later breaths?
 
 Run `python analysis/benchmark_auricle_chest_holds.py <WFDB headers>`
