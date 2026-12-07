@@ -3930,6 +3930,48 @@ Use the lower midline as the first placement in the paired H10, Vernier
 and airflow recording.
 [Published placement comparison](../docs/polar-tracking/control/index.md#does-moving-the-sensor-sideways-help-during-a-lean)
 
+#### Choose a strap placement from setup motion alone
+
+Run `uv run analysis/benchmark_chest_array_setup_placement.py <Munck-v2-folder>`.
+Use the four nearby sites from the posture comparison. Fit a separate
+Polar-like calibration to seconds 5–35 at each site. Give each estimate
+the same modeled 200 Hz delivery, 120 ms average, fixed timing lead and
+development-set polarity. One setup rule picks the largest 5th–95th
+percentile angle span. The other splits the same setup into two
+15-second halves and uses the weaker of the two ratios of motion
+in the breath direction to other motion. The numerator is Hann-windowed
+power from 0.10 to 0.65 Hz. The denominator is all remaining power in
+that direction plus all sideways power and a noise floor of
+`(0.001 rad)²`. The choice is fixed for the later recording.
+
+| Placement rule, five reserved wearers | Belt r | Phase locking | Rise / fall depth r | Peak / trough MAE | r ≥ 0.90 | Generated holds and adjustments |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed lower midline | 0.931 | 0.996 | 0.701 / 0.664 | 0.261 / 0.295 | 3/5 | 27/40 |
+| Widest setup range | 0.931 | 0.996 | 0.726 / 0.714 | 0.261 / 0.284 | 3/5 | 25/40 |
+| Clearest movement in both setup halves | 0.917 | 0.994 | 0.510 / 0.458 | 0.282 / 0.406 | 3/5 | 20/40 |
+| Best nearby site using the later belt | 0.931 | 0.996 | 0.740 / 0.714 | 0.261 / 0.284 | 3/5 | 21/40 |
+| Best of up to 16 sites using the later belt | 0.931 | 0.989 | 0.641 / 0.574 | 0.261 / 0.295 | 3/5 | 20/40 |
+
+Depth correlation compares the magnitude of individual rises and falls
+at the belt's turns. The widest-range rule switched one reserved
+wearer to the adjacent position, raising their r from 0.617 to 0.885.
+For the other wearer below 0.90, looking across the positions with
+valid setup fits improved r from 0.622 to 0.864. Two wearers had
+15 valid sites and the other three had 16. With four source
+quality exclusions restored, all methods reached 0.90 in five of nine
+wearers. The widest range reduced median height RMSE from 0.527 to
+0.412 spans in that sensitivity set. Selecting by r using the later
+belt is a retrospective limit for these readouts and positions.
+
+The hold challenge uses both signs of a modeled 0.25° rotation about
+each of two axes. At each high and low level, require accuracy,
+steadiness and a visible 0.12-span adjustment. These are generated
+tests on the fitted angle scales. The human recordings are quiet
+supine breathing from the chest array and its own abdominal belt.
+Keep the lower midline for the first H10–Vernier test. Setup range
+can identify a candidate location to compare in a separate take.
+[Published calibration placement comparison](../docs/polar-tracking/control/index.md#can-setup-pick-a-better-strap-position)
+
 #### Compare how the 30-second range sets height and gain
 
 Run `uv run analysis/benchmark_lower_site_setup_range.py <Munck-v2-folder> --pilots`.

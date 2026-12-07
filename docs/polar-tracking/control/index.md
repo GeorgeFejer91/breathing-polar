@@ -1858,6 +1858,29 @@ display.
 
 [Reproduce the placement comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-nearby-placements-under-the-same-modeled-lean)
 
+### Can setup pick a better strap position?
+
+**Plain language.** Choosing the nearby position with the widest
+tilt range during setup improved later belt correlation from
+**0.617 to 0.885** for one of five reserved wearers. The other four
+kept the lower-midline position. Picking the position with the clearest
+rhythm lowered the group's median correlation from **0.931 to 0.917**
+and made it harder to follow changes in depth. Even choosing from up to
+**16 positions** after looking at the later belt signal left two of the
+five below 0.90.
+
+**Technical calculation.** Compare the 5th–95th percentile angle
+range with a signal-to-noise measure that requires movement in the
+breathing direction within **0.10–0.65 Hz** in both 15-second setup
+halves. Freeze the selected location and score later quiet supine
+breathing from the chest array against its abdominal belt. In a separate
+simulation with **0.25°** leans, the fixed lower-midline setup preserved
+held height, steadiness and a small deliberate adjustment in **27 of 40**
+cases. Selecting by widest range passed **25 of 40**. Start the
+synchronized H10 and Vernier comparison at the lower midline.
+
+**Sources.** [Reproduce the placement and hold comparisons](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#choose-a-strap-placement-from-setup-motion-alone) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
+
 ### Does repeating the breathing range improve calibration?
 
 **Plain language.** For the first lower-chest H10 test, keep the setup
