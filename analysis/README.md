@@ -3983,6 +3983,57 @@ first paired lower-site H10 recording and use visibly inconsistent
 practice breaths as a reason to check posture and repeat setup.
 [Published calibration comparison](../docs/polar-tracking/control/index.md#does-repeating-the-breathing-range-improve-calibration)
 
+#### Compare breathing axes from stable setup marks
+
+Run `uv run analysis/benchmark_lower_site_stable_axis.py <Munck-v2-folder>`.
+Compare the device's nominal axis, the direction joining the high and
+low Polar marks, and the same direction with a correction for movement
+within the marks. Normalize XYZ samples as gravity directions. In the
+plane perpendicular to the median setup direction, subtract each mark's
+componentwise median and pool the residuals. Use the existing
+`posture_weight` fit with a ridge of 0.25 times the covariance trace.
+The fit keeps a positive low-to-high response while reducing movement
+along the side of the breathing axis that covaries with height.
+Normalize the resulting direction and use the same fixed 30-second
+range fit, 120 ms packet average, smoother and timing prediction.
+
+The chest array substitutes the lowest and highest tenths of the nominal
+gravity coordinate within the initial 30-second recording for explicit
+marks. Use the polarity assigned on the four development participants
+and score the next segment against the array's own belt. At the original
+H10 placement, the recorded cue identifies candidate high and low
+windows of two early breaths. Neither archived setup contains deliberate
+posture leans at fixed verified depth. Vernier scores the same 24 reserved
+trials and later quiet windows for all arms.
+
+| Calibration direction | Reserved array belt r | Array PLV | Array rise / fall depth r | Pilot Vernier r | Pilot peak / trough MAE | Pilot pace changes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Nominal device axis | 0.9312 | 0.9960 | 0.701 / 0.664 | 0.474 | 1.224 / 1.294 | 3/48 |
+| Direction between the marks | 0.9302 | 0.9962 | 0.716 / 0.695 | 0.485 | 1.136 / 1.220 | 2/48 |
+| Noise weighted | 0.9325 | 0.9955 | 0.704 / 0.669 | 0.505 | 0.983 / 1.098 | 2/48 |
+
+All three met r ≥ 0.90 in 3 of 5 reserved array wearers. Restoring the
+four source exclusions gave 5 of 9 and median r of about 0.924 in all
+three. Noise weighting reduced pilot rise and fall gains from
+0.861 / 0.860 to 0.838 / 0.830 relative to the marked direction.
+All three passed 0 of 12 low Vernier windows for both height and
+steadiness. The original-placement vibration comparator reached
+r = 0.778 on those same 24 trials. Keep the existing fixed axis for the
+first lower-site wearer comparison.
+
+Generated tests put fixed-direction variation into the low and high
+marks. They then add drift during four-second held levels beyond the
+calibration range and two 0.12-span departures from those levels. When
+the drift kept the setup direction, noise weighting reduced worst mean
+absolute height error from 0.113 to 0.053 spans and passed 4 of 4 joint
+height and steadiness checks instead of 2. When the drift direction
+changed, worst error rose to 0.171 spans and only 1 of 4 passed. When
+the drift was aligned with breathing, every setup missed all four holds.
+The noise-weighted fit retained approximately 104% of both deliberate
+steps in all three simulations. The alignment error persisted as a
+wrong held height even when the small adjustment was accurately visible.
+[Published calibration-axis comparison](../docs/polar-tracking/control/index.md#can-calibration-learn-which-strap-motion-to-discount)
+
 #### Separate lower-chest height error from timing
 
 Run `python analysis/benchmark_lower_site_height_error.py <Munck-v2-folder> --pilots`.

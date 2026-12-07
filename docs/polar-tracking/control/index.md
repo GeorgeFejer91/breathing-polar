@@ -1887,6 +1887,31 @@ belt. The original H10 pilots used Vernier at the original placement.
 
 **Sources.** [Methods and paired results](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-how-the-30-second-range-sets-height-and-gain) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
 
+### Can calibration learn which strap motion to discount?
+
+**Plain language.** We tested a calibration that pays less attention to
+the directions the strap wobbles during the high and low setup marks.
+For simulated four-second holds, it cut the largest average height error
+from **0.113 to 0.053** of the setup range when the later drift followed
+the same direction. When that direction changed, error rose to **0.171**.
+Both small deliberate changes beyond the setup range stayed visible.
+On the original Polar pilots, correlation with Vernier rose from
+**0.485 to 0.505** for the lower-site calculation replayed at the
+original placement. On the separate lower-chest archive, all three
+calibration directions reached about **0.93** against its abdominal belt.
+
+**Technical calculation.** Learn an angular axis from the two Polar
+marks and estimate how each gravity direction varies within them.
+Use a regularization term of **0.25** times total within-mark variance
+to favor a stable axis. Freeze it with the original 30-second range
+fit and **120 ms** packet average. At the original H10 placement,
+the cue supplies the high and low setup windows and Vernier scores
+later trials. All variants passed **0 of 12** low quiet windows for
+both height and steadiness. Keep the fixed axis for the first
+synchronized lower-chest comparison.
+
+**Sources.** [Reproduce the setup-axis comparison](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-breathing-axes-from-stable-setup-marks) · [Chest array recordings](https://doi.org/10.17632/scn464x7xd.2)
+
 ### Where does the lower-chest height error come from?
 
 **Plain language.** The lower-chest trace can rise and fall with the
