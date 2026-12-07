@@ -52,6 +52,7 @@ let lastStamp = -Infinity;
 let packetWidth = null;
 let session;
 let frame;
+let completedMethod;
 
 function request(action, payload = {}) {
   if (!worker) {
@@ -117,6 +118,7 @@ function controls() {
 
 function selectMethod(id) {
   if (!labels.has(id) || session) return;
+  if (completedMethod && completedMethod !== id) end(standby);
   candidate.value = id;
   const {label, reason} = labels.get(id);
   const selectPlan = plans[id];
@@ -172,7 +174,11 @@ function end(message, keepDisplay = false) {
   const wasFocused = document.activeElement === stop;
   session = null;
   cancelAnimationFrame(frame);
-  if (!keepDisplay) draw(null, null, []);
+  if (!keepDisplay) {
+    draw(null, null, []);
+    results.hidden = true;
+    completedMethod = null;
+  }
   phaseLabel.textContent = keepDisplay ? 'Trial complete' : 'Ready';
   if (!keepDisplay) timeLabel.textContent = `0 / ${DURATION} s`;
   instructions.textContent = message;
@@ -190,6 +196,7 @@ function dropPolar(message) {
 }
 
 connect.addEventListener('click', async () => {
+  if (completedMethod) end(standby);
   connecting = true;
   controls();
   try {
@@ -231,6 +238,7 @@ connect.addEventListener('click', async () => {
 });
 
 simulate.addEventListener('click', () => {
+  if (completedMethod) end(standby);
   source = source === 'simulation' ? '' : 'simulation';
   connection.textContent = source ? 'Simulated acceleration. No strap is connected.'
     : canConnect ? 'Put on the strap and moisten the electrodes before connecting.'
@@ -306,6 +314,7 @@ async function nextPhase(run) {
       ? `Displayed feedback vs target · Correlation ${scores[0].toFixed(3)} · Phase locking ${scores[1].toFixed(3)} · Rate error ${scores[2].toFixed(2)} breaths/min · ${scores[3]} s scored`
       : 'Target scores need at least 30 continuous seconds of varying feedback.';
     results.hidden = false;
+    completedMethod = candidate.value;
     end('Mock trial complete.', true);
     return;
   }
@@ -385,8 +394,13 @@ async function ticks(run, due, elapsed) {
 }
 
 candidate.addEventListener('change', () => selectMethod(candidate.value));
+condition.addEventListener('change', () => {
+  if (completedMethod) end(standby);
+});
 root.addEventListener('live-candidate', event => selectMethod(event.detail));
-for (const [id, breathing, color] of CONDITIONS) condition.add(new Option(`${breathing} · ${color}`, id));
+for (const [id, breathing, color] of CONDITIONS) {
+  condition.add(new Option(`${breathing.replace(' breathing', '')} · ${color.toLowerCase()}`, id));
+}
 start.addEventListener('click', async () => {
   if (start.disabled) return;
   const id = candidate.value;
@@ -395,6 +409,7 @@ start.addEventListener('click', async () => {
     setupAmplitude: ['winner_176', 'winner_177', 'benchmark-178'].includes(id) ? 2 / 7 : .25,
     stages: [['ready', 3], ...plans[id], ['trial', DURATION]], waiting: false, levels: []};
   session = run;
+  completedMethod = null;
   results.hidden = true;
   controls();
   stop.focus({preventScroll: true});
