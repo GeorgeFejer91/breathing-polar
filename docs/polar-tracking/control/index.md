@@ -2071,6 +2071,26 @@ their reference heights. A physical wearer comparison is still pending.
 
 **Sources.** [One-recording procedure and scoring command](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-both-height-check-feedback-modes-in-one-recording) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#marked-height-check)
 
+### Does the usable range shrink during a hold?
+
+**Plain language.** Two displays can have the same average error over
+four seconds. One might take too long to reach the held height. The
+other might reach it immediately and then drift. The paired Polar
+comparison now separates the first and fourth seconds. In a generated
+test the display started with **100%** of Vernier's high-to-low range
+and retained **60%** by the fourth second.
+
+**Technical calculation.** Match the recorded display to the
+synchronized Vernier on the original clock. For each second report
+the median signed error and the 95th-percentile absolute error.
+Divide the difference between the two displayed median levels by
+the corresponding Vernier difference for the high and low holds.
+The signed gain requires both complete output windows and adequate
+Vernier separation. A blank frame between reference ticks leaves
+the corresponding window unscored. These tests use generated input.
+
+**Sources.** [Paired scope and scoring procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-the-original-and-corrected-live-feedback-takes) · [Wearer hold protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#wearer-directed-scoring)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

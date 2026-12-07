@@ -599,7 +599,11 @@ def hold_seconds(start, time, reference, output, samples, max_age):
                 "matched_samples": matched,
                 "coverage": matched / reference_samples if reference_samples else None,
                 "complete": complete,
+                "median_level": float(np.median(values)) if complete else None,
                 "absolute_error_p95": float(np.quantile(abs(values - ref), 0.95))
+                if complete
+                else None,
+                "signed_error_median": float(np.median(values - ref))
                 if complete
                 else None,
             }
@@ -615,6 +619,9 @@ def hold_seconds(start, time, reference, output, samples, max_age):
             "end_s": end,
             "reference_samples": reference_samples,
             "reference_complete": complete_reference,
+            "reference_median_level": float(np.median(ref))
+            if complete_reference
+            else None,
             "outputs": outputs,
         }
     return windows

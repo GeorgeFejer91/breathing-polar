@@ -15,6 +15,23 @@ def summary(block):
     phase = display.get("cycle_scoring", {})
     depth = display.get("cycle_depth", {})
     pace = phase.get("pace_changes", {})
+    holds = {
+        label: values["display"]
+        for label, values in block.get("evaluation", {}).items()
+    }
+    for label, windows in block.get("four_second_windows", {}).items():
+        holds[label] = {
+            **holds[label],
+            "four_second_windows": {
+                second: {
+                    **{
+                        key: value for key, value in reading.items() if key != "outputs"
+                    },
+                    "display": reading["outputs"]["display"],
+                }
+                for second, reading in windows.items()
+            },
+        }
     return {
         "free_status": free.get("status"),
         "hold_reference_status": block.get("reference_status"),
@@ -39,11 +56,12 @@ def summary(block):
         "pace_eligible": pace.get("eligible"),
         "false_pace_changes": pace.get("false_changes"),
         "free_clipped_frames": display.get("logged_clipped_frames"),
-        "holds": {
-            label: values["display"]
-            for label, values in block.get("evaluation", {}).items()
-        },
+        "holds": holds,
         "displayed_hold_depth_gain": block.get("depth_gain", {}).get("display"),
+        "displayed_hold_depth_gain_by_second": {
+            second: gains["display"]
+            for second, gains in block.get("depth_gain_by_second", {}).items()
+        },
     }
 
 

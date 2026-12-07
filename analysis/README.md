@@ -2475,9 +2475,10 @@ confirmed only when the independent airflow review verified it.
 
 For any reviewed hold lasting at least four seconds,
 `four_second_windows` scores the first and fourth seconds independently
-of the settling-time setting. It reports the 95th percentile of
-absolute height error against Vernier for the emitted signal and the
-display. Each error requires continuous coverage across that second.
+of the settling-time setting. It reports the median level, median signed
+height error and 95th-percentile absolute height error against Vernier
+for the emitted signal and display. Each error requires continuous
+coverage across that second.
 Blank display frames between two Vernier samples still break
 coverage. The error stays undefined in that case, and the report keeps
 paired sample coverage and the number of clipped frames. The upper
@@ -12206,6 +12207,26 @@ the actual displayed height and steadiness for four reviewed seconds.
 The comparison uses actual display frames and also retains the
 emitted Polar and unadjusted lower-chest readouts in each individual
 report.
+
+For each covered high and low hold, the individual report also scores
+the first and fourth seconds separately in `four_second_windows`.
+Each interval reports the median displayed or emitted level, median
+signed error and 95th-percentile absolute error against Vernier at
+the same timestamps. Each paired report carries these fields for
+the display that the wearer saw. Between the high and low holds,
+`displayed_hold_depth_gain_by_second` divides the displayed
+separation by the measured Vernier separation in each second.
+Incomplete data or an insufficient reference separation leave the
+gain unavailable. A missing display frame between reference ticks
+invalidates that window even if every Vernier tick has a matched
+output. Display clipping remains visible in the report.
+
+In generated checks, a slow high-hold entry and an equally large
+late drop produced the same error averaged over four seconds.
+The first- and fourth-second errors distinguished them. A separate
+generated display kept the full high-to-low separation in the first
+second and retained **60%** in the fourth. The paired scorer
+reported both gains. [Published hold scoring](../docs/polar-tracking/control/index.md#does-the-usable-range-shrink-during-a-hold)
 
 The free-waveform flag requires signed r ≥ 0.90, continuous Vernier
 coverage, at least 90% matched sample and continuous interval

@@ -36,6 +36,7 @@ from score_wearer_control import (
     cycle_depth_agreement,
     cycle_intervals,
     cycle_score,
+    hold_seconds,
     interval,
     load_samples,
     native_pace_changes,
@@ -99,6 +100,24 @@ def reviewed_window(event, start, end):
         and event["start_s"] <= start + FLOAT_TOLERANCE
         and event["end_s"] >= end - FLOAT_TOLERANCE
     )
+
+
+def depth_gain_by_second(high, low, minimum):
+    gains = {}
+    for second, upper in high.items():
+        lower = low[second]
+        ref_high, ref_low = (row["reference_median_level"] for row in (upper, lower))
+        depth = ref_high - ref_low if ref_high is not None and ref_low is not None else 0
+        gains[second] = {}
+        for name, output in upper["outputs"].items():
+            peak = output["median_level"]
+            trough = lower["outputs"][name]["median_level"]
+            gains[second][name] = (
+                (peak - trough) / depth
+                if peak is not None and trough is not None and depth >= minimum
+                else None
+            )
+    return gains
 
 
 def score_free_tracking(samples, original, limits):
@@ -302,6 +321,7 @@ def score_height_check(samples, block, posture, limits):
         readouts["recorded_feedback"] = samples["polar"]
     for name, proposal in report["proposals"].items():
         readouts[name] = native + [0.0, proposal["offset"], 0.0]
+    report["four_second_windows"] = {}
     for label in TEST_LABELS:
         start, end = windows[label]
         clock, levels = slices(samples["vernier"], start, end)[:, :2].T
@@ -311,6 +331,17 @@ def score_height_check(samples, block, posture, limits):
             )
             for name, rows in readouts.items()
         }
+        report["four_second_windows"][label] = hold_seconds(
+            start,
+            clock,
+            levels,
+            {
+                name: observed_at(rows, clock, limits.max_output_age_s)
+                for name, rows in readouts.items()
+            },
+            readouts,
+            limits.max_output_age_s,
+        )
     high, low = (report["evaluation"][label] for label in TEST_LABELS)
     report["depth_gain"] = {
         name: (high[name]["level"] - low[name]["level"]) / vernier_depth
@@ -318,6 +349,12 @@ def score_height_check(samples, block, posture, limits):
         else None
         for name in readouts
     }
+    high_windows, low_windows = (
+        report["four_second_windows"][label] for label in TEST_LABELS
+    )
+    report["depth_gain_by_second"] = depth_gain_by_second(
+        high_windows, low_windows, limits.min_depth_change
+    )
     matched = max(abs(np.subtract(check, setup))) <= VERNIER_MATCH_TOLERANCE
     return {
         **report,

@@ -15,6 +15,7 @@ from score_height_check import (
     score_files,
     score_height_check,
 )
+from score_height_take_pair import summary
 from test_export_wearer_control import native_clock, xdf_chunk, xdf_stream
 from wearer_control_markers import (
     CHANNEL,
@@ -82,6 +83,53 @@ def scenario(*, higher_check=0.0, shift=0.23):
 
 
 class HeightCheckTests(unittest.TestCase):
+    def test_paired_display_holds_distinguish_slow_entry_from_late_drift(self):
+        samples, block, posture = scenario(shift=0)
+        time = samples["vernier"][:, 0]
+        samples[SOURCE][(time >= 31) & (time < 32), 1] -= 0.18
+        samples["display"][(time >= 34) & (time < 35), 1] -= 0.18
+        display = np.concatenate(
+            (samples["display"], [[39.02, np.nan, 0.0], [39.06, 0.15, 0.0]])
+        )
+        samples["display"] = display[np.argsort(display[:, 0])]
+        report = score_height_check(samples, block, posture, LIMITS)
+        high = report["evaluation"]["high-test"]
+        self.assertAlmostEqual(
+            high["emitted"]["height_mae"], high["display"]["height_mae"]
+        )
+        early = report["four_second_windows"]["high-test"]["first_second"]["outputs"]
+        late = report["four_second_windows"]["high-test"]["last_second"]["outputs"]
+        self.assertAlmostEqual(early["emitted"]["absolute_error_p95"], 0.18)
+        self.assertAlmostEqual(late["emitted"]["absolute_error_p95"], 0.0)
+        self.assertAlmostEqual(early["display"]["signed_error_median"], 0.0)
+        self.assertAlmostEqual(late["display"]["signed_error_median"], -0.18)
+        assigned = summary(report)["holds"]
+        reading = assigned["low-test"]["four_second_windows"]["last_second"]
+        self.assertTrue(reading["reference_complete"])
+        self.assertEqual(reading["display"]["coverage"], 1.0)
+        self.assertFalse(reading["display"]["complete"])
+        self.assertIsNone(reading["display"]["absolute_error_p95"])
+        self.assertIsNone(reading["display"]["signed_error_median"])
+        self.assertAlmostEqual(
+            assigned["high-test"]["four_second_windows"]["last_second"]["display"][
+                "absolute_error_p95"
+            ],
+            0.18,
+        )
+        self.assertIsNone(
+            summary(report)["displayed_hold_depth_gain_by_second"]["last_second"]
+        )
+
+    def test_paired_depth_gain_detects_a_loss_of_range_at_the_end_of_a_hold(self):
+        samples, block, posture = scenario(shift=0)
+        time = samples["vernier"][:, 0]
+        samples["display"][(time >= 34) & (time < 35), 1] -= 0.18
+        samples["display"][(time >= 39) & (time < 40), 1] += 0.10
+        report = score_height_check(samples, block, posture, LIMITS)
+        gains = summary(report)["displayed_hold_depth_gain_by_second"]
+        self.assertAlmostEqual(gains["first_second"], 1.0)
+        self.assertAlmostEqual(gains["last_second"], 0.60)
+
     def test_account_for_the_display_and_score_the_frozen_offset_on_later_holds(self):
         samples, block, posture = scenario()
         result = score_height_check(samples, block, posture, LIMITS)

@@ -345,6 +345,11 @@ names and consistent display settings. Use the same scoring limits
 for both assignments. Retain assigned corrections that produced zero
 change and planned blocks without usable data. Score actual display
 frames, the emitted signal and the unadjusted comparison.
+For each marked high and low hold, compare the first and fourth
+seconds against Vernier on the original clock. Report the signed
+high-to-low range gain in each second when both holds have coverage
+and Vernier separates the levels. Keep clipping and incomplete
+output windows visible in the report.
 [Free-breathing and paired scoring procedure](../analysis/README.md#compare-the-original-and-corrected-live-feedback-takes)
 
 ### Wearer-directed scoring
