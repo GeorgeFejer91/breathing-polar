@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="replay/replay.css?v=rest-gain-box">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
-  <script type="module" src="replay/replay.js?v=pose-midpoint-v1"></script>
+  <script type="module" src="replay/replay.js?v=ranked-pair-v1"></script>
 </head>
 <body>
   <main>
@@ -156,6 +156,7 @@
     <section class="comparison feedback-benchmark" id="feedback-benchmark" aria-labelledby="feedback-benchmark-title">
       <h2 id="feedback-benchmark-title">Real-time Polar feedback benchmark</h2>
       <p class="note">All ranks the replay candidates by signed correlation with the measured Vernier waveform before trial gain, on the same 24 reserved trials at 6 breaths/min. Choose All in Display settings to return to this ranking. Trials offers the earlier 70-trial comparison, the wider configuration screen, and simulations at 6, 10, and 14 breaths/min.</p>
+      <p class="note" id="benchmark-pair">Unguarded paced harmonic tracking reproduced about half the belt's excursion. The fixed-scale half correction reproduced 99% of the rise and 100% of the fall at the belt's measured turns. <a href="?readout=harmonic_unguarded&amp;readout=control_pose_step_half#waveform-comparison">Plot both trackers with Vernier</a>.</p>
       <p class="note"><a href="?plot=harmonic#screen-box">Plot all three paced harmonic variants</a> · <a href="#control-benchmark-title">Compare hold and level fidelity</a></p>
       <div class="benchmark-controls" hidden>
         <label for="bench-group">Trials<select id="bench-group"></select></label>

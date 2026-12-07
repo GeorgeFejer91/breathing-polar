@@ -1,4 +1,4 @@
-import {ADDITIONAL_RANKED_TRACKERS, createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=pose-midpoint-v1';
+import {ADDITIONAL_RANKED_TRACKERS, createComparison, DASH, MAX_AGE_MS, loadWinnerCatalog} from './comparison.js?v=ranked-pair-v1';
 import {CONDITIONS, DURATION, MAX_FILE_BYTES, MAX_FRAME_AGE_MS, ORIGINAL_FORMAT, atOrBefore, makeDemo, readOriginal, readReplay, timedGrid} from './data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
 import {createAirflow, sampleAirflow} from './airflow.js?v=target-phase';
@@ -536,7 +536,7 @@ async function loadPublished() {
       render();
     } else {
       if (published && params.has('readout')) {
-        comparison.selectRanked(params.get('readout'));
+        comparison.selectRanked(params.getAll('readout'));
         render();
       } else if (published && plot === 'harmonic') {
         comparison.select('harmonic');

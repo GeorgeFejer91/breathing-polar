@@ -694,12 +694,14 @@ export function createComparison(onChange) {
     showOtherSummary();
     loadSelectedWinners();
   }
-  function selectRanked(id) {
-    if (fields.some(({channel, bio}) => !bio && channel.id === id && id !== CHANNELS[0].id)) {
+  function selectRanked(readouts) {
+    const selected = new Set(readouts);
+    selected.delete(CHANNELS[0].id);
+    if (fields.some(({channel, bio}) => !bio && selected.has(channel.id))) {
       for (const {channel, box, bio} of fields) {
-        if (!bio) box.checked = channel.id === id || channel.id === CHANNELS[0].id;
+        if (!bio) box.checked = selected.has(channel.id) || channel.id === CHANNELS[0].id;
       }
-      if (winnerRanks.get(id) > VISIBLE_WINNERS) otherWinners.open = true;
+      if (readouts.some(id => winnerRanks.get(id) > VISIBLE_WINNERS)) otherWinners.open = true;
       showOtherSummary();
       loadSelectedWinners();
     }
