@@ -1,5 +1,5 @@
 import {measureNaturalWidth, prepareWithSegments} from './pretext/layout.js';
-import {mountLivePlayground} from './live/playground.js?v=polar-stream-button';
+import {mountLivePlayground} from './live/playground.js?v=live-candidate-filters';
 
 const controls = document.querySelector('.benchmark-controls');
 const scroll = document.querySelector('.benchmark-scroll');
@@ -116,7 +116,7 @@ function renderRow(method, scores, winner, rank, liveIds) {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const live = document.getElementById('breathing-live-playground');
       const selector = document.getElementById('live-candidate');
-      if (selector.disabled) return;
+      if (document.getElementById('live-waveform-filter').disabled) return;
       event.preventDefault();
       live.dispatchEvent(new CustomEvent('live-candidate', {detail: liveId}));
       const url = new URL(location.href);
@@ -194,7 +194,10 @@ export async function loadFeedbackAgreement(winnerCatalog, onRankChange, showVer
     if (data.format !== 'respyra-feedback-agreement-v1') throw new Error('Unexpected score format');
     const winnerMethods = new Map(winners.map(entry => [methodKey(entry.method), entry]));
     const previewOrder = vernierPreviewOrder(data, winnerMethods);
-    const liveIds = await mountLivePlayground(data, winnerMethods, previewOrder);
+    const laterOrder = [...(data.groups[laterTrials]?.raw ?? [])]
+      .filter(row => Number.isFinite(row[vernierCorrelation]))
+      .sort(compareScores(vernierCorrelation)).map(row => row[0]);
+    const liveIds = await mountLivePlayground(data, winnerMethods, previewOrder, laterOrder);
     const recorded = document.createElement('optgroup');
     const synthetic = document.createElement('optgroup');
     recorded.label = 'Recorded pilot trials';

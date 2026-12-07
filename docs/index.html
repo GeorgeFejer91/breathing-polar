@@ -6,11 +6,11 @@
   <meta name="description" content="Replay all matched trials from the Respyra breathing task in one sequence.">
   <title>Breathing replay · Respyra</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-PXtZZkJMMyc18o/DN1ZEFOJ2qEGq95IQbVaJFMOXOb0='; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-  <link rel="stylesheet" href="replay/replay.css?v=polar-stream-button">
+  <link rel="stylesheet" href="replay/replay.css?v=live-candidate-filters">
   <link rel="stylesheet" href="replay/section-nav.css?v=1">
   <link rel="modulepreload" href="replay/vendor/model-viewer/model-viewer.min.js">
   <script type="module" src="replay/section-nav.js?v=1"></script>
-  <script type="module" src="replay/replay.js?v=polar-stream-button"></script>
+  <script type="module" src="replay/replay.js?v=live-candidate-filters"></script>
 </head>
 <body>
   <nav class="section-nav" aria-label="On this page">
@@ -871,8 +871,31 @@
           <p id="live-results" class="note" role="status" hidden></p>
         </div>
         <div class="live-controls">
+          <div class="live-filters">
+            <div>
+              <label for="live-waveform-filter">Waveform type</label>
+              <select id="live-waveform-filter" disabled>
+                <option value="all">Any waveform</option>
+                <option value="harmonic">Paced harmonic</option>
+                <option value="smoothed">Smoothed motion</option>
+                <option value="fixed">Fixed-scale smoothing</option>
+                <option value="direct">Direct packet readout</option>
+              </select>
+            </div>
+            <div>
+              <label for="live-setup-filter">Setup</label>
+              <select id="live-setup-filter" disabled>
+                <option value="all">Any setup</option>
+                <option value="none">No setup</option>
+                <option value="uncued">Uncued breathing</option>
+                <option value="paced">Paced or guided</option>
+                <option value="paired">Paired with Vernier</option>
+              </select>
+            </div>
+          </div>
           <label for="live-candidate">Leaderboard candidate</label>
           <select id="live-candidate" disabled aria-describedby="live-requirement"></select>
+          <p id="live-filter-status" class="note" role="status" hidden></p>
           <p id="live-requirement" class="note">Loading the leaderboard candidates…</p>
           <label for="live-condition">Trial condition</label>
           <select id="live-condition"></select>
@@ -891,6 +914,7 @@
           </div>
         </div>
       </div>
+      <p class="note">Ranks 1–47 match the default Vernier leaderboard. Higher ranks come from the 70-trial view.</p>
       <p class="note">Practice only. Sensor data stays in this tab. The trial compares your tracker with the pacing cue. Vernier scores come from the recorded pilots. <a href="#polar-score-methods">How the scores are calculated</a></p>
     </section>
     <footer>

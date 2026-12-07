@@ -1,10 +1,14 @@
 import {CONDITIONS, DURATION} from '../data.js?v=trial-gain';
 import {measureNaturalWidth, prepareWithSegments} from '../pretext/layout.js';
+import {liveCandidates, matchesCandidate} from './candidates.js?v=live-candidate-filters';
 import {PolarAccelerometer, SAMPLE_RATE} from './polar.js';
 
 const root = document.getElementById('breathing-live-playground');
 const get = id => document.getElementById(`live-${id}`);
 const candidate = get('candidate');
+const waveformFilter = get('waveform-filter');
+const setupFilter = get('setup-filter');
+const filterStatus = get('filter-status');
 const condition = get('condition');
 const connect = get('connect');
 const connectLabel = connect.querySelector('.live-connect-label');
@@ -37,7 +41,6 @@ const paced = new Set(['pace', 'normal', 'gain', 'profile', 'trial']);
 const nativePacketMethods = new Set(['control_packet_coupling', 'control_packet_history',
   'control_pose_step_half', 'control_pose_step_midpoint', 'control_posture_half',
   'control_posture_full', 'control_setup_median_span', 'control_setup_consensus_direction']);
-const methodKey = method => JSON.stringify(method);
 const target = (seconds, amplitude = 2 / 7) => 0.5 + amplitude * Math.sin(2 * Math.PI * seconds / 10);
 const clamp = level => Math.max(0, Math.min(1, level));
 const stepMs = 100;
@@ -110,7 +113,8 @@ function fitButtons() {
 
 function controls() {
   const busy = Boolean(session);
-  candidate.disabled = busy || !labels.size;
+  for (const filter of [waveformFilter, setupFilter]) filter.disabled = busy || !labels.size;
+  candidate.disabled = busy || !candidate.value;
   condition.disabled = busy;
   start.disabled = busy || !source || !Object.hasOwn(plans, candidate.value)
     || (source === 'polar' && (packetWidth === null || (nativePacketMethods.has(candidate.value) && packetWidth !== 36)));
@@ -123,13 +127,19 @@ function controls() {
 }
 
 function selectMethod(id) {
-  if (!labels.has(id) || session) return;
+  if (session) return;
   if (completedMethod && completedMethod !== id) end(standby);
   candidate.value = id;
-  const {label, reason} = labels.get(id);
+  const entry = labels.get(id);
+  if (!entry) {
+    requirement.textContent = '';
+    controls();
+    return;
+  }
+  const {label, note, reason} = entry;
   const selectPlan = plans[id];
   if (!selectPlan) {
-    requirement.textContent = `${label} · ${reason}`;
+    requirement.textContent = `${label} · ${reason} ${note}`;
   } else {
     const setup = selectPlan.reduce((seconds, [, duration]) => seconds + duration, 0);
     const duration = setup >= 60 ? `${Math.floor(setup / 60)} min ${setup % 60} s` : `${setup} s`;
@@ -138,6 +148,7 @@ function selectMethod(id) {
     if (source === 'polar' && nativePacketMethods.has(id) && packetWidth !== null && packetWidth !== 36) {
       requirement.textContent += ` This candidate needs 36-sample H10 packets. The current packets contain ${packetWidth} samples.`;
     }
+    requirement.textContent += ` ${note}`;
   }
   controls();
 }
@@ -145,34 +156,60 @@ function selectMethod(id) {
 const livePlans = fetch(new URL('./setup-plans.json?v=live-v2', import.meta.url))
   .then(response => response.ok ? response.json() : null).catch(() => null);
 
-export async function mountLivePlayground(data, winners, ranking) {
+function renderCandidates(preferredId = candidate.value) {
+  const live = document.createElement('optgroup');
+  live.label = 'Live with Polar H10';
+  const offline = document.createElement('optgroup');
+  offline.label = 'Replay only';
+  for (const [id, entry] of labels) {
+    if (matchesCandidate(entry, waveformFilter.value, setupFilter.value)) {
+      (entry.live ? live : offline).append(new Option(entry.label, id));
+    }
+  }
+  const groups = [live, offline].filter(group => group.children.length);
+  candidate.replaceChildren(...(groups.length ? groups : [new Option('No matching candidates', '')]));
+  candidate.value = preferredId;
+  selectMethod(candidate.value || groups[0]?.firstElementChild.value || '');
+  const count = [live, offline].filter(group => group.children.length)
+    .map(group => `${group.children.length} ${group === live ? 'live' : 'replay only'}`).join(' · ');
+  filterStatus.hidden = false;
+  filterStatus.textContent = count || 'No candidates match. Change a filter to see more.';
+}
+
+function showCandidate(id) {
+  const entry = labels.get(id);
+  if (!entry || session) return;
+  if (!matchesCandidate(entry, waveformFilter.value, 'all')) waveformFilter.value = 'all';
+  if (!matchesCandidate(entry, 'all', setupFilter.value)) setupFilter.value = 'all';
+  renderCandidates(id);
+}
+
+export async function mountLivePlayground(data, winners, ranking, laterOrder) {
   const loaded = await livePlans;
   if (!loaded) {
     requirement.textContent = 'The live tracker catalogue could not load. Reload the page to retry.';
     return new Set();
   }
   plans = loaded;
-  const live = document.createElement('optgroup');
-  live.label = 'Live with Polar H10';
-  const offline = document.createElement('optgroup');
-  offline.label = 'Replay only';
-  const ordered = new Set(ranking.map(([id]) => id));
-  data.methods.forEach((_, id) => ordered.add(id));
-  for (const index of ordered) {
-    const method = data.methods[index];
-    if (method[0] === 'Reference') continue;
-    const winner = winners.get(methodKey(method));
-    const id = winner?.id ?? `benchmark-${index}`;
-    const label = winner?.label ?? `${method[0]} · ${method[1]}`;
-    const mode = data.trackingModes?.[index]?.[0];
-    const reason = mode === 'paired' || !mode
-      ? 'This configuration is available in the recorded benchmark.' : 'This research setup is available in replay.';
-    labels.set(id, {label, reason: mode === 'paired' ? 'Needs paired Polar and Vernier setup.' : reason});
-    (Object.hasOwn(plans, id) ? live : offline).append(new Option(label, id));
-  }
-  candidate.replaceChildren(live, offline);
+  labels = liveCandidates(data, winners, ranking, laterOrder, plans);
   const selected = new URLSearchParams(location.search).get('live');
-  selectMethod(labels.has(selected) ? selected : live.firstChild.value);
+  renderCandidates(selected ?? '');
+  document.fonts.ready.then(() => {
+    try {
+      const widths = [waveformFilter, setupFilter].flatMap(filter => {
+        const style = getComputedStyle(filter);
+        const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const letterSpacing = parseFloat(style.letterSpacing) || 0;
+        const insets = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+          .reduce((sum, name) => sum + parseFloat(style[name]), 0);
+        return [...filter.options].map(option =>
+          measureNaturalWidth(prepareWithSegments(option.text, font, {letterSpacing})) + insets + 24);
+      });
+      waveformFilter.closest('.live-filters').style.setProperty('--live-filter-width', `${Math.ceil(Math.max(...widths))}px`);
+    } catch {
+      // The grid uses its readable minimum until text measurement is available.
+    }
+  });
   return new Set(Object.keys(plans));
 }
 
@@ -400,10 +437,11 @@ async function ticks(run, due, elapsed) {
 }
 
 candidate.addEventListener('change', () => selectMethod(candidate.value));
+for (const filter of [waveformFilter, setupFilter]) filter.addEventListener('change', () => renderCandidates());
 condition.addEventListener('change', () => {
   if (completedMethod) end(standby);
 });
-root.addEventListener('live-candidate', event => selectMethod(event.detail));
+root.addEventListener('live-candidate', event => showCandidate(event.detail));
 for (const [id, breathing, color] of CONDITIONS) {
   condition.add(new Option(`${breathing.replace(' breathing', '')} · ${color.toLowerCase()}`, id));
 }

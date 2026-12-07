@@ -162,6 +162,13 @@ footer { margin-top:1.25rem; border-top:1px solid var(--line); padding-top:.35re
 .live-controls > label { font-weight:bold; margin-top:.25rem; }
 .live-controls select { min-width:0; max-width:100%; min-height:2.55rem; font:inherit; }
 .live-controls .note { margin:0 0 .35rem; overflow-wrap:break-word; }
+.live-filters {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,var(--live-filter-width,14rem)),1fr));
+  gap:.5rem;
+}
+.live-filters > div { display:grid; gap:.3rem; min-width:0; }
+.live-filters label { font-weight:bold; }
 .live-actions { display:flex; flex-wrap:wrap; align-items:stretch; gap:.4rem; }
 .live-actions button { min-inline-size:min(100%,var(--live-label-width,0px)); white-space:normal; overflow-wrap:break-word; }
 .live-actions button:disabled { opacity:.55; cursor:default; }

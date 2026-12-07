@@ -977,6 +977,9 @@ Preserve usable display headroom separately from the signal representation.
   run with the Polar-only leaderboard candidates. It requests 100 Hz H10
   acceleration in the browser, fits each candidate with a guided local
   setup, and scores the displayed feedback against the paced target.
+  The candidate picker keeps the default Vernier ranks and extends the
+  numbering for the later-trial entries. Its waveform and setup filters
+  preserve those numbers and show the selected method’s signal behavior.
   The Vernier-dependent candidates are available through recorded replay.
   The legacy playground URL still redirects to the general ACC playground
   in [Polar Stream Mini](https://georgefejer91.github.io/polar-stream-mini/breathing/).
