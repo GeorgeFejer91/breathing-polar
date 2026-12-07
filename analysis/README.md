@@ -12732,6 +12732,72 @@ measured height five ticks after the first steady sample. The worst entry
 adjustment for the quarter-strength Polar lead was 0.113 spans. Human
 control with this feedback remains unverified.
 
+### Transfer a rest calibration to treadmill breathing
+
+Use the [Molina Arias et al. treadmill archive, version 1.0](https://doi.org/10.58032/AGH/D5WLM0).
+Download `trials.csv`, the 56 `_respiration.csv` files for resting,
+free breathing, 3:2 and 4:1, and the 42 matching walking
+`_locomotion.csv` files. Keep the published filenames in one directory.
+Check the source Dataverse file hashes before analysis.
+
+Run `uv run analysis/benchmark_stride_breathing.py <download-directory>`.
+The RespiBAN records the acceleration and separate belt signal on the
+same nominal 400 Hz sample clock. Decimate to every second accelerometer
+sample, round to whole mg and release each 36-sample group at its
+endpoint. This models packet delivery because the original host
+timestamps were omitted. Fit the principal tangent to gravity from
+seconds 5–35 of rest and freeze its median and 5th–95th percentile range.
+Orient the tangent using the fixed signed device axis with the largest
+median r on the first four subjects' later rest. Apply that sign rule
+to the ten reserved people. Score rest from second 40 until 15 seconds
+before the end. Score the longest logged walking interval with 15 seconds
+trimmed at each end. Use the published hardware clock origins to align
+the walking flags. Set the belt scale independently from the same
+initial rest interval. No cue or reference channel enters the readout.
+
+Use a 120 ms terminal XYZ mean with 0.12 s exponential smoothing
+and compare direct tilt, the existing bounded lead and a 0.60 s
+smoother. The stride estimates use radial acceleration from six
+seconds of arrived samples, averaged to 40 Hz, with lag from 0.65 to
+1.50 seconds. Require at least 8 mg of variation and a normalized
+autocorrelation of 0.5. Refit every six packets. Average XYZ over
+that duration or subtract the mean repeat pattern of the last four
+strides from the terminal samples. Subtract each cycle's own mean
+when building the pattern so the subtraction does not remove a
+steady level. When no stride is detected, both use the terminal mean.
+As a separate check, comparison with twice the inverse of the logged
+step frequency gave a typical stride error of 0.009–0.010 seconds.
+
+| Readout | Later rest r | Free walking r | 3:2 r | 4:1 r | Free walking rise / fall gain | Free walking RMSE after removing mean offset |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 120 ms direct | -0.017 | -0.207 | -0.241 | -0.254 | -0.324 / -0.342 | 1.218 |
+| 120 ms lead | -0.012 | -0.161 | -0.233 | -0.219 | -0.370 / -0.408 | 1.341 |
+| 0.60 s smoother | -0.002 | -0.183 | -0.206 | -0.250 | -0.074 / -0.055 | 0.766 |
+| Stride mean | -0.017 | -0.147 | -0.066 | -0.259 | 0.031 / 0.032 | 0.676 |
+| Stride mean with lead | -0.012 | -0.176 | -0.085 | -0.330 | -0.004 / 0.035 | 0.686 |
+| Stride template with lead | -0.012 | -0.215 | -0.181 | -0.286 | 0.028 / 0.034 | 0.980 |
+
+These are medians across the ten reserved participants. Phase locking
+could be high with the wrong sign. At rest the 120 ms lead reached
+PLV 0.929 and a group median r of −0.012. As a diagnostic, using only
+the early belt period to orient the same axis increased its later rest
+r to 0.482. The highest free-walking result after this sign correction
+was 0.397 with template subtraction. With the accelerometer-only
+wearer setup, no walking trial reached 0.90. Mean height correction
+for the rightmost column is retrospective and does not change r.
+
+The archive contains no experiment testing a high or low held height.
+The separate generated test stops a periodic acceleration at 12 seconds
+while holding an imposed level above or below the setup range. The
+template can keep subtracting a gait pattern after the input becomes
+steady. Its worst fourth-second absolute error was 0.550 setup spans.
+The existing 120 ms lead and both stride averages had fourth-second
+error below 0.001 spans. Each arm recovered about 105% of both
+0.12-span adjustments after settling. The human treadmill results
+and the generated stop test favor retaining the existing readout for
+the first lower-chest H10 and Vernier comparison.
+[Published walking and stop comparison](../docs/polar-tracking/control/index.md#does-removing-footsteps-preserve-the-breathing-waveform)
+
 ### Transfer frozen accelerometer readouts to EmoWear
 
 Use the [EmoWear 1.0.0 CSV package and meta.csv](https://doi.org/10.5281/zenodo.10407279)

@@ -6166,6 +6166,32 @@ with no independently verified holds.
 
 **Sources.** [Recordings, sensors and task timing](https://physionet.org/content/simultaneous-measurements/1.0.2/) · [Reproduce waveform and height scores](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#test-frozen-accelerometer-levels-against-two-shirt-respiration-channels)
 
+### Does removing footsteps preserve the breathing waveform?
+
+**Plain language.** In a new chest-accelerometer archive, we could
+estimate stride duration within about **10 ms** from the chest signal.
+Averaging over a stride reduced the typical free-walking error from
+**1.218 to 0.676 setup spans** after removing each trace's average
+height error for this comparison. It also left the measured rises and
+falls at about **3%** of their belt amplitude. Subtracting a repeating
+stride pattern still left large height errors and produced false
+movement after a simulated stop, including **0.550 spans** of error
+in the fourth second of a hold.
+
+**Technical calculation.** Use the **400 Hz RespiBAN** chest acceleration
+and simultaneous belt signal from 14 people. Use four for the common
+sign rule and reserve ten. Freeze each wearer's movement axis, center
+and range from 30 seconds of rest. On modeled **200 Hz** packet delivery,
+estimate stride duration from the last six seconds of acceleration
+magnitude. Average across that duration or subtract a zero-mean pattern
+learned from four completed strides. The separate gait channel identifies
+walking intervals and checks stride estimates. No walking trial reached
+**r = 0.90** with any readout. The reference here is the RespiBAN belt,
+and the holds are generated inputs. Keep the standing or seated
+posture-specific H10–Vernier test as the next wearer comparison.
+
+**Sources.** [Reproduce the treadmill and simulated-stop checks](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#transfer-a-rest-calibration-to-treadmill-breathing) · [Molina Arias et al. treadmill recordings](https://doi.org/10.58032/AGH/D5WLM0)
+
 ### Does subtracting shared motion preserve breath depth?
 
 **Plain language.** Two body-worn accelerometers can both move when the
