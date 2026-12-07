@@ -1984,6 +1984,27 @@ marks. The next comparison needs synchronized wearer data.
 
 **Sources.** [Live command and capture procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#show-the-marked-height-correction-during-live-feedback)
 
+### How will the two live feedback modes be compared?
+
+**Plain language.** Record the same wearer with the original
+feedback and with the height correction enabled. Keep the
+correction active while the wearer chooses how deeply and how
+quickly to breathe. Compare the actual display with Vernier,
+including the height of four-second holds and whether the
+display followed changes in pace.
+
+**Technical calculation.** The scorer uses the uncued interval
+inside the marked height-check block. It reports signed
+correlation, coverage, phase locking, peak and trough error,
+depth gain, and recovered pace changes. It also retains takes
+where an assigned correction produced no offset. In a software
+example both displays gave **r = 1.00** while their height errors
+were **0.18 and 0.00 setup spans**. A fixed-rhythm trace recovered
+**0 of 5** planned pace changes. A trace with missing samples
+retained high correlation and failed the coverage criterion.
+
+**Sources.** [Paired recording and scoring procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#compare-the-original-and-corrected-live-feedback-takes) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#marked-height-check)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

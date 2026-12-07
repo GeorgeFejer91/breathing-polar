@@ -168,7 +168,14 @@ class HeightCheckTests(unittest.TestCase):
                     (10.05 + event["end_mark_s"], "end"),
                 )
             )
-        schedule.extend(((52, "end"), (54, "complete")))
+        schedule.extend(
+            (
+                (50.3, "cue free-start"),
+                (51.8, "cue free-end"),
+                (52, "end"),
+                (54, "complete"),
+            )
+        )
         marker_rows = [
             [json.dumps(markers.accept(t, command))] for t, command in schedule
         ]
@@ -292,6 +299,11 @@ class HeightCheckTests(unittest.TestCase):
             self.assertGreater(
                 report["evaluation"]["high-test"]["display"]["clipped_frames"], 0
             )
+            free = report["free_tracking"]
+            self.assertEqual(free["status"], "scored")
+            self.assertAlmostEqual(free["interval_s"][0], 50.3)
+            self.assertAlmostEqual(free["interval_s"][1], 51.8)
+            self.assertAlmostEqual(free["recorded_offset"], 0.0)
             annotations["blocks"][0]["events"][0]["end_mark_s"] += 0.1
             with self.assertRaisesRegex(
                 ValueError, "mark times differ from the operator XDF"

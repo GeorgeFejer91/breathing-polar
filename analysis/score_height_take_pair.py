@@ -1,0 +1,132 @@
+"""Compare two verified height-check reports from separate wearer takes."""
+
+import argparse
+import json
+from pathlib import Path
+
+from polar_height_check import HEIGHT_CHECK_METHODS
+
+EPSILON = 1e-9
+
+
+def summary(block):
+    free = block.get("free_tracking", {})
+    display = free.get("waveforms", {}).get("display", {})
+    phase = display.get("cycle_scoring", {})
+    depth = display.get("cycle_depth", {})
+    pace = phase.get("pace_changes", {})
+    return {
+        "free_status": free.get("status"),
+        "hold_reference_status": block.get("reference_status"),
+        "recorded_offset": free.get("recorded_offset"),
+        "signed_r": display.get("signed_r"),
+        "level_rmse": display.get("level_rmse"),
+        "level_bias": display.get("level_bias"),
+        "ccc": display.get("ccc"),
+        "coverage": display.get("coverage"),
+        "continuous_interval_coverage": display.get("continuous_interval_coverage"),
+        "meets_waveform_target": display.get("meets_waveform_target"),
+        "phase_locking": phase.get("phase_locking"),
+        "phase_coverage": phase.get("phase_coverage"),
+        "mean_phase_offset_degrees": phase.get("mean_phase_offset_degrees"),
+        "peak_mae": phase.get("peak_mae"),
+        "trough_mae": phase.get("trough_mae"),
+        "rise_gain": depth.get("median_rise_gain"),
+        "fall_gain": depth.get("median_fall_gain"),
+        "depth_r": depth.get("signed_depth_r"),
+        "complete_depth_cycles": depth.get("complete_cycles"),
+        "pace_recovered": pace.get("recovered"),
+        "pace_eligible": pace.get("eligible"),
+        "false_pace_changes": pace.get("false_changes"),
+        "free_clipped_frames": display.get("logged_clipped_frames"),
+        "holds": {
+            label: values["display"]
+            for label, values in block.get("evaluation", {}).items()
+        },
+        "displayed_hold_depth_gain": block.get("depth_gain", {}).get("display"),
+    }
+
+
+def compare_takes(original, corrected):
+    xdf_ids = [take["recording"]["xdf_sha256"] for take in (original, corrected)]
+    if not all(xdf_ids) or xdf_ids[0] == xdf_ids[1]:
+        raise ValueError("A feedback comparison needs two distinct XDF recordings")
+    if (
+        original["display_assignment"] != "original"
+        or corrected["display_assignment"] not in HEIGHT_CHECK_METHODS
+    ):
+        raise ValueError(
+            "Supply original feedback first and a live height-correction take second"
+        )
+    if original["limits"] != corrected["limits"] or original.get(
+        "free_waveform_targets"
+    ) != corrected.get("free_waveform_targets"):
+        raise ValueError(
+            "Use the same scoring limits and waveform targets for both takes"
+        )
+
+    indexes = []
+    for take in (original, corrected):
+        blocks = take["height_checks"]
+        indexes.append({row["block"]: row for row in blocks})
+        if len(indexes[-1]) != len(blocks):
+            raise ValueError("Height-check block names must be unique within each take")
+    pairs = []
+    settings_match = original.get("display_settings") == corrected.get(
+        "display_settings"
+    )
+    for name in sorted(set(indexes[0]) | set(indexes[1])):
+        before, after = (
+            summary(rows[name]) if name in rows else None for rows in indexes
+        )
+        if before is None or after is None:
+            status = "take_missing"
+        elif not settings_match:
+            status = "display_settings_differ"
+        elif (
+            after["recorded_offset"] is not None
+            and abs(after["recorded_offset"]) < EPSILON
+        ):
+            status = "correction_not_observed"
+        elif before["free_status"] != "scored" or after["free_status"] != "scored":
+            status = "free_tracking_incomplete"
+        elif before["recorded_offset"] is None or after["recorded_offset"] is None:
+            status = "feedback_unavailable"
+        elif abs(before["recorded_offset"]) >= EPSILON:
+            status = "original_feedback_not_confirmed"
+        else:
+            status = "paired"
+        pairs.append(
+            {
+                "block": name,
+                "status": status,
+                "original_display": before,
+                "corrected_display": after,
+            }
+        )
+    return {
+        "original_xdf_sha256": xdf_ids[0],
+        "corrected_xdf_sha256": xdf_ids[1],
+        "correction_method": corrected["display_assignment"],
+        "display_settings_match": settings_match,
+        "pairs": pairs,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("original", type=Path)
+    parser.add_argument("corrected", type=Path)
+    args = parser.parse_args()
+    try:
+        result = compare_takes(
+            json.loads(args.original.read_bytes()),
+            json.loads(args.corrected.read_bytes()),
+        )
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"{error}\n")
+    print(json.dumps(result, indent=2, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

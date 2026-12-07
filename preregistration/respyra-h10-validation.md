@@ -333,6 +333,15 @@ Use the [opt-in live mode](../analysis/README.md#show-the-marked-height-correcti
 for that take and record the per-emission marker and offset stream.
 [Marker sequence and scoring command](../analysis/README.md#score-a-marked-height-check-before-later-holds)
 
+After both test holds, mark the beginning and end of an uncued
+breathing interval inside the same block so the assigned feedback
+stays active. Let the wearer choose their pace and depth. Compare
+the two distinct wearer takes using matching block names, consistent
+display settings and the same scoring limits. Retain the assigned
+correction attempts that produced zero change. Score the actual
+display separately from the emitted signal and the unadjusted
+comparison. [Free-breathing and paired scoring procedure](../analysis/README.md#compare-the-original-and-corrected-live-feedback-takes)
+
 ### Wearer-directed scoring
 
 Evaluate signed Pearson correlation and phase locking against the original

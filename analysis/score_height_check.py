@@ -7,6 +7,7 @@
 import argparse
 import json
 from dataclasses import asdict, dataclass
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -28,11 +29,19 @@ from score_matched_posture import (
 )
 from score_wearer_control import (
     FLOAT_TOLERANCE,
+    REFERENCE_GAP_S,
     SIGNED_HOLD_S,
+    continuous_output,
+    cycle_depth_agreement,
+    cycle_intervals,
+    cycle_score,
     interval,
     load_samples,
+    native_pace_changes,
+    observed_at,
     plateau_reading,
     reference_complete,
+    waveform,
 )
 from wearer_control_identity import (
     recording_fingerprint,
@@ -43,6 +52,9 @@ from wearer_control_markers import STREAM_TYPE, recorded_blocks
 
 TEST_LABELS = ("high-test", "low-test")
 SOURCE = LOWER_SITE_LEVELS[-1]
+WAVEFORM_R_TARGET = 0.90
+WAVEFORM_COVERAGE_TARGET = 0.90
+WAVEFORM_MIN_CYCLES = 2
 
 
 @dataclass(frozen=True)
@@ -86,6 +98,83 @@ def reviewed_window(event, start, end):
         and event["start_s"] <= start + FLOAT_TOLERANCE
         and event["end_s"] >= end - FLOAT_TOLERANCE
     )
+
+
+def score_free_tracking(samples, original, limits):
+    cues = original.get("cues", [])
+    begins = [cue["time_s"] for cue in cues if cue["label"] == "free-start"]
+    ends = [cue["time_s"] for cue in cues if cue["label"] == "free-end"]
+    if not begins and not ends:
+        return {"status": "not_marked"}
+    if len(begins) != 1 or len(ends) != 1:
+        return {"status": "ambiguous_free_marks"}
+    start, end = begins[0], ends[0]
+    if not original["start_s"] <= start < end <= original["end_s"]:
+        return {"status": "invalid_free_interval"}
+    if any(row["end_mark_s"] > start for row in original["opportunities"]):
+        return {"status": "free_interval_overlaps_holds"}
+    if any(start < cue["time_s"] < end for cue in cues):
+        return {"status": "cued_interval"}
+    if SOURCE not in samples:
+        return {"status": "missing_lower_site_output"}
+    native, sent = (slices(samples[source], start, end) for source in (SOURCE, "polar"))
+    if not np.array_equal(native[:, 0], sent[:, 0]):
+        return {"status": "emission_clock_mismatch"}
+    matched = np.isfinite(native[:, 1]) & np.isfinite(sent[:, 1])
+    offsets = sent[matched, 1] - native[matched, 1]
+    if len(offsets) and np.ptp(offsets) > FLOAT_TOLERANCE:
+        return {"status": "mixed_offset"}
+
+    time, ref = slices(samples["vernier"], start, end)[:, :2].T
+    valid_reference = reference_complete(time, ref, start, end)
+    if not len(time):
+        return {"status": "reference_missing"}
+    cycles = cycle_intervals(time, ref, limits.min_depth_change, REFERENCE_GAP_S)
+    output = {}
+    for source in (SOURCE, "polar", "display"):
+        samples_at_source = samples[source]
+        view = observed_at(samples_at_source, time, limits.max_output_age_s)
+        between = np.array(
+            [
+                continuous_output(samples_at_source, a, b, limits.max_output_age_s)
+                for a, b in pairwise(time)
+            ],
+            dtype=bool,
+        )
+        waveform_score = waveform(ref, view)
+        phase = cycle_score(time, ref, view, limits.min_depth_change, between=between)
+        logged = slices(samples_at_source, start, end)
+        phase["pace_changes"] = native_pace_changes(
+            time, cycles, logged, limits.min_depth_change, limits.max_output_age_s
+        )
+        r, coverage = waveform_score["signed_r"], waveform_score["coverage"]
+        continuous_coverage = float(between.mean()) if len(between) else None
+        depth = cycle_depth_agreement(
+            ref, view, cycles, limits.min_depth_change, between=between
+        )
+        output[source] = {
+            **waveform_score,
+            "continuous_interval_coverage": continuous_coverage,
+            "meets_waveform_target": bool(
+                valid_reference
+                and r is not None
+                and coverage is not None
+                and r >= WAVEFORM_R_TARGET
+                and coverage >= WAVEFORM_COVERAGE_TARGET
+                and continuous_coverage is not None
+                and continuous_coverage >= WAVEFORM_COVERAGE_TARGET
+                and depth["complete_cycles"] >= WAVEFORM_MIN_CYCLES
+            ),
+            "cycle_scoring": phase,
+            "cycle_depth": depth,
+            "logged_clipped_frames": int(np.count_nonzero(logged[:, 2])),
+        }
+    return {
+        "status": "scored" if valid_reference else "reference_coverage_incomplete",
+        "interval_s": [start, end],
+        "recorded_offset": float(np.median(offsets)) if len(offsets) else None,
+        "waveforms": output,
+    }
 
 
 def score_height_check(samples, block, posture, limits):
@@ -273,6 +362,7 @@ def verify_marks(xdf, marker_id, tolerance, xdf_sha, blocks):
         }
         if reviewed_marks != marks or len(reviewed) != len(original["opportunities"]):
             raise ValueError("Height check mark times differ from the operator XDF")
+    return scheduled
 
 
 def score_files(
@@ -290,14 +380,41 @@ def score_files(
         raise ValueError("The review contains no marked height checks")
     if not marker_id or not np.isfinite(tolerance) or tolerance <= 0:
         raise ValueError("Supply the marker stream ID and clock tolerance")
-    verify_marks(xdf, marker_id, tolerance, recording["xdf_sha256"], blocks)
+    scheduled = verify_marks(xdf, marker_id, tolerance, recording["xdf_sha256"], blocks)
     angles = load_posture(reference)
     observations = load_samples(samples)
+    comparison = audit.get("lower_site_packets_comparison", {})
+    if comparison.get("feedback_mapping") != SOURCE:
+        raise ValueError(
+            "Height checks need the verified 120 ms lower-site lead mapping"
+        )
+    height_mode = comparison.get("live_height_check", {}).get("method")
     return {
         "recording": recording,
         "limits": asdict(limits),
+        "display_assignment": height_mode or "original",
+        "display_settings": {
+            key: audit.get(key)
+            for key in (
+                "display_mapping",
+                "linear_range",
+                "display_range",
+                "outer_margin_spans",
+                "raw_ruler_spans",
+                "max_polar_age_s",
+            )
+        },
+        "free_waveform_targets": {
+            "signed_r": WAVEFORM_R_TARGET,
+            "coverage": WAVEFORM_COVERAGE_TARGET,
+            "minimum_complete_cycles": WAVEFORM_MIN_CYCLES,
+        },
         "height_checks": [
-            score_height_check(observations, b, angles, limits) for b in blocks
+            {
+                **score_height_check(observations, block, angles, limits),
+                "free_tracking": score_free_tracking(observations, original, limits),
+            }
+            for block, original in zip(blocks, scheduled, strict=True)
         ],
     }
 

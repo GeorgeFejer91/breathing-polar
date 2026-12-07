@@ -12052,6 +12052,56 @@ emissions followed by recovery. The XDF export reconstructed all
 The rehearsal supplied generated inputs and display observations.
 [Published live height-check summary](../docs/polar-tracking/control/index.md#can-the-wearer-see-the-height-correction-live)
 
+### Compare the original and corrected live feedback takes
+
+Use the [marked height-check sequence](#score-a-marked-height-check-before-later-holds)
+in each take with the same wearer, placement, and display settings.
+Record one take with the original signal visible and a separate take
+with the [live correction](#show-the-marked-height-correction-during-live-feedback)
+enabled. Plan the order before recording. Use matching block names
+across takes and unique names within each take.
+
+After both test holds, keep the same `height-check` block open. Mark
+`cue free-start`, let the wearer choose the depth and pace without
+any continuing cues, then mark `cue free-end`. Close the block
+afterward. The two markers are operator timestamps. A new block
+would clear the live height correction. The scorer reads this
+interval from the original XDF. It flags a changed offset, any
+intervening logged cue, or overlap with a marked hold. It can score
+the free interval even when a separate hold fails blinded review.
+
+Run the [height-check scorer](#score-a-marked-height-check-before-later-holds)
+with the same limits for both takes and save the reports as JSON.
+Give the comparison command the original-feedback report first,
+regardless of the chronological order in which the takes were run.
+
+```powershell
+python analysis/score_height_take_pair.py original-height-check.json corrected-height-check.json > paired-height-check.json
+```
+
+The report pairs blocks from distinct verified XDFs. It keeps missing
+or unmatched blocks and cases where a correction was assigned but
+the recorded feedback stayed at the original height. It flags
+different display settings. Each waveform is scored against its own
+simultaneous Vernier recording. The free segment reports signed r,
+height error, phase locking and coverage, peak and trough error,
+cycle depth, pace changes, and display clipping. The holds report
+the actual displayed height and steadiness for four reviewed seconds.
+The comparison uses actual display frames and also retains the
+emitted Polar and unadjusted lower-chest readouts in each individual
+report.
+
+The free-waveform flag requires signed r ≥ 0.90, continuous Vernier
+coverage, at least 90% matched sample and continuous interval
+coverage, and at least two complete paired breaths. Report the
+height, phase and control measures separately from this per-block
+waveform check. In generated data both displays reached r = 1.00
+with absolute height RMSEs of 0.18 and 0.00 setup spans. The reference
+had five pace changes. The matching readout recovered all five and
+the fixed-rhythm simulation recovered zero. A missing-output case
+kept r = 1.00 on 74% of samples and failed the coverage check.
+[Published comparison procedure](../docs/polar-tracking/control/index.md#how-will-the-two-live-feedback-modes-be-compared)
+
 ### Qualify the independent angle reference for lower-chest holds
 
 Before scoring a return to the setup posture, attach the independent
