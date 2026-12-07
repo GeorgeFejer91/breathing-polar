@@ -10,6 +10,12 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
+from polar_height_check import (
+    ANCHOR_LABELS,
+    CAPTURE_S,
+    HEIGHT_CHECK_CONDITION,
+    capture_level,
+)
 from polar_packet_readout import LOWER_SITE_LEVELS
 from polar_rest_adjustment import cycle_height_adjustment
 from pyxdf import load_xdf
@@ -23,7 +29,6 @@ from score_matched_posture import (
 from score_wearer_control import (
     FLOAT_TOLERANCE,
     SIGNED_HOLD_S,
-    continuous_output,
     interval,
     load_samples,
     plateau_reading,
@@ -34,15 +39,9 @@ from wearer_control_identity import (
     sha256_file,
     verify_scoring_recording,
 )
-from wearer_control_markers import HEIGHT_CHECK_CONDITION, STREAM_TYPE, recorded_blocks
+from wearer_control_markers import STREAM_TYPE, recorded_blocks
 
-ANCHOR_LABELS = tuple(
-    f"{level}-{stage}"
-    for stage in ("setup", "check")
-    for level in ("low-first", "high", "low-last")
-)
 TEST_LABELS = ("high-test", "low-test")
-CAPTURE_S = 1.0
 SOURCE = LOWER_SITE_LEVELS[-1]
 
 
@@ -139,13 +138,9 @@ def score_height_check(samples, block, posture, limits):
     native = samples[SOURCE]
     for label in ANCHOR_LABELS:
         start, end = windows[label]
-        captured = slices(native, start, end)
-        usable = len(captured) >= 2 and continuous_output(
-            native, start, end, limits.max_output_age_s, include_end=False
-        )
         report["marks"][label] = {
             "capture_s": [start, end],
-            "polar_level": float(np.median(captured[:, 1])) if usable else None,
+            "polar_level": capture_level(native[:, :2], end, limits.max_output_age_s),
         }
     recorded = [row["polar_level"] for row in report["marks"].values()]
     if all(value is not None for value in recorded):
@@ -213,6 +208,8 @@ def score_height_check(samples, block, posture, limits):
         return {**report, "reference_status": "depth_not_confirmed"}
 
     readouts = {"emitted": native, "display": samples["display"]}
+    if "polar" in samples:
+        readouts["recorded_feedback"] = samples["polar"]
     for name, proposal in report["proposals"].items():
         readouts[name] = native + [0.0, proposal["offset"], 0.0]
     for label in TEST_LABELS:

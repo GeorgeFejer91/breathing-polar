@@ -12006,6 +12006,52 @@ on that recording. They do not measure how the wearer would
 respond to seeing the corrected feedback.
 [Published scoring procedure](../docs/polar-tracking/control/index.md#how-will-the-marked-height-check-be-tested)
 
+### Show the marked height correction during live feedback
+
+For a separate experimental take, start the marker outlet on the
+same PC as the lower-chest tracker. Wait for the tracker and display
+to be ready and start LabRecorder before entering the marked block.
+Use three terminals and new filenames.
+
+```powershell
+python analysis/wearer_control_markers.py record .for-ai-local/height-study-markers.csv
+python analysis/polar_voluntary_tracker.py --osc-acc-address /H10_ACC --osc-acc-rate 200 --lower-site-packet-comparison --record-raw-osc --height-check-marker-id height-study-markers --height-check-method agreeing-cycle --csv .for-ai-local/height-study-polar.csv
+python analysis/polar_control_display.py --source-id height-study-polar --mapping compressed --csv .for-ai-local/height-study-display.csv
+```
+
+Record `height-study-polar-height-check` with the original Polar
+comparison, raw OSC, emitted feedback, actual display, and operator
+marker outlets. Acquire Vernier, airflow and independent posture in
+the same recording for scoring. If using separate Vernier reference
+marks, use their dedicated reference source ID when exporting.
+Use the [same marked block](#score-a-marked-height-check-before-later-holds)
+and complete all six calibration holds in order. The original
+120 ms lead remains the base. The last second of native emissions
+at each closed mark needs a continuous stream. The offset is available
+after the tracker receives the final check end mark. It stays fixed
+until the block closes, including through a temporarily unavailable
+reading. A missing capture or disagreement leaves the feedback at
+its original scale for that block. `--height-check-method whole-cycle`
+uses the same midpoint without the agreement check. Omitting both
+height-check flags gives the original comparison take.
+
+The export verifies the base waveform from the raw packets. It
+then reconstructs each emitted correction from the recorded
+sequence of received operator marks. Keep the unadjusted comparison
+channel, actual corrected emission, and displayed signal distinct.
+The scorer's `recorded_feedback` is the signal actually sent to
+the screen and `emitted` is the original 120 ms base comparison.
+Use the synchronized wearer takes to compare hold height, voluntary
+changes in depth and pace under both display assignments.
+
+In a software OSC-to-LSL rehearsal the agreeing-cycle mode held a
+constant **−0.253-span** offset across the test block. The trace
+reached **1.89 and −0.92**, and a planned loss gave 14 blank
+emissions followed by recovery. The XDF export reconstructed all
+**369** emissions and the base packet replay had zero level error.
+The rehearsal supplied generated inputs and display observations.
+[Published live height-check summary](../docs/polar-tracking/control/index.md#can-the-wearer-see-the-height-correction-live)
+
 ### Qualify the independent angle reference for lower-chest holds
 
 Before scoring a return to the setup posture, attach the independent

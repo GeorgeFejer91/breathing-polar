@@ -7,6 +7,7 @@
 import argparse
 import csv
 import json
+import socket
 import time
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass
@@ -16,7 +17,14 @@ from pathlib import Path
 
 import numpy as np
 from polar_acc_capture import RAW_ACC_NAME, start_capture
+from polar_box_cues import STREAM_TYPE as MARKER_STREAM_TYPE
 from polar_gravity_correction import nuisance_direction, remove_direction
+from polar_height_check import (
+    HEIGHT_CHECK_METHODS,
+    HEIGHT_TRACE_LABELS,
+    HEIGHT_TRACE_TYPE,
+    HeightCheck,
+)
 from polar_packet_readout import (
     DIRECT_PACKET_MODES,
     LOWER_SITE_LEVELS,
@@ -928,6 +936,7 @@ def live(
     sensor_calibration=None,
     osc_rate=None,
     output_hz=OUTPUT_HZ,
+    height_check=None,
 ):
     started = clock()
     interval = 1 / output_hz
@@ -970,7 +979,18 @@ def live(
         inference = clock()
         levels = step_readouts(readouts, inference)
         level = levels[active]
+        if height_check is not None:
+            height, markers, trace = height_check
+            events, stamps = markers.pull_chunk(timeout=0)
+            received = clock()
+            for marked, row in zip(stamps, events, strict=True):
+                height.accept(marked, row[0], received)
         emitted = clock()
+        if height_check is not None:
+            height.observe(emitted, level)
+            trace.push_sample([height.offset, height.sequence], timestamp=emitted)
+            if level is not None:
+                level += height.offset
         outlet.push_sample(
             [
                 missing if level is None else level,
@@ -1077,7 +1097,26 @@ def main(args):
     )
     repeated_upright = {} if args.repeat_upright_anchors else None
     first_upright = {} if mode == UPRIGHT_COMPARISON_MODE else None
+    marker_inlet = height_check = None
     try:
+        if args.height_check_marker_id:
+            sources = pylsl.resolve_byprop("source_id", args.height_check_marker_id, timeout=3.0)
+            if (
+                len(sources) != 1
+                or sources[0].type() != MARKER_STREAM_TYPE
+                or sources[0].channel_count() != 1
+                or sources[0].hostname().casefold() != socket.gethostname().casefold()
+            ):
+                raise SystemExit("Expected the operator marker outlet on this tracker PC")
+            marker_inlet = pylsl.StreamInlet(sources[0], recover=False)
+            marker_inlet.open_stream(timeout=3.0)
+            height_trace_id = f"{args.csv.stem}-height-check"
+            trace = make_outlet(
+                "respyra_polar_height_check", HEIGHT_TRACE_TYPE,
+                HEIGHT_TRACE_LABELS, height_trace_id,
+            )
+            height_check = HeightCheck(args.height_check_method), marker_inlet, trace
+            print(f"LSL height check ready: {height_trace_id}.")
         print(f"LSL output ready: {OUTLET_NAME}.")
         if comparison_outlet is not None:
             print(f"LSL comparison ready: {COMPARISON_NAME}.")
@@ -1350,6 +1389,12 @@ def main(args):
             setup["upright_repeat_selection"] = repeated_upright
         if raw_osc_id is not None:
             setup["raw_osc_source_id"] = raw_osc_id
+        if height_check is not None:
+            setup["live_height_check"] = {
+                "method": args.height_check_method,
+                "marker_source_id": args.height_check_marker_id,
+                "trace_source_id": height_trace_id,
+            }
         if args.rotor_axis_setup:
             setup["calibration_geometry"] = "rotor_axis"
             setup["rotor_anchors_mg"] = [np.asarray(rows).tolist() for rows in levels]
@@ -1395,11 +1440,14 @@ def main(args):
                 and mode in (*POSTURE_SETUP_MODES, ORDER_BALANCED_MODE)
                 else None,
                 output_hz=args.output_hz,
+                height_check=height_check,
             )
     except KeyboardInterrupt:
         print("Recording stopped.")
     finally:
         inlet.close_stream()
+        if marker_inlet is not None:
+            marker_inlet.close_stream()
 
 
 def arguments(argv=None):
@@ -1483,6 +1531,9 @@ def arguments(argv=None):
         "--lower-site-axis", choices=("x", "y", "z"),
         help="head-to-foot H10 axis for lower-site setup (default x)",
     )
+    cli.add_argument("--height-check-marker-id", help="opt in to live correction using this local operator marker source")
+    cli.add_argument("--height-check-method", choices=HEIGHT_CHECK_METHODS,
+                     help="height correction rule (default agreeing-cycle)")
     modes.add_argument(
         "--two-breath-setup",
         dest="comparison_mode",
@@ -1703,6 +1754,16 @@ def arguments(argv=None):
             "--rotor-sensor-calibration requires --rotor-axis-setup and OSC packets"
         )
     requested = args.feedback_mapping
+    if args.height_check_marker_id is not None:
+        if (
+            not args.height_check_marker_id
+            or args.comparison_mode != LOWER_SITE_MODE
+            or requested not in ("setup-choice", LOWER_SITE_LEVELS[-1])
+        ):
+            cli.error("A live height check needs the lower-site 120 ms lead mapping and a local marker source")
+        args.height_check_method = args.height_check_method or "agreeing-cycle"
+    elif args.height_check_method is not None:
+        cli.error("--height-check-method requires --height-check-marker-id")
     if args.stop_failed_repeat and (args.comparison_mode not in TWO_LEAN_MODES or requested != "setup-choice"):
         cli.error("--stop-failed-repeat needs --two-lean-sizes-setup and automatic feedback selection")
     allowed = COMPARISON_MODES.get(args.comparison_mode, ())

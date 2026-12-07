@@ -17,7 +17,15 @@ from packet_feedback_audit import (
     verify_paired_feedback,
 )
 from polar_acc_capture import RAW_ACC_LABELS, RAW_ACC_TYPE, decode_capture
+from polar_box_cues import CHANNEL as MARKER_CHANNEL
+from polar_box_cues import STREAM_TYPE as MARKER_STREAM_TYPE
 from polar_control_display import DISPLAY_CHANNELS, RULER_SPANS, DisplayScale
+from polar_height_check import (
+    HEIGHT_TRACE_LABELS,
+    HEIGHT_TRACE_TYPE,
+    audit_height_check,
+)
+from polar_packet_readout import LOWER_SITE_LEVELS, LOWER_SITE_MODE
 from polar_paired_readout import (
     PAIRED_ROLES,
     paired_packet_logs,
@@ -223,6 +231,32 @@ def check_display(
     ):
         raise ValueError("A displayed frame disagrees with the linked Polar emission")
     return age
+
+
+def verify_live_height_check(streams, setting, polar_id, base, emitted, time, tolerance):
+    marker_id, trace_id = setting["marker_source_id"], setting["trace_source_id"]
+    trace_time, trace, _, _ = recorded_stream(
+        streams, HEIGHT_TRACE_TYPE, HEIGHT_TRACE_LABELS, tolerance, trace_id
+    )
+    _, payloads, _, _ = recorded_stream(
+        streams, MARKER_STREAM_TYPE, (MARKER_CHANNEL,), tolerance, marker_id, dtype=str
+    )
+
+    def native_timestamps(kind, source_id):
+        return next(
+            s["time_stamps"] for s in streams
+            if s["info"]["type"] == [kind] and s["info"]["source_id"] == [source_id]
+        )
+
+    native = native_timestamps("PolarControl", polar_id)
+    if (
+        trace.shape != (len(native), len(HEIGHT_TRACE_LABELS))
+        or not np.array_equal(native, native_timestamps(HEIGHT_TRACE_TYPE, trace_id))
+        or np.max(abs(trace_time - time)) > tolerance
+    ):
+        raise ValueError("The live height check must share every Polar emission tick")
+    marks = list(zip(native_timestamps(MARKER_STREAM_TYPE, marker_id), payloads[:, 0], strict=True))
+    return audit_height_check(setting["method"], native, base, emitted, marks, trace)
 
 
 def robust_lean_status(setup, table_available):
@@ -531,6 +565,14 @@ def export_xdf(
     ]
     if compare_id is not None:
         selectors.append({"type": COMPARISON_TYPE, "source_id": compare_id})
+    height_check = setup.get("live_height_check")
+    if height_check is not None:
+        if modes != [LOWER_SITE_MODE]:
+            raise ValueError("Live height checks need the lower-site comparison")
+        selectors.extend((
+            {"type": HEIGHT_TRACE_TYPE, "source_id": height_check["trace_source_id"]},
+            {"type": MARKER_STREAM_TYPE, "source_id": height_check["marker_source_id"]},
+        ))
     raw_id = setup.get("raw_osc_source_id")
     if raw_id is not None:
         selectors.append({"type": RAW_ACC_TYPE, "source_id": raw_id})
@@ -606,15 +648,28 @@ def export_xdf(
         peer_time, peer, _, peer_error = recorded_stream(
             streams, COMPARISON_TYPE, labels, tolerance, compare_id
         )
+        packet_output = polar
+        height_audit = None
+        if height_check is not None:
+            if setup[f"{mode}_check"]["feedback_mapping"] != LOWER_SITE_LEVELS[-1]:
+                raise ValueError("Live height checks need the 120 ms lead base mapping")
+            packet_output = polar.copy()
+            packet_output[:, 0] = peer[:, -1]
+            height_audit = verify_live_height_check(
+                streams, height_check, polar_id, packet_output[:, 0],
+                polar[:, 0], polar_time, tolerance,
+            )
         comparison = check_comparison(
             polar_time,
-            polar[:, 0],
+            packet_output[:, 0],
             peer_time,
             peer,
             setup[f"{mode}_check"],
             mode,
             tolerance,
         )
+        if height_audit is not None:
+            comparison["live_height_check"] = height_audit
         packet_setup = setup[f"{mode}_check"]
         if mode in PACKET_MODES and packet_setup.get("packet_inference_logged"):
             packet_name = f"{polar_id}.packets.csv"
@@ -625,7 +680,7 @@ def export_xdf(
             if np.any(correct_clock(polar[:, 3], polar_clock) > polar_time + tolerance):
                 raise ValueError("A recorded Polar inference time follows its emission")
             replay, alternatives = audit_recorded_packet_feedback(
-                polar,
+                packet_output,
                 peer,
                 decoded,
                 setup_path.with_name(packet_name),

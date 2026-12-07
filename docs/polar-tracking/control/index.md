@@ -1963,6 +1963,27 @@ take is needed to test control while seeing the corrected feedback.
 
 **Sources.** [Marker sequence and scoring procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#score-a-marked-height-check-before-later-holds) · [Wearer protocol](https://github.com/GeorgeFejer91/breathing-polar/blob/main/preregistration/respyra-h10-validation.md#marked-height-check)
 
+### Can the wearer see the height correction live?
+
+**Plain language.** The lower-chest tracker has an opt-in mode
+for a wearer to see the corrected signal. It waits for the
+operator to finish marking the check, then moves the trace up
+or down by one fixed amount. In a software rehearsal the trace
+reached **1.89 and −0.92**, beyond both setup guides, and went
+blank during missing data. The original tracker is available
+for the comparison take.
+
+**Technical calculation.** The live outlet records which marks
+were available at each emission and which offset was applied.
+The XDF audit reconstructs the original Polar waveform and the
+correction separately. It verified **369 emissions** in the
+software rehearsal, including a fixed **−0.253-span** correction
+on the test block. Vernier, airflow and posture enter the
+evaluation. The live correction uses Polar and the operator
+marks. The next comparison needs synchronized wearer data.
+
+**Sources.** [Live command and capture procedure](https://github.com/GeorgeFejer91/breathing-polar/blob/main/analysis/README.md#show-the-marked-height-correction-during-live-feedback)
+
 ### Does chest contact force preserve breath depth better?
 
 **Plain language.** A separate study stacked an accelerometer and two

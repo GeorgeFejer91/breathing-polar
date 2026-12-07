@@ -15,12 +15,12 @@ from convert_xdf_to_csv import channel_labels
 from export_wearer_control import recorded_stream
 from polar_acc_capture import RAW_ACC_TYPE
 from polar_box_cues import BOX_PHASES, CHANNEL, STREAM_NAME, STREAM_TYPE
+from polar_height_check import HEIGHT_CHECK_CONDITION
 from polar_voluntary_tracker import COMPARISON_TYPE
 from pyxdf import load_xdf
 from wearer_control_identity import recording_fingerprint, sha256_file
 
 REVIEW_SCHEMA = "wearer-control-review-v1"
-HEIGHT_CHECK_CONDITION = "height-check"
 POSTURE_TYPE = "WearerPostureReference"
 POSTURE_LABELS = ("posture_forward_deg", "posture_lateral_deg")
 ISOLATED_MATCH_ROLES = ("depth", "posture")
